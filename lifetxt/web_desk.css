@@ -238,3 +238,34 @@ button,input{font:inherit;color:var(--ink)}button:focus-visible,a:focus-visible,
 @media(max-width:720px){.splitter{display:none}.col>.zone.sized{flex:none!important;height:var(--block-height)}}
 .layout-row select{min-height:32px;border-radius:8px;border:1px solid var(--ctl-line);background:var(--field);color:var(--ink);font:inherit;font-size:13px}
 @media(max-width:480px){.layout-row{flex-wrap:wrap}.layout-row label{flex-basis:100%}}
+
+/* Optional Desk widgets use the same fields, controls and item rows as the detail sheet. */
+.col > .widget-zone { flex: 1 1 0; min-height: 220px; }
+.widget-body .task { gap: 8px; overflow-wrap: anywhere; }
+.widget-controls { display: grid; gap: 8px; justify-items: start; }
+.widget-controls > .fld, .widget-fields { width: 100%; }
+.widget-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 112px), 1fr)); gap: 8px; }
+.widget-body .fld { display: grid; gap: 4px; min-width: 0; margin: 0; font-size: 12px; color: var(--muted); }
+.widget-body .fld :is(input, select, textarea), .layout-actions input {
+  width: 100%; min-width: 0; min-height: 32px; padding: 6px 8px;
+  border: 1px solid var(--ctl-line); border-radius: 8px;
+  background: var(--field); color: var(--ink); font: inherit; font-size: 16px;
+}
+.widget-body .fld textarea { resize: vertical; }
+.widget-filters { display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 0; padding: 0; border: 0; font-size: 13px; }
+.widget-filters label { display: flex; align-items: center; gap: 4px; }
+.widget-body .muted:empty { display: none; }
+.layout-actions .fld { flex: 1 1 12em; }
+@media (min-width: 721px) {
+  .cols[data-multi] {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: none;
+    grid-auto-rows: minmax(0, 1fr);
+  }
+}
+@media (min-width: 1060px) {
+  .cols[data-multi="3"] { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (min-width: 1320px) {
+  .cols[data-multi] { grid-template-columns: repeat(var(--desk-columns), minmax(0, 1fr)); }
+}

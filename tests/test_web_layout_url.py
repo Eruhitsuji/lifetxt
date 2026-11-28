@@ -62,3 +62,54 @@ for (const values of [
                         timeout=10,
                     )
                 self.assertEqual(run.returncode, 0, run.stderr)
+
+    def test_desk_legacy_layouts_keep_their_columns_and_hide_new_widgets(self):
+        script = (
+            Path(__file__).resolve().parents[1] / "lifetxt/web_desk.js"
+        ).read_text(encoding="utf-8")
+        settings = script[
+            script.index("  const INFORMATION") : script.index("  let layout =")
+        ]
+        resize_start = script.index("  function setColumnCount")
+        resize = script[
+            resize_start : script.index("  function renderLayoutDialog", resize_start)
+        ]
+        code = (
+            settings
+            + resize
+            + r"""
+const assert = require("node:assert/strict");
+const legacy = {
+  cols: [["clock", "status", "next", "calendar"], ["tasks", "capture"]],
+  hidden: [], ratio: "right", font: "m", split: 62, heights: {tasks: 240},
+  fonts: {clock: "l"},
+};
+const expanded = readLayout(legacy);
+assert.deepEqual(expanded.cols, [legacy.cols[0], [...legacy.cols[1], ...EXTRAS]]);
+assert.deepEqual(expanded.hidden, EXTRAS);
+assert.equal(expanded.split, 62);
+assert.deepEqual(expanded.heights, {tasks: 240});
+assert.deepEqual(expanded.fonts, {clock: "l"});
+
+setColumnCount(expanded, 1);
+assert.equal(expanded.cols.length, 1);
+assert.equal(expanded.split, null);
+assert.deepEqual(expanded.cols[0], [...legacy.cols.flat(), ...EXTRAS]);
+setColumnCount(expanded, 4);
+assert.deepEqual(readLayout(expanded), expanded);
+assert.equal(expanded.cols.length, 4);
+assert.equal(readLayout({...expanded, cols: [...expanded.cols, []]}), null);
+assert.equal(readLayout({...expanded, cols: [expanded.cols[0].slice(1)]}), null);
+for (const [key, value] of Object.entries(PRESETS)) {
+  assert.deepEqual(readLayout(value), value, key);
+}
+"""
+        )
+        run = subprocess.run(
+            ["node", "-"],
+            input=code,
+            capture_output=True,
+            encoding="utf-8",
+            timeout=10,
+        )
+        self.assertEqual(run.returncode, 0, run.stderr)

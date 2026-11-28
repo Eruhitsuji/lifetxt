@@ -38,11 +38,17 @@
 </div>
 <section id="calendar-zone" class="zone" aria-labelledby="calendar-heading">
 <div class="zh"><h2 id="calendar-heading" data-i18n="calendar">Calendar</h2><span class="spacer"></span>
-<button type="button" class="go" id="mode-day" aria-pressed="true" data-i18n="modeDay">Today</button><button type="button" class="go" id="mode-week" aria-pressed="false" data-i18n="modeWeek">7 days</button><button type="button" class="go" id="mode-month" aria-pressed="false" data-i18n="modeMonth">Month</button></div>
+<div class="calendar-modes" role="group" aria-labelledby="calendar-heading">
+<button type="button" class="go" id="mode-day" aria-pressed="true" data-i18n="modeDay">Today</button><button type="button" class="go" id="mode-week" aria-pressed="false" data-i18n="modeWeek">7 days</button><button type="button" class="go" id="mode-month" aria-pressed="false" data-i18n="modeMonth">Month</button></div></div>
 <div id="desk-date-controls" class="desk-date-controls">
 <label><span data-i18n="selectDate">Selected date</span> <input type="date" id="desk-date"></label>
+<details class="calendar-links widget-disclosure">
+<summary data-i18n="dateLinks">Linked widgets</summary>
+<div class="calendar-link-options">
 <label><input type="checkbox" id="desk-link-tasks"> <span data-i18n="linkTasks">Show due tasks for selected date</span></label>
 <label><input type="checkbox" id="desk-link-deadlines"> <span data-i18n="linkDeadlines">Show deadlines for selected date</span></label>
+</div>
+</details>
 </div>
 <div id="timeline" class="zb" tabindex="0" aria-live="polite"></div>
 </section>
@@ -76,6 +82,7 @@
     <fieldset class="desk-widget-fieldset">
       <legend data-i18n="pomodoro">Pomodoro</legend>
       <output id="desk-pomodoro" role="timer" aria-live="off"></output>
+      <progress id="desk-pomodoro-progress" max="100" value="0" data-i18n-label="pomodoro"></progress>
       <div class="desk-widget-actions" id="desk-pomo-actions"></div>
     </fieldset>
     <fieldset class="desk-widget-fieldset">
@@ -103,12 +110,15 @@
   <div class="zb widget-body">
     <form id="search-form" class="widget-controls">
       <label class="fld"><span data-i18n="searchText">Keyword</span><input name="q" type="search"></label>
-      <div class="widget-fields">
+      <details class="widget-disclosure search-filters" id="desk-search-filters">
+        <summary><span data-i18n="searchFilters">Filters</span> <span class="pill pill-info" id="search-filter-count"></span></summary>
+        <div class="widget-fields">
         <label class="fld"><span data-i18n="type">Type</span><select name="type" id="search-kind"></select></label>
         <label class="fld"><span data-i18n="statusLabel">Status</span><select name="status" id="search-status"></select></label>
         <label class="fld"><span data-i18n="searchTag">Tag</span><input name="tag"></label>
         <label class="fld"><span data-i18n="searchProject">Project</span><input name="project"></label>
-      </div>
+        </div>
+      </details>
       <div class="saved-search-actions">
         <button class="go go-primary" type="submit" data-i18n="searchRun">Search</button>
         <button id="save-search-open" class="go" type="button" aria-haspopup="dialog" data-i18n="savedSearchAdd">Save as widget</button>
@@ -201,6 +211,7 @@
       <button class="go" type="button" data-action="edit" aria-haspopup="dialog"></button>
     </div>
     <div class="zb widget-body">
+      <div class="saved-search-criteria"></div>
       <p class="muted" role="status"></p>
       <div class="saved-search-results"></div>
     </div>

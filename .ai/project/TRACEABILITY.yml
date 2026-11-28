@@ -5,6 +5,19 @@ traceability:
     - requirement_id: req-web-desk-v1
       capability_id: cap-web-desk
       epic: https://github.com/Eruhitsuji/lifetxt/issues/1829
+      task_issue: https://github.com/Eruhitsuji/lifetxt/issues/1848
+      pull_request: https://github.com/Eruhitsuji/lifetxt/pull/1849
+      changed_files_or_scope: ["Desk visual layout editor, unified preferences, local stopwatch and countdown, and configurable Pomodoro phases."]
+      tests_or_evidence:
+        - tests/test_web_desk.py
+        - tests/test_web_desk_pending.py
+        - tests/test_web_layout_url.py
+        - Chromium checks of widget settings, clock profiles, timers, and overlapping calendar events
+      status: in_review
+
+    - requirement_id: req-web-desk-v1
+      capability_id: cap-web-desk
+      epic: https://github.com/Eruhitsuji/lifetxt/issues/1829
       task_issue: https://github.com/Eruhitsuji/lifetxt/issues/1846
       pull_request: https://github.com/Eruhitsuji/lifetxt/pull/1847
       changed_files_or_scope: ["Desk widget hierarchy, width-aware layout, filters, progress, and refresh feedback."]

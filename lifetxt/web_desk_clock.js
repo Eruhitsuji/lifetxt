@@ -88,7 +88,7 @@ const DeskClock = (() => {
     return {day, week: ((d.getUTCDay() + 6) % 7 + day) / 7, year: (dayOfYear(d) - 1 + day) / days};
   }
 
-  function create({lang, field, nextEvent}) {
+  function create({lang, field, nextEvent, onChange}) {
     const t = copy[lang], locale = lang === "ja" ? "ja-JP" : "en-US";
     const $ = id => document.getElementById(id);
     let settings = DEFAULTS(), last = null, hands = null;
@@ -229,6 +229,7 @@ const DeskClock = (() => {
       settings = read({...settings, ...patch});
       try { localStorage.setItem("desk-clock", JSON.stringify(settings)); } catch (_) {}
       build();
+      onChange?.(read(settings));
       if (focus) renderDialog(focus);
     }
 
@@ -327,13 +328,18 @@ const DeskClock = (() => {
       if (focus) box.querySelector('[data-key="' + focus + '"]')?.focus();
     }
 
-    $("clock-open").textContent = t.button;
-    $("clock-settings-heading").textContent = t.title;
-    $("clock-close").textContent = t.close;
-    $("clock-open").onclick = () => { renderDialog(); $("clock-dialog").showModal(); $("clock-content").scrollTop = 0; $("clock-close").focus(); };
-    $("clock-close").onclick = () => $("clock-dialog").close();
     build();
-    return {render};
+    return {
+      render,
+      renderSettings: renderDialog,
+      getSettings: () => read(settings),
+      applySettings: value => {
+        const next = read(value);
+        if (JSON.stringify(next) === JSON.stringify(settings)) return;
+        settings = next;
+        build();
+      }
+    };
   }
   return {create, read, parseFormat, validZone, progress};
 })();

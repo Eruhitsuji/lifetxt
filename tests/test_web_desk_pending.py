@@ -225,5 +225,32 @@ assert.deepEqual(freeSlots([], day, 1398), [[1410, 1440]]);
         self.assertEqual(result.returncode, 0, result.stderr)
 
 
+@unittest.skipUnless(shutil.which("node"), "node is not available")
+class DeskElapsedTimingTests(unittest.TestCase):
+    def test_countdown_and_stopwatch_advance_independently(self):
+        script = _between("  const elapsedDefaults", "  let elapsedState")
+        scenario = """
+const assert = require("node:assert/strict");
+const state = readElapsedWidget({minutes: 1, seconds: 15, mode: "stopwatch",
+  countdown: {runningAt: 1000, value: 75000}, stopwatch: {runningAt: 2000, value: 5000}});
+assert.equal(state.mode, "stopwatch");
+assert.equal(elapsedValue(state, "countdown", 4000), 72000);
+assert.equal(elapsedValue(state, "stopwatch", 4000), 7000);
+assert.equal(elapsedValue(state, "countdown", 100000), 0);
+assert.equal(elapsedValue(readElapsedWidget({minutes: 0, seconds: 15}), "countdown", 100000), 15000);
+assert.equal(elapsedValue(readElapsedWidget({stopwatch: {runningAt: null, value: 12345}}),
+  "stopwatch", 100000), 12345);
+"""
+        result = subprocess.run(
+            ["node", "-"],
+            input=script + scenario,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            timeout=15,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+
+
 if __name__ == "__main__":
     unittest.main()

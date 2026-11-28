@@ -136,7 +136,9 @@ class DeskPageTests(unittest.TestCase):
         text = self.client.get("/desk").text
         for element in (
             "clock-open",
-            "clock-dialog",
+            "desk-settings-layout",
+            "desk-appearance-content",
+            "desk-alert-content",
             "clock-content",
             "clock-zones",
             "clock-bars",

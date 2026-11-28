@@ -269,3 +269,8 @@ button,input{font:inherit;color:var(--ink)}button:focus-visible,a:focus-visible,
 @media (min-width: 1320px) {
   .cols[data-multi] { grid-template-columns: repeat(var(--desk-columns), minmax(0, 1fr)); }
 }
+
+.saved-search-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.saved-search-zone .zh { flex-wrap: wrap; }
+.saved-search-zone h2 { min-width: 0; overflow-wrap: anywhere; }
+#saved-search-fields { display: grid; gap: 8px; margin-top: 12px; }

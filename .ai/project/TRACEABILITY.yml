@@ -5,6 +5,17 @@ traceability:
     - requirement_id: req-web-desk-v1
       capability_id: cap-web-desk
       epic: https://github.com/Eruhitsuji/lifetxt/issues/1829
+      task_issue: https://github.com/Eruhitsuji/lifetxt/issues/1832
+      pull_request: https://github.com/Eruhitsuji/lifetxt/pull/1833
+      changed_files_or_scope: ["Independent Desk saved search widgets with browser-local filters and shareable placement."]
+      tests_or_evidence:
+        - tests/test_web_layout_url.py
+        - Chromium checks for independent search results, editing, read-only detail, hidden requests, refresh failure, reload, and layout sharing
+      status: in_review
+
+    - requirement_id: req-web-desk-v1
+      capability_id: cap-web-desk
+      epic: https://github.com/Eruhitsuji/lifetxt/issues/1829
       task_issue: https://github.com/Eruhitsuji/lifetxt/issues/1830
       pull_request: https://github.com/Eruhitsuji/lifetxt/pull/1831
       changed_files_or_scope: ["Desk item search, attention and notepad widgets, optional one-to-four column and named layouts, and bilingual Web guides."]

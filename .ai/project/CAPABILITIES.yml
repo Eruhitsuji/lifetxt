@@ -3,7 +3,7 @@ schema_version: 1
 capabilities:
   - id: cap-web-desk
     name: Desk always-on work screen
-    summary: Scroll-free /desk page with workspace clock, today's calendar timeline and tasks, item detail dialogs, complete/start/stop and quick add through existing revision-guarded APIs, current Status display and change, a full screen toggle and a per-browser screen layout with resizable blocks, optional information blocks and clock display settings.
+    summary: Scroll-free /desk page with workspace clock, today's calendar timeline and tasks, item detail dialogs, complete/start/stop and quick add through existing revision-guarded APIs, current Status display and change, a full screen toggle and a per-browser screen layout with resizable blocks, optional information blocks, clock display settings, opt-in time alerts, one-tap habit records, a display scope and revision-guarded undo.
     status: implemented
     owner: Eruhitsuji
     source_requirements:
@@ -26,6 +26,10 @@ capabilities:
     tests_or_evidence:
       - tests/test_web_desk.py
     related_issues:
+      - https://github.com/Eruhitsuji/lifetxt/issues/1841
+      - https://github.com/Eruhitsuji/lifetxt/issues/1842
+      - https://github.com/Eruhitsuji/lifetxt/issues/1843
+      - https://github.com/Eruhitsuji/lifetxt/issues/1844
       - https://github.com/Eruhitsuji/lifetxt/issues/1825
       - https://github.com/Eruhitsuji/lifetxt/issues/1670
       - https://github.com/Eruhitsuji/lifetxt/issues/1779
@@ -36,6 +40,7 @@ capabilities:
       - https://github.com/Eruhitsuji/lifetxt/issues/1806
       - https://github.com/Eruhitsuji/lifetxt/issues/1821
     related_pull_requests:
+      - https://github.com/Eruhitsuji/lifetxt/pull/1845
       - https://github.com/Eruhitsuji/lifetxt/pull/1826
       - https://github.com/Eruhitsuji/lifetxt/pull/1824
     reuse_policy: Reuse command-center, agenda, items and capture APIs and the Planner revision contract; no new API or mutation path.

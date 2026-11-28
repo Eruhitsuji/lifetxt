@@ -1902,3 +1902,16 @@ Sizes can be changed directly: in a two-column layout, drag the boundary between
 - In **Layout → Visual layout**, set the column span of a widget with room to its right, or use **Add widget** in an empty column. Narrow layouts adapt the display to their width. Expand a widget or select a saved layout from the header.
 - Data widgets refresh independently. When a refresh fails, the previous contents and last successful update time remain visible alongside the error.
 - **Share view** temporarily hides work content and shows only the time if the clock is visible in the layout. The mode persists when reloading the same tab and can be turned off from the header.
+
+### Habit records and undo
+
+- Each row in the **Habits** block records **Done**, **Minimum** (when `habit_minimum` is set) or **Rest**. **Undo done** and **Undo rest** remove today's record. The keys (`done`, `habit_minimum_done`, `habit_rest`) are the same as in the Planner, and the row shows `habit_cue` and `habit_minimum`. Read-only servers show no record buttons.
+- After completing, starting or stopping a task, or recording a habit, **Undo** is offered for about 30 seconds. It restores only the revision that was just saved: after any other update nothing is reverted and a message says so. The next write replaces the offer. Completing a repeating task creates the next one and offers no undo. The share view does not show it.
+
+### Display scope
+
+The header's display scope selects **All items**, an Area or a saved view. It applies to the calendar, next event, tasks, attention, habits, messages and notes, deadlines and summary. A saved view selects items by its query, sort order and limit. Search, saved searches, pinned items, focus work and Status are not narrowed. **Quick add still writes to the same file.** The choice stays in this browser; if the saved scope no longer exists, Desk shows all items and says so.
+
+### Time alerts
+
+**Alerts** in the header turns on notices before an event starts (at the start, or 5, 10, 15 or 30 minutes before), at the end of a Pomodoro focus or break period, and for message reminders (`notify_at` and related keys). Everything is off at first. Besides the on-screen notice you can add a sound and browser notifications, which need your permission. Event notices cover today's timed events and reminders in the current display scope. Alerts work only while Desk is open, and a browser may delay them in a hidden tab. Where the notification API is unavailable, such as a multi-user collaboration server, Desk says that reminders cannot be used. The share view shows only the kind of notice.

@@ -7,6 +7,7 @@
 <a class="skip" href="#tasks-zone" data-i18n="skip">Skip to tasks</a>
 <div id="desk" class="desk">
 <header class="toolbar"><h1 id="clock-heading" data-i18n="title">Desk</h1><span class="spacer"></span>
+<select class="go" id="desk-scope" aria-label="Display scope" disabled></select>
 <button type="button" class="go" id="desk-refresh" data-i18n="refresh" disabled>Refresh</button>
 <select class="go" id="desk-refresh-interval" aria-label="Auto-refresh" disabled>
 <option value="0" data-i18n="refreshOff">Auto-refresh off</option>
@@ -16,6 +17,7 @@
 <option value="300000" data-i18n="refresh300">Every 5 minutes</option>
 </select>
 <button type="button" class="go" id="desk-commands" aria-haspopup="dialog" data-i18n="commands">Commands</button>
+<button type="button" class="go" id="desk-alerts-open" aria-haspopup="dialog" data-i18n="alerts">Alerts</button>
 <button type="button" class="go" id="desk-privacy" aria-pressed="false" data-i18n="privacy">Share view</button>
 <select class="go" id="desk-profiles" hidden></select>
 <select class="go" id="desk-expand"></select>
@@ -58,6 +60,7 @@
 <input id="capture-text" autocomplete="off" data-i18n-placeholder="capturePlaceholder" placeholder="Quick add: title @project !high ^tomorrow">
 <button class="go go-primary" type="submit" data-i18n="add">Add</button></form>
 <p id="capture-preview" class="muted cap-prev" aria-live="polite"></p>
+<p id="scope-note" class="muted scope-note" hidden></p>
 </div>
 </div>
 <div id="col-2" class="col" hidden></div>
@@ -244,5 +247,7 @@
     <div id="desk-expanded-content"></div>
   </div>
 </dialog>
+<div id="desk-alerts" class="desk-alerts" role="alert" hidden></div>
+<div id="desk-undo" class="desk-undo" role="status" hidden></div>
 <p id="feedback" class="feedback" role="status" aria-live="polite"></p>
 <script>__DESK_JS__</script></body></html>

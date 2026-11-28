@@ -113,3 +113,43 @@ for (const [key, value] of Object.entries(PRESETS)) {
             timeout=10,
         )
         self.assertEqual(run.returncode, 0, run.stderr)
+
+    def test_saved_search_slots_preserve_previous_desk_layouts(self):
+        script = (
+            Path(__file__).resolve().parents[1] / "lifetxt/web_desk.js"
+        ).read_text(encoding="utf-8")
+        start = script.index("  const INFORMATION")
+        settings = script[start : script.index("  let layout =", start)]
+        code = (
+            settings
+            + r"""
+const assert = require("node:assert/strict");
+const old = readLayout({
+  cols: [["clock", "status", "next", "calendar"], [
+    "tasks", "capture", "habits", "messages", "deadlines", "summary", "search", "attention", "scratch",
+  ]],
+  hidden: ["habits", "messages", "deadlines", "summary"],
+  ratio: "left", font: "s", heights: {search: 180},
+});
+assert.deepEqual(old.cols[1].slice(-3), SAVED_SEARCH_SLOTS);
+assert.deepEqual(old.hidden.slice(-3), SAVED_SEARCH_SLOTS);
+assert.equal(old.hidden.includes("search"), false);
+assert.deepEqual(old.heights, {search: 180});
+
+old.hidden = old.hidden.filter(name => name !== "search2");
+old.cols[1] = old.cols[1].filter(name => name !== "search2");
+old.cols[0].push("search2");
+old.heights.search2 = 250;
+old.fonts.search2 = "l";
+assert.deepEqual(readLayout(old), old);
+"""
+        )
+        run = subprocess.run(
+            ["node", "-"],
+            input=code,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            timeout=10,
+        )
+        self.assertEqual(run.returncode, 0, run.stderr)

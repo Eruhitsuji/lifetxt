@@ -64,7 +64,10 @@
         <label class="fld"><span data-i18n="searchTag">Tag</span><input name="tag"></label>
         <label class="fld"><span data-i18n="searchProject">Project</span><input name="project"></label>
       </div>
-      <button class="go go-primary" type="submit" data-i18n="searchRun">Search</button>
+      <div class="saved-search-actions">
+        <button class="go go-primary" type="submit" data-i18n="searchRun">Search</button>
+        <button id="save-search-open" class="go" type="button" aria-haspopup="dialog" data-i18n="savedSearchAdd">Save as widget</button>
+      </div>
     </form>
     <p id="search-feedback" class="muted" role="status"></p>
     <div id="search"></div>
@@ -144,6 +147,37 @@
       <button id="clock-close" class="go" type="button">Close</button>
     </header>
     <div id="clock-content" class="detail-body"></div>
+  </div>
+</dialog>
+<template id="saved-search-template">
+  <section class="zone widget-zone saved-search-zone" hidden>
+    <div class="zh"><h2></h2><span class="spacer"></span>
+      <button class="go" type="button" data-action="refresh"></button>
+      <button class="go" type="button" data-action="edit" aria-haspopup="dialog"></button>
+    </div>
+    <div class="zb widget-body">
+      <p class="muted" role="status"></p>
+      <div class="saved-search-results"></div>
+    </div>
+  </section>
+</template>
+<dialog id="saved-search-dialog" aria-labelledby="saved-search-heading">
+  <div class="detail-sheet">
+    <header class="detail-header">
+      <h2 id="saved-search-heading" data-i18n="savedSearchTitle">Saved search</h2>
+      <button id="saved-search-close" class="go" type="button" data-i18n="close">Close</button>
+    </header>
+    <div class="detail-body">
+      <form id="saved-search-form">
+        <label class="fld"><span data-i18n="savedSearchName">Widget name</span><input name="widgetName" maxlength="48" required></label>
+        <div id="saved-search-fields"></div>
+        <div class="layout-actions">
+          <button class="go go-primary" type="submit" data-i18n="save">Save</button>
+          <button id="saved-search-delete" class="go" type="button" hidden data-i18n="savedSearchRemove">Remove widget</button>
+        </div>
+        <p id="saved-search-error" class="muted" role="alert"></p>
+      </form>
+    </div>
   </div>
 </dialog>
 <p id="feedback" class="feedback" role="status" aria-live="polite"></p>

@@ -27,6 +27,9 @@
   const t = copy[lang];
   const widgetCopy = {
     en: {
+      savedSearchTitle: "Saved search", savedSearchAdd: "Save as widget", savedSearchName: "Widget name",
+      savedSearchRemove: "Remove widget", savedSearchFull: "Three search widgets are already saved. Remove one to add another.",
+      savedSearchStoreFailed: "This browser could not save the search.",
       searchTitle: "Item search", searchText: "Keyword", searchTag: "Tag", searchProject: "Project",
       searchRun: "Search", searchAll: "All", searchPrompt: "Enter a keyword or choose a filter.",
       searchEmpty: "No matching items.", searchLimit: "Showing the first 50 matches. Narrow the search to see more.",
@@ -43,6 +46,9 @@
       layoutStoreFull: "You can save up to 20 layouts.", layoutNameRequired: "Enter a layout name.",
     },
     ja: {
+      savedSearchTitle: "保存した検索", savedSearchAdd: "ウィジェットとして保存", savedSearchName: "ウィジェット名",
+      savedSearchRemove: "ウィジェットを削除", savedSearchFull: "検索ウィジェットが3件あります。追加するには1件削除してください。",
+      savedSearchStoreFailed: "このブラウザーに検索を保存できませんでした。",
       searchTitle: "アイテム検索", searchText: "キーワード", searchTag: "タグ", searchProject: "プロジェクト",
       searchRun: "検索", searchAll: "すべて", searchPrompt: "キーワードまたは絞り込み条件を指定してください。",
       searchEmpty: "一致するアイテムがありません。", searchLimit: "最初の50件を表示しています。条件を絞り込んでください。",
@@ -735,7 +741,12 @@
   }
   // Optional work widgets share the existing detail sheet and write protection.
   const searchLimit = 50;
-  let searchQuery = null, searchRequest = 0, attentionRequest = 0, attentionData = null;
+  const searchFields = ["q", "type", "status", "tag", "project"];
+  const searchKinds = ["T", "E", "D", "R", "H", "ordinary-notes", "N", "S", "M", "J"];
+  const searchStatuses = ["[ ]", "[/]", "[x]", "[-]", "[>]", "[?]", "[N]"];
+  const savedSearchKey = "desk-saved-searches";
+  const savedSearches = new Map(), searchRequests = new Map();
+  let searchQuery = null, editingSearch = "", attentionRequest = 0, attentionData = null;
   const attentionFilters = () => [...$("attention-filters").querySelectorAll("input")];
   const itemLocation = ({source, line}) => JSON.stringify([source, line]);
   const isEditable = item => Boolean(writable && item?.editable && pathFor(item));
@@ -757,21 +768,133 @@
     }
     return row;
   }
-  async function loadSearch() {
-    if (layout.hidden.includes("search") || !searchQuery) return;
-    const request = ++searchRequest, feedback = $("search-feedback");
+  function searchValues(values) {
+    return Object.fromEntries(searchFields.flatMap(key => {
+      const value = typeof values?.[key] === "string" ? values[key].trim() : "";
+      if (!value || (key === "type" && !searchKinds.includes(value))
+          || (key === "status" && !searchStatuses.includes(value))) return [];
+      return [[key, value]];
+    }));
+  }
+  const formSearchValues = form => searchValues(Object.fromEntries(new FormData(form)));
+  async function loadSearch(name = "search", values = searchQuery) {
+    const zone = $(name + "-zone");
+    if (zone.hidden || !values) return;
+    const request = Symbol(), feedback = $(name + "-feedback");
+    searchRequests.set(name, request);
     feedback.textContent = t.loading;
+    const current = () => searchRequests.get(name) === request && !zone.hidden;
+    const query = new URLSearchParams(values);
+    query.set("limit", String(searchLimit + 1));
     try {
-      const data = await api("/api/items?" + searchQuery);
-      if (request !== searchRequest || layout.hidden.includes("search")) return;
+      const data = await api("/api/items?" + query);
+      if (!current()) return;
       const records = data.items || [];
       const rows = records.slice(0, searchLimit).map(item => widgetItem(item,
         [item.type, item.status, first(item, "project"), first(item, "due")].filter(Boolean).join(" · ")));
-      fill("search", rows, t.searchEmpty);
+      fill(name, rows, t.searchEmpty);
       feedback.textContent = records.length > searchLimit ? t.searchLimit : "";
     } catch (e) {
-      if (request === searchRequest) feedback.textContent = t.error + e.message;
+      if (current()) feedback.textContent = t.error + e.message;
     }
+  }
+  const loadSavedSearch = name => loadSearch(name, savedSearches.get(name)?.values ?? null);
+  function readSavedSearch(entry) {
+    const title = typeof entry?.title === "string" ? entry.title.trim() : "";
+    const values = searchValues(entry?.values);
+    return title && title.length <= 48 && Object.keys(values).length ? {title, values} : null;
+  }
+  function refreshSearchHeading(name) {
+    const title = savedSearches.get(name)?.title || t.savedSearchTitle;
+    t.blockNames[name] = title;
+    $(name + "-heading").textContent = title;
+    for (const [action, label] of [["refresh", t.refresh], ["edit", t.editBtn]]) {
+      $(name + "-zone").querySelector('[data-action="' + action + '"]').setAttribute("aria-label", label + ": " + title);
+    }
+  }
+  function openSavedSearch(name, values) {
+    const dialog = $("saved-search-dialog"), form = $("saved-search-form");
+    editingSearch = name;
+    form.elements.widgetName.value = savedSearches.get(name)?.title || "";
+    for (const field of searchFields) form.elements[field].value = values[field] || "";
+    $("saved-search-error").textContent = "";
+    $("saved-search-delete").hidden = !name;
+    dialog.showModal();
+    form.elements.widgetName.focus();
+  }
+  function storeSavedSearch(name, entry) {
+    const next = new Map(savedSearches);
+    if (entry) next.set(name, entry);
+    else next.delete(name);
+    if (!saveLocalJson(savedSearchKey, Object.fromEntries(next))) {
+      $("saved-search-error").textContent = t.savedSearchStoreFailed;
+      return;
+    }
+    if (entry) savedSearches.set(name, entry);
+    else savedSearches.delete(name);
+    searchRequests.delete(name);
+    $(name).replaceChildren();
+    $(name + "-feedback").textContent = "";
+    refreshSearchHeading(name);
+    const nextLayout = copyLayout(layout);
+    if (!entry && !nextLayout.hidden.includes(name)) nextLayout.hidden.push(name);
+    if (entry) nextLayout.hidden = nextLayout.hidden.filter(id => id !== name);
+    const wasVisible = !$(name + "-zone").hidden;
+    $("saved-search-dialog").close();
+    changeLayout(nextLayout);
+    if (entry && wasVisible) loadSavedSearch(name);
+    if (!entry) {
+      const target = $("search-zone").hidden ? $("layout-open") : $("save-search-open");
+      target.focus();
+    }
+  }
+  function initSavedSearches() {
+    const source = $("search-form");
+    const editorFields = [...source.querySelectorAll(":scope > .fld, :scope > .widget-fields")]
+      .map(field => field.cloneNode(true));
+    for (const node of editorFields) node.querySelectorAll("[id]").forEach(control => control.removeAttribute("id"));
+    $("saved-search-fields").append(...editorFields);
+    const saved = localJson(savedSearchKey, {});
+    for (const name of SAVED_SEARCH_SLOTS) {
+      const entry = readSavedSearch(saved?.[name]);
+      if (entry) savedSearches.set(name, entry);
+      const zone = $("saved-search-template").content.firstElementChild.cloneNode(true);
+      zone.id = name + "-zone";
+      zone.setAttribute("aria-labelledby", name + "-heading");
+      zone.querySelector("h2").id = name + "-heading";
+      zone.querySelector('[role="status"]').id = name + "-feedback";
+      zone.querySelector(".saved-search-results").id = name;
+      for (const [action, label, callback] of [
+        ["refresh", t.refresh, () => loadSavedSearch(name)],
+        ["edit", t.editBtn, () => openSavedSearch(name, savedSearches.get(name).values)]
+      ]) {
+        const button = zone.querySelector('[data-action="' + action + '"]');
+        button.textContent = label;
+        button.onclick = callback;
+      }
+      $("cols").append(zone);
+      refreshSearchHeading(name);
+    }
+    $("save-search-open").onclick = () => {
+      if (savedSearches.size === SAVED_SEARCH_SLOTS.length) {
+        $("search-feedback").textContent = t.savedSearchFull;
+        return;
+      }
+      openSavedSearch("", formSearchValues(source));
+    };
+    $("saved-search-close").onclick = () => $("saved-search-dialog").close();
+    $("saved-search-delete").onclick = () => storeSavedSearch(editingSearch, null);
+    $("saved-search-form").onsubmit = event => {
+      event.preventDefault();
+      const form = event.currentTarget, values = formSearchValues(form);
+      const entry = readSavedSearch({title: form.elements.widgetName.value, values});
+      if (!entry) {
+        $("saved-search-error").textContent = Object.keys(values).length ? t.requiredTitle : t.searchPrompt;
+        return;
+      }
+      const name = editingSearch || SAVED_SEARCH_SLOTS.find(slot => !savedSearches.has(slot));
+      if (name) storeSavedSearch(name, entry);
+    };
   }
   function renderAttention() {
     if (!attentionData) return;
@@ -836,21 +959,17 @@
         $(id).append(option);
       }
     };
-    select("search-kind", ["T", "E", "D", "R", "H", "ordinary-notes", "N", "S", "M", "J"].map((v, i) => [v, t.kinds[i]]));
-    select("search-status", ["[ ]", "[/]", "[x]", "[-]", "[>]", "[?]", "[N]"].map(v => [v, v]));
+    select("search-kind", searchKinds.map((v, i) => [v, t.kinds[i]]));
+    select("search-status", searchStatuses.map(v => [v, v]));
+    initSavedSearches();
     $("search-feedback").textContent = t.searchPrompt;
     $("search-form").onsubmit = event => {
       event.preventDefault();
-      const query = new URLSearchParams();
-      for (const [key, raw] of new FormData(event.currentTarget)) {
-        const value = raw.trim();
-        if (value) query.set(key, value);
-      }
-      searchRequest++;
+      searchRequests.delete("search");
       $("search").replaceChildren();
-      searchQuery = query.size ? query : null;
+      const values = formSearchValues(event.currentTarget);
+      searchQuery = Object.keys(values).length ? values : null;
       if (!searchQuery) { $("search-feedback").textContent = t.searchPrompt; return; }
-      query.set("limit", String(searchLimit + 1));
       loadSearch();
     };
     const saved = localJson("desk-attention-filters", null);
@@ -938,6 +1057,7 @@
     $("open-planner").href = "/planner?date=" + today + (lang === "ja" ? "&lang=ja" : "");
     await Promise.all([
       loadSearch(),
+      ...SAVED_SEARCH_SLOTS.map(loadSavedSearch),
       loadAttention(),
       block(["/api/status?person=self&active=true"], renderStatus,
         () => { if (!statusLoaded) $("status-state").textContent = t.loadFailed; }),
@@ -1083,7 +1203,8 @@
   }
   // ---- Layout: per-browser arrangement of the screen blocks ----
   const INFORMATION = ["habits", "messages", "deadlines", "summary"];
-  const WIDGETS = ["search", "attention", "scratch"];
+  const SAVED_SEARCH_SLOTS = ["search1", "search2", "search3"];
+  const WIDGETS = ["search", "attention", "scratch", ...SAVED_SEARCH_SLOTS];
   const EXTRAS = [...INFORMATION, ...WIDGETS];
   const BLOCKS = ["clock", "status", "next", "calendar", "tasks", "capture", ...EXTRAS];
   const FLEXIBLE = ["calendar", "tasks", ...EXTRAS];
@@ -1207,11 +1328,12 @@
     $("col-splitter").setAttribute("aria-label", t.splitColumns);
     new ResizeObserver(placeColumnSplitter).observe($("cols"));
   }
+  const blockAvailable = name => !SAVED_SEARCH_SLOTS.includes(name) || savedSearches.has(name);
   function applyLayout() {
     document.querySelectorAll(".row-splitter").forEach(n => n.remove());
     for (let index = 0; index < 4; index++) {
       const names = layout.cols[index] || [], column = $("col-" + index);
-      const shown = names.filter(n => !layout.hidden.includes(n));
+      const shown = names.filter(n => blockAvailable(n) && !layout.hidden.includes(n));
       const flexible = shown.some(n => FLEXIBLE.includes(n) && !layout.heights[n]);
       for (const name of names) {
         const zone = $(name + "-zone");
@@ -1237,11 +1359,13 @@
   function changeLayout(next, focus) {
     const revealed = name => layout.hidden.includes(name) && !next.hidden.includes(name);
     const reloadInfo = INFORMATION.some(revealed), reloadSearch = revealed("search"), reloadAttention = revealed("attention");
+    const reloadSaved = SAVED_SEARCH_SLOTS.filter(revealed);
     layout = next;
     saveLayout();
     applyLayout();
     if (reloadInfo && loaded) loadExtras(generation);
     if (reloadSearch) loadSearch();
+    reloadSaved.forEach(loadSavedSearch);
     if (reloadAttention) loadAttention();
     renderLayoutDialog(focus);
   }
@@ -1307,12 +1431,14 @@
     layout.cols.forEach((names, c) => {
       const group = document.createElement("fieldset"), legend = document.createElement("legend");
       group.className = "layout-col"; legend.textContent = columnLabel(c); group.append(legend);
-      names.forEach((name, i) => {
+      const available = names.filter(blockAvailable);
+      available.forEach((name, position) => {
+        const i = names.indexOf(name);
         const row = document.createElement("div"), label = document.createElement("label"), check = document.createElement("input");
         row.className = "layout-row"; check.type = "checkbox"; check.checked = !layout.hidden.includes(name); check.dataset.key = name;
         check.onchange = () => edit(name, n => { n.hidden = check.checked ? n.hidden.filter(x => x !== name) : [...n.hidden, name]; });
         label.append(check, t.blockNames[name]);
-        const shift = by => edit(name + (by < 0 ? "-up" : "-down"), n => { const list = n.cols[c]; [list[i], list[i + by]] = [list[i + by], list[i]]; });
+        const shift = by => edit(name + (by < 0 ? "-up" : "-down"), n => { const list = n.cols[c], j = list.indexOf(available[position + by]); [list[i], list[j]] = [list[j], list[i]]; });
         const move = v => edit(name + "-move", n => { n.cols[c].splice(i, 1); n.cols[Number(v)].push(name); });
         const size = document.createElement("select");
         size.dataset.key = name + "-font"; size.setAttribute("aria-label", t.blockNames[name] + ": " + t.layoutBlockFont);
@@ -1323,8 +1449,8 @@
         size.value = layout.fonts[name] || "";
         size.onchange = () => edit(name + "-font", n => { if (size.value) n.fonts[name] = size.value; else delete n.fonts[name]; });
         row.append(label, size,
-          button(name + "-up", "↑", t.blockNames[name] + ": " + t.layoutUp, () => shift(-1), i === 0),
-          button(name + "-down", "↓", t.blockNames[name] + ": " + t.layoutDown, () => shift(1), i === names.length - 1));
+          button(name + "-up", "↑", t.blockNames[name] + ": " + t.layoutUp, () => shift(-1), position === 0),
+          button(name + "-down", "↓", t.blockNames[name] + ": " + t.layoutDown, () => shift(1), position === available.length - 1));
         if (layout.cols.length === 2) row.append(button(name + "-move", c ? "←" : "→",
           t.blockNames[name] + ": " + (c ? t.layoutLeft : t.layoutRight), () => move(1 - c)));
         if (layout.cols.length > 2) {
@@ -1444,8 +1570,8 @@
     $("capture-text").oninput = livePreview; $("capture-syntax").onchange = livePreview;
     initTheme();
     initFullscreen();
-    initLayout();
     initWidgets();
+    initLayout();
     clockView = DeskClock.create({lang, field: detailField, nextEvent: now => loaded ? events.find(e => e.time && e.time > now) : null});
     $("status-card").onclick = showStatusDialog;
     $("mode-day").onclick = () => setMode("day");

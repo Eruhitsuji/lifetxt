@@ -25,6 +25,43 @@
   const requested = params.get("lang");
   const lang = ["en", "ja"].includes(requested) ? requested : ((navigator.language || "en").slice(0, 2) === "ja" ? "ja" : "en");
   const t = copy[lang];
+  const widgetCopy = {
+    en: {
+      searchTitle: "Item search", searchText: "Keyword", searchTag: "Tag", searchProject: "Project",
+      searchRun: "Search", searchAll: "All", searchPrompt: "Enter a keyword or choose a filter.",
+      searchEmpty: "No matching items.", searchLimit: "Showing the first 50 matches. Narrow the search to see more.",
+      kinds: ["Task", "Event", "Deadline", "Reminder", "Habit", "Ordinary note", "All notes (N)", "Status", "Message", "Journal"],
+      attentionTitle: "Needs attention", attentionFilters: "Attention filters", unread: "Unconfirmed messages",
+      unfiled: "Unsorted items", unsortedReason: "No project, due date, or assignee", acknowledge: "Mark confirmed",
+      attentionEmpty: "Nothing needs attention in the selected categories.", updated: "Last updated {time}",
+      scratchTitle: "Notepad", scratchBody: "Note", scratchSave: "Save as note",
+      draftUnavailable: "This browser could not store the draft.",
+      columnCount: "Columns", columnNumber: "Column {n}", workday: "Workday", overview: "Overview",
+      savedLayouts: "Saved layouts", layoutName: "Layout name", saveLayout: "Save layout",
+      removeLayout: "Remove saved layout", layoutSaved: "Layout saved in this browser.",
+      layoutRemoved: "Saved layout removed.", layoutStoreFailed: "This browser could not store the layout.",
+      layoutStoreFull: "You can save up to 20 layouts.", layoutNameRequired: "Enter a layout name.",
+    },
+    ja: {
+      searchTitle: "アイテム検索", searchText: "キーワード", searchTag: "タグ", searchProject: "プロジェクト",
+      searchRun: "検索", searchAll: "すべて", searchPrompt: "キーワードまたは絞り込み条件を指定してください。",
+      searchEmpty: "一致するアイテムがありません。", searchLimit: "最初の50件を表示しています。条件を絞り込んでください。",
+      kinds: ["タスク", "予定", "締切", "リマインダー", "習慣", "通常ノート", "すべてのノート (N)", "状態", "メッセージ", "日誌"],
+      attentionTitle: "要対応", attentionFilters: "要対応の表示条件", unread: "未確認メッセージ",
+      unfiled: "未整理アイテム", unsortedReason: "プロジェクト・期限・担当者なし", acknowledge: "確認済みにする",
+      attentionEmpty: "選択した条件で対応が必要なアイテムはありません。", updated: "最終更新 {time}",
+      scratchTitle: "メモ帳", scratchBody: "本文", scratchSave: "ノートとして保存",
+      draftUnavailable: "このブラウザーに下書きを保存できませんでした。",
+      columnCount: "列数", columnNumber: "{n}列目", workday: "今日の仕事", overview: "一覧表示",
+      savedLayouts: "保存済みレイアウト", layoutName: "レイアウト名", saveLayout: "レイアウトを保存",
+      removeLayout: "保存済みレイアウトを削除", layoutSaved: "このブラウザーにレイアウトを保存しました。",
+      layoutRemoved: "保存済みレイアウトを削除しました。", layoutStoreFailed: "このブラウザーにレイアウトを保存できませんでした。",
+      layoutStoreFull: "保存できるレイアウトは20件までです。", layoutNameRequired: "レイアウト名を入力してください。",
+    }
+  }[lang];
+  Object.assign(t, widgetCopy);
+  Object.assign(t.blockNames, {search: t.searchTitle, attention: t.attentionTitle, scratch: t.scratchTitle});
+  Object.assign(t.presetNames, {workday: t.workday, overview: t.overview});
   const layoutCopy = lang === "ja"
     ? {share: "画面構成をURLに反映", linked: "画面構成をアドレスバーのURLに反映しました。", scoped: "このリンクの画面構成を編集中です。"}
     : {share: "Put layout in URL", linked: "The address bar now includes this layout.", scoped: "You are editing the layout for this link."};
@@ -696,6 +733,171 @@
     }
     fill("summary", nodes, "");
   }
+  // Optional work widgets share the existing detail sheet and write protection.
+  const searchLimit = 50;
+  let searchQuery = null, searchRequest = 0, attentionRequest = 0, attentionData = null;
+  const attentionFilters = () => [...$("attention-filters").querySelectorAll("input")];
+  const itemLocation = ({source, line}) => JSON.stringify([source, line]);
+  const isEditable = item => Boolean(writable && item?.editable && pathFor(item));
+  const jsonWrite = (method, body, expectedRevision) => ({
+    method, expectedRevision, headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)
+  });
+  function widgetAction(row, label, action) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "go";
+    button.textContent = label;
+    button.onclick = action;
+    row.append(button);
+  }
+  function widgetItem(item, description, ref = item) {
+    const row = infoRow(ref.title, description, null, item || ref, ref.due || "", item);
+    if (isEditable(item) && item.type === "T" && ["[ ]", "[/]", "[>]", "[?]"].includes(item.status)) {
+      widgetAction(row, t.markDone, () => showCompletion(item));
+    }
+    return row;
+  }
+  async function loadSearch() {
+    if (layout.hidden.includes("search") || !searchQuery) return;
+    const request = ++searchRequest, feedback = $("search-feedback");
+    feedback.textContent = t.loading;
+    try {
+      const data = await api("/api/items?" + searchQuery);
+      if (request !== searchRequest || layout.hidden.includes("search")) return;
+      const records = data.items || [];
+      const rows = records.slice(0, searchLimit).map(item => widgetItem(item,
+        [item.type, item.status, first(item, "project"), first(item, "due")].filter(Boolean).join(" · ")));
+      fill("search", rows, t.searchEmpty);
+      feedback.textContent = records.length > searchLimit ? t.searchLimit : "";
+    } catch (e) {
+      if (request === searchRequest) feedback.textContent = t.error + e.message;
+    }
+  }
+  function renderAttention() {
+    if (!attentionData) return;
+    const [day, list] = attentionData, nodes = [];
+    const byLocation = new Map((list.items || []).map(item => [itemLocation(item), item]));
+    for (const filter of attentionFilters()) {
+      if (!filter.checked) continue;
+      const refs = day[filter.value] || [];
+      const rows = refs.flatMap(ref => {
+        if (filter.value === "overdue" && ref.kind !== "T") return [];
+        const candidate = byLocation.get(itemLocation(ref));
+        const item = candidate?.title === ref.title ? candidate : null;
+        const reason = filter.value === "overdue" ? localReason(ref.reason) || t.overdue
+          : filter.value === "messages" ? t.unread : t.unsortedReason;
+        const row = widgetItem(item, [reason, ref.project].filter(Boolean).join(" · "), ref);
+        if (item?.type === "M" && item.id && isEditable(item)) {
+          widgetAction(row, t.acknowledge, () => mutate(() => api(
+            "/api/messages/id/" + encodeURIComponent(item.id) + "/ack",
+            jsonWrite("POST", {ack: nowStamp()}, recordRevisions.get(item) || null))));
+        }
+        return [row];
+      });
+      if (rows.length) nodes.push(heading(filter.nextElementSibling.textContent), ...rows);
+    }
+    fill("attention", nodes, t.attentionEmpty);
+  }
+  async function loadAttention() {
+    if (layout.hidden.includes("attention")) return;
+    const request = ++attentionRequest, feedback = $("attention-feedback");
+    feedback.textContent = t.loading;
+    try {
+      const data = await Promise.all([
+        api("/api/command-center?date=" + today + "&person=self"),
+        api("/api/items?type=T,D,M")
+      ]);
+      if (request !== attentionRequest || layout.hidden.includes("attention")) return;
+      attentionData = data;
+      renderAttention();
+      feedback.textContent = fmt(t.updated, {time: hhmm(wallNow())});
+    } catch (e) {
+      if (request !== attentionRequest) return;
+      const last = feedback.dataset.lastUpdated;
+      feedback.textContent = last ? last + " · " + t.error + e.message : t.error + e.message;
+      return;
+    }
+    feedback.dataset.lastUpdated = feedback.textContent;
+  }
+  function localJson(key, fallback) {
+    try { return JSON.parse(localStorage.getItem(key)) ?? fallback; }
+    catch (_) { return fallback; }
+  }
+  function saveLocalJson(key, value) {
+    try { localStorage.setItem(key, JSON.stringify(value)); return true; }
+    catch (_) { return false; }
+  }
+  function initWidgets() {
+    const select = (id, entries) => {
+      for (const [value, text] of [["", t.searchAll], ...entries]) {
+        const option = document.createElement("option");
+        option.value = value;
+        option.textContent = text;
+        $(id).append(option);
+      }
+    };
+    select("search-kind", ["T", "E", "D", "R", "H", "ordinary-notes", "N", "S", "M", "J"].map((v, i) => [v, t.kinds[i]]));
+    select("search-status", ["[ ]", "[/]", "[x]", "[-]", "[>]", "[?]", "[N]"].map(v => [v, v]));
+    $("search-feedback").textContent = t.searchPrompt;
+    $("search-form").onsubmit = event => {
+      event.preventDefault();
+      const query = new URLSearchParams();
+      for (const [key, raw] of new FormData(event.currentTarget)) {
+        const value = raw.trim();
+        if (value) query.set(key, value);
+      }
+      searchRequest++;
+      $("search").replaceChildren();
+      searchQuery = query.size ? query : null;
+      if (!searchQuery) { $("search-feedback").textContent = t.searchPrompt; return; }
+      query.set("limit", String(searchLimit + 1));
+      loadSearch();
+    };
+    const saved = localJson("desk-attention-filters", null);
+    for (const filter of attentionFilters()) {
+      if (Array.isArray(saved)) filter.checked = saved.includes(filter.value);
+      filter.onchange = () => {
+        saveLocalJson("desk-attention-filters", attentionFilters().filter(i => i.checked).map(i => i.value));
+        renderAttention();
+      };
+    }
+    $("attention-refresh").onclick = loadAttention;
+    const title = $("scratch-title"), body = $("scratch-body"), feedback = $("scratch-feedback"), button = $("scratch-save");
+    const draftKey = "desk-note-draft", draft = localJson(draftKey, {});
+    title.value = typeof draft.title === "string" ? draft.title : "";
+    body.value = typeof draft.body === "string" ? draft.body : "";
+    feedback.textContent = writable ? "" : t.readonly;
+    button.disabled = !writable;
+    const persist = () => {
+      if (!saveLocalJson(draftKey, {title: title.value, body: body.value})) feedback.textContent = t.draftUnavailable;
+    };
+    title.oninput = body.oninput = persist;
+    $("scratch-form").onsubmit = event => {
+      event.preventDefault();
+      if (!writable || busy()) return;
+      const titleValue = title.value, bodyValue = body.value;
+      if (!titleValue.trim()) { feedback.textContent = t.requiredTitle; title.focus(); return; }
+      button.disabled = true;
+      feedback.textContent = t.saving;
+      mutate(async () => {
+        try {
+          const snapshot = await api("/api/revision");
+          const details = bodyValue.trim() ? {body: [bodyValue.trim()]} : {};
+          await api("/api/items", jsonWrite("POST", {status: "[N]", type: "N", title: titleValue.trim(), details},
+            recordRevisions.get(snapshot) || null));
+          if (title.value === titleValue && body.value === bodyValue) {
+            title.value = body.value = "";
+            feedback.textContent = t.saved;
+            persist();
+          } else feedback.textContent = t.saved;
+        } catch (e) {
+          feedback.textContent = e.message;
+          throw e;
+        }
+      }).finally(() => { button.disabled = !writable; });
+    };
+  }
+
   // Each block loads on its own, so one failing request leaves the others usable.
   function loadExtras(mine) {
     const date = "/api/command-center?date=" + today;
@@ -735,6 +937,8 @@
     $("open-top").href = "/" + (lang === "ja" ? "?lang=ja" : "");
     $("open-planner").href = "/planner?date=" + today + (lang === "ja" ? "&lang=ja" : "");
     await Promise.all([
+      loadSearch(),
+      loadAttention(),
       block(["/api/status?person=self&active=true"], renderStatus,
         () => { if (!statusLoaded) $("status-state").textContent = t.loadFailed; }),
       block(["/api/command-center?date=" + today, "/api/items?type=T&open_only=true"], (day, list) => {
@@ -878,7 +1082,9 @@
     scheduleRefresh();
   }
   // ---- Layout: per-browser arrangement of the screen blocks ----
-  const EXTRAS = ["habits", "messages", "deadlines", "summary"];
+  const INFORMATION = ["habits", "messages", "deadlines", "summary"];
+  const WIDGETS = ["search", "attention", "scratch"];
+  const EXTRAS = [...INFORMATION, ...WIDGETS];
   const BLOCKS = ["clock", "status", "next", "calendar", "tasks", "capture", ...EXTRAS];
   const FLEXIBLE = ["calendar", "tasks", ...EXTRAS];
   const RATIOS = ["balanced", "left", "right"], FONTS = ["s", "m", "l"];
@@ -891,26 +1097,34 @@
     standard: preset(["clock", "status", "next", "calendar"], ["tasks", "capture"]),
     clock: preset(["clock", "status", "next"], ["calendar", "tasks", "capture"], ["capture"], "left", "l"),
     tasks: preset(["tasks", "capture"], ["clock", "status", "next", "calendar"], [], "left"),
-    calendar: preset(["calendar"], ["clock", "status", "next", "tasks", "capture"], [], "left")
+    calendar: preset(["calendar"], ["clock", "status", "next", "tasks", "capture"], [], "left"),
+    workday: workPreset([["clock", "status", "next", "calendar"], ["tasks", "capture", "attention"], ["search", "scratch"]]),
+    overview: workPreset([["clock", "status", "next"], ["calendar"], ["tasks", "attention"], ["deadlines", "summary"]])
   };
+  function workPreset(cols) {
+    const hidden = BLOCKS.filter(name => !cols.flat().includes(name));
+    return {cols: [...cols.slice(0, -1), [...cols.at(-1), ...hidden]], hidden, ratio: "balanced",
+      font: "m", split: null, heights: {}, fonts: {}};
+  }
+  const validColumns = columns => Array.isArray(columns) && columns.length >= 1 && columns.length <= 4 && columns.every(Array.isArray);
   const copyLayout = v => ({cols: v.cols.map(c => [...c]), hidden: [...v.hidden], ratio: v.ratio, font: v.font, split: v.split, heights: {...v.heights}, fonts: {...v.fonts}});
-  const validLayout = v => Boolean(v) && Array.isArray(v.cols) && v.cols.length === 2 && v.cols.every(Array.isArray) &&
+  const validLayout = v => Boolean(v) && validColumns(v.cols) &&
     v.cols.flat().length === BLOCKS.length && BLOCKS.every(b => v.cols.flat().includes(b)) &&
     Array.isArray(v.hidden) && v.hidden.every(b => BLOCKS.includes(b)) && RATIOS.includes(v.ratio) && FONTS.includes(v.font);
   // Sizes are optional so an arrangement saved before they existed still loads;
   // an unusable size is dropped without discarding the arrangement.
   // Blocks added after an arrangement was saved join it hidden.
   function addMissing(v) {
-    if (!Array.isArray(v?.cols) || v.cols.length !== 2 || !v.cols.every(Array.isArray) || !Array.isArray(v.hidden)) return v;
+    if (!validColumns(v?.cols) || !Array.isArray(v.hidden)) return v;
     const missing = EXTRAS.filter(b => !v.cols.flat().includes(b));
-    return {...v, cols: [v.cols[0], [...v.cols[1], ...missing]], hidden: [...v.hidden, ...missing]};
+    return {...v, cols: [...v.cols.slice(0, -1), [...v.cols.at(-1), ...missing]], hidden: [...new Set([...v.hidden, ...missing])]};
   }
   function readLayout(saved) {
     const v = addMissing(saved);
     if (!validLayout(v)) return null;
     const number = (n, low, high) => Number.isFinite(n) ? clamp(n, low, high) : null;
     const entries = (o, read) => Object.fromEntries(BLOCKS.map(b => [b, read(o?.[b])]).filter(e => e[1] !== null));
-    return copyLayout({...v, split: number(v.split, MIN_SPLIT, MAX_SPLIT),
+    return copyLayout({...v, split: v.cols.length === 2 ? number(v.split, MIN_SPLIT, MAX_SPLIT) : null,
       heights: entries(v.heights, n => number(n, MIN_HEIGHT, MAX_HEIGHT)),
       fonts: entries(v.fonts, f => BLOCK_FONTS.includes(f) ? f : null)});
   }
@@ -936,7 +1150,7 @@
   }
   function placeColumnSplitter() {
     const bar = $("col-splitter"), left = $("col-0");
-    bar.hidden = $("cols").classList.contains("single");
+    bar.hidden = layout.cols.length !== 2 || $("cols").classList.contains("single");
     if (bar.hidden) return;
     bar.style.left = (left.offsetLeft + left.offsetWidth + $("col-1").offsetLeft) / 2 + "px";
     bar.setAttribute("aria-valuenow", String(currentSplit()));
@@ -995,8 +1209,8 @@
   }
   function applyLayout() {
     document.querySelectorAll(".row-splitter").forEach(n => n.remove());
-    layout.cols.forEach((names, index) => {
-      const column = $("col-" + index);
+    for (let index = 0; index < 4; index++) {
+      const names = layout.cols[index] || [], column = $("col-" + index);
       const shown = names.filter(n => !layout.hidden.includes(n));
       const flexible = shown.some(n => FLEXIBLE.includes(n) && !layout.heights[n]);
       for (const name of names) {
@@ -1008,21 +1222,50 @@
       }
       if (names.includes("clock")) $("clock-zone").classList.toggle("grow", !flexible);
       column.hidden = !shown.length;
-    });
-    $("cols").classList.toggle("single", $("col-0").hidden || $("col-1").hidden);
-    $("cols").dataset.ratio = layout.ratio;
+    }
+    const cols = $("cols"), visible = cols.querySelectorAll(".col:not([hidden])").length;
+    cols.classList.toggle("single", visible < 2);
+    if (visible > 2) cols.dataset.multi = String(visible);
+    else delete cols.dataset.multi;
+    cols.style.setProperty("--desk-columns", String(visible));
+    cols.dataset.ratio = layout.cols.length === 2 ? layout.ratio : "balanced";
     $("desk").dataset.font = layout.font;
     document.querySelector(".skip").hidden = layout.hidden.includes("tasks");
     sizeColumns();
     if (loaded) renderTimeline();
   }
   function changeLayout(next, focus) {
-    const added = EXTRAS.some(n => layout.hidden.includes(n) && !next.hidden.includes(n));
+    const revealed = name => layout.hidden.includes(name) && !next.hidden.includes(name);
+    const reloadInfo = INFORMATION.some(revealed), reloadSearch = revealed("search"), reloadAttention = revealed("attention");
     layout = next;
     saveLayout();
     applyLayout();
-    if (added && loaded) load();
+    if (reloadInfo && loaded) loadExtras(generation);
+    if (reloadSearch) loadSearch();
+    if (reloadAttention) loadAttention();
     renderLayoutDialog(focus);
+  }
+  let namedLayouts = [], selectedLayout = "";
+  const namedLayoutKey = "desk-named-layouts";
+  function storedLayouts() {
+    const saved = localJson(namedLayoutKey, []);
+    if (!Array.isArray(saved)) return [];
+    return saved.slice(0, 20).flatMap(entry => {
+      const settings = readLayout(entry?.layout);
+      return settings && typeof entry.name === "string" && entry.name.trim() && entry.name.length <= 48
+        ? [{name: entry.name, layout: settings}] : [];
+    });
+  }
+  function columnLabel(index) {
+    return layout.cols.length === 2 ? t.layoutColumns[index] : fmt(t.columnNumber, {n: index + 1});
+  }
+  function setColumnCount(next, count) {
+    if (count < next.cols.length) {
+      const tail = next.cols.splice(count);
+      next.cols.at(-1).push(...tail.flat());
+    }
+    while (next.cols.length < count) next.cols.push([]);
+    next.split = null;
   }
   function renderLayoutDialog(focus) {
     const box = $("layout-content"), keep = box.scrollTop;
@@ -1048,20 +1291,29 @@
     note.className = "muted";
     note.setAttribute("role", "status");
     note.textContent = layoutInUrl ? layoutCopy.scoped : t.layoutShow;
-    const nodes = [detailFields(
-      select("preset", t.layoutPreset, presets, current, v => { if (PRESETS[v]) changeLayout(copyLayout(PRESETS[v]), "preset"); }),
-      select("ratio", t.layoutRatio, RATIOS.map(v => [v, t.ratioNames[v]]), layout.ratio, v => edit("ratio", n => { n.ratio = v; n.split = null; })),
-      select("font", t.layoutFont, FONTS.map(v => [v, t.fontNames[v]]), layout.font, v => edit("font", n => { n.font = v; }))), note];
+    const controls = [
+      select("preset", t.layoutPreset, presets, current, v => {
+        if (!Object.hasOwn(PRESETS, v)) return;
+        selectedLayout = "";
+        changeLayout(copyLayout(PRESETS[v]), "preset");
+      }),
+      select("columns", t.columnCount, [1, 2, 3, 4].map(n => [String(n), String(n)]), String(layout.cols.length),
+        v => edit("columns", n => setColumnCount(n, Number(v)))),
+      select("font", t.layoutFont, FONTS.map(v => [v, t.fontNames[v]]), layout.font, v => edit("font", n => { n.font = v; }))
+    ];
+    if (layout.cols.length === 2) controls.push(select("ratio", t.layoutRatio, RATIOS.map(v => [v, t.ratioNames[v]]),
+      layout.ratio, v => edit("ratio", n => { n.ratio = v; n.split = null; })));
+    const nodes = [detailFields(...controls), note];
     layout.cols.forEach((names, c) => {
       const group = document.createElement("fieldset"), legend = document.createElement("legend");
-      group.className = "layout-col"; legend.textContent = t.layoutColumns[c]; group.append(legend);
+      group.className = "layout-col"; legend.textContent = columnLabel(c); group.append(legend);
       names.forEach((name, i) => {
         const row = document.createElement("div"), label = document.createElement("label"), check = document.createElement("input");
         row.className = "layout-row"; check.type = "checkbox"; check.checked = !layout.hidden.includes(name); check.dataset.key = name;
         check.onchange = () => edit(name, n => { n.hidden = check.checked ? n.hidden.filter(x => x !== name) : [...n.hidden, name]; });
         label.append(check, t.blockNames[name]);
         const shift = by => edit(name + (by < 0 ? "-up" : "-down"), n => { const list = n.cols[c]; [list[i], list[i + by]] = [list[i + by], list[i]]; });
-        const other = c ? t.layoutLeft : t.layoutRight;
+        const move = v => edit(name + "-move", n => { n.cols[c].splice(i, 1); n.cols[Number(v)].push(name); });
         const size = document.createElement("select");
         size.dataset.key = name + "-font"; size.setAttribute("aria-label", t.blockNames[name] + ": " + t.layoutBlockFont);
         for (const v of ["", ...BLOCK_FONTS]) {
@@ -1072,9 +1324,15 @@
         size.onchange = () => edit(name + "-font", n => { if (size.value) n.fonts[name] = size.value; else delete n.fonts[name]; });
         row.append(label, size,
           button(name + "-up", "↑", t.blockNames[name] + ": " + t.layoutUp, () => shift(-1), i === 0),
-          button(name + "-down", "↓", t.blockNames[name] + ": " + t.layoutDown, () => shift(1), i === names.length - 1),
-          button(name + "-move", c ? "←" : "→", t.blockNames[name] + ": " + other,
-            () => edit(name + "-move", n => { n.cols[c].splice(i, 1); n.cols[1 - c].push(name); })));
+          button(name + "-down", "↓", t.blockNames[name] + ": " + t.layoutDown, () => shift(1), i === names.length - 1));
+        if (layout.cols.length === 2) row.append(button(name + "-move", c ? "←" : "→",
+          t.blockNames[name] + ": " + (c ? t.layoutLeft : t.layoutRight), () => move(1 - c)));
+        if (layout.cols.length > 2) {
+          const destination = select(name + "-move", t.blockNames[name] + ": " + t.columnCount,
+            layout.cols.map((_, j) => [String(j), columnLabel(j)]), String(c), move).querySelector("select");
+          destination.setAttribute("aria-label", t.blockNames[name] + ": " + t.columnCount);
+          row.append(destination);
+        }
         group.append(row);
       });
       nodes.push(group);
@@ -1088,8 +1346,46 @@
         saveLayout();
         note.textContent = layoutCopy.linked;
       }),
-      button("reset", t.layoutReset, t.layoutReset, () => changeLayout(copyLayout(PRESETS.standard), "reset")));
-    nodes.push(actions);
+      button("reset", t.layoutReset, t.layoutReset, () => {
+        selectedLayout = "";
+        changeLayout(copyLayout(PRESETS.standard), "reset");
+      }));
+    const profiles = document.createElement("div");
+    profiles.className = "layout-actions";
+    const name = detailInput("layout-name", "text", selectedLayout);
+    name.maxLength = 48;
+    const saveProfiles = (next, selected, key, message) => {
+      if (!saveLocalJson(namedLayoutKey, next)) { note.textContent = t.layoutStoreFailed; return; }
+      namedLayouts = next;
+      selectedLayout = selected;
+      renderLayoutDialog(key);
+      $("layout-feedback").textContent = message;
+    };
+    profiles.append(
+      select("saved", t.savedLayouts, [["", t.layoutCustom], ...namedLayouts.map(entry => [entry.name, entry.name])],
+        selectedLayout, v => {
+          selectedLayout = v;
+          const saved = namedLayouts.find(entry => entry.name === v);
+          if (saved) changeLayout(copyLayout(saved.layout), "saved");
+          else renderLayoutDialog("saved");
+        }),
+      detailField(t.layoutName, name),
+      button("save-profile", t.saveLayout, t.saveLayout, () => {
+        const label = name.value.trim();
+        if (!label) { note.textContent = t.layoutNameRequired; name.focus(); return; }
+        const index = namedLayouts.findIndex(entry => entry.name === label);
+        if (index < 0 && namedLayouts.length >= 20) { note.textContent = t.layoutStoreFull; return; }
+        const next = [...namedLayouts], entry = {name: label, layout: copyLayout(layout)};
+        if (index < 0) next.push(entry);
+        else next[index] = entry;
+        saveProfiles(next, label, "saved", t.layoutSaved);
+      }),
+      button("remove-profile", t.removeLayout, t.removeLayout, () => {
+        saveProfiles(namedLayouts.filter(entry => entry.name !== selectedLayout), "", "saved", t.layoutRemoved);
+      }, !selectedLayout)
+    );
+    note.id = "layout-feedback";
+    nodes.push(actions, profiles);
     box.replaceChildren(...nodes);
     box.scrollTop = keep;
     if (!focus) return;
@@ -1101,11 +1397,12 @@
   function initLayout() {
     const wanted = params.get("preset");
     const linked = readLayout(layoutUrl.read(params));
-    let saved = null;
-    try { saved = JSON.parse(localStorage.getItem("desk-layout")); } catch (_) {}
+    const saved = localJson("desk-layout", null);
     const presetLayout = Object.hasOwn(PRESETS, wanted || "") ? copyLayout(PRESETS[wanted]) : null;
     layoutInUrl = Boolean(linked || presetLayout);
     layout = linked || presetLayout || readLayout(saved) || layout;
+    namedLayouts = storedLayouts();
+    selectedLayout = namedLayouts.find(entry => JSON.stringify(entry.layout) === JSON.stringify(layout))?.name || "";
     initColumnSplitter();
     applyLayout();
     $("layout-open").onclick = () => { renderLayoutDialog(); $("layout-dialog").showModal(); $("layout-content").scrollTop = 0; $("layout-close").focus(); };
@@ -1148,6 +1445,7 @@
     initTheme();
     initFullscreen();
     initLayout();
+    initWidgets();
     clockView = DeskClock.create({lang, field: detailField, nextEvent: now => loaded ? events.find(e => e.time && e.time > now) : null});
     $("status-card").onclick = showStatusDialog;
     $("mode-day").onclick = () => setMode("day");

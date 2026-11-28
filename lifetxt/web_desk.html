@@ -51,6 +51,51 @@
 <p id="capture-preview" class="muted cap-prev" aria-live="polite"></p>
 </div>
 </div>
+<div id="col-2" class="col" hidden></div>
+<div id="col-3" class="col" hidden></div>
+<section id="search-zone" class="zone widget-zone" aria-labelledby="search-heading" hidden>
+  <div class="zh"><h2 id="search-heading" data-i18n="searchTitle">Item search</h2></div>
+  <div class="zb widget-body">
+    <form id="search-form" class="widget-controls">
+      <label class="fld"><span data-i18n="searchText">Keyword</span><input name="q" type="search"></label>
+      <div class="widget-fields">
+        <label class="fld"><span data-i18n="type">Type</span><select name="type" id="search-kind"></select></label>
+        <label class="fld"><span data-i18n="statusLabel">Status</span><select name="status" id="search-status"></select></label>
+        <label class="fld"><span data-i18n="searchTag">Tag</span><input name="tag"></label>
+        <label class="fld"><span data-i18n="searchProject">Project</span><input name="project"></label>
+      </div>
+      <button class="go go-primary" type="submit" data-i18n="searchRun">Search</button>
+    </form>
+    <p id="search-feedback" class="muted" role="status"></p>
+    <div id="search"></div>
+  </div>
+</section>
+<section id="attention-zone" class="zone widget-zone" aria-labelledby="attention-heading" hidden>
+  <div class="zh"><h2 id="attention-heading" data-i18n="attentionTitle">Needs attention</h2><span class="spacer"></span>
+    <button type="button" class="go" id="attention-refresh" data-i18n="refresh">Refresh</button>
+  </div>
+  <div class="zb widget-body">
+    <fieldset id="attention-filters" class="widget-filters">
+      <legend class="sr" data-i18n="attentionFilters">Attention filters</legend>
+      <label><input type="checkbox" value="overdue" checked> <span data-i18n="overdue">Overdue</span></label>
+      <label><input type="checkbox" value="messages" checked> <span data-i18n="unread">Unconfirmed messages</span></label>
+      <label><input type="checkbox" value="captures" checked> <span data-i18n="unfiled">Unsorted items</span></label>
+    </fieldset>
+    <p id="attention-feedback" class="muted" role="status"></p>
+    <div id="attention"></div>
+  </div>
+</section>
+<section id="scratch-zone" class="zone widget-zone" aria-labelledby="scratch-heading" hidden>
+  <div class="zh"><h2 id="scratch-heading" data-i18n="scratchTitle">Notepad</h2></div>
+  <div class="zb widget-body">
+    <form id="scratch-form" class="widget-controls">
+      <label class="fld"><span data-i18n="evTitle">Title</span><input id="scratch-title" required></label>
+      <label class="fld"><span data-i18n="scratchBody">Note</span><textarea id="scratch-body" rows="4"></textarea></label>
+      <button id="scratch-save" class="go go-primary" type="submit" data-i18n="scratchSave" disabled>Save as note</button>
+      <p id="scratch-feedback" class="muted" role="status"></p>
+    </form>
+  </div>
+</section>
 <section id="habits-zone" class="zone" aria-labelledby="habits-heading" hidden>
 <div class="zh"><h2 id="habits-heading" data-i18n="habitsTitle">Habits</h2><span class="spacer"></span><span id="count-habits" class="pill pill-info"></span></div>
 <div id="habits" class="zb" tabindex="0" aria-live="polite"></div>

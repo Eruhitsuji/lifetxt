@@ -72,6 +72,15 @@
     }
   }[lang];
   Object.assign(t, widgetCopy);
+  Object.assign(t, lang === "ja" ? {
+    dateLinks: "日付の連動", searchFilters: "絞り込み", noPinned: "ピン留めした項目はありません。",
+    noRecent: "最近開いた項目はありません。", matchCount: "{n}件", dayEventCount: "{n}件の予定",
+    noFocusTask: "作業するタスクを選んでください。"
+  } : {
+    dateLinks: "Linked widgets", searchFilters: "Filters", noPinned: "No pinned items.",
+    noRecent: "No recently opened items.", matchCount: "{n} results", dayEventCount: "{n} events",
+    noFocusTask: "Choose a task to focus on."
+  });
   const dailyCopy = {
     en: {
       scopeLabel: "Display scope", scopeAll: "All items", scopeAreas: "Areas", scopeViews: "Saved views",
@@ -252,8 +261,10 @@
         if (pinned) result.append(workspaceButton(t.unpinItem, () => toggleBookmark(ref)));
         return result;
       };
-      $("desk-bookmarks").replaceChildren(heading(t.pinned), ...pinned.map(ref => row(ref, true)),
-        heading(t.recent), ...recent.map(ref => row(ref, false)));
+      $("desk-bookmarks").replaceChildren(
+        resultGroup(t.pinned, pinned.map(ref => row(ref, true)), t.noPinned),
+        resultGroup(t.recent, recent.map(ref => row(ref, false)), t.noRecent)
+      );
       panelSuccess("bookmarks");
     } catch (error) {
       if (mine === bookmarksRequest) panelFailure("bookmarks", error);
@@ -293,6 +304,9 @@
     const seconds = Math.ceil(remaining / 1000);
     const text = (pomo.phase === "break" ? t.breakPeriod : t.focusPeriod) + " · " + pad(Math.floor(seconds / 60)) + ":" + pad(seconds % 60);
     if ($("desk-pomodoro").textContent !== text) $("desk-pomodoro").textContent = text;
+    const meter = $("desk-pomodoro-progress");
+    meter.hidden = !pomo.until && !pomo.remaining;
+    meter.value = Math.min(100, 100 * remaining / pomoDuration(pomo.phase));
   }
   function setPomodoro(next) {
     pomo = next;
@@ -336,6 +350,7 @@
   function renderSharedTimer(state, item) {
     const status = $("desk-timer-state"), actions = $("desk-timer-actions");
     const own = ownTimer(state, item);
+    status.dataset.timerState = own && !state.paused ? "active" : "idle";
     status.textContent = state.running ? (own ? (state.paused ? t.pause : t.sharedTimer) + " · " + state.elapsed : t.timerOther) : t.noTimer;
     actions.replaceChildren();
     if (!writable || !item?.id || !isEditable(item)) return;
@@ -354,7 +369,7 @@
       focusLoaded = true;
       $("desk-focus-clear").hidden = !parent;
       $("desk-focus-target").replaceChildren(...(focusItem ? [widgetItem(focusItem, focusItem.status)] : []));
-      if (parent && !focusItem) $("desk-focus-target").textContent = t.missingItem;
+      if (!focusItem) $("desk-focus-target").append(emptyMessage(parent ? t.missingItem : t.noFocusTask));
       renderSharedTimer(state, focusItem);
       const children = focusItem?.id ? (list.items || []).filter(item => item !== focusItem && [item.details?.parent || []].flat().includes(focusItem.id)) : [];
       $("desk-subtasks").replaceChildren(...children.map(item => widgetItem(item, item.status)));
@@ -528,7 +543,13 @@
     status.className = "muted";
     status.dataset.panelFeedback = "";
     status.setAttribute("aria-live", "polite");
-    const button = workspaceButton(t.refresh, () => { if (!busy()) refresh(); });
+    const button = workspaceButton(t.refresh, async () => {
+      if (busy() || button.hasAttribute("aria-busy")) return;
+      button.setAttribute("aria-busy", "true");
+      try { await refresh(); } finally {
+        button.removeAttribute("aria-busy");
+      }
+    });
     button.setAttribute("aria-label", t.refresh + ": " + t.blockNames[name]);
     actions.append(button, status);
     const container = attachTo || zone.querySelector(".zh");
@@ -722,6 +743,7 @@
     document.documentElement.lang = lang;
     document.title = "life.txt " + t.title;
     document.querySelectorAll("[data-i18n]").forEach(n => { if (t[n.dataset.i18n]) n.textContent = t[n.dataset.i18n]; });
+    document.querySelectorAll("[data-i18n-label]").forEach(n => n.setAttribute("aria-label", t[n.dataset.i18nLabel]));
     document.querySelectorAll("[data-i18n-placeholder]").forEach(n => { n.placeholder = t[n.dataset.i18nPlaceholder] || n.placeholder; });
   }
   function localReason(r) {
@@ -1337,12 +1359,25 @@
     const grid = document.createElement("div");
     let selectedButton;
     grid.className = "mgrid";
+    const locale = lang === "ja" ? "ja-JP" : "en-US";
+    const weekday = new Intl.DateTimeFormat(locale, {weekday: "narrow", timeZone: "UTC"});
+    const dayLabel = new Intl.DateTimeFormat(locale, {dateStyle: "full", timeZone: "UTC"});
+    for (let i = 0; i < 7; i++) {
+      const label = document.createElement("span");
+      label.className = "calendar-weekday";
+      label.setAttribute("aria-hidden", "true");
+      label.textContent = weekday.format(Date.UTC(2024, 0, 1 + i));
+      grid.append(label);
+    }
     const lead = (first.getUTCDay() + 6) % 7;
     for (let i = 0; i < lead; i++) grid.append(document.createElement("span"));
     for (let d = 1; d <= last.getUTCDate(); d++) {
       const iso = selectedDate().slice(0, 8) + pad(d), b = document.createElement("button");
       b.type = "button"; b.className = "mday" + (iso === today ? " today" : "") + (iso === pickedDay ? " picked" : "");
       b.setAttribute("aria-pressed", String(iso === pickedDay));
+      b.setAttribute("aria-label", dayLabel.format(new Date(iso + "T00:00:00Z")) +
+        (counts[iso] ? " · " + fmt(t.dayEventCount, {n: counts[iso]}) : ""));
+      if (iso === today) b.setAttribute("aria-current", "date");
       b.textContent = String(d);
       if (counts[iso]) { const u = document.createElement("u"); u.textContent = counts[iso]; b.append(u); }
       if (iso === pickedDay) selectedButton = b;
@@ -1641,9 +1676,21 @@
     h.className = "sec info"; h.textContent = label;
     return h;
   }
+  function emptyMessage(text) {
+    const message = document.createElement("p");
+    message.className = "empty";
+    message.textContent = text;
+    return message;
+  }
+  function resultGroup(title, rows, empty) {
+    const group = document.createElement("div");
+    group.className = "desk-result-group";
+    group.append(heading(title), ...(rows.length ? rows : [emptyMessage(empty)]));
+    return group;
+  }
   function fill(name, nodes, empty) {
     const box = $(name), keep = box.scrollTop;
-    if (!nodes.length) { const p = document.createElement("p"); p.className = "empty"; p.textContent = empty; nodes = [p]; }
+    if (!nodes.length) nodes = [emptyMessage(empty)];
     box.replaceChildren(...nodes);
     box.scrollTop = keep;
   }
@@ -1651,7 +1698,16 @@
     const habits = (list.items || []).filter(i => ["[ ]", "[/]"].includes(i.status));
     const done = habits.filter(i => habitState(i).done).length;
     $("count-habits").textContent = habits.length ? fmt(t.habitCount, {done, total: habits.length}) : "";
-    fill("habits", habits.map(habitRow), t.noHabits);
+    const rows = habits.map(habitRow);
+    if (habits.length) {
+      const progress = document.createElement("progress");
+      progress.className = "desk-habit-progress";
+      progress.max = habits.length;
+      progress.value = done;
+      progress.setAttribute("aria-label", t.habitsTitle);
+      rows.unshift(progress);
+    }
+    fill("habits", rows, t.noHabits);
   }
   const habitDates = (item, key) => [].concat(item.details?.[key] ?? []).map(String);
   const onToday = value => value.slice(0, 10) === today;
@@ -1706,8 +1762,8 @@
     const messages = day.messages || [], recent = notes.items || [];
     $("count-messages").textContent = messages.length ? t.messagesHeading + " " + messages.length : "";
     const nodes = [];
-    if (messages.length) nodes.push(heading(t.messagesHeading), ...messages.map(r => infoRow(r.title, r.project || "", null, r, "", null)));
-    if (recent.length) nodes.push(heading(t.notesHeading), ...recent.map(i => infoRow(i.title, first(i, "project"), null, i, "", i)));
+    if (messages.length) nodes.push(resultGroup(t.messagesHeading, messages.map(r => infoRow(r.title, r.project || "", null, r, "", null))));
+    if (recent.length) nodes.push(resultGroup(t.notesHeading, recent.map(i => infoRow(i.title, first(i, "project"), null, i, "", i))));
     fill("messages", nodes, t.noMessages);
   }
   function renderDeadlines(day) {
@@ -1736,8 +1792,9 @@
     done.forEach(i => count(first(i, "project"), "done"));
     const totals = document.createElement("div");
     totals.className = "totals";
-    for (const [label, value] of [[t.doneToday, done.length], [t.overdue, overdue.length], [t.openTasks, items.length]]) {
+    for (const [label, value, tone] of [[t.doneToday, done.length, "ok"], [t.overdue, overdue.length, "warn"], [t.openTasks, items.length, "info"]]) {
       const cell = document.createElement("div"), number = document.createElement("strong"), name = document.createElement("span");
+      cell.dataset.tone = tone;
       number.textContent = String(value); name.textContent = label; cell.append(number, name); totals.append(cell);
     }
     const nodes = [totals];
@@ -1794,6 +1851,7 @@
     const request = Symbol(), feedback = $(name + "-feedback");
     searchRequests.set(name, request);
     feedback.textContent = t.loading;
+    feedback.removeAttribute("data-failed");
     const current = () => searchRequests.get(name) === request && !zone.hidden;
     const query = new URLSearchParams(values);
     query.set("limit", String(searchLimit + 1));
@@ -1806,9 +1864,13 @@
       fill(name, rows, t.searchEmpty);
       const stamp = fmt(t.updated, {time: hhmm(wallNow())});
       feedback.dataset.lastUpdated = stamp;
-      feedback.textContent = records.length > searchLimit ? stamp + " · " + t.searchLimit : stamp;
+      feedback.textContent = records.length > searchLimit ? stamp + " · " + t.searchLimit :
+        fmt(t.matchCount, {n: records.length}) + " · " + stamp;
     } catch (e) {
-      if (current()) feedback.textContent = [feedback.dataset.lastUpdated, t.error + e.message].filter(Boolean).join(" · ");
+      if (current()) {
+        feedback.textContent = [feedback.dataset.lastUpdated, t.error + e.message].filter(Boolean).join(" · ");
+        feedback.setAttribute("data-failed", "");
+      }
     }
   }
   const loadSavedSearch = name => loadSearch(name, savedSearches.get(name)?.values ?? null);
@@ -1821,6 +1883,16 @@
     const title = savedSearches.get(name)?.title || t.savedSearchTitle;
     t.blockNames[name] = title;
     $(name + "-heading").textContent = title;
+    const criteria = $(name + "-zone").querySelector(".saved-search-criteria");
+    const values = savedSearches.get(name)?.values || {};
+    const labels = {q: t.searchText, type: t.type, status: t.statusLabel, tag: t.searchTag, project: t.searchProject};
+    criteria.replaceChildren(...searchFields.filter(key => values[key]).map(key => {
+      const chip = document.createElement("span");
+      chip.className = "desk-criterion";
+      const value = key === "type" ? t.kinds[searchKinds.indexOf(values[key])] : values[key];
+      chip.textContent = labels[key] + " · " + value;
+      return chip;
+    }));
     for (const [action, label] of [["refresh", t.refresh], ["edit", t.editBtn]]) {
       $(name + "-zone").querySelector('[data-action="' + action + '"]').setAttribute("aria-label", label + ": " + title);
     }
@@ -1864,7 +1936,7 @@
   }
   function initSavedSearches() {
     const source = $("search-form");
-    const editorFields = [...source.querySelectorAll(":scope > .fld, :scope > .widget-fields")]
+    const editorFields = [...source.querySelectorAll(":scope > .fld, .search-filters > .widget-fields")]
       .map(field => field.cloneNode(true));
     for (const node of editorFields) node.querySelectorAll("[id]").forEach(control => control.removeAttribute("id"));
     $("saved-search-fields").append(...editorFields);
@@ -1931,7 +2003,7 @@
         }
         return [row];
       });
-      if (rows.length) nodes.push(heading(filter.nextElementSibling.textContent), ...rows);
+      if (rows.length) nodes.push(resultGroup(filter.nextElementSibling.textContent, rows));
     }
     fill("attention", nodes, t.attentionEmpty);
   }
@@ -1939,6 +2011,7 @@
     if (layout.hidden.includes("attention")) return;
     const request = ++attentionRequest, feedback = $("attention-feedback");
     feedback.textContent = t.loading;
+    feedback.removeAttribute("data-failed");
     try {
       const data = await Promise.all([
         scoped("/api/command-center?date=" + today + "&person=self"),
@@ -1952,6 +2025,7 @@
       if (request !== attentionRequest) return;
       const last = feedback.dataset.lastUpdated;
       feedback.textContent = last ? last + " · " + t.error + e.message : t.error + e.message;
+      feedback.setAttribute("data-failed", "");
       return;
     }
     feedback.dataset.lastUpdated = feedback.textContent;
@@ -1977,6 +2051,10 @@
     select("search-status", searchStatuses.map(v => [v, v]));
     initSavedSearches();
     $("search-feedback").textContent = t.searchPrompt;
+    $("search-form").addEventListener("input", event => {
+      const count = Object.keys(formSearchValues(event.currentTarget)).filter(key => key !== "q").length;
+      $("search-filter-count").textContent = count ? String(count) : "";
+    });
     $("search-form").onsubmit = event => {
       event.preventDefault();
       searchRequests.delete("search");
@@ -1998,12 +2076,14 @@
     }
     $("attention-refresh").onclick = loadAttention;
     const title = $("scratch-title"), body = $("scratch-body"), feedback = $("scratch-feedback"), button = $("scratch-save");
+    let savingDraft = false;
     const draftKey = "desk-note-draft", draft = localJson(draftKey, {});
     title.value = typeof draft.title === "string" ? draft.title : "";
     body.value = typeof draft.body === "string" ? draft.body : "";
     feedback.textContent = writable ? "" : t.readonly;
-    button.disabled = !writable;
+    button.disabled = !writable || !title.value.trim();
     const persist = () => {
+      button.disabled = !writable || savingDraft || !title.value.trim();
       if (!saveLocalJson(draftKey, {title: title.value, body: body.value})) feedback.textContent = t.draftUnavailable;
     };
     title.oninput = body.oninput = persist;
@@ -2012,6 +2092,7 @@
       if (!writable || busy()) return;
       const titleValue = title.value, bodyValue = body.value;
       if (!titleValue.trim()) { feedback.textContent = t.requiredTitle; title.focus(); return; }
+      savingDraft = true;
       button.disabled = true;
       feedback.textContent = t.saving;
       mutate(async () => {
@@ -2029,7 +2110,10 @@
           feedback.textContent = e.message;
           throw e;
         }
-      }).finally(() => { button.disabled = !writable; });
+      }).finally(() => {
+        savingDraft = false;
+        button.disabled = !writable || !title.value.trim();
+      });
     };
   }
 

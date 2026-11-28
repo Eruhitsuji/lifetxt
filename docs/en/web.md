@@ -1864,6 +1864,8 @@ Personal Context next-step links and the Server backup guide link use underlined
 
 ## Desk (`/desk`)
 
+Expand **Filters** in Item search or **Linked widgets** in Calendar when you need those controls. Saved search widgets show the criteria they use. Focus work and Habits also show progress bars. Widget headings and actions wrap according to their column width.
+
 The calendar’s **Today** view includes all-day events and events that overlap today across midnight. An event with an end time shows **In progress** from start until end, then dims.
 
 Use **Refresh** in the header to reload Desk data. The adjacent auto-refresh menu offers **Off**, **15 seconds**, **30 seconds**, **1 minute** (default), and **5 minutes**. The setting is saved in this browser. Periodic refresh pauses while the tab is hidden. Desk and State use the same presence colors, including configured overrides.

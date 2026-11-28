@@ -203,6 +203,14 @@ class DeskPageTests(unittest.TestCase):
         ):
             self.assertEqual(self.client.get(url).status_code, 200, url)
 
+    def test_widget_disclosures_and_progress_are_served(self):
+        text = self.client.get("/desk").text
+        self.assertIn('<details class="calendar-links widget-disclosure">', text)
+        self.assertIn('id="desk-search-filters"', text)
+        self.assertIn('id="search-filter-count"', text)
+        self.assertIn('id="desk-pomodoro-progress"', text)
+        self.assertIn('class="saved-search-criteria"', text)
+
     def test_manifest(self):
         r = self.client.get("/desk.webmanifest")
         self.assertEqual(r.status_code, 200)

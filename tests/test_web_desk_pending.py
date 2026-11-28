@@ -148,7 +148,9 @@ class DeskLoadingCopyTests(unittest.TestCase):
 @unittest.skipUnless(shutil.which("node"), "node is not available")
 class DeskCalendarAndClockTests(unittest.TestCase):
     def test_agenda_ranges_and_countdown_migration(self):
-        clock = resources.files("lifetxt").joinpath("web_desk_clock.js").read_text("utf-8")
+        clock = (
+            resources.files("lifetxt").joinpath("web_desk_clock.js").read_text("utf-8")
+        )
         scenario = """
 const assert = require("node:assert/strict");
 const lang = "en";

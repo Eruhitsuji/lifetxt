@@ -114,6 +114,29 @@ for (const [key, value] of Object.entries(PRESETS)) {
         )
         self.assertEqual(run.returncode, 0, run.stderr)
 
+    def test_desk_layout_url_excludes_private_clock_settings(self):
+        script = (
+            Path(__file__).resolve().parents[1] / "lifetxt/web_desk.js"
+        ).read_text(encoding="utf-8")
+        start = script.index("  function shareableLayout")
+        helper = script[start : script.index("  function saveLayout", start)]
+        check = """
+const assert = require("node:assert/strict");
+const layout = {cols: [["clock"], ["tasks"]], split: 64,
+  clock: {countdowns: [{label: "Private", target: "2030-06-01T14:00"}], style: "analog"}};
+assert.deepEqual(shareableLayout(layout), {cols: layout.cols, split: 64});
+assert.equal(layout.clock.countdowns[0].label, "Private");
+"""
+        result = subprocess.run(
+            ["node", "-"],
+            input=helper + check,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            timeout=10,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+
     def test_saved_search_slots_preserve_previous_desk_layouts(self):
         script = (
             Path(__file__).resolve().parents[1] / "lifetxt/web_desk.js"

@@ -81,6 +81,29 @@
     noRecent: "No recently opened items.", matchCount: "{n} results", dayEventCount: "{n} events",
     noFocusTask: "Choose a task to focus on."
   });
+  Object.assign(t, lang === "ja" ? {
+    deskSettings: "設定", clockSettings: "時計", appearance: "外観", automatic: "自動", dark: "ダーク", light: "ライト",
+    leftPercent: "左の列の幅 (%)", rightPercent: "右 {n}%", addToColumn: "{column}に追加",
+    editWidget: "{title}の設定", removeWidget: "{title}を非表示", clockInProfile: "時計の設定も名前付きレイアウトに保存します。",
+    settingsLocal: "共有URLには配置・サイズのみを含めます。時計・外観・通知の設定はこのブラウザーに保存します。"
+  } : {
+    deskSettings: "Settings", clockSettings: "Clock", appearance: "Appearance", automatic: "Auto", dark: "Dark", light: "Light",
+    leftPercent: "Left column width (%)", rightPercent: "Right {n}%", addToColumn: "Add to {column}",
+    editWidget: "Edit {title}", removeWidget: "Hide {title}", clockInProfile: "Named layouts also save clock settings.",
+    settingsLocal: "Layout URLs carry placement and sizing. Clock, appearance, and alert settings stay in this browser."
+  });
+  Object.assign(t, lang === "ja" ? {
+    elapsedWidget: "タイマーとストップウォッチ", countdownTimer: "タイマー", stopwatch: "ストップウォッチ",
+    minutesLabel: "分", secondsLabel: "秒", resetTimer: "リセット", timerEnded: "設定時間に達しました。",
+    timerDurationError: "1秒から23時間59分59秒の範囲で設定してください。",
+    pomoSettings: "ポモドーロの時間設定", shortBreak: "短い休憩", longBreak: "長い休憩", periodMinutes: "{name}（分）"
+  } : {
+    elapsedWidget: "Timer and stopwatch", countdownTimer: "Timer", stopwatch: "Stopwatch",
+    minutesLabel: "Minutes", secondsLabel: "Seconds", resetTimer: "Reset", timerEnded: "Time is up.",
+    timerDurationError: "Set a duration from 1 second to 23 hours, 59 minutes, 59 seconds.",
+    pomoSettings: "Pomodoro lengths", shortBreak: "Short break", longBreak: "Long break", periodMinutes: "{name} (minutes)"
+  });
+  t.blockNames.timer = t.elapsedWidget;
   const dailyCopy = {
     en: {
       scopeLabel: "Display scope", scopeAll: "All items", scopeAreas: "Areas", scopeViews: "Saved views",
@@ -286,15 +309,36 @@
     $("detail-dialog").showModal();
     select.focus();
   }
-  const pomoDuration = phase => (phase === "break" ? 5 : 25) * 60_000;
+  const pomoDefaults = {focus: 25, break: 5, long: 15};
+  let pomoLengths = {...pomoDefaults};
+  const pomoPhase = phase => ({focus: t.focusPeriod, break: t.shortBreak, long: t.longBreak})[phase];
+  const pomoDuration = phase => pomoLengths[phase] * 60_000;
+  function initPomodoroLengths() {
+    const saved = localJson("desk-pomodoro-lengths", {});
+    for (const phase of Object.keys(pomoDefaults)) {
+      const value = saved?.[phase];
+      if (Number.isInteger(value) && value >= 1 && value <= 180) pomoLengths[phase] = value;
+      const input = detailInput("desk-pomo-length-" + phase, "number", pomoLengths[phase]);
+      input.min = "1"; input.max = "180"; input.step = "1";
+      input.onchange = () => {
+        if (!input.validity.valid || !Number.isInteger(input.valueAsNumber)) {
+          input.value = String(pomoLengths[phase]);
+          return;
+        }
+        pomoLengths = {...pomoLengths, [phase]: input.valueAsNumber};
+        saveLocalJson("desk-pomodoro-lengths", pomoLengths);
+      };
+      $("desk-pomo-lengths").append(detailField(fmt(t.periodMinutes, {name: pomoPhase(phase)}), input));
+    }
+  }
   let pomo = {phase: "focus", until: 0, remaining: 0};
   function checkPomodoro() {
     if (!pomo.until || pomo.until > Date.now()) return;
     const {phase, until} = pomo;
-    setPomodoro({phase, until: 0, remaining: 0});
+    setPomodoro({...pomo, until: 0, remaining: 0});
     // A period that ended long before this screen was opened is not announced.
     if (alerts.pomodoro && Date.now() - until < 600000) {
-      raiseAlert("pomodoro:" + until, "pomodoro", phase === "break" ? t.breakEnded : t.focusEnded);
+      raiseAlert("pomodoro:" + until, "pomodoro", phase === "focus" ? t.focusEnded : t.breakEnded);
     }
   }
   function renderPomodoro() {
@@ -302,24 +346,125 @@
     if (layout.hidden.includes("focuswork")) return;
     const remaining = pomo.until ? Math.max(0, pomo.until - Date.now()) : pomo.remaining;
     const seconds = Math.ceil(remaining / 1000);
-    const text = (pomo.phase === "break" ? t.breakPeriod : t.focusPeriod) + " · " + pad(Math.floor(seconds / 60)) + ":" + pad(seconds % 60);
+    const text = pomoPhase(pomo.phase) + " · " + pad(Math.floor(seconds / 60)) + ":" + pad(seconds % 60);
     if ($("desk-pomodoro").textContent !== text) $("desk-pomodoro").textContent = text;
     const meter = $("desk-pomodoro-progress");
     meter.hidden = !pomo.until && !pomo.remaining;
-    meter.value = Math.min(100, 100 * remaining / pomoDuration(pomo.phase));
+    meter.value = Math.min(100, 100 * remaining / (pomo.duration || pomoDuration(pomo.phase)));
   }
   function setPomodoro(next) {
     pomo = next;
     saveLocalJson("desk-pomodoro", pomo);
     $("desk-pomo-actions").replaceChildren(
-      ...["focus", "break"].map(phase => workspaceButton(phase === "focus" ? t.focusPeriod : t.breakPeriod,
-        () => setPomodoro({phase, until: Date.now() + pomoDuration(phase), remaining: 0}))),
+      ...Object.keys(pomoDefaults).map(phase => workspaceButton(pomoPhase(phase), () => {
+        const duration = pomoDuration(phase);
+        setPomodoro({phase, until: Date.now() + duration, remaining: 0, duration});
+      })),
       ...(pomo.until || pomo.remaining ? [workspaceButton(pomo.until ? t.pause : t.resume, () => {
         if (pomo.until) setPomodoro({...pomo, until: 0, remaining: Math.max(0, pomo.until - Date.now())});
         else setPomodoro({...pomo, until: Date.now() + pomo.remaining, remaining: 0});
       }), workspaceButton(t.stop, () => setPomodoro({...pomo, until: 0, remaining: 0}))] : []));
     renderPomodoro();
   }
+  const elapsedKey = "desk-elapsed-widget";
+  const elapsedDefaults = () => ({
+    mode: "countdown", minutes: 5, seconds: 0,
+    countdown: {runningAt: null, value: null}, stopwatch: {runningAt: null, value: 0}
+  });
+  function readElapsedWidget(raw) {
+    const state = elapsedDefaults();
+    if (!raw || typeof raw !== "object") return state;
+    if (raw.mode === "stopwatch") state.mode = raw.mode;
+    if (Number.isInteger(raw.minutes) && raw.minutes >= 0 && raw.minutes <= 1439) state.minutes = raw.minutes;
+    if (Number.isInteger(raw.seconds) && raw.seconds >= 0 && raw.seconds <= 59) state.seconds = raw.seconds;
+    for (const mode of ["countdown", "stopwatch"]) {
+      const {runningAt, value} = raw[mode] || {};
+      if (!Number.isFinite(value) || value < 0) continue;
+      state[mode] = {value, runningAt: Number.isFinite(runningAt) && runningAt >= 0 ? runningAt : null};
+    }
+    return state;
+  }
+  function elapsedValue(state, mode, now) {
+    const timer = state[mode], extra = timer.runningAt === null ? 0 : Math.max(0, now - timer.runningAt);
+    return mode === "countdown"
+      ? Math.max(0, (timer.value ?? (state.minutes * 60 + state.seconds) * 1000) - extra)
+      : timer.value + extra;
+  }
+  let elapsedState = elapsedDefaults();
+  function saveElapsedWidget() { saveLocalJson(elapsedKey, elapsedState); }
+  function renderElapsedWidget() {
+    const mode = elapsedState.mode, now = Date.now(), countdown = elapsedState.countdown;
+    if (countdown.runningAt !== null && !elapsedValue(elapsedState, "countdown", now)) {
+      elapsedState.countdown = {runningAt: null, value: 0};
+      saveElapsedWidget();
+      if (mode === "countdown") renderElapsedControls();
+    }
+    if (layout.hidden.includes("timer")) return;
+    const ms = elapsedValue(elapsedState, mode, now);
+    const seconds = mode === "countdown" ? Math.ceil(ms / 1000) : Math.floor(ms / 1000);
+    const value = pad(Math.floor(seconds / 3600)) + ":" + pad(Math.floor(seconds / 60) % 60) + ":" + pad(seconds % 60);
+    if ($("desk-elapsed-value").textContent !== value) $("desk-elapsed-value").textContent = value;
+  }
+  function renderElapsedControls() {
+    const mode = elapsedState.mode, timer = elapsedState[mode], isCountdown = mode === "countdown";
+    const active = timer.runningAt !== null, paused = !active && timer.value !== null && timer.value > 0;
+    for (const key of ["countdown", "stopwatch"]) {
+      $("desk-mode-" + key).setAttribute("aria-pressed", String(key === mode));
+    }
+    $("desk-elapsed-duration").hidden = !isCountdown;
+    const minutes = $("desk-elapsed-minutes"), seconds = $("desk-elapsed-seconds"), message = $("desk-elapsed-status");
+    minutes.disabled = seconds.disabled = active || paused;
+    message.textContent = isCountdown && timer.value === 0 ? t.timerEnded : "";
+    const replace = (next, action) => {
+      elapsedState[mode] = next;
+      saveElapsedWidget();
+      renderElapsedControls();
+      renderElapsedWidget();
+      $("desk-elapsed-" + action).focus();
+    };
+    const toggle = workspaceButton(active ? t.pause : paused ? t.resume : t.start, () => {
+      const now = Date.now();
+      if (active) { replace({runningAt: null, value: elapsedValue(elapsedState, mode, now)}, "toggle"); return; }
+      const minutesValue = minutes.valueAsNumber, secondsValue = seconds.valueAsNumber;
+      if (isCountdown && !paused && (!minutes.validity.valid || !seconds.validity.valid ||
+          !Number.isInteger(minutesValue) || !Number.isInteger(secondsValue) || minutesValue * 60 + secondsValue === 0)) {
+        message.textContent = t.timerDurationError;
+        return;
+      }
+      const value = paused ? timer.value : isCountdown ? (minutesValue * 60 + secondsValue) * 1000 : 0;
+      replace({runningAt: now, value}, "toggle");
+    });
+    toggle.id = "desk-elapsed-toggle";
+    const reset = workspaceButton(t.resetTimer, () => replace(elapsedDefaults()[mode], "reset"));
+    reset.id = "desk-elapsed-reset";
+    $("desk-elapsed-actions").replaceChildren(toggle, reset);
+  }
+  function initElapsedWidget() {
+    elapsedState = readElapsedWidget(localJson(elapsedKey, null));
+    const minutes = $("desk-elapsed-minutes"), seconds = $("desk-elapsed-seconds");
+    for (const [key, input] of [["minutes", minutes], ["seconds", seconds]]) {
+      input.value = String(elapsedState[key]);
+      input.oninput = () => {
+        if (!input.validity.valid || !Number.isInteger(input.valueAsNumber)) return;
+        elapsedState[key] = input.valueAsNumber;
+        if (elapsedState.countdown.value === 0) elapsedState.countdown.value = null;
+        $("desk-elapsed-status").textContent = "";
+        saveElapsedWidget();
+        renderElapsedWidget();
+      };
+    }
+    for (const mode of ["countdown", "stopwatch"]) {
+      $("desk-mode-" + mode).onclick = () => {
+        elapsedState.mode = mode;
+        saveElapsedWidget();
+        renderElapsedControls();
+        renderElapsedWidget();
+      };
+    }
+    renderElapsedControls();
+    renderElapsedWidget();
+  }
+
   const rawRevision = value => String(value || "").replace(/^"|"$/g, "");
   let writeTargetRequest = null;
   async function readSharedTimer() {
@@ -686,9 +831,13 @@
     $("desk-focus-choose").onclick = chooseFocusTask;
     $("desk-focus-clear").onclick = () => setFocusItem(null);
     $("desk-subtask-form").onsubmit = createSubtask;
+    initPomodoroLengths();
     const state = localJson("desk-pomodoro", null);
-    if (state && ["focus", "break"].includes(state.phase) && [state.until, state.remaining].every(n => Number.isFinite(n) && n >= 0)) setPomodoro(state);
-    else setPomodoro(pomo);
+    if (state && Object.hasOwn(pomoDefaults, state.phase) && [state.until, state.remaining].every(n => Number.isFinite(n) && n >= 0)) {
+      const duration = Number.isFinite(state.duration) && state.duration > 0 ? state.duration : pomoDuration(state.phase);
+      setPomodoro({...state, duration});
+    } else setPomodoro(pomo);
+    initElapsedWidget();
     $("desk-commands").onclick = openDeskCommands;
     $("desk-command-close").onclick = () => $("desk-command-dialog").close();
     $("desk-command-form").onsubmit = runDeskCommand;
@@ -1013,7 +1162,7 @@
       }
     }
   }
-  function showAlertSettings() {
+  function renderAlertSettings() {
     const status = document.createElement("p");
     status.className = "muted";
     status.setAttribute("role", "status");
@@ -1050,23 +1199,18 @@
     lead.append(...alertLeads.map(n => new Option(n ? fmt(t.alertMinutes, {n}) : t.alertAtStart, String(n))));
     lead.value = String(alerts.lead);
     lead.onchange = () => { alerts.lead = Number(lead.value); save(); checkAlerts(); };
-    $("detail-heading").textContent = t.alertsTitle;
-    $("detail-content").replaceChildren(toggle("events", t.alertEvents), detailField(t.alertLead, lead),
+    $("desk-alert-content").replaceChildren(toggle("events", t.alertEvents), detailField(t.alertLead, lead),
       toggle("pomodoro", t.alertPomodoro), toggle("reminders", t.alertReminders),
-      toggle("sound", t.alertSound), toggle("system", t.alertSystem), status);
-    $("detail-actions").replaceChildren(workspaceButton(t.alertTest, () => {
-      prepareSound();
-      $("detail-dialog").close();
-      raiseAlert("test:" + Date.now(), "test", t.alertsTitle);
-    }));
-    $("detail-error").textContent = "";
-    $("detail-dialog").showModal();
-    $("detail-close").focus();
+      toggle("sound", t.alertSound), toggle("system", t.alertSystem), status,
+      workspaceButton(t.alertTest, () => {
+        prepareSound();
+        $("layout-dialog").close();
+        raiseAlert("test:" + Date.now(), "test", t.alertsTitle);
+      }));
   }
   function initAlerts() {
     alerts = readAlerts(localJson(alertSettingsKey, null));
     try { alerted = new Set(JSON.parse(sessionStorage.getItem(alertSeenKey)) || []); } catch (_) {}
-    $("desk-alerts-open").onclick = showAlertSettings;
     // Browsers allow sound only after the page has been used.
     document.addEventListener("pointerdown", prepareSound);
     setInterval(checkAlerts, 5000);
@@ -1273,6 +1417,7 @@
     const instant = clock ? clock.epoch + performance.now() - clock.received : Date.now();
     clockView?.render(d, instant, clock ? clock.offset : -new Date().getTimezoneOffset());
     renderPomodoro();
+    renderElapsedWidget();
     nowIso = isoDay(d) + "T" + hhmm(d);
     if (refreshMs && today && isoDay(d) !== today && Date.now() >= nextDateCheck) {
       nextDateCheck = Date.now() + refreshMs;
@@ -2284,7 +2429,7 @@
   // ---- Layout: per-browser arrangement of the screen blocks ----
   const INFORMATION = ["habits", "messages", "deadlines", "summary"];
   const SAVED_SEARCH_SLOTS = ["search1", "search2", "search3"];
-  const WIDGETS = ["search", "attention", "scratch", "focuswork", "bookmarks", ...SAVED_SEARCH_SLOTS];
+  const WIDGETS = ["search", "attention", "scratch", "focuswork", "bookmarks", "timer", ...SAVED_SEARCH_SLOTS];
   const EXTRAS = [...INFORMATION, ...WIDGETS];
   const BLOCKS = ["clock", "status", "next", "calendar", "tasks", "capture", ...EXTRAS];
   const FLEXIBLE = ["calendar", "tasks", ...EXTRAS];
@@ -2314,7 +2459,8 @@
       font: "m", split: null, heights: {}, fonts: {}, densities: {}, spans: {}};
   }
   const validColumns = columns => Array.isArray(columns) && columns.length >= 1 && columns.length <= 4 && columns.every(Array.isArray);
-  const copyLayout = v => ({cols: v.cols.map(c => [...c]), hidden: [...v.hidden], ratio: v.ratio, font: v.font, split: v.split, heights: {...v.heights}, fonts: {...v.fonts}, densities: {...v.densities}, spans: {...v.spans}});
+  const copyLayout = v => ({cols: v.cols.map(c => [...c]), hidden: [...v.hidden], ratio: v.ratio, font: v.font, split: v.split, heights: {...v.heights}, fonts: {...v.fonts}, densities: {...v.densities}, spans: {...v.spans},
+    ...(v.clock && typeof v.clock === "object" ? {clock: DeskClock.read(v.clock)} : {})});
   const validLayout = v => Boolean(v) && validColumns(v.cols) &&
     v.cols.flat().length === BLOCKS.length && BLOCKS.every(b => v.cols.flat().includes(b)) &&
     Array.isArray(v.hidden) && v.hidden.every(b => BLOCKS.includes(b)) && RATIOS.includes(v.ratio) && FONTS.includes(v.font);
@@ -2343,8 +2489,9 @@
   }
   let layout = copyLayout(PRESETS.standard), layoutInUrl = false;
   const zoomOf = name => ZOOM[layout.fonts[name] || layout.font];
+  function shareableLayout({clock, ...placement}) { return placement; }
   function saveLayout() {
-    if (layoutInUrl) layoutUrl.write(layout);
+    if (layoutInUrl) layoutUrl.write(shareableLayout(layout));
     else {
       try { localStorage.setItem("desk-layout", JSON.stringify(layout)); } catch (_) {}
     }
@@ -2464,6 +2611,7 @@
     const reloadInfo = INFORMATION.some(revealed), reloadSearch = revealed("search"), reloadAttention = revealed("attention");
     const reloadSaved = SAVED_SEARCH_SLOTS.filter(revealed);
     layout = readLayout(next) || layout;
+    if (layout.clock) clockView?.applySettings(layout.clock);
     saveLayout();
     applyLayout();
     if (reloadInfo) INFORMATION.filter(revealed).forEach(loadInfoPanel);
@@ -2496,7 +2644,21 @@
     while (next.cols.length < count) next.cols.push([]);
     next.split = null;
   }
-  let visualLayout = false, draggedWidget = null;
+  let visualLayout = true, draggedWidget = null, selectedWidget = "";
+  function widgetPreview(name) {
+    const zone = $(name + "-zone"), content = document.createElement("div");
+    content.className = "layout-card-content";
+    const sample = {clock: "#clock", status: "#status-state", next: "#next-title", focuswork: "#desk-pomodoro", timer: "#desk-elapsed-value"};
+    const rows = [...zone.querySelectorAll(sample[name] || ".tt, .ev")].slice(0, 2);
+    for (const row of rows) {
+      const text = row.textContent.trim();
+      if (!text) continue;
+      const line = document.createElement("span");
+      line.textContent = text;
+      content.append(line);
+    }
+    return content;
+  }
   function renderLayoutDialog(focus) {
     const box = $("layout-content"), keep = box.scrollTop;
     const button = (key, text, label, action, disabled) => {
@@ -2513,7 +2675,7 @@
       return detailField(label, s);
     };
     const edit = (key, change) => { const next = copyLayout(layout); change(next); changeLayout(next, key); };
-    const same = JSON.stringify(layout);
+    const same = JSON.stringify(shareableLayout(layout));
     const current = Object.keys(PRESETS).find(n => JSON.stringify(PRESETS[n]) === same) || "";
     const presets = Object.keys(PRESETS).map(n => [n, t.presetNames[n]]);
     if (!current) presets.unshift(["", t.layoutCustom]);
@@ -2540,11 +2702,53 @@
       });
     visualToggle.setAttribute("aria-pressed", String(visualLayout));
     const view = document.createElement("div");
+    const width = layout.split ?? {balanced: 51, left: 63, right: 37}[layout.ratio];
+    const previewSplit = value => view.style.setProperty("--preview-tracks", "minmax(0, " + value + "fr) minmax(0, " + (100 - value) + "fr)");
     if (visualLayout) {
       view.className = "layout-preview";
       view.style.setProperty("--preview-columns", String(layout.cols.length));
+      if (layout.cols.length === 2) previewSplit(width);
     }
-    const nodes = [detailFields(...controls), note, visualToggle, view];
+    const nodes = [detailFields(...controls), note];
+    if (layout.cols.length === 2) {
+      const slider = detailInput("desk-column-slider", "range", width);
+      const percent = detailInput("desk-column-percent", "number", width);
+      const right = document.createElement("output");
+      const widths = document.createElement("div");
+      widths.className = "layout-width-controls";
+      for (const [input, key] of [[slider, "column-slider"], [percent, "column-percent"]]) {
+        input.dataset.key = key;
+        input.min = String(MIN_SPLIT);
+        input.max = String(MAX_SPLIT);
+        input.step = "1";
+        input.oninput = () => {
+          if (!Number.isFinite(input.valueAsNumber)) return;
+          const value = clamp(input.valueAsNumber, MIN_SPLIT, MAX_SPLIT);
+          (input === slider ? percent : slider).value = String(value);
+          right.textContent = fmt(t.rightPercent, {n: 100 - value});
+          if (visualLayout) previewSplit(value);
+        };
+        input.onchange = () => edit(key, n => {
+          n.split = Number.isFinite(input.valueAsNumber) ? clamp(input.valueAsNumber, MIN_SPLIT, MAX_SPLIT) : null;
+        });
+      }
+      slider.setAttribute("aria-label", t.leftPercent);
+      percent.setAttribute("aria-label", t.leftPercent);
+      right.textContent = fmt(t.rightPercent, {n: 100 - width});
+      widths.append(detailField(t.leftPercent, slider), percent, right);
+      nodes.push(widths);
+    }
+    nodes.push(visualToggle, view);
+    const moveWidget = (name, column, before) => {
+      if (name === before) return;
+      selectedWidget = name;
+      edit(name, n => {
+        const source = n.cols.find(col => col.includes(name));
+        source.splice(source.indexOf(name), 1);
+        const dest = n.cols[column];
+        dest.splice(before ? dest.indexOf(before) : dest.length, 0, name);
+      });
+    };
     const dropWidget = (target, column, before) => {
       target.ondragover = event => {
         if (!draggedWidget) return;
@@ -2557,34 +2761,61 @@
         event.preventDefault();
         event.stopPropagation();
         draggedWidget = null;
-        if (name !== before) edit(name, n => {
-          const source = n.cols.find(col => col.includes(name));
-          source.splice(source.indexOf(name), 1);
-          const dest = n.cols[column];
-          dest.splice(before ? dest.indexOf(before) : dest.length, 0, name);
-        });
+        moveWidget(name, column, before);
       };
     };
     layout.cols.forEach((names, c) => {
       const group = document.createElement("fieldset"), legend = document.createElement("legend");
       group.className = "layout-col"; legend.textContent = columnLabel(c); group.append(legend);
-      if (visualLayout) dropWidget(group, c);
-      const available = names.filter(blockAvailable);
+      if (visualLayout) {
+        group.dataset.dropColumn = String(c);
+        dropWidget(group, c);
+      }
+      const available = names.filter(name => blockAvailable(name) && (!visualLayout || !layout.hidden.includes(name)));
       available.forEach((name, position) => {
         const i = names.indexOf(name);
         const row = document.createElement("div"), label = document.createElement("label"), check = document.createElement("input");
         row.className = "layout-row"; check.type = "checkbox"; check.checked = !layout.hidden.includes(name); check.dataset.key = name;
         check.onchange = () => edit(name, n => { n.hidden = check.checked ? n.hidden.filter(x => x !== name) : [...n.hidden, name]; });
         label.append(check, t.blockNames[name]);
+        const active = !visualLayout || selectedWidget === name;
         if (visualLayout) {
-          row.toggleAttribute("data-preview-hidden", !check.checked);
+          row.dataset.widget = name;
+          const height = layout.heights[name];
+          if (height) row.style.minBlockSize = Math.round(Math.max(52, Math.min(height * 0.34, 125))) + "px";
+          row.toggleAttribute("data-selected", active);
           row.toggleAttribute("data-preview-compact", layout.densities[name] === "compact");
           const grip = document.createElement("span");
           grip.className = "layout-grip"; grip.textContent = "⋮⋮"; grip.draggable = true;
           grip.setAttribute("aria-hidden", "true");
           grip.ondragstart = event => { draggedWidget = name; event.dataTransfer.setData("text/plain", name); };
           grip.ondragend = () => { draggedWidget = null; };
-          label.prepend(grip);
+          grip.onpointerdown = event => {
+            if (event.pointerType !== "mouse") grip.setPointerCapture(event.pointerId);
+          };
+          grip.onpointerup = event => {
+            if (event.pointerType === "mouse") return;
+            const target = document.elementFromPoint(event.clientX, event.clientY);
+            const column = target?.closest("[data-drop-column]");
+            if (column) moveWidget(name, Number(column.dataset.dropColumn), target.closest("[data-widget]")?.dataset.widget);
+          };
+          const bar = document.createElement("div");
+          bar.className = "layout-card-header";
+          const choose = button(name, t.blockNames[name], fmt(t.editWidget, {title: t.blockNames[name]}), () => {
+            selectedWidget = active ? "" : name;
+            renderLayoutDialog(name);
+          });
+          choose.setAttribute("aria-expanded", String(active));
+          choose.setAttribute("aria-controls", "desk-widget-options-" + name);
+          bar.append(grip, choose, button(name + "-hide", "−", fmt(t.removeWidget, {title: t.blockNames[name]}), () => {
+            selectedWidget = "";
+            edit("widget-picker-" + c, n => { n.hidden.push(name); });
+          }));
+          const inspector = document.createElement("div");
+          inspector.id = "desk-widget-options-" + name;
+          inspector.className = "layout-card-options";
+          inspector.hidden = !active;
+          row.append(bar, widgetPreview(name), inspector);
           dropWidget(row, c, name);
         }
         const shift = by => edit(name + (by < 0 ? "-up" : "-down"), n => { const list = n.cols[c], j = list.indexOf(available[position + by]); [list[i], list[j]] = [list[j], list[i]]; });
@@ -2597,16 +2828,18 @@
         }
         size.value = layout.fonts[name] || "";
         size.onchange = () => edit(name + "-font", n => { if (size.value) n.fonts[name] = size.value; else delete n.fonts[name]; });
-        row.append(label, size,
+        const options = visualLayout ? row.querySelector(".layout-card-options") : row;
+        if (!visualLayout) options.append(label);
+        options.append(size,
           button(name + "-up", "↑", t.blockNames[name] + ": " + t.layoutUp, () => shift(-1), position === 0),
           button(name + "-down", "↓", t.blockNames[name] + ": " + t.layoutDown, () => shift(1), position === available.length - 1));
-        if (layout.cols.length === 2) row.append(button(name + "-move", c ? "←" : "→",
+        if (layout.cols.length === 2) options.append(button(name + "-move", c ? "←" : "→",
           t.blockNames[name] + ": " + (c ? t.layoutLeft : t.layoutRight), () => move(1 - c)));
         if (layout.cols.length > 2) {
           const destination = select(name + "-move", t.blockNames[name] + ": " + t.columnCount,
             layout.cols.map((_, j) => [String(j), columnLabel(j)]), String(c), move).querySelector("select");
           destination.setAttribute("aria-label", t.blockNames[name] + ": " + t.columnCount);
-          row.append(destination);
+          options.append(destination);
         }
         const height = detailInput("layout-height-" + name, "number", layout.heights[name] || "");
         height.dataset.key = name + "-height";
@@ -2634,15 +2867,22 @@
           span.querySelector("select").setAttribute("aria-label", t.blockNames[name] + ": " + t.widgetSpan);
           sizing.append(span);
         }
-        if (visualLayout) row.append(sizing);
+        if (visualLayout) {
+          if (name === "clock") options.append(button("widget-clock-settings", t.clockSettings, t.clockSettings, () => {
+            openSettingsPanel("clock-content");
+            $("clock-open").focus();
+          }));
+          options.append(sizing);
+        }
         group.append(row);
       });
-      if (visualLayout && available.every(name => layout.hidden.includes(name))) {
+      if (visualLayout) {
         const hidden = layout.cols.flat().filter(name => blockAvailable(name) && layout.hidden.includes(name));
         if (hidden.length) {
-          const picker = select("widget-picker-" + c, t.addWidget, [["", t.addWidget], ...hidden.map(name => [name, t.blockNames[name]])],
+          const picker = select("widget-picker-" + c, fmt(t.addToColumn, {column: columnLabel(c)}), [["", t.addWidget], ...hidden.map(name => [name, t.blockNames[name]])],
             "", name => {
               if (!name) return;
+              selectedWidget = name;
               edit(name, n => {
                 const source = n.cols.find(col => col.includes(name));
                 source.splice(source.indexOf(name), 1);
@@ -2695,7 +2935,7 @@
         if (!label) { note.textContent = t.layoutNameRequired; name.focus(); return; }
         const index = namedLayouts.findIndex(entry => entry.name === label);
         if (index < 0 && namedLayouts.length >= 20) { note.textContent = t.layoutStoreFull; return; }
-        const next = [...namedLayouts], entry = {name: label, layout: copyLayout(layout)};
+        const next = [...namedLayouts], entry = {name: label, layout: copyLayout({...layout, clock: clockView.getSettings()})};
         if (index < 0) next.push(entry);
         else next[index] = entry;
         saveProfiles(next, label, "saved", t.layoutSaved);
@@ -2705,7 +2945,10 @@
       }, !selectedLayout)
     );
     note.id = "layout-feedback";
-    nodes.push(actions, profiles);
+    const profileHint = document.createElement("p");
+    profileHint.className = "muted";
+    profileHint.textContent = t.clockInProfile;
+    nodes.push(actions, profiles, profileHint);
     box.replaceChildren(...nodes);
     box.scrollTop = keep;
     if (!focus) return;
@@ -2716,28 +2959,60 @@
   }
   function initLayout() {
     const wanted = params.get("preset");
-    const linked = readLayout(layoutUrl.read(params));
+    const shared = layoutUrl.read(params);
+    const linked = shared ? readLayout(shareableLayout(shared)) : null;
     const saved = localJson("desk-layout", null);
     const presetLayout = Object.hasOwn(PRESETS, wanted || "") ? copyLayout(PRESETS[wanted]) : null;
     layoutInUrl = Boolean(linked || presetLayout);
     layout = linked || presetLayout || readLayout(saved) || layout;
+    if (layout.clock) clockView.applySettings(layout.clock);
     namedLayouts = storedLayouts();
     selectedLayout = namedLayouts.find(entry => JSON.stringify(entry.layout) === JSON.stringify(layout))?.name || "";
     initColumnSplitter();
     applyLayout();
-    $("layout-open").onclick = () => { renderLayoutDialog(); $("layout-dialog").showModal(); $("layout-content").scrollTop = 0; $("layout-close").focus(); };
+    $("layout-open").onclick = () => {
+      $("layout-dialog").showModal();
+      openSettingsPanel("layout-content");
+      $("layout-close").focus();
+    };
     $("layout-close").onclick = () => $("layout-dialog").close();
+    for (const button of document.querySelectorAll("[data-settings]")) {
+      button.onclick = () => openSettingsPanel(button.dataset.settings);
+    }
+  }
+  function openSettingsPanel(id) {
+    for (const button of document.querySelectorAll("[data-settings]")) {
+      const active = button.dataset.settings === id;
+      button.setAttribute("aria-pressed", String(active));
+      $(button.dataset.settings).hidden = !active;
+    }
+    const render = {"layout-content": renderLayoutDialog, "clock-content": clockView.renderSettings,
+      "desk-appearance-content": renderAppearanceSettings, "desk-alert-content": renderAlertSettings};
+    render[id]();
   }
   const THEMES = ["auto", "dark", "light"];
-  function applyTheme(m) {
-    if (m === "auto") document.documentElement.removeAttribute("data-theme"); else document.documentElement.setAttribute("data-theme", m);
-    const b = $("theme-toggle"); if (b) { b.textContent = t["theme" + m[0].toUpperCase() + m.slice(1)]; b.dataset.mode = m; }
+  let theme = "auto";
+  function applyTheme(value) {
+    theme = THEMES.includes(value) ? value : "auto";
+    if (theme === "auto") document.documentElement.removeAttribute("data-theme");
+    else document.documentElement.setAttribute("data-theme", theme);
   }
   function initTheme() {
-    let m = "auto"; try { m = localStorage.getItem("desk-theme") || "auto"; } catch (_) {}
-    if (!THEMES.includes(m)) m = "auto";
-    applyTheme(m);
-    $("theme-toggle").onclick = () => { const n = THEMES[(THEMES.indexOf($("theme-toggle").dataset.mode) + 1) % 3]; try { localStorage.setItem("desk-theme", n); } catch (_) {} applyTheme(n); };
+    try { applyTheme(localStorage.getItem("desk-theme")); } catch (_) { applyTheme("auto"); }
+  }
+  function renderAppearanceSettings() {
+    const select = document.createElement("select");
+    select.id = "desk-theme-setting";
+    select.append(new Option(t.automatic, "auto"), new Option(t.dark, "dark"), new Option(t.light, "light"));
+    select.value = theme;
+    select.onchange = () => {
+      applyTheme(select.value);
+      try { localStorage.setItem("desk-theme", theme); } catch (_) {}
+    };
+    const note = document.createElement("p");
+    note.className = "muted";
+    note.textContent = t.settingsLocal;
+    $("desk-theme-content").replaceChildren(detailField(t.appearance, select), note);
   }
   function initFullscreen() {
     const b = $("fullscreen-toggle"), root = document.documentElement;
@@ -2770,9 +3045,16 @@
     initWidgets();
     initAlerts();
     await initScope();
+    clockView = DeskClock.create({lang, field: detailField,
+      nextEvent: now => loaded ? events.find(e => e.time && e.time > now) : null,
+      onChange: settings => {
+        if (!layoutInUrl) {
+          layout.clock = settings;
+          saveLayout();
+        }
+      }});
     initLayout();
     initWorkspace();
-    clockView = DeskClock.create({lang, field: detailField, nextEvent: now => loaded ? events.find(e => e.time && e.time > now) : null});
     $("status-card").onclick = showStatusDialog;
     $("mode-day").onclick = () => { selectDeskDate(today); setMode("day"); };
     $("mode-week").onclick = () => setMode("week");

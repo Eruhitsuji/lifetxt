@@ -39,7 +39,7 @@ button,input{font:inherit;color:var(--ink)}button:focus-visible,a:focus-visible,
 @media(prefers-reduced-motion:no-preference){.zb{scroll-behavior:smooth}}
 
 .clickable{cursor:pointer}.clickable:hover{filter:brightness(1.12)}
-#detail-dialog, #layout-dialog, #clock-dialog {
+#detail-dialog, #layout-dialog {
   width: min(calc(100vw - 24px), 640px);
   max-height: 88dvh;
   overflow: hidden;
@@ -50,7 +50,7 @@ button,input{font:inherit;color:var(--ink)}button:focus-visible,a:focus-visible,
   border-radius: 16px;
   box-shadow: 0 20px 64px rgb(0 0 0 / .24);
 }
-#detail-dialog::backdrop, #layout-dialog::backdrop, #clock-dialog::backdrop { background: rgb(0 0 0 / .54); }
+#detail-dialog::backdrop, #layout-dialog::backdrop { background: rgb(0 0 0 / .54); }
 .detail-sheet {
   display: flex;
   flex-direction: column;
@@ -64,7 +64,7 @@ button,input{font:inherit;color:var(--ink)}button:focus-visible,a:focus-visible,
   padding: 18px 20px;
   border-bottom: 1px solid var(--line);
 }
-#detail-heading, #layout-heading, #clock-settings-heading {
+#detail-heading, #layout-heading {
   margin: 0;
   align-self: center;
   min-width: 0;
@@ -508,3 +508,68 @@ button,input{font:inherit;color:var(--ink)}button:focus-visible,a:focus-visible,
 .zone > :is(.zh, .desk-date-controls) { flex: none; }
 #calendar-zone:has(.calendar-links[open]):not(.sized) { min-block-size: 245px; }
 #calendar-zone #timeline { min-block-size: 40px; }
+
+#layout-dialog { width: min(calc(100vw - 20px), 900px); }
+.desk-settings-nav {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 8px 14px;
+  border-bottom: 1px solid var(--line);
+  background: var(--raise);
+}
+.desk-settings-nav [aria-pressed="true"] { background: var(--accent-bg); color: var(--ink); border-color: var(--accent); }
+.desk-settings-panel { flex: 1 1 auto; }
+#desk-appearance-content .fld, #desk-alert-content > .fld:not(.check) { max-width: 320px; }
+.layout-preview { grid-template-columns: var(--preview-tracks, repeat(var(--preview-columns), minmax(0, 1fr))); }
+.layout-preview .layout-col {
+  min-width: 0;
+  padding: 8px;
+  border-radius: 12px;
+  background: var(--raise);
+}
+.layout-preview .layout-row { display: block; margin-block: 7px; }
+.layout-preview .layout-row[data-selected] { border-color: var(--accent); }
+.layout-card-header { display: flex; align-items: center; gap: 5px; }
+.layout-card-header .go:first-of-type {
+  flex: 1 1 auto; min-width: 0; height: auto; padding-inline: 5px;
+  text-align: start; justify-content: flex-start; overflow-wrap: anywhere;
+}
+.layout-card-header .go:last-of-type { min-width: 26px; padding-inline: 4px; }
+.layout-preview .layout-grip { flex: 0 0 auto; padding: 4px; }
+.layout-card-content { display: grid; gap: 4px; padding: 2px 6px; color: var(--muted); font-size: 12px; overflow-wrap: anywhere; }
+.layout-card-content span { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.layout-card-content:empty { display: none; }
+.layout-card-options {
+  display: flex; flex-wrap: wrap; gap: 6px; align-items: center;
+  margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line);
+}
+.layout-card-options select { max-width: 100%; }
+.layout-width-controls { display: flex; align-items: end; gap: 8px; flex-wrap: wrap; margin: 8px 0; }
+.layout-width-controls .fld { flex: 1 1 120px; }
+.layout-width-controls input[type="range"] { accent-color: var(--accent); padding-inline: 0; }
+.layout-width-controls input[type="number"] {
+  width: 5rem; padding: 6px 8px; min-height: 36px; color: var(--ink);
+  border: 1px solid var(--ctl-line); border-radius: 8px; background: var(--field);
+}
+.layout-width-controls output { align-self: end; padding-bottom: 8px; color: var(--muted); font-size: 12px; }
+@media (max-width: 640px) { .layout-preview { grid-template-columns: minmax(0, 1fr); } }
+@media (pointer: coarse) { .layout-card-header .go, .layout-preview .layout-grip, .desk-settings-nav .go { min-height: 40px; } }
+.pomo-settings { margin-top: 9px; }
+#desk-pomo-lengths { margin-top: 6px; }
+#desk-elapsed-value {
+  display: block;
+  font-weight: 650;
+  font-size: clamp(22px, 12cqi, 58px);
+  line-height: 1.25;
+  font-variant-numeric: tabular-nums;
+  margin-block: 6px;
+}
+#timer-zone .desk-widget-actions [aria-pressed="true"] {
+  background: var(--accent-bg);
+  border-color: var(--accent);
+  color: var(--ink);
+}
+#desk-elapsed-duration { margin-bottom: 8px; }
+#desk-elapsed-status { margin: 3px 0 7px; }

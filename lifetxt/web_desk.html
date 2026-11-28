@@ -9,19 +9,12 @@
 <header class="toolbar"><h1 id="clock-heading" data-i18n="title">Desk</h1><span class="spacer"></span>
 <select class="go" id="desk-scope" aria-label="Display scope" disabled></select>
 <button type="button" class="go" id="desk-refresh" data-i18n="refresh" disabled>Refresh</button>
-<select class="go" id="desk-refresh-interval" aria-label="Auto-refresh" disabled>
-<option value="0" data-i18n="refreshOff">Auto-refresh off</option>
-<option value="15000" data-i18n="refresh15">Every 15 seconds</option>
-<option value="30000" data-i18n="refresh30">Every 30 seconds</option>
-<option value="60000" data-i18n="refresh60" selected>Every minute</option>
-<option value="300000" data-i18n="refresh300">Every 5 minutes</option>
-</select>
+
 <button type="button" class="go" id="desk-commands" aria-haspopup="dialog" data-i18n="commands">Commands</button>
-<button type="button" class="go" id="desk-alerts-open" aria-haspopup="dialog" data-i18n="alerts">Alerts</button>
 <button type="button" class="go" id="desk-privacy" aria-pressed="false" data-i18n="privacy">Share view</button>
 <select class="go" id="desk-profiles" hidden></select>
 <select class="go" id="desk-expand"></select>
-<button type="button" class="go" id="layout-open" aria-haspopup="dialog" data-i18n="layout">Layout</button><button type="button" class="go" id="clock-open" aria-haspopup="dialog">Clock</button><button type="button" class="go" id="theme-toggle"></button><button type="button" class="go" id="fullscreen-toggle" aria-pressed="false" hidden></button><a class="go" id="open-top" href="/" data-i18n="top">Top</a><a class="go" id="open-planner" href="/planner" data-i18n="planner">Planner</a></header>
+<button type="button" class="go" id="layout-open" aria-haspopup="dialog" data-i18n="deskSettings">Settings</button><button type="button" class="go" id="fullscreen-toggle" aria-pressed="false" hidden></button><a class="go" id="open-top" href="/" data-i18n="top">Top</a><a class="go" id="open-planner" href="/planner" data-i18n="planner">Planner</a></header>
 <div id="cols" class="cols">
 <div id="col-0" class="col">
 <section id="clock-zone" class="zone clock" aria-labelledby="clock-heading">
@@ -84,6 +77,10 @@
       <output id="desk-pomodoro" role="timer" aria-live="off"></output>
       <progress id="desk-pomodoro-progress" max="100" value="0" data-i18n-label="pomodoro"></progress>
       <div class="desk-widget-actions" id="desk-pomo-actions"></div>
+      <details class="widget-disclosure pomo-settings">
+        <summary data-i18n="pomoSettings">Pomodoro lengths</summary>
+        <div class="widget-fields" id="desk-pomo-lengths"></div>
+      </details>
     </fieldset>
     <fieldset class="desk-widget-fieldset">
       <legend data-i18n="sharedTimer">Shared work timer</legend>
@@ -99,6 +96,22 @@
       </form>
       <div id="desk-subtasks"></div>
     </fieldset>
+  </div>
+</section>
+<section id="timer-zone" class="zone widget-zone" aria-labelledby="desk-elapsed-heading" hidden>
+  <div class="zh"><h2 id="desk-elapsed-heading" data-i18n="elapsedWidget">Timer and stopwatch</h2></div>
+  <div class="zb widget-body">
+    <div class="desk-widget-actions">
+      <button class="go" id="desk-mode-countdown" type="button" data-i18n="countdownTimer" aria-pressed="true">Timer</button>
+      <button class="go" id="desk-mode-stopwatch" type="button" data-i18n="stopwatch" aria-pressed="false">Stopwatch</button>
+    </div>
+    <output id="desk-elapsed-value" role="timer" aria-live="off"></output>
+    <p id="desk-elapsed-status" class="muted" role="status"></p>
+    <div class="widget-fields" id="desk-elapsed-duration">
+      <label class="fld"><span data-i18n="minutesLabel">Minutes</span><input id="desk-elapsed-minutes" type="number" min="0" max="1439" value="5"></label>
+      <label class="fld"><span data-i18n="secondsLabel">Seconds</span><input id="desk-elapsed-seconds" type="number" min="0" max="59" value="0"></label>
+    </div>
+    <div class="desk-widget-actions" id="desk-elapsed-actions"></div>
   </div>
 </section>
 <section id="bookmarks-zone" class="zone widget-zone" aria-labelledby="desk-bookmarks-heading" hidden>
@@ -189,19 +202,28 @@
 <dialog id="layout-dialog" aria-labelledby="layout-heading">
   <div class="detail-sheet">
     <header class="detail-header">
-      <h2 id="layout-heading" data-i18n="layoutTitle">Screen layout</h2>
+      <h2 id="layout-heading" data-i18n="deskSettings">Desk settings</h2>
       <button id="layout-close" class="go" type="button" data-i18n="close">Close</button>
     </header>
-    <div id="layout-content" class="detail-body"></div>
-  </div>
-</dialog>
-<dialog id="clock-dialog" aria-labelledby="clock-settings-heading">
-  <div class="detail-sheet">
-    <header class="detail-header">
-      <h2 id="clock-settings-heading">Clock display</h2>
-      <button id="clock-close" class="go" type="button">Close</button>
-    </header>
-    <div id="clock-content" class="detail-body"></div>
+    <nav class="desk-settings-nav" aria-labelledby="layout-heading">
+      <button id="desk-settings-layout" class="go" type="button" aria-controls="layout-content" aria-pressed="true" data-settings="layout-content" data-i18n="layout">Layout</button>
+      <button id="clock-open" class="go" type="button" aria-controls="clock-content" aria-pressed="false" data-settings="clock-content" data-i18n="clockSettings">Clock</button>
+      <button id="theme-toggle" class="go" type="button" aria-controls="desk-appearance-content" aria-pressed="false" data-settings="desk-appearance-content" data-i18n="appearance">Appearance</button>
+      <button id="desk-alerts-open" class="go" type="button" aria-controls="desk-alert-content" aria-pressed="false" data-settings="desk-alert-content" data-i18n="alerts">Alerts</button>
+    </nav>
+    <div id="layout-content" class="detail-body desk-settings-panel"></div>
+    <div id="clock-content" class="detail-body desk-settings-panel" hidden></div>
+    <div id="desk-appearance-content" class="detail-body desk-settings-panel" hidden>
+      <div id="desk-theme-content"></div>
+      <label class="fld"><span data-i18n="refreshLabel">Auto-refresh</span><select class="go" id="desk-refresh-interval" aria-label="Auto-refresh" disabled>
+<option value="0" data-i18n="refreshOff">Auto-refresh off</option>
+<option value="15000" data-i18n="refresh15">Every 15 seconds</option>
+<option value="30000" data-i18n="refresh30">Every 30 seconds</option>
+<option value="60000" data-i18n="refresh60" selected>Every minute</option>
+<option value="300000" data-i18n="refresh300">Every 5 minutes</option>
+</select></label>
+    </div>
+    <div id="desk-alert-content" class="detail-body desk-settings-panel" hidden></div>
   </div>
 </dialog>
 <template id="saved-search-template">

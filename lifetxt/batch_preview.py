@@ -53,7 +53,9 @@ def _optional_sources(config):
     return [row["resolved_path"] for row in resolved["sources"] if not row["required"]]
 
 
-def review_batch(text, paths, writable_path, config, read_only, serialize_item):
+def review_batch(
+    text, paths, writable_path, config, read_only, serialize_item, *, startup_scope=None
+):
     """Return public review plus private parsed records and captured context."""
     if not isinstance(text, str):
         raise PreviewInputError(400, "TEXT_REQUIRED")
@@ -90,6 +92,7 @@ def review_batch(text, paths, writable_path, config, read_only, serialize_item):
         writable_path,
         config,
         check_manifest=bool(config.get("workspaces")) or dynamic_legacy,
+        startup_scope=startup_scope,
         optional_paths=_optional_sources(config),
     )
     existing = []
@@ -176,7 +179,15 @@ def review_batch(text, paths, writable_path, config, read_only, serialize_item):
     return response, batch, context
 
 
-def preview_batch(text, paths, writable_path, config, read_only, serialize_item):
-    return review_batch(text, paths, writable_path, config, read_only, serialize_item)[
-        0
-    ]
+def preview_batch(
+    text, paths, writable_path, config, read_only, serialize_item, *, startup_scope=None
+):
+    return review_batch(
+        text,
+        paths,
+        writable_path,
+        config,
+        read_only,
+        serialize_item,
+        startup_scope=startup_scope,
+    )[0]

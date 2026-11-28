@@ -418,16 +418,39 @@ Limits remain 500 logical proposed records and 512 KiB of submitted UTF-8 text.
 Malformed fields return 400 (invalid/missing JSON may return framework 422),
 oversized text 413, unsupported input Format or record-count overflow 422.
 Unstable, unreadable, missing required sources, or unavailable context return
-503 `CONTEXT_UNAVAILABLE` with a safe reason and no token. Correct the sources
-and review again; manifest/glob membership mismatches require re-resolution by
-reloading/restarting the server. Named manifests and legacy `paths` globs/directories are re-resolved
-on each snapshot scan; plain explicit paths report `fixed_paths` scope.
-A writable target outside the effective read list requires source resolution:
-add the write file to the configured sources and restart the server.
-Named workspace sources not marked `required: true` may be absent; they are part
-of the review identity, so creating one later requires a new Preview. Membership
-is compared without regard to declared order. The error message states which of
-these causes applies.
+503 `CONTEXT_UNAVAILABLE` with a safe reason and no token.
+
+For a named Workspace, `serve` uses all resolved inputs when started without
+positional paths, as before. To serve only the default-visible sources, pass
+exactly those files as positional paths. For example, if the selected Workspace
+has two default-visible sources and an archive with `default_visible: false`:
+
+```sh
+lifetxt --config /data/.lifetxt.json --workspace personal serve \
+  /data/life.txt /data/.generated/google_calendar.life.txt \
+  --write-file /data/life.txt
+```
+
+Native batch Preview and the Quick Capture/Desk todo.txt Preview use the
+server's effective input files. Omitted archive records do not participate in
+Preview, including ID and reference checks. The write file must be included in
+those inputs and declared writable in the selected Workspace. Generated and
+archive sources are ineligible as write targets.
+
+Named Workspace membership and legacy `paths` globs/directories are
+re-resolved on each snapshot scan. The server compares membership without
+regard to order. Adding or removing a glob/directory match requires a restart,
+including when the dynamic source is excluded from the Web read list. A fixed
+source without `required: true` stays in the list when absent. Its creation or
+removal changes the review token, so preview again before saving. Plain fixed
+paths outside a named Workspace continue to report `fixed_paths` scope.
+
+If Preview returns `source_membership_changed` or `manifest_unavailable`,
+check the selected Workspace with `lifetxt --config /data/.lifetxt.json workspace validate --all`.
+Check the startup paths against its complete input list or its complete
+default-visible list, verify the write target, then restart with those
+arguments and preview again.
+
 External config-file edits require reload/restart; the token covers effective
 runtime config. Acquisition uses bounded repeated reads, not a global lock.
 

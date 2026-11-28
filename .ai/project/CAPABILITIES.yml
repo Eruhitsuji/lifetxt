@@ -11229,7 +11229,9 @@ capabilities:
       - https://github.com/Eruhitsuji/lifetxt/issues/1442
       - https://github.com/Eruhitsuji/lifetxt/issues/1443
       - https://github.com/Eruhitsuji/lifetxt/issues/1822
+      - https://github.com/Eruhitsuji/lifetxt/issues/1827
     related_pull_requests:
+      - https://github.com/Eruhitsuji/lifetxt/pull/1828
       - https://github.com/Eruhitsuji/lifetxt/pull/1824
       - https://github.com/Eruhitsuji/lifetxt/pull/828
     reuse_policy: prefer_reuse_or_extension_before_new_implementation

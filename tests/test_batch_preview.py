@@ -1,12 +1,14 @@
 """Contextual review contract, privacy, compatibility and bounded failures."""
 
 import hashlib
+import json
 import os
 import tempfile
 import unittest
+from pathlib import Path
 from unittest.mock import patch
 
-from lifetxt import webapp
+from lifetxt import cli, webapp
 from lifetxt.workspace_context_snapshot import WorkspaceContextUnavailable
 
 try:
@@ -210,6 +212,180 @@ class BatchPreviewTests(unittest.TestCase):
             response = client.post("/api/items/preview", json={"text": "[ ] T A\n"})
             self.assertEqual(response.status_code, 503, response.text)
             self.assertEqual(response.json()["reason"], "source_membership_changed")
+
+    def personal_workspace(self, archive_path="archive/life.txt"):
+        archive_dir = Path(self.temp.name, archive_path.split("/", 1)[0])
+        archive_dir.mkdir()
+        archive = archive_dir / "life.txt"
+        self.write(archive, '[ ] T "Private archive body" id:archived\n')
+        generated_dir = Path(self.temp.name, ".generated")
+        generated_dir.mkdir(exist_ok=True)
+        generated = generated_dir / "google_calendar.life.txt"
+        self.write(generated, '[ ] T "Imported calendar" id:calendar\n')
+        config = {
+            "default_workspace": "secondary",
+            "workspaces": {
+                "personal": {
+                    "sources": [
+                        {"path": self.main, "role": "primary", "writable": True},
+                        {
+                            "path": str(generated),
+                            "role": "generated",
+                            "writable": False,
+                            "default_visible": True,
+                        },
+                        {
+                            "path": archive_path,
+                            "role": "archive",
+                            "writable": False,
+                            "default_visible": False,
+                        },
+                    ],
+                    "write_file": self.main,
+                },
+                "secondary": {"sources": [self.other], "write_file": self.other},
+            },
+        }
+        manifest = Path(self.temp.name, ".lifetxt.json")
+        manifest.write_text(json.dumps(config), encoding="utf-8")
+        return manifest, str(generated), archive
+
+    def serve_workspace(self, manifest, paths, writable, workspace="personal"):
+        with patch("uvicorn.run") as run, patch("lifetxt.cli._preflight_bind"):
+            cli.main(
+                [
+                    "--config",
+                    str(manifest),
+                    "--workspace",
+                    workspace,
+                    "serve",
+                    *paths,
+                    "--write-file",
+                    writable,
+                ]
+            )
+        client = TestClient(run.call_args.args[0])
+        self.addCleanup(client.close)
+        return client
+
+    def test_explicit_default_visible_scope_for_native_and_desk_todo_preview(self):
+        manifest, generated, archive = self.personal_workspace()
+        client = self.serve_workspace(manifest, [self.main, generated], self.main)
+        original_archive = archive.read_bytes()
+
+        self.assertEqual(
+            client.get("/api/health").json()["paths"], [self.main, generated]
+        )
+        text = "[ ] T Draft ref:calendar\n"
+        preview = self.preview(text, client)
+        self.assertTrue(preview["ok"])
+        self.assertEqual(preview["review_scope"]["source_count"], 2)
+        self.assertEqual(preview["review_scope"]["workspace_record_count"], 2)
+        self.assertEqual(preview["review_scope"]["context"], "checked_manifest")
+
+        for response in (
+            client.get("/api/items"),
+            client.post("/api/items/preview", json={"text": text}),
+            client.post(
+                "/api/quick/resolve", json={"text": "Draft +work", "syntax": "todo"}
+            ),
+        ):
+            self.assertEqual(response.status_code, 200, response.text)
+            self.assertNotIn("Private archive body", response.text)
+        self.assertEqual(response.json()["review_scope"]["workspace_record_count"], 2)
+
+        revision = preview["source_revision"]
+        saved = client.post(
+            "/api/items/batch",
+            json={
+                "text": text,
+                "context_token": preview["context_token"],
+                "expected_source_revision": revision,
+            },
+            headers={"If-Match": revision},
+        )
+        self.assertEqual(saved.status_code, 201, saved.text)
+        self.assertEqual(archive.read_bytes(), original_archive)
+
+        # Without explicit paths, the CLI's normal Workspace resolution still
+        # supplies all inputs, including the archive, to the server.
+        full_client = self.serve_workspace(manifest, [], self.main)
+        full = self.preview("[ ] T Draft ref:archived\n", full_client)
+        self.assertTrue(full["ok"])
+        self.assertEqual(full["review_scope"]["source_count"], 3)
+
+    def test_workspace_rejects_partial_visible_foreign_sources_and_unsafe_writes(self):
+        manifest, generated, archive = self.personal_workspace()
+        for paths, writable, reason in (
+            ([self.main], self.main, "source_membership_changed"),
+            (
+                [self.main, generated, self.other],
+                self.main,
+                "source_membership_changed",
+            ),
+            ([self.main, generated], generated, "manifest_unavailable"),
+            (
+                [self.main, generated, str(archive)],
+                str(archive),
+                "manifest_unavailable",
+            ),
+        ):
+            with self.subTest(paths=paths, writable=writable):
+                client = self.serve_workspace(manifest, paths, writable)
+                response = client.post(
+                    "/api/items/preview", json={"text": "[ ] T Draft"}
+                )
+                self.assertEqual(response.status_code, 503, response.text)
+                self.assertEqual(response.json()["reason"], reason)
+                self.assertNotIn(self.temp.name, response.text)
+                self.assertNotIn("Private archive body", response.text)
+
+        secondary = self.serve_workspace(
+            manifest, [self.other], self.other, "secondary"
+        )
+        self.assertEqual(
+            self.preview("[ ] T Draft", secondary)["review_scope"]["source_count"], 1
+        )
+
+    def test_excluded_dynamic_source_drift_blocks_preview_and_save(self):
+        for archive_path in ("archive-glob/*.txt", "archive-dir"):
+            with self.subTest(archive_path=archive_path):
+                self.assert_excluded_dynamic_source_drift(archive_path)
+
+    def assert_excluded_dynamic_source_drift(self, archive_path):
+        manifest, generated, archive = self.personal_workspace(archive_path)
+        client = self.serve_workspace(manifest, [self.main, generated], self.main)
+        text = "[ ] T Draft"
+        review = self.preview(text, client)
+        before = Path(self.main).read_bytes()
+        revision = review["source_revision"]
+        added = archive.with_name("added.life.txt")
+        self.write(added, '[ ] T "Private addition" id:added\n')
+        self.assert_membership_unavailable(client, text)
+        response = client.post(
+            "/api/items/batch",
+            json={
+                "text": text,
+                "context_token": review["context_token"],
+                "expected_source_revision": revision,
+            },
+            headers={"If-Match": revision},
+        )
+        self.assertEqual(response.status_code, 409, response.text)
+        self.assertEqual(response.json()["reason"], "source_membership_changed")
+        self.assertEqual(Path(self.main).read_bytes(), before)
+
+        added.unlink()
+        self.assertTrue(self.preview(text, client)["ok"])
+        archive.unlink()
+        self.assert_membership_unavailable(client, text)
+
+    def assert_membership_unavailable(self, client, text):
+        response = client.post("/api/items/preview", json={"text": text})
+        self.assertEqual(response.status_code, 503, response.text)
+        self.assertEqual(response.json()["reason"], "source_membership_changed")
+        self.assertNotIn(self.temp.name, response.text)
+        self.assertNotIn("Private addition", response.text)
 
     def test_legacy_dynamic_glob_membership_is_rechecked(self):
         config = {

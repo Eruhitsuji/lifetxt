@@ -381,13 +381,36 @@ batch／番号付きworkspace参照元・行を表示し、**検証範囲** に�
 不正なフィールドは400（JSON不正・本文欠落はframeworkの422の場合あり）、
 容量超過は413、未対応Format宣言／件数超過は422です。
 参照元の読取不能・必要ファイル欠落・不安定なsnapshot等は503 `CONTEXT_UNAVAILABLE` と
-安全なreasonを返し、tokenを返しません。参照元を修正して再レビューしてください。
-名前付きmanifestと旧形式 `paths` のglob／ディレクトリはscanごとに再解決し、サーバーが使用している参照元との不一致は
-再読み込み／再起動による再解決が必要です。明示的な固定パスは `fixed_paths` の範囲です。
-書込先が実効参照元一覧に含まれない場合は、書込先を設定の参照元に追加してサーバーを再起動してください。
-名前付きworkspaceで `required: true` を指定していない参照元は、ファイルがなくてもレビューできます
-（存在の有無はレビューの識別情報に含むため、後で作成された場合は再Previewが必要です）。
-参照元の構成は宣言順を区別せずに比較します。エラーメッセージには、どの原因に当たるかを表示します。
+安全なreasonを返し、tokenを返しません。
+
+名前付きWorkspaceで `serve` の位置引数にパスを指定しない場合は、従来どおり
+解決された全入力を使用します。既定で表示する参照元だけを配信する場合は、
+その全ファイルを位置引数に指定してください。たとえば、既定表示の参照元が
+2つあり、archive に `default_visible: false` を指定した場合は次のように起動します。
+
+```sh
+lifetxt --config /data/.lifetxt.json --workspace personal serve \
+  /data/life.txt /data/.generated/google_calendar.life.txt \
+  --write-file /data/life.txt
+```
+
+Native一括入力とQuick Capture／Deskのtodo.txtプレビューは、Webが実際に読み込む
+ファイルを検査します。起動時に除外したarchiveのレコードはIDや参照の検査対象からも
+外れます。書込先は実効読込ファイルに含め、選択中のWorkspaceで書込可能として
+宣言してください。generated／archiveは書込先に指定できません。
+
+名前付きWorkspaceと旧形式 `paths` のglob／ディレクトリは、スナップショット取得の
+たびに再解決します。参照元は順序を問わず集合で比較します。glob／ディレクトリに
+一致するファイルが増減した場合は、Webの読込対象から除外した参照元でも再起動が必要です。
+固定パスで `required: true` を指定していない参照元は、ファイルがなくても読込一覧に残ります。
+作成・削除でトークンが変わるため、保存前に再プレビューしてください。
+名前付きWorkspaceを使わない固定パス指定は、従来どおり `fixed_paths` です。
+
+`source_membership_changed` または `manifest_unavailable` が返った場合は、
+`lifetxt --config /data/.lifetxt.json workspace validate --all` で設定を確認してください。
+起動引数が選択中のWorkspaceの全入力または既定表示の全入力と一致することと、
+書込先が適切であることを確認し、サーバーを再起動して再プレビューしてください。
+
 外部での設定ファイル編集は再読み込み／再起動が必要で、tokenは実効runtime configを含みます。
 snapshotは回数制限付きの再読取で、workspace全体のlockではありません。
 

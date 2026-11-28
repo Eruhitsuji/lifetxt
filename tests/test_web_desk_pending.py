@@ -196,5 +196,34 @@ assert.equal(DeskClock.read({countdowns: [], target: "2030-06-01T14:00"}).countd
         self.assertEqual(result.returncode, 0, result.stderr)
 
 
+@unittest.skipUnless(shutil.which("node"), "node is not available")
+class DeskWorkspaceTests(unittest.TestCase):
+    def test_free_slots_skip_overnight_and_second_precision_busy_ranges(self):
+        scenario = """
+const assert = require("node:assert/strict");
+const day = "2030-06-01";
+assert.deepEqual(freeSlots([
+  {kind: "E", start: "2030-05-31T23:30:00", end: day + "T09:00:30"},
+  {kind: "E", start: day + "T11:00:00", end: day + "T12:00:00"},
+  {kind: "R", start: day + "T10:00:00", end: day + "T20:00:00"},
+], day, 500), [[541, 571], [720, 750]]);
+assert.deepEqual(freeSlots([
+  {kind: "E", allDay: true, start: day + "T00:00:00", end: day + "T23:59:59"},
+], day), []);
+assert.deepEqual(freeSlots([], day, 1430), []);
+assert.deepEqual(freeSlots([], day, 1398), [[1410, 1440]]);
+"""
+        result = subprocess.run(
+            ["node", "-"],
+            input=_between("  function freeSlots(", "  function appendFreeSlots(")
+            + scenario,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            timeout=15,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+
+
 if __name__ == "__main__":
     unittest.main()

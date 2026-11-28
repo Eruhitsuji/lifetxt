@@ -15,6 +15,10 @@
 <option value="60000" data-i18n="refresh60" selected>Every minute</option>
 <option value="300000" data-i18n="refresh300">Every 5 minutes</option>
 </select>
+<button type="button" class="go" id="desk-commands" aria-haspopup="dialog" data-i18n="commands">Commands</button>
+<button type="button" class="go" id="desk-privacy" aria-pressed="false" data-i18n="privacy">Share view</button>
+<select class="go" id="desk-profiles" hidden></select>
+<select class="go" id="desk-expand"></select>
 <button type="button" class="go" id="layout-open" aria-haspopup="dialog" data-i18n="layout">Layout</button><button type="button" class="go" id="clock-open" aria-haspopup="dialog">Clock</button><button type="button" class="go" id="theme-toggle"></button><button type="button" class="go" id="fullscreen-toggle" aria-pressed="false" hidden></button><a class="go" id="open-top" href="/" data-i18n="top">Top</a><a class="go" id="open-planner" href="/planner" data-i18n="planner">Planner</a></header>
 <div id="cols" class="cols">
 <div id="col-0" class="col">
@@ -33,6 +37,11 @@
 <section id="calendar-zone" class="zone" aria-labelledby="calendar-heading">
 <div class="zh"><h2 id="calendar-heading" data-i18n="calendar">Calendar</h2><span class="spacer"></span>
 <button type="button" class="go" id="mode-day" aria-pressed="true" data-i18n="modeDay">Today</button><button type="button" class="go" id="mode-week" aria-pressed="false" data-i18n="modeWeek">7 days</button><button type="button" class="go" id="mode-month" aria-pressed="false" data-i18n="modeMonth">Month</button></div>
+<div id="desk-date-controls" class="desk-date-controls">
+<label><span data-i18n="selectDate">Selected date</span> <input type="date" id="desk-date"></label>
+<label><input type="checkbox" id="desk-link-tasks"> <span data-i18n="linkTasks">Show due tasks for selected date</span></label>
+<label><input type="checkbox" id="desk-link-deadlines"> <span data-i18n="linkDeadlines">Show deadlines for selected date</span></label>
+</div>
 <div id="timeline" class="zb" tabindex="0" aria-live="polite"></div>
 </section>
 </div>
@@ -53,6 +62,39 @@
 </div>
 <div id="col-2" class="col" hidden></div>
 <div id="col-3" class="col" hidden></div>
+<section id="focuswork-zone" class="zone widget-zone" aria-labelledby="desk-focus-heading" hidden>
+  <div class="zh"><h2 id="desk-focus-heading" data-i18n="focusWork">Focus work</h2></div>
+  <div class="zb widget-body">
+    <div class="desk-widget-actions">
+      <button class="go" type="button" id="desk-focus-choose" data-i18n="chooseFocus">Choose task</button>
+      <button class="go" type="button" id="desk-focus-clear" data-i18n="clearFocus" hidden>Clear task</button>
+    </div>
+    <div id="desk-focus-target"></div>
+    <fieldset class="desk-widget-fieldset">
+      <legend data-i18n="pomodoro">Pomodoro</legend>
+      <output id="desk-pomodoro" role="timer" aria-live="off"></output>
+      <div class="desk-widget-actions" id="desk-pomo-actions"></div>
+    </fieldset>
+    <fieldset class="desk-widget-fieldset">
+      <legend data-i18n="sharedTimer">Shared work timer</legend>
+      <div id="desk-timer-state" class="muted" aria-live="polite"></div>
+      <div class="desk-widget-actions" id="desk-timer-actions"></div>
+    </fieldset>
+    <fieldset class="desk-widget-fieldset">
+      <legend data-i18n="subtasks">Subtasks</legend>
+      <form id="desk-subtask-form" class="desk-widget-actions" hidden>
+        <label class="sr" for="desk-subtask-title" data-i18n="subtaskTitle">Subtask title</label>
+        <input id="desk-subtask-title" required maxlength="240">
+        <button class="go" type="submit" data-i18n="add">Add</button>
+      </form>
+      <div id="desk-subtasks"></div>
+    </fieldset>
+  </div>
+</section>
+<section id="bookmarks-zone" class="zone widget-zone" aria-labelledby="desk-bookmarks-heading" hidden>
+  <div class="zh"><h2 id="desk-bookmarks-heading" data-i18n="bookmarks">Pinned and recent</h2></div>
+  <div id="desk-bookmarks" class="zb widget-body"></div>
+</section>
 <section id="search-zone" class="zone widget-zone" aria-labelledby="search-heading" hidden>
   <div class="zh"><h2 id="search-heading" data-i18n="searchTitle">Item search</h2></div>
   <div class="zb widget-body">
@@ -178,6 +220,28 @@
         <p id="saved-search-error" class="muted" role="alert"></p>
       </form>
     </div>
+  </div>
+</dialog>
+<dialog id="desk-command-dialog" aria-labelledby="desk-command-heading">
+  <div class="detail-sheet">
+    <header class="detail-header"><h2 id="desk-command-heading" data-i18n="commands">Commands</h2>
+      <button id="desk-command-close" class="go" type="button" data-i18n="close">Close</button></header>
+    <div class="detail-body">
+      <form id="desk-command-form">
+        <label class="fld"><span data-i18n="commandLabel">Command</span><input id="desk-command-input" list="desk-command-list" autocomplete="off" required></label>
+        <datalist id="desk-command-list"></datalist>
+        <p id="desk-command-target" class="muted"></p>
+        <button class="go go-primary" type="submit" data-i18n="runCommand">Run</button>
+        <p id="desk-command-error" class="muted" role="alert"></p>
+      </form>
+    </div>
+  </div>
+</dialog>
+<dialog id="desk-expanded-dialog" aria-labelledby="desk-expanded-title">
+  <div class="detail-sheet">
+    <header class="detail-header"><h2 id="desk-expanded-title"></h2>
+      <button id="desk-expanded-close" class="go" type="button" data-i18n="close">Close</button></header>
+    <div id="desk-expanded-content"></div>
   </div>
 </dialog>
 <p id="feedback" class="feedback" role="status" aria-live="polite"></p>

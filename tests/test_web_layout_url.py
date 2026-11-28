@@ -134,13 +134,15 @@ const old = readLayout({
 assert.deepEqual(old.cols[1].slice(-3), SAVED_SEARCH_SLOTS);
 assert.deepEqual(old.hidden.slice(-3), SAVED_SEARCH_SLOTS);
 assert.equal(old.hidden.includes("search"), false);
-assert.deepEqual(old.heights, {search: 180});
+assert.deepEqual(old.heights, {search: 200});
+assert.deepEqual(old.densities, {});
 
 old.hidden = old.hidden.filter(name => name !== "search2");
 old.cols[1] = old.cols[1].filter(name => name !== "search2");
 old.cols[0].push("search2");
 old.heights.search2 = 250;
 old.fonts.search2 = "l";
+old.densities.search2 = "compact";
 assert.deepEqual(readLayout(old), old);
 """
         )

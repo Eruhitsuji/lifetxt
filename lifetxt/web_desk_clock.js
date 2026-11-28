@@ -11,7 +11,7 @@ const DeskClock = (() => {
       weekday: "Show weekday", week: "Show week number", dayOfYear: "Show day of year", weekText: "Week {n}", dayText: "Day {n}",
       zones: "Other time zones", zone: "Time zone (e.g. Europe/London)", addZone: "Add time zone", removeZone: "Remove {zone}", badZone: "Unknown time zone.", dupZone: "That time zone is already shown.", manyZones: "Up to {n} time zones.",
       progress: "Progress bars", progressNames: {day: "Today", week: "This week", year: "This year"},
-      countdown: "Countdown to", countdownLabel: "Countdown name", dateGroup: "Date", countdownGroup: "Countdown", nextEvent: "Show time until today's next event", untilNext: "Until {name}", noNext: "No more events today",
+      countdown: "Countdown to", countdownLabel: "Countdown name", dateGroup: "Date", countdownGroup: "Countdown", addCountdown: "Add countdown", removeCountdown: "Remove countdown {n}", countdownSeconds: "Show countdown seconds", spanSeconds: "{s} s", nextEvent: "Show time until today's next event", untilNext: "Until {name}", noNext: "No more events today",
       target: "Target", left: "{span} left", passed: "{span} ago", spanDays: "{d} d {h} h {m} min", spanHours: "{h} h {m} min", spanMin: "{m} min", reset: "Reset clock"},
     ja: {button: "時計", title: "時計の表示", close: "閉じる", note: "設定はこのブラウザに保存されます。時刻はワークスペースの時計が基準です。",
       style: "見た目", styles: {digital: "デジタル", large: "デジタル（特大）", analog: "アナログ"}, size: "大きさ", sizes: {s: "小", m: "中", l: "大", xl: "特大"},
@@ -21,14 +21,14 @@ const DeskClock = (() => {
       weekday: "曜日を表示する", week: "週番号を表示する", dayOfYear: "通日を表示する", weekText: "第{n}週", dayText: "年内 {n}日目",
       zones: "他のタイムゾーン", zone: "タイムゾーン（例: Europe/London）", addZone: "タイムゾーンを追加", removeZone: "{zone} を削除", badZone: "不明なタイムゾーンです。", dupZone: "すでに表示しています。", manyZones: "タイムゾーンは{n}件までです。",
       progress: "経過バー", progressNames: {day: "今日", week: "今週", year: "今年"},
-      countdown: "カウントダウン先", countdownLabel: "カウントダウンの名前", dateGroup: "日付", countdownGroup: "カウントダウン", nextEvent: "今日の次の予定までの時間を表示する", untilNext: "{name} まで", noNext: "今日の予定はもうありません",
+      countdown: "カウントダウン先", countdownLabel: "カウントダウンの名前", dateGroup: "日付", countdownGroup: "カウントダウン", addCountdown: "カウントダウンを追加", removeCountdown: "カウントダウン {n} を削除", countdownSeconds: "カウントダウンの秒を表示する", spanSeconds: "{s}秒", nextEvent: "今日の次の予定までの時間を表示する", untilNext: "{name} まで", noNext: "今日の予定はもうありません",
       target: "目標", left: "あと {span}", passed: "{span} 経過", spanDays: "{d}日 {h}時間 {m}分", spanHours: "{h}時間 {m}分", spanMin: "{m}分", reset: "時計を標準に戻す"}
   };
   const TOKENS = ["YYYY", "YY", "MMMM", "MMM", "MM", "M", "DD", "D", "dddd", "ddd", "dd", "d", "E", "HH", "H", "hh", "h", "mm", "m", "ss", "s", "A", "a", "GGGG", "WW", "W", "ZZ", "Z", "z"].sort((a, b) => b.length - a.length);
   const STYLES = ["digital", "large", "analog"], SIZES = ["s", "m", "l", "xl"], SCALE = {s: .75, m: 1, l: 1.3, xl: 1.65};
-  const DATES = ["standard", "long", "iso", "none", "custom"], BARS = ["day", "week", "year"], MAX_ZONES = 6;
+  const DATES = ["standard", "long", "iso", "none", "custom"], BARS = ["day", "week", "year"], MAX_ZONES = 6, MAX_COUNTDOWNS = 6;
   const DEFAULTS = () => ({style: "digital", size: "m", hour: "24", seconds: true, date: "standard", format: "YYYY-MM-DD ddd",
-    weekday: true, week: true, dayOfYear: true, zones: [], progress: [], target: "", label: "", nextEvent: false});
+    weekday: true, week: true, dayOfYear: true, zones: [], progress: [], countdowns: [], countdownSeconds: false, nextEvent: false});
   const fmt = (s, v) => s.replace(/\{(\w+)\}/g, (_, k) => v[k]);
   const pad = n => String(n).padStart(2, "0");
 
@@ -68,11 +68,12 @@ const DeskClock = (() => {
     const pick = (key, ok) => { if (ok(v[key])) out[key] = v[key]; };
     pick("style", x => STYLES.includes(x)); pick("size", x => SIZES.includes(x)); pick("hour", x => x === "24" || x === "12");
     pick("date", x => DATES.includes(x)); pick("format", x => Boolean(parseFormat(x)));
-    for (const key of ["seconds", "weekday", "week", "dayOfYear", "nextEvent"]) pick(key, x => typeof x === "boolean");
+    for (const key of ["seconds", "weekday", "week", "dayOfYear", "nextEvent", "countdownSeconds"]) pick(key, x => typeof x === "boolean");
     if (Array.isArray(v.zones)) out.zones = [...new Set(v.zones.filter(validZone))].slice(0, MAX_ZONES);
     if (Array.isArray(v.progress)) out.progress = BARS.filter(b => v.progress.includes(b));
-    pick("target", validTarget);
-    pick("label", x => typeof x === "string" && x.length <= 80);
+    const targets = Array.isArray(v.countdowns) ? v.countdowns : v.target || v.label ? [v] : [];
+    out.countdowns = targets.filter(x => x && typeof x === "object").slice(0, MAX_COUNTDOWNS)
+      .map(x => ({target: validTarget(x.target) ? x.target : "", label: typeof x.label === "string" ? x.label.slice(0, 80) : ""}));
     return out;
   }
   function isoWeek(d) {
@@ -142,6 +143,7 @@ const DeskClock = (() => {
       hands = null;
       face.removeAttribute("aria-label");
       face.replaceChildren(...(settings.style === "analog" ? [dial()] : []));
+      $("clock-countdown").replaceChildren(...settings.countdowns.map(() => el("li", "clock-until")));
       $("clock-zones").replaceChildren(...settings.zones.map(name => {
         const row = el("li");
         row.dataset.zone = name;
@@ -199,13 +201,18 @@ const DeskClock = (() => {
         row.querySelector(".bar").setAttribute("aria-valuenow", String(percent));
         row.querySelector(".bar-value").textContent = percent + "%";
       }
-      let target = "";
-      if (settings.target) {
-        const diff = Date.parse(settings.target + "Z") - d.getTime();
-        // Round the remaining time up so it reaches zero only at the target.
-        target = (settings.label || t.target) + ": " + (diff > 0 ? fmt(t.left, {span: span(diff + 59999)}) : fmt(t.passed, {span: span(-diff)}));
-      }
-      set($("clock-countdown"), target);
+      const countdowns = $("clock-countdown");
+      settings.countdowns.forEach(({target, label}, index) => {
+        if (!target) return;
+        const diff = Date.parse(target + "Z") - d.getTime();
+        const unit = settings.countdownSeconds ? 1000 : 60000;
+        const ms = diff > 0 ? Math.ceil(diff / unit) * unit : -diff;
+        const duration = span(ms) + (settings.countdownSeconds
+          ? " " + fmt(t.spanSeconds, {s: Math.floor(ms / 1000) % 60}) : "");
+        set(countdowns.children[index], (label || t.target) + ": " + fmt(diff > 0 ? t.left : t.passed, {span: duration}));
+      });
+      countdowns.hidden = !settings.countdowns.some(entry => entry.target);
+      for (const row of countdowns.children) row.hidden = !row.textContent;
       let next = "";
       if (settings.nextEvent) {
         const found = nextEvent(pad(h) + ":" + pad(m));
@@ -222,7 +229,7 @@ const DeskClock = (() => {
       settings = read({...settings, ...patch});
       try { localStorage.setItem("desk-clock", JSON.stringify(settings)); } catch (_) {}
       build();
-      renderDialog(focus);
+      if (focus) renderDialog(focus);
     }
 
     function renderDialog(focus) {
@@ -284,8 +291,25 @@ const DeskClock = (() => {
 
       const bars = BARS.map(name => check("bar-" + name, t.progressNames[name], settings.progress.includes(name),
         on => change({progress: on ? [...settings.progress, name] : settings.progress.filter(x => x !== name)}, "bar-" + name)));
-      const label = text("label", t.countdownLabel, "text", value => change({label: value.slice(0, 80)}, "label"));
-      const target = text("target", t.countdown, "datetime-local", value => change({target: value.slice(0, 16)}, "target"));
+      const countdownRows = settings.countdowns.map((entry, index) => {
+        const fields = ["label", "target"].map(key => {
+          const fieldKey = key + "-" + index, input = keyed(el("input"), fieldKey);
+          input.type = key === "label" ? "text" : "datetime-local";
+          if (key === "label") input.maxLength = 80;
+          input.value = entry[key];
+          input.onchange = () => change({countdowns: settings.countdowns.map((row, i) =>
+            i === index ? {...row, [key]: input.value} : row)});
+          return field(key === "label" ? t.countdownLabel : t.countdown, input);
+        });
+        const remove = el("button", "go", fmt(t.removeCountdown, {n: index + 1}));
+        remove.type = "button";
+        remove.onclick = () => change({countdowns: settings.countdowns.filter((_, i) => i !== index)}, "countdown-add");
+        return grid(...fields, remove);
+      });
+      const addCountdown = keyed(el("button", "go", t.addCountdown), "countdown-add");
+      addCountdown.type = "button";
+      addCountdown.disabled = settings.countdowns.length >= MAX_COUNTDOWNS;
+      addCountdown.onclick = () => change({countdowns: [...settings.countdowns, {target: "", label: ""}]}, "label-" + settings.countdowns.length);
       const reset = keyed(el("button", "go", t.reset), "reset"); reset.type = "button";
       reset.onclick = () => change(DEFAULTS(), "reset");
       const actions = el("div", "layout-actions"); actions.append(reset);
@@ -297,7 +321,7 @@ const DeskClock = (() => {
         group(t.dateGroup, ...dateNodes),
         group(t.zones, ...zoneRows, field(t.zone, zoneInput), list, add),
         group(t.progress, ...bars),
-        group(t.countdownGroup, grid(label, target), toggle("nextEvent", t.nextEvent)),
+        group(t.countdownGroup, ...countdownRows, addCountdown, toggle("countdownSeconds", t.countdownSeconds), toggle("nextEvent", t.nextEvent)),
         actions);
       box.scrollTop = keep;
       if (focus) box.querySelector('[data-key="' + focus + '"]')?.focus();

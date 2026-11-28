@@ -145,5 +145,54 @@ class DeskLoadingCopyTests(unittest.TestCase):
         self.assertLess(timeline.index("t.loading"), timeline.index("t.noEvents"))
 
 
+@unittest.skipUnless(shutil.which("node"), "node is not available")
+class DeskCalendarAndClockTests(unittest.TestCase):
+    def test_agenda_ranges_and_countdown_migration(self):
+        clock = resources.files("lifetxt").joinpath("web_desk_clock.js").read_text("utf-8")
+        scenario = """
+const assert = require("node:assert/strict");
+const lang = "en";
+const isoDay = d => d.toISOString().slice(0, 10);
+const rows = [
+  ["All day", {key: "on", start: "2030-06-01T00:00", end: "2030-06-01T23:59:59"}],
+  ["Continues", {start: "2030-05-31T23:00", end: "2030-06-02T06:00"}],
+  ["Ends at midnight", {start: "2030-05-31T21:00", end: "2030-06-01T00:00"}],
+  ["Timed", {start: "2030-06-01T14:00+02:00", end: "2030-06-01T15:00+02:00"}],
+  ["Point", {start: "2030-06-01T15:00"}],
+].map(([title, match]) => ({type: "E", title, matches: [match]}));
+const items = dayMatches(rows, "2030-06-01", 0);
+const get = title => items.find(row => row.title === title);
+assert.equal(items.length, 4);
+assert.equal(get("All day").allDay, true);
+assert.equal(get("Continues").later, true);
+assert.equal(get("Continues").time, "");
+assert.equal(get("Timed").time, "12:00");
+assert.equal(eventPhase(get("Timed"), "2030-06-01T11:59:59"), "upcoming");
+assert.equal(eventPhase(get("Timed"), "2030-06-01T12:00:00"), "ongoing");
+assert.equal(eventPhase(get("Timed"), "2030-06-01T13:00:00"), "past");
+assert.equal(eventPhase(get("Point"), "2030-06-01T15:00:00"), "past");
+
+const old = DeskClock.read({target: "2030-06-01T14:00", label: "Legacy"});
+assert.deepEqual(old.countdowns, [{target: "2030-06-01T14:00", label: "Legacy"}]);
+assert.deepEqual(DeskClock.read(old), old);
+assert.equal(DeskClock.read({countdowns: Array(10).fill({target: "invalid"})}).countdowns.length, 6);
+assert.equal(DeskClock.read({countdowns: [], target: "2030-06-01T14:00"}).countdowns.length, 0);
+"""
+        result = subprocess.run(
+            ["node", "-"],
+            input=(
+                clock
+                + _between("  const clockPart", "  function nowLine")
+                + _between("  function addDays", "  function load()")
+                + scenario
+            ),
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            timeout=15,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+
+
 if __name__ == "__main__":
     unittest.main()

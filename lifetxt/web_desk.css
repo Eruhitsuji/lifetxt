@@ -274,3 +274,38 @@ button,input{font:inherit;color:var(--ink)}button:focus-visible,a:focus-visible,
 .saved-search-zone .zh { flex-wrap: wrap; }
 .saved-search-zone h2 { min-width: 0; overflow-wrap: anywhere; }
 #saved-search-fields { display: grid; gap: 8px; margin-top: 12px; }
+
+/* Keep a widget's settings and controls usable at narrow panel widths. */
+.widget-body > [role="status"]:not(:empty) { margin: 10px 0; }
+.widget-body > :is(#search, #attention):not(:empty) { margin-top: 8px; }
+.widget-body .task:first-child { border-top-color: transparent; }
+#clock-countdown { list-style: none; padding: 0; margin: 0; }
+#clock-countdown:last-child:not([hidden]) { margin-bottom: 14px; }
+.ev .event-ongoing { color: var(--accent); font-weight: 600; }
+.layout-profiles { align-items: flex-end; }
+.layout-profiles > .go, .layout-profiles .fld > :is(input, select) { min-height: 38px; }
+.layout-widget-sizing { display: flex; flex: 1 1 100%; flex-wrap: wrap; gap: 8px; }
+.layout-widget-sizing .fld { display: flex; flex: 1 1 7rem; align-items: stretch; gap: 4px; }
+.layout-widget-sizing input[type="number"] { width: 100%; height: auto; }
+.layout-row:has(.layout-widget-sizing) { flex-wrap: wrap; padding-block: 6px; }
+.layout-preview {
+  display: grid;
+  grid-template-columns: repeat(var(--preview-columns), minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 8px;
+}
+.layout-preview .layout-col { min-width: 0; margin: 0; }
+.layout-preview .layout-row { border: 1px solid var(--ctl-line); border-radius: 10px; padding: 8px; margin-block: 6px; background: var(--panel); }
+.layout-preview [data-preview-hidden] { border-style: dashed; background: transparent; }
+.layout-preview .layout-row > label { flex: 1 1 100%; overflow-wrap: anywhere; }
+.zone[data-compact] .zh { padding-block: 6px; }
+.zone[data-compact] .zb { padding-bottom: 6px; }
+.zone[data-compact] .task, .zone[data-compact] .row { min-height: 32px; gap: 6px; }
+.zone[data-compact] .ev { margin-block: 2px; padding-block: 4px; }
+.zone[data-compact] :is(.next-row, .status-card, .capture) { padding-block: 4px; }
+.zone[data-compact] .clock-extra { padding-inline: 12px; }
+.zone[data-compact] .widget-controls { gap: 4px; }
+@media (max-width: 640px) { .layout-preview { grid-template-columns: minmax(0, 1fr); } }
+
+.layout-grip { cursor: grab; color: var(--muted); touch-action: none; }
+.layout-preview [data-preview-compact] { padding-block: 4px; }

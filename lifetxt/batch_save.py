@@ -16,7 +16,9 @@ class BatchSaveError(ValueError):
         super().__init__(code)
 
 
-def save_contextual_batch(payload, paths, writable_path, config, serialize_item):
+def save_contextual_batch(
+    payload, paths, writable_path, config, serialize_item, *, startup_scope=None
+):
     token = payload["context_token"]
     if not isinstance(token, str) or not re.fullmatch(
         r"batch-preview-v1:[0-9a-f]{64}", token
@@ -29,7 +31,13 @@ def save_contextual_batch(payload, paths, writable_path, config, serialize_item)
         raise BatchSaveError(428, "REVISION_REQUIRED")
     try:
         review, batch, context = review_batch(
-            payload["text"], paths, writable_path, config, False, serialize_item
+            payload["text"],
+            paths,
+            writable_path,
+            config,
+            False,
+            serialize_item,
+            startup_scope=startup_scope,
         )
     except PreviewInputError as exc:
         raise BatchSaveError(exc.status, exc.code) from None

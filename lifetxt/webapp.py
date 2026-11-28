@@ -83,6 +83,7 @@ from .validator import validate_item
 from .web_read_service import find_item_by_id as _service_find_item_by_id
 from .web_read_service import assert_unique_ids
 from .web_read_service import assert_unique_workspace_ids
+from .workspace_context_snapshot import capture_named_workspace_scope
 from .web_read_service import limit_items as _service_limit_items
 from .web_read_service import read_life_inputs as _service_read_life_inputs
 from .web_read_service import sort_items as _service_sort_items
@@ -186,6 +187,7 @@ def create_app(paths=None, writable_path=None, config=None, read_only=False):
 
         app.state.writable_path = resolve_write_target(app.state.paths, writable_path)
     app.state.config = config or {}
+    preview_scope = capture_named_workspace_scope(app.state.paths, app.state.config)
     clock_path = app.state.config.get("_path")
     clock_config_path = (
         os.path.abspath(clock_path)
@@ -1488,6 +1490,7 @@ def create_app(paths=None, writable_path=None, config=None, read_only=False):
                 app.state.config,
                 app.state.read_only,
                 api_item,
+                startup_scope=preview_scope,
             )
         except PreviewInputError as exc:
             raise HTTPException(
@@ -1578,6 +1581,7 @@ def create_app(paths=None, writable_path=None, config=None, read_only=False):
                     app.state.writable_path,
                     app.state.config,
                     api_item,
+                    startup_scope=preview_scope,
                 )
             except BatchSaveError as exc:
                 raise HTTPException(status_code=exc.status, detail=exc.detail) from None
@@ -3101,6 +3105,7 @@ def create_app(paths=None, writable_path=None, config=None, read_only=False):
                 app.state.config,
                 app.state.read_only,
                 api_item,
+                startup_scope=preview_scope,
             )
         except PreviewInputError as exc:
             raise HTTPException(
@@ -3182,6 +3187,7 @@ def create_app(paths=None, writable_path=None, config=None, read_only=False):
                     app.state.config,
                     app.state.read_only,
                     api_item,
+                    startup_scope=preview_scope,
                 )
                 if review["context_token"] != token:
                     raise HTTPException(

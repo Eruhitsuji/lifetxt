@@ -19,7 +19,11 @@ import os
 from dataclasses import dataclass, field
 
 from . import mutation
-from .workspace import DEFAULT_MAX_TOTAL_SOURCE_BYTES, MAX_SOURCES, resolve_workspace
+from .workspace import (
+    DEFAULT_MAX_TOTAL_SOURCE_BYTES,
+    MAX_SOURCES,
+    resolve_workspace,
+)
 
 
 class WorkspaceContextUnavailable(ValueError):
@@ -80,7 +84,86 @@ class WorkspaceContext:
         raise WorkspaceContextUnavailable("source_not_in_snapshot")
 
 
-def _checked_paths(paths, config, check_manifest):
+@dataclass(frozen=True)
+class NamedWorkspaceReviewScope:
+    """The Web server's fixed input set and the manifest membership at startup."""
+
+    paths: frozenset
+    membership: tuple | None
+
+
+def _resolve_manifest(config):
+    try:
+        resolved = resolve_workspace(
+            config, name=config.get("_active_workspace") or None
+        )
+        if resolved["ok"]:
+            return resolved
+    except (OSError, ValueError, TypeError):
+        pass
+    raise WorkspaceContextUnavailable("manifest_unavailable")
+
+
+def _manifest_membership(resolved):
+    try:
+        input_paths = resolved["input_paths"]
+        all_paths = frozenset(_canonical(path) for path in input_paths)
+        visible_paths = frozenset(
+            _canonical(path) for path in resolved["default_visible_paths"]
+        )
+    except (OSError, ValueError, TypeError):
+        raise WorkspaceContextUnavailable("manifest_unavailable") from None
+    if len(all_paths) != len(input_paths):
+        raise WorkspaceContextUnavailable("source_membership_changed")
+    return resolved["name"], all_paths, visible_paths
+
+
+def capture_named_workspace_scope(paths, config):
+    """Capture membership without opening source text or blocking server startup."""
+    if not config.get("workspaces"):
+        return None
+    try:
+        membership = _manifest_membership(_resolve_manifest(config))
+        return NamedWorkspaceReviewScope(
+            frozenset(_canonical(path) for path in paths), membership
+        )
+    except (OSError, ValueError, TypeError):
+        return NamedWorkspaceReviewScope(frozenset(), None)
+
+
+def _check_manifest(actual, writable, config, startup_scope):
+    if startup_scope is not None and startup_scope.membership is None:
+        raise WorkspaceContextUnavailable("manifest_unavailable")
+    resolved = _resolve_manifest(config)
+    membership = _manifest_membership(resolved)
+    _, all_paths, visible_paths = membership
+    # Order remains part of the fingerprint, but does not affect membership.
+    actual_paths = frozenset(actual)
+    if startup_scope is None:
+        if actual_paths != all_paths:
+            raise WorkspaceContextUnavailable("source_membership_changed")
+    elif (
+        membership != startup_scope.membership
+        or actual_paths != startup_scope.paths
+        or actual_paths not in (all_paths, visible_paths)
+    ):
+        raise WorkspaceContextUnavailable("source_membership_changed")
+    if not resolved["legacy"]:
+        non_writable = {
+            _canonical(path)
+            for path in (*resolved["generated_paths"], *resolved["archive_paths"])
+        }
+        writable_paths = {
+            _canonical(path)
+            for source in resolved["sources"]
+            if source["writable"]
+            for path in source["files"]
+        }
+        if writable not in (actual_paths & writable_paths) - non_writable:
+            raise WorkspaceContextUnavailable("manifest_unavailable")
+
+
+def _checked_paths(paths, writable, config, check_manifest, startup_scope):
     try:
         actual = tuple(_canonical(p) for p in paths)
     except (TypeError, ValueError, OSError):
@@ -97,27 +180,12 @@ def _checked_paths(paths, config, check_manifest):
     ):
         raise WorkspaceContextUnavailable("source_resolution_required")
     if check_manifest:
-        try:
-            resolved = resolve_workspace(
-                config, name=config.get("_active_workspace") or None
-            )
-        except (OSError, ValueError, TypeError):
-            raise WorkspaceContextUnavailable("manifest_unavailable") from None
-        if not resolved["ok"]:
-            raise WorkspaceContextUnavailable("manifest_unavailable")
-        try:
-            expected = tuple(_canonical(p) for p in resolved["input_paths"])
-        except (OSError, ValueError, TypeError):
-            raise WorkspaceContextUnavailable("manifest_unavailable") from None
-        # Membership, not order: resolution sorts sources while a server keeps
-        # the declared order. Order and config stay part of the fingerprint.
-        if sorted(expected) != sorted(actual):
-            raise WorkspaceContextUnavailable("source_membership_changed")
+        _check_manifest(actual, writable, config, startup_scope)
     return actual
 
 
-def _scan(paths, writable, config, check_manifest, optional, max_bytes):
-    actual = _checked_paths(paths, config, check_manifest)
+def _scan(paths, writable, config, check_manifest, startup_scope, optional, max_bytes):
+    actual = _checked_paths(paths, writable, config, check_manifest, startup_scope)
     entries, texts, found = [], [], {}
     total = 0
     for path in (*actual, writable):
@@ -185,6 +253,7 @@ def read_workspace_context(
     config=None,
     *,
     check_manifest=False,
+    startup_scope=None,
     optional_paths=(),
     attempts=2,
     max_bytes=DEFAULT_MAX_TOTAL_SOURCE_BYTES,
@@ -195,6 +264,8 @@ def read_workspace_context(
     configured workspace sources *again on each scan*; membership changes
     cause fail-closed source_membership_changed (restart required if Web
     expanded globs at startup). Without it only fixed-path scope is claimed.
+    A captured named Workspace scope also allows the exact default-visible set
+    and binds the full manifest membership even when some sources are excluded.
     Optional missing sources are part of the identity as explicitly absent.
 
     Two scans detect observed instability; external writers can still change
@@ -217,9 +288,14 @@ def read_workspace_context(
         writable = _canonical(writable_path)
     except (OSError, TypeError, ValueError):
         raise WorkspaceContextUnavailable("source_resolution_required") from None
+    check_manifest = check_manifest or startup_scope is not None
     for _ in range(attempts):
-        before = _scan(paths, writable, config, check_manifest, optional, max_bytes)
-        after = _scan(paths, writable, config, check_manifest, optional, max_bytes)
+        before = _scan(
+            paths, writable, config, check_manifest, startup_scope, optional, max_bytes
+        )
+        after = _scan(
+            paths, writable, config, check_manifest, startup_scope, optional, max_bytes
+        )
         if before.fingerprint == after.fingerprint:
             return after
     raise WorkspaceContextUnavailable("snapshot_unstable")

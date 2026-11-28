@@ -136,6 +136,7 @@ assert.deepEqual(old.hidden.slice(-3), SAVED_SEARCH_SLOTS);
 assert.equal(old.hidden.includes("search"), false);
 assert.deepEqual(old.heights, {search: 200});
 assert.deepEqual(old.densities, {});
+assert.deepEqual(old.spans, {});
 
 old.hidden = old.hidden.filter(name => name !== "search2");
 old.cols[1] = old.cols[1].filter(name => name !== "search2");
@@ -143,7 +144,9 @@ old.cols[0].push("search2");
 old.heights.search2 = 250;
 old.fonts.search2 = "l";
 old.densities.search2 = "compact";
+old.spans.search2 = 2;
 assert.deepEqual(readLayout(old), old);
+assert.deepEqual(readLayout({...old, spans: {search2: 9, tasks: 2, unknown: 4}}).spans, {search2: 2});
 """
         )
         run = subprocess.run(

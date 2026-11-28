@@ -1884,8 +1884,21 @@ To keep a search on screen, enter its criteria in **Item search** and choose **S
 
 The **Layout** button arranges the screen. Choose **Columns** (1–4), show or hide blocks, move them within or between columns, and choose text sizes. Two-column layouts support adjustable column widths. Try **Workday** for search, attention, and a notepad, or **Overview** for the calendar, tasks, deadlines, and summary. The browser saves your regular layout. Enter a name and choose **Save layout** to keep a reusable copy in this browser, then choose it under **Saved layouts**. **Reset to standard** restores the original dashboard.
 
-Choose **Layout → Put layout in URL**, then copy the address to share the block order, visibility, sizes, text sizes, and density. A valid `layout` parameter takes precedence over `preset` and the saved browser layout. An invalid or unsupported `layout` falls back to the selected preset or the saved layout. Use `/desk?preset=standard|clock|tasks|calendar|workday|overview|triage|notes` for a preset. Changes made while using either kind of layout link update the URL, and opening `/desk` without either parameter returns to the browser's saved layout. The theme and clock display settings stay browser-local. Extra columns wrap on mid-width screens and stack on narrow screens.
+Choose **Layout → Put layout in URL**, then copy the address to share the block order, visibility, sizes, text sizes, and density. A valid `layout` parameter takes precedence over `preset` and the saved browser layout. An invalid or unsupported `layout` falls back to the selected preset or the saved layout. Use `/desk?preset=standard|clock|tasks|calendar|workday|overview|triage|notes|focus` for a preset. Changes made while using either kind of layout link update the URL, and opening `/desk` without either parameter returns to the browser's saved layout. The theme and clock display settings stay browser-local. Extra columns wrap on mid-width screens and stack on narrow screens.
 
 Open **Layout → Visual layout** to edit widgets as cards in their respective columns. Drag the cards or use the move buttons to rearrange them. You can choose visibility, height, and density per widget. Each widget has a minimum height. The **Triage** and **Notes and search** presets offer two additional layouts.
 
 Sizes can be changed directly: in a two-column layout, drag the boundary between the columns to set their widths (25–75%), or the boundary below a block to set its height (touch works too). Boundaries are keyboard focusable: arrow keys adjust them, and double-click or Enter returns to automatic. The Layout dialog also sets a text size per block (default, small, medium, large, extra large). **Reset sizes** returns widths and heights to automatic, and choosing a column width clears a dragged width. Sizes are saved in the same browser. Narrow screens have no drag boundaries but keep the saved heights.
+
+### Focus and item actions
+
+- Select **Layout → Focus work** and choose a task, or set it as the focus task from its details. Start, pause, and resume the browser-local 25-minute focus or five-minute break timer. Editable tasks with an ID support shared work time tracking and adding or completing subtasks.
+- Use **Pin item** in item details and reopen it from **Pinned and recent**. The browser stores both lists locally. A reference to an item with no ID may become unavailable when the item moves or is renamed.
+- Open **Commands** or press `Ctrl+K` (`⌘K` on Mac). Enter `/add`, `/state`, `/done`, `/due YYYY-MM-DD`, or `/timer`. Check the target shown in the command dialog before changing an item.
+
+### Linked dates and display controls
+
+- Pick a date on Calendar and opt to link Tasks or Upcoming deadlines independently. Use **Add event in free time** to open the event form with a start and end already filled in.
+- In **Layout → Visual layout**, set the column span of a widget with room to its right, or use **Add widget** in an empty column. Narrow layouts adapt the display to their width. Expand a widget or select a saved layout from the header.
+- Data widgets refresh independently. When a refresh fails, the previous contents and last successful update time remain visible alongside the error.
+- **Share view** temporarily hides work content and shows only the time if the clock is visible in the layout. The mode persists when reloading the same tab and can be turned off from the header.

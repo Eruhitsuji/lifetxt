@@ -72,6 +72,47 @@
     }
   }[lang];
   Object.assign(t, widgetCopy);
+  const dailyCopy = {
+    en: {
+      scopeLabel: "Display scope", scopeAll: "All items", scopeAreas: "Areas", scopeViews: "Saved views",
+      scopeUnassigned: "Unassigned", scopeMissing: "The saved display scope no longer exists. Showing all items.",
+      scopeNote: "Showing {name}. Quick add still writes to the same file; search, bookmarks and focus are not narrowed.",
+      habitDoneAction: "Done", habitMinimumAction: "Minimum", habitRestAction: "Rest", habitUndoRest: "Undo rest",
+      habitUndoDone: "Undo done", habitRest: "Resting", habitMinimum: "Minimum done",
+      habitCue: "Cue: {text}", habitSmall: "Minimum: {text}",
+      undo: "Undo", undoOffer: "Saved: {title}", undone: "Change undone.",
+      undoStale: "Not undone: the data was updated afterwards.",
+      alerts: "Alerts", alertsTitle: "Time alerts", alertEvents: "Before an event starts",
+      alertLead: "How early", alertAtStart: "At start", alertMinutes: "{n} minutes before",
+      alertPomodoro: "When a focus or break period ends", alertReminders: "Message reminders (notify_at)",
+      alertSound: "Play a sound", alertSystem: "Show browser notifications", alertTest: "Test alert",
+      alertDenied: "The browser did not allow notifications.",
+      alertUnavailable: "Message reminders are not available on this server.",
+      alertNote: "Settings stay in this browser. Alerts work only while Desk is open.",
+      alertDismiss: "Dismiss", alertKinds: {event: "Event", pomodoro: "Pomodoro", reminder: "Reminder", test: "Test"},
+      focusEnded: "Focus period ended", breakEnded: "Break ended"
+    },
+    ja: {
+      scopeLabel: "表示範囲", scopeAll: "すべて", scopeAreas: "Area", scopeViews: "保存ビュー",
+      scopeUnassigned: "未分類", scopeMissing: "保存した表示範囲がなくなったため、すべてを表示します。",
+      scopeNote: "表示範囲: {name}。クイック追加の書き込み先は変わりません。検索、ピン留め、集中作業は絞り込みません。",
+      habitDoneAction: "完了", habitMinimumAction: "最小版", habitRestAction: "休む", habitUndoRest: "休みを取消",
+      habitUndoDone: "完了を取消", habitRest: "休み", habitMinimum: "最小版で完了",
+      habitCue: "きっかけ: {text}", habitSmall: "最小版: {text}",
+      undo: "元に戻す", undoOffer: "保存しました: {title}", undone: "元に戻しました。",
+      undoStale: "他の更新があったため戻しませんでした。",
+      alerts: "通知", alertsTitle: "時間の通知", alertEvents: "予定の開始前",
+      alertLead: "通知する時間", alertAtStart: "開始時刻", alertMinutes: "{n}分前",
+      alertPomodoro: "集中・休憩の終了", alertReminders: "メッセージのリマインダー（notify_at）",
+      alertSound: "音を鳴らす", alertSystem: "ブラウザ通知を表示", alertTest: "通知を試す",
+      alertDenied: "ブラウザで通知が許可されませんでした。",
+      alertUnavailable: "このサーバーではメッセージのリマインダーを利用できません。",
+      alertNote: "設定はこのブラウザに保存します。通知はDeskを開いている間だけ動きます。",
+      alertDismiss: "閉じる", alertKinds: {event: "予定", pomodoro: "ポモドーロ", reminder: "リマインダー", test: "テスト"},
+      focusEnded: "集中時間が終了しました", breakEnded: "休憩が終了しました"
+    }
+  };
+  Object.assign(t, dailyCopy[lang]);
   Object.assign(t.presetNames, {triage: t.presetTriage, notes: t.presetNotes});
   Object.assign(t.blockNames, {search: t.searchTitle, attention: t.attentionTitle, scratch: t.scratchTitle});
   Object.assign(t.presetNames, {workday: t.workday, overview: t.overview});
@@ -236,10 +277,19 @@
   }
   const pomoDuration = phase => (phase === "break" ? 5 : 25) * 60_000;
   let pomo = {phase: "focus", until: 0, remaining: 0};
+  function checkPomodoro() {
+    if (!pomo.until || pomo.until > Date.now()) return;
+    const {phase, until} = pomo;
+    setPomodoro({phase, until: 0, remaining: 0});
+    // A period that ended long before this screen was opened is not announced.
+    if (alerts.pomodoro && Date.now() - until < 600000) {
+      raiseAlert("pomodoro:" + until, "pomodoro", phase === "break" ? t.breakEnded : t.focusEnded);
+    }
+  }
   function renderPomodoro() {
+    checkPomodoro();
     if (layout.hidden.includes("focuswork")) return;
     const remaining = pomo.until ? Math.max(0, pomo.until - Date.now()) : pomo.remaining;
-    if (pomo.until && !remaining) setPomodoro({phase: pomo.phase, until: 0, remaining: 0});
     const seconds = Math.ceil(remaining / 1000);
     const text = (pomo.phase === "break" ? t.breakPeriod : t.focusPeriod) + " · " + pad(Math.floor(seconds / 60)) + ":" + pad(seconds % 60);
     if ($("desk-pomodoro").textContent !== text) $("desk-pomodoro").textContent = text;
@@ -415,7 +465,7 @@
     const token = Symbol();
     panelRequests.set(name, token);
     try {
-      const data = await Promise.all(paths.map(path => api(path)));
+      const data = await Promise.all(paths.map(readPath));
       if (token === panelRequests.get(name)) {
         render(...data);
         panelSuccess(name);
@@ -434,7 +484,7 @@
   }
   function loadTasksPanel() {
     const day = selectedDate(), sync = linkTasks && day !== today;
-    if (sync) return loadPanel("tasks", ["/api/items?type=T&open_only=true"], list => {
+    if (sync) return loadPanel("tasks", [scopedList("/api/items?type=T&open_only=true")], list => {
       items = list.items || [];
       const due = items.filter(item => [item.details?.due || []].flat().some(value => String(value).slice(0, 10) === day));
       const title = heading(day);
@@ -442,7 +492,8 @@
       if (!due.length) $("tasks").append(heading(t.noDueOnDate));
       $("count-overdue").textContent = $("count-today").textContent = $("count-next").textContent = "";
     }, () => note("tasks", t.loadFailed));
-    return loadPanel("tasks", ["/api/command-center?date=" + today, "/api/items?type=T&open_only=true"], (model, list) => {
+    return loadPanel("tasks", [scoped("/api/command-center?date=" + today),
+      scopedList("/api/items?type=T&open_only=true")], (model, list) => {
       items = list.items || [];
       renderTasks(model);
     }, () => note("tasks", t.loadFailed));
@@ -450,7 +501,7 @@
   function loadCalendarPanel() {
     const wanted = mode, day = selectedDate();
     const range = wanted === "month" ? monthRange() : {from: day, to: wanted === "week" ? addDays(day, 6) : day};
-    const agenda = (from, to) => "/api/agenda?from=" + from + "&to=" + to;
+    const agenda = (from, to) => scoped("/api/agenda?from=" + from + "&to=" + to);
     const paths = [agenda(range.from, range.to), "/api/items?type=E"];
     if (today < range.from || today > range.to) paths.push(agenda(today, today));
     return loadPanel("calendar", paths, (calendar, elist, agendaToday = calendar) => {
@@ -560,6 +611,8 @@
   function setShareView(on) {
     if (on) for (const dialog of document.querySelectorAll("dialog[open]")) dialog.close();
     $("desk").toggleAttribute("data-private", on);
+    if (on) clearUndo();
+    renderAlerts();
     $("desk-privacy").textContent = on ? t.privacyExit : t.privacy;
     $("desk-privacy").setAttribute("aria-pressed", String(on));
     try { sessionStorage.setItem("desk-share-view", on ? "1" : "0"); } catch (_) {}
@@ -689,6 +742,8 @@
   async function api(path, options = {}) {
     const {expectedRevision, ...init} = options;
     if (["POST", "PUT", "PATCH", "DELETE"].includes((init.method || "GET").toUpperCase())) {
+      // Any later write makes the offered undo obsolete (a preview writes nothing).
+      if (path !== "/api/quick/resolve") clearUndo();
       // An explicit snapshot is never upgraded by discovery or background reads.
       if (expectedRevision === undefined && !revision) await api("/api/revision");
       const expected = expectedRevision === undefined ? revision : expectedRevision;
@@ -718,6 +773,282 @@
     return data;
   }
   const pathFor = i => i.id ? "/api/items/id/" + encodeURIComponent(i.id) : i.line && i.editable ? "/api/items/" + encodeURIComponent(i.line) : null;
+
+  // ---- Display scope: one area or saved view for the daily blocks ----
+  const scopeKey = "desk-scope";
+  let scope = null;
+  const readPath = path => typeof path === "function" ? path() : api(path);
+  const scoped = path => scope
+    ? path + (path.includes("?") ? "&" : "?") + scope.kind + "=" + encodeURIComponent(scope.name) : path;
+  function areaOf(item, projects) {
+    const own = [].concat(item.details?.area ?? []);
+    const area = own.length ? own[0]
+      : projects.get([].concat(item.details?.project ?? []).find(name => projects.has(name)));
+    return String(area || "(unassigned)");
+  }
+  async function scopeMembers(selected) {
+    if (selected.kind === "saved_view") {
+      const view = await api("/api/saved-views/" + encodeURIComponent(selected.name));
+      const keys = new Set((view.items || []).map(itemLocation));
+      return item => keys.has(itemLocation(item));
+    }
+    const data = await api("/api/areas");
+    const projects = new Map((data.areas || []).flatMap(row => (row.projects || []).map(name => [name, row.name])));
+    return item => areaOf(item, projects) === selected.name;
+  }
+  // /api/items has no scope parameter, so the list is narrowed here.
+  function scopedList(path) {
+    const selected = scope;
+    if (!selected) return path;
+    return async () => {
+      const [list, member] = await Promise.all([api(path), scopeMembers(selected)]);
+      const narrowed = (list.items || []).filter(member);
+      // The records keep their revision; the narrowed list carries the same one.
+      return {...list, items: narrowed};
+    };
+  }
+  const scopeName = value => value.kind === "area" && value.name === "(unassigned)" ? t.scopeUnassigned : value.name;
+  function renderScopeNote() {
+    const line = $("scope-note");
+    line.hidden = !scope;
+    line.textContent = scope ? fmt(t.scopeNote, {name: scopeName(scope)}) : "";
+    $("desk-scope").title = line.textContent || t.scopeLabel;
+    $("desk-scope").toggleAttribute("data-active", Boolean(scope));
+  }
+  function selectScope(next) {
+    scope = next;
+    saveLocalJson(scopeKey, scope);
+    renderScopeNote();
+    clearUndo();
+    // Nothing read for the previous scope may stay on screen under the new one.
+    panelUpdates.clear();
+    items = []; events = []; loaded = false; shownMode = ""; nextFailed = false; attentionData = null;
+    delete $("attention-feedback").dataset.lastUpdated;
+    for (const name of ["tasks", "attention", ...INFORMATION]) note(name, t.loading);
+    for (const name of ["overdue", "today", "next", "habits", "messages", "deadlines"]) $("count-" + name).textContent = "";
+    renderTimeline();
+    updateNext(wallNow());
+    load();
+  }
+  async function initScope() {
+    const control = $("desk-scope");
+    const saved = localJson(scopeKey, null);
+    if (["area", "saved_view"].includes(saved?.kind) && typeof saved.name === "string") scope = saved;
+    const [areas, views] = await Promise.all([
+      api("/api/areas").then(data => data.areas || [], () => null),
+      api("/api/saved-views").then(data => data.views || [], () => null)
+    ]);
+    const choices = [];
+    control.replaceChildren(new Option(t.scopeAll, ""));
+    for (const [kind, label, rows] of [["area", t.scopeAreas, areas], ["saved_view", t.scopeViews, views]]) {
+      if (!rows?.length) continue;
+      const group = document.createElement("optgroup");
+      group.label = label;
+      for (const row of rows) {
+        const value = {kind, name: String(row.name)};
+        group.append(new Option(scopeName(value), String(choices.push(value) - 1)));
+      }
+      control.append(group);
+    }
+    const chosen = () => scope
+      ? String(choices.findIndex(value => value.kind === scope.kind && value.name === scope.name)) : "";
+    if (scope && chosen() === "-1") {
+      if (scope.kind === "area" ? areas : views) {
+        scope = null;
+        say(t.scopeMissing, true);
+      } else {
+        // The list could not be read; keep the choice and let the blocks report errors.
+        control.append(new Option(scopeName(scope), String(choices.push(scope) - 1)));
+      }
+    }
+    control.value = chosen();
+    control.setAttribute("aria-label", t.scopeLabel);
+    control.disabled = false;
+    control.onchange = () => {
+      if (busy()) { control.value = chosen(); return; }
+      selectScope(control.value === "" ? null : choices[Number(control.value)]);
+    };
+    renderScopeNote();
+  }
+
+  // ---- Undo of the last one-tap change ----
+  let undoEntry = null, undoTimer = null;
+  function clearUndo() {
+    undoEntry = null;
+    clearTimeout(undoTimer);
+    $("desk-undo").hidden = true;
+    $("desk-undo").replaceChildren();
+  }
+  async function saveWithUndo(item, body) {
+    const before = JSON.parse(JSON.stringify(
+      {status: item.status, type: item.type, title: item.title, details: item.details || {}}));
+    const result = await api(pathFor(item), jsonWrite("PUT", body, recordRevisions.get(item) || null));
+    const saved = result.item, revision = saved && recordRevisions.get(saved);
+    if (!revision || $("desk").hasAttribute("data-private")) return;
+    // Only this revision may be restored: the server refuses after any other update.
+    undoEntry = {path: pathFor(saved), revision, before};
+    const text = document.createElement("span");
+    text.textContent = fmt(t.undoOffer, {title: before.title});
+    $("desk-undo").replaceChildren(text, workspaceButton(t.undo, runUndo));
+    $("desk-undo").hidden = false;
+    undoTimer = setTimeout(clearUndo, 30000);
+  }
+  function runUndo() {
+    const entry = undoEntry;
+    if (!entry || busy()) return;
+    mutate(async () => {
+      try { await api(entry.path, jsonWrite("PUT", entry.before, entry.revision)); }
+      catch (error) { throw error.message === t.conflict ? Error(t.undoStale) : error; }
+      return t.undone;
+    });
+  }
+
+  // ---- Time alerts: off until chosen in this browser ----
+  const alertSettingsKey = "desk-alerts", alertSeenKey = "desk-alerted", alertLeads = [0, 5, 10, 15, 30];
+  let alerts = {events: false, lead: 10, pomodoro: false, reminders: false, sound: false, system: false};
+  let alertList = [], alerted = new Set(), audio = null;
+  let reminderAt = 0, reminderBusy = false, reminderFailed = false;
+  function readAlerts(value) {
+    const next = {...alerts};
+    for (const key of ["events", "pomodoro", "reminders", "sound", "system"]) next[key] = value?.[key] === true;
+    if (alertLeads.includes(value?.lead)) next.lead = value.lead;
+    return next;
+  }
+  function prepareSound() {
+    if (!alerts.sound) return;
+    try {
+      audio = audio || new AudioContext();
+      if (audio.state === "suspended") audio.resume().catch(() => {});
+    } catch (_) {}
+  }
+  function playSound() {
+    if (!alerts.sound || !audio) return;
+    try {
+      const tone = audio.createOscillator(), gain = audio.createGain();
+      tone.frequency.value = 880; gain.gain.value = .12;
+      tone.connect(gain).connect(audio.destination);
+      tone.start(); tone.stop(audio.currentTime + .35);
+    } catch (_) {}
+  }
+  // The share view shows the kind of alert, never its title.
+  function alertText(entry) {
+    const kind = t.alertKinds[entry.kind];
+    return $("desk").hasAttribute("data-private") ? kind : kind + ": " + entry.title;
+  }
+  function renderAlerts() {
+    const box = $("desk-alerts");
+    box.replaceChildren(...alertList.map(entry => {
+      const row = document.createElement("div"), text = document.createElement("span");
+      text.textContent = alertText(entry);
+      row.append(text, workspaceButton(t.alertDismiss, () => {
+        alertList = alertList.filter(other => other !== entry);
+        renderAlerts();
+      }));
+      return row;
+    }));
+    box.hidden = !alertList.length;
+  }
+  function raiseAlert(key, kind, title) {
+    if (alerted.has(key)) return;
+    alerted.add(key);
+    alerted = new Set([...alerted].slice(-200));
+    try { sessionStorage.setItem(alertSeenKey, JSON.stringify([...alerted])); } catch (_) {}
+    const entry = {kind, title};
+    alertList = [...alertList, entry].slice(-4);
+    renderAlerts();
+    playSound();
+    if (alerts.system && window.Notification?.permission === "granted") {
+      try { new Notification("life.txt " + t.title, {body: alertText(entry), tag: key}); } catch (_) {}
+    }
+  }
+  async function checkReminders() {
+    if (reminderBusy || Date.now() - reminderAt < 30000) return;
+    reminderBusy = true;
+    reminderAt = Date.now();
+    try {
+      // A plain read: background polling must not replace the displayed revision.
+      const response = await fetch("/api/notifications?limit=20");
+      if (!response.ok) throw Error(String(response.status));
+      const data = await response.json();
+      reminderFailed = false;
+      if (!alerts.reminders) return;
+      for (const record of data.records || []) {
+        raiseAlert("reminder:" + record.notification_id, "reminder", record.title);
+      }
+    } catch (_) { reminderFailed = true; }
+    finally { reminderBusy = false; }
+  }
+  function checkAlerts() {
+    checkPomodoro();
+    if (alerts.reminders) checkReminders();
+    if (!alerts.events || !loaded) return;
+    const now = wallNow(), day = isoDay(now);
+    for (const event of events) {
+      if (!event.time || event.day !== day || !["E", "R"].includes(event.kind)) continue;
+      const minutes = (Date.parse(event.start + "Z") - now.getTime()) / 60000;
+      if (minutes <= alerts.lead && minutes > -1) {
+        raiseAlert("event:" + event.start + ":" + event.title, "event", event.time + " " + event.title);
+      }
+    }
+  }
+  function showAlertSettings() {
+    const status = document.createElement("p");
+    status.className = "muted";
+    status.setAttribute("role", "status");
+    status.textContent = alerts.reminders && reminderFailed ? t.alertUnavailable : t.alertNote;
+    const save = () => saveLocalJson(alertSettingsKey, alerts);
+    const toggle = (key, label) => {
+      const input = detailInput("desk-alert-" + key, "checkbox", "on");
+      input.checked = alerts[key];
+      input.onchange = async () => {
+        alerts[key] = input.checked;
+        if (key === "system" && input.checked) {
+          let permission = "denied";
+          try { permission = await Notification.requestPermission(); } catch (_) {}
+          if (permission !== "granted") {
+            alerts.system = input.checked = false;
+            status.textContent = t.alertDenied;
+          }
+        }
+        save();
+        prepareSound();
+        if (key === "reminders" && input.checked) {
+          reminderAt = 0;
+          await checkReminders();
+          status.textContent = reminderFailed ? t.alertUnavailable : t.alertNote;
+        }
+        checkAlerts();
+      };
+      const field = detailField(label, input);
+      field.classList.add("check");
+      return field;
+    };
+    const lead = document.createElement("select");
+    lead.id = "desk-alert-lead";
+    lead.append(...alertLeads.map(n => new Option(n ? fmt(t.alertMinutes, {n}) : t.alertAtStart, String(n))));
+    lead.value = String(alerts.lead);
+    lead.onchange = () => { alerts.lead = Number(lead.value); save(); checkAlerts(); };
+    $("detail-heading").textContent = t.alertsTitle;
+    $("detail-content").replaceChildren(toggle("events", t.alertEvents), detailField(t.alertLead, lead),
+      toggle("pomodoro", t.alertPomodoro), toggle("reminders", t.alertReminders),
+      toggle("sound", t.alertSound), toggle("system", t.alertSystem), status);
+    $("detail-actions").replaceChildren(workspaceButton(t.alertTest, () => {
+      prepareSound();
+      $("detail-dialog").close();
+      raiseAlert("test:" + Date.now(), "test", t.alertsTitle);
+    }));
+    $("detail-error").textContent = "";
+    $("detail-dialog").showModal();
+    $("detail-close").focus();
+  }
+  function initAlerts() {
+    alerts = readAlerts(localJson(alertSettingsKey, null));
+    try { alerted = new Set(JSON.parse(sessionStorage.getItem(alertSeenKey)) || []); } catch (_) {}
+    $("desk-alerts-open").onclick = showAlertSettings;
+    // Browsers allow sound only after the page has been used.
+    document.addEventListener("pointerdown", prepareSound);
+    setInterval(checkAlerts, 5000);
+  }
 
   // ---- Details dialog ----
   // Keeps an open dialog (and what was typed) when a write cannot start yet.
@@ -1130,15 +1461,13 @@
     return isoDay(d) + "T" + hhmm(d) + ":" + pad(d.getUTCSeconds());
   };
   function complete(item, stamp) {
-    const viaEndpoint = item.id && item.details?.repeat?.length;
     const details = {...item.details, done: [stamp]};
-    return mutate(() => api(viaEndpoint ? pathFor(item) + "/complete" : pathFor(item), {
-      expectedRevision: recordRevisions.get(item) || null,
-      method: viaEndpoint ? "POST" : "PUT",
-      headers: {"Content-Type": "application/json"},
-      body: JSON.stringify(viaEndpoint ? {done_at: stamp} :
-        {status: "[x]", type: item.type, title: item.title, details})
-    }));
+    // Completing a repeating item also creates the next one, so it offers no undo.
+    if (item.id && item.details?.repeat?.length) {
+      return mutate(() => api(pathFor(item) + "/complete",
+        jsonWrite("POST", {done_at: stamp}, recordRevisions.get(item) || null)));
+    }
+    return mutate(() => saveWithUndo(item, {status: "[x]", type: item.type, title: item.title, details}));
   }
 
   function showCompletion(item) {
@@ -1174,8 +1503,8 @@
     form.closest(".detail-body").scrollTop = 0;
     now.focus();
   }
-  const toggleStart = i => mutate(() => api(pathFor(i), {expectedRevision: recordRevisions.get(i) || null, method: "PUT",
-    headers: {"Content-Type": "application/json"}, body: putBody(i, i.status === "[/]" ? "[ ]" : "[/]")}));
+  const toggleStart = i => mutate(() => saveWithUndo(i,
+    JSON.parse(putBody(i, i.status === "[/]" ? "[ ]" : "[/]"))));
   function taskRow(ref, bad) {
     const i = findItem(ref);
     const row = document.createElement("div"), cb = document.createElement("button"), tt = document.createElement("div"), go = document.createElement("button");
@@ -1320,11 +1649,58 @@
   }
   function renderHabits(list) {
     const habits = (list.items || []).filter(i => ["[ ]", "[/]"].includes(i.status));
-    const doneToday = i => [].concat((i.details || {}).done || []).some(v => String(v).slice(0, 10) === today);
-    const done = habits.filter(doneToday).length;
+    const done = habits.filter(i => habitState(i).done).length;
     $("count-habits").textContent = habits.length ? fmt(t.habitCount, {done, total: habits.length}) : "";
-    fill("habits", habits.map(i => infoRow(i.title, first(i, "project"),
-      doneToday(i) ? ["pill-ok", t.habitDone] : ["pill-warn", t.habitOpen], i, "", i)), t.noHabits);
+    fill("habits", habits.map(habitRow), t.noHabits);
+  }
+  const habitDates = (item, key) => [].concat(item.details?.[key] ?? []).map(String);
+  const onToday = value => value.slice(0, 10) === today;
+  function habitState(item) {
+    const done = habitDates(item, "done").some(onToday);
+    return {done, minimum: done && habitDates(item, "habit_minimum_done").some(onToday),
+      resting: !done && habitDates(item, "habit_rest").some(onToday)};
+  }
+  // The same detail keys as the Planner: done, habit_minimum_done and habit_rest.
+  function habitDetails(item, choice) {
+    const details = {...item.details};
+    const drop = key => {
+      const values = habitDates(item, key).filter(value => !onToday(value));
+      if (values.length) details[key] = values;
+      else delete details[key];
+    };
+    const add = key => { details[key] = [...habitDates(item, key), today]; };
+    if (choice === "undo-rest") drop("habit_rest");
+    else if (choice === "undo-done") { drop("done"); drop("habit_minimum_done"); }
+    else if (choice === "rest") add("habit_rest");
+    else {
+      add("done");
+      if (choice === "minimum") add("habit_minimum_done");
+    }
+    return details;
+  }
+  function habitRow(item) {
+    const state = habitState(item), minimum = first(item, "habit_minimum").trim(), cue = first(item, "habit_cue").trim();
+    const mark = state.minimum ? ["pill-ok", t.habitMinimum] : state.done ? ["pill-ok", t.habitDone]
+      : state.resting ? ["pill-info", t.habitRest] : ["pill-warn", t.habitOpen];
+    const guidance = [first(item, "project"), cue && fmt(t.habitCue, {text: cue}),
+      minimum && fmt(t.habitSmall, {text: minimum})].filter(Boolean).join(" · ");
+    const row = infoRow(item.title, guidance, mark, item, "", item);
+    if (!isEditable(item)) return row;
+    const actions = document.createElement("div");
+    actions.className = "habit-actions";
+    const choices = state.done ? [["undo-done", t.habitUndoDone]]
+      : state.resting ? [["undo-rest", t.habitUndoRest]]
+      : [["done", t.habitDoneAction], ...(minimum ? [["minimum", t.habitMinimumAction]] : []),
+        ["rest", t.habitRestAction]];
+    for (const [choice, label] of choices) {
+      const button = workspaceButton(label, () => mutate(() => saveWithUndo(item,
+        {status: item.status, type: item.type, title: item.title, details: habitDetails(item, choice)})));
+      button.setAttribute("aria-label", label + ": " + item.title);
+      actions.append(button);
+    }
+    row.classList.add("habit-row");
+    row.append(actions);
+    return row;
   }
   function renderMessages(day, notes) {
     const messages = day.messages || [], recent = notes.items || [];
@@ -1565,9 +1941,9 @@
     feedback.textContent = t.loading;
     try {
       const data = await Promise.all([
-        api("/api/command-center?date=" + today + "&person=self"),
-        api("/api/items?type=T,D,M")
-      ]);
+        scoped("/api/command-center?date=" + today + "&person=self"),
+        scopedList("/api/items?type=T,D,M")
+      ].map(readPath));
       if (request !== attentionRequest || layout.hidden.includes("attention")) return;
       attentionData = data;
       renderAttention();
@@ -1662,7 +2038,7 @@
     if (layout.hidden.includes(name)) return;
     const selected = selectedDate();
     if (name === "deadlines" && linkDeadlines && selected !== today) {
-      return loadPanel(name, ["/api/items?type=T,D&open_only=true"], list => {
+      return loadPanel(name, [scopedList("/api/items?type=T,D&open_only=true")], list => {
         const due = (list.items || []).filter(item => [item.details?.due || []].flat()
           .some(value => String(value).slice(0, 10) === selected));
         fill(name, [heading(selected), ...(due.length ? due.map(item => widgetItem(item, first(item, "due")))
@@ -1671,10 +2047,10 @@
     }
     const date = "/api/command-center?date=" + today;
     const [paths, render] = {
-      habits: [["/api/items?type=H"], renderHabits],
-      messages: [[date + "&person=self", "/api/notes?limit=5"], renderMessages],
-      deadlines: [[date + "&horizon=14"], renderDeadlines],
-      summary: [[date, "/api/items?type=T"], renderSummary]
+      habits: [[scopedList("/api/items?type=H")], renderHabits],
+      messages: [[scoped(date + "&person=self"), scoped("/api/notes?limit=5")], renderMessages],
+      deadlines: [[scoped(date + "&horizon=14")], renderDeadlines],
+      summary: [[scoped(date), scopedList("/api/items?type=T")], renderSummary]
     }[name];
     return loadPanel(name, paths, render, () => fill(name, [], t.loadFailed));
   }
@@ -2308,6 +2684,8 @@
     initTheme();
     initFullscreen();
     initWidgets();
+    initAlerts();
+    await initScope();
     initLayout();
     initWorkspace();
     clockView = DeskClock.create({lang, field: detailField, nextEvent: now => loaded ? events.find(e => e.time && e.time > now) : null});
@@ -2316,7 +2694,9 @@
     $("mode-week").onclick = () => setMode("week");
     $("mode-month").onclick = () => setMode("month");
     renderTimeline(); note("tasks", t.loading); $("status-state").textContent = t.loading;
-    tick(); if (await load() || !writable) say(writable ? "" : t.readonly);
+    const missingScope = $("feedback").textContent === t.scopeMissing;
+    tick();
+    if (await load() || !writable) say(!writable ? t.readonly : missingScope ? t.scopeMissing : "", missingScope);
     initRefresh();
     syncTimers();
     document.addEventListener("visibilitychange", () => {

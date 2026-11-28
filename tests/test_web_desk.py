@@ -148,6 +148,61 @@ class DeskPageTests(unittest.TestCase):
         self.assertIn('localStorage.getItem("desk-clock")', text)
         self.assertLess(text.index("const DeskClock"), text.index("DeskClock.create"))
 
+    def test_daily_operation_controls_present_once(self):
+        text = self.client.get("/desk").text
+        for element in (
+            "desk-scope",
+            "desk-alerts-open",
+            "desk-alerts",
+            "desk-undo",
+            "scope-note",
+        ):
+            self.assertEqual(text.count(f'id="{element}"'), 1, element)
+
+    def test_alerts_are_off_by_default_and_hidden_titles_in_share_view(self):
+        text = self.client.get("/desk").text
+        self.assertIn(
+            "let alerts = {events: false, lead: 10, pomodoro: false, "
+            "reminders: false, sound: false, system: false};",
+            text,
+        )
+        self.assertIn(
+            'return $("desk").hasAttribute("data-private") ? kind : kind', text
+        )
+        self.assertEqual(
+            self.client.get("/api/notifications?limit=20").status_code, 200
+        )
+
+    def test_undo_of_a_completion_is_refused_after_another_update(self):
+        item = self.client.get("/api/items?type=T").json()["items"][0]
+        before = {key: item[key] for key in ("status", "type", "title", "details")}
+        url = f"/api/items/{item['line']}"
+
+        def put(body, revision):
+            return self.client.put(url, headers={"If-Match": revision}, json=body)
+
+        revision = self.client.get("/api/revision").headers["ETag"]
+        saved = put({**before, "status": "[x]"}, revision)
+        self.assertEqual(saved.status_code, 200, saved.text)
+        token = saved.headers["ETag"]
+        later = put({**before, "title": "changed"}, token)
+        self.assertEqual(later.status_code, 200, later.text)
+        stale = put(before, token)
+        self.assertEqual(stale.status_code, 409, stale.text)
+        self.assertEqual(
+            self.client.get("/api/items?type=T").json()["items"][0]["title"], "changed"
+        )
+
+    def test_scope_sources_work(self):
+        for url in (
+            "/api/areas",
+            "/api/saved-views",
+            "/api/agenda?area=(unassigned)",
+            "/api/command-center?area=(unassigned)",
+            "/api/notes?limit=5&area=(unassigned)",
+        ):
+            self.assertEqual(self.client.get(url).status_code, 200, url)
+
     def test_manifest(self):
         r = self.client.get("/desk.webmanifest")
         self.assertEqual(r.status_code, 200)

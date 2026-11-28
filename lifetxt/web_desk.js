@@ -30,6 +30,9 @@
       savedSearchTitle: "Saved search", savedSearchAdd: "Save as widget", savedSearchName: "Widget name",
       savedSearchRemove: "Remove widget", savedSearchFull: "Three search widgets are already saved. Remove one to add another.",
       savedSearchStoreFailed: "This browser could not save the search.",
+      visualLayout: "Visual layout", listLayout: "List layout", layoutHeight: "Height (px)", layoutDensity: "Density",
+      densityStandard: "Standard", densityCompact: "Compact", presetTriage: "Triage", presetNotes: "Notes and search",
+      eventOngoing: "In progress", eventContinues: "Continues", eventUntil: "Until {time}", eventNextDay: "Continues after today",
       searchTitle: "Item search", searchText: "Keyword", searchTag: "Tag", searchProject: "Project",
       searchRun: "Search", searchAll: "All", searchPrompt: "Enter a keyword or choose a filter.",
       searchEmpty: "No matching items.", searchLimit: "Showing the first 50 matches. Narrow the search to see more.",
@@ -49,6 +52,9 @@
       savedSearchTitle: "保存した検索", savedSearchAdd: "ウィジェットとして保存", savedSearchName: "ウィジェット名",
       savedSearchRemove: "ウィジェットを削除", savedSearchFull: "検索ウィジェットが3件あります。追加するには1件削除してください。",
       savedSearchStoreFailed: "このブラウザーに検索を保存できませんでした。",
+      visualLayout: "画面を見ながら設定", listLayout: "一覧で設定", layoutHeight: "高さ (px)", layoutDensity: "表示密度",
+      densityStandard: "標準", densityCompact: "コンパクト", presetTriage: "要対応の整理", presetNotes: "メモと検索",
+      eventOngoing: "進行中", eventContinues: "継続", eventUntil: "{time} まで", eventNextDay: "翌日以降も継続",
       searchTitle: "アイテム検索", searchText: "キーワード", searchTag: "タグ", searchProject: "プロジェクト",
       searchRun: "検索", searchAll: "すべて", searchPrompt: "キーワードまたは絞り込み条件を指定してください。",
       searchEmpty: "一致するアイテムがありません。", searchLimit: "最初の50件を表示しています。条件を絞り込んでください。",
@@ -66,6 +72,7 @@
     }
   }[lang];
   Object.assign(t, widgetCopy);
+  Object.assign(t.presetNames, {triage: t.presetTriage, notes: t.presetNotes});
   Object.assign(t.blockNames, {search: t.searchTitle, attention: t.attentionTitle, scratch: t.scratchTitle});
   Object.assign(t.presetNames, {workday: t.workday, overview: t.overview});
   const layoutCopy = lang === "ja"
@@ -339,38 +346,55 @@
     }
     updateNext(d);
     renderElapsed(d);
-    const n = $("now-line");
-    if (n) n.firstChild.textContent = hhmm(d);
+    if (mode === "day") updateDayTimeline(d);
   }
 
   // ---- Calendar ----
   const clockPart = s => String(s || "").includes("T") ? String(s).slice(11, 16) : "";
   const eventItem = r => eventItems.find(i => (i.id && r.details && (r.details.id || []).includes(i.id)) || (i.line === r.line && (i.source || null) === (r.source || null))) || null;
-  function buildEvents(records) {
-    const out = [];
-    for (const r of records) {
-      if (!["E", "R", "D"].includes(r.type)) continue;
-      for (const m of (Array.isArray(r.matches) ? r.matches : [])) {
-        if (String(m.start || "").slice(0, 10) !== today) continue;
-        out.push({record: r, title: r.title, time: clockPart(m.start), end: clockPart(m.end), kind: r.type});
+  function dayMatches(records, day, offset = 0) {
+    const out = [], midnight = day + "T00:00:00", tomorrow = addDays(day, 1) + "T00:00:00";
+    const wallStamp = value => {
+      if (/(?:Z|[+-]\d{2}:\d{2})$/.test(value)) {
+        const instant = Date.parse(value);
+        if (Number.isFinite(instant)) return new Date(instant + offset * 60000).toISOString().slice(0, 19);
+      }
+      return value.slice(0, 16) + (/^:\d{2}$/.test(value.slice(16, 19)) ? value.slice(16, 19) : ":00");
+    };
+    for (const record of records) {
+      if (!["E", "R", "D"].includes(record.type)) continue;
+      const matches = Array.isArray(record.matches) ? record.matches : [];
+      for (const match of matches) {
+        if (!match.start) continue;
+        if (match.key === "on" && matches.some(m => m.key === "at" && m.start?.slice(0, 10) === match.start.slice(0, 10))) continue;
+        const allDay = match.key === "on" || !clockPart(match.start) ||
+          (clockPart(match.start) === "00:00" && match.end?.slice(11, 19) === "23:59:59");
+        const start = clockPart(match.start) ? wallStamp(match.start) : match.start.slice(0, 10) + "T00:00:00";
+        const end = match.end ? (clockPart(match.end) ? wallStamp(match.end) : addDays(match.end.slice(0, 10), 1) + "T00:00:00")
+          : allDay ? addDays(start.slice(0, 10), 1) + "T00:00:00" : start;
+        if (start >= tomorrow || (end === start ? start < midnight : end <= midnight)) continue;
+        out.push({record, title: record.title, kind: record.type, day, allDay, start, end,
+          time: !allDay && start >= midnight ? clockPart(start) : "",
+          endTime: !allDay && end <= tomorrow && end > start ? (end === tomorrow ? "24:00" : clockPart(end)) : "",
+          later: !allDay && end > tomorrow});
       }
     }
-    return out.sort((a, b) => (a.time || "").localeCompare(b.time || "") || a.title.localeCompare(b.title, lang));
+    return out.sort((a, b) => a.time.localeCompare(b.time) || a.start.localeCompare(b.start) || a.title.localeCompare(b.title, lang));
   }
+  function eventPhase(event, now) {
+    if (now < event.start) return "upcoming";
+    return now < event.end ? "ongoing" : "past";
+  }
+  function eventTimeLabel(event) { return event.time || (event.allDay ? t.allDay : t.eventContinues); }
   function nowLine() {
     const n = document.createElement("div"), s = document.createElement("span"), i = document.createElement("i");
     n.className = "now"; n.id = "now-line"; s.textContent = nowIso.slice(11, 16); n.append(s, i);
     return n;
   }
-  function buildWeek(records) {
+  function buildWeek(records, from, to, offset) {
     const out = [];
-    for (const r of records) {
-      if (!["E", "R", "D"].includes(r.type)) continue;
-      for (const m of (Array.isArray(r.matches) ? r.matches : [])) {
-        out.push({record: r, title: r.title, day: String(m.start || "").slice(0, 10), time: clockPart(m.start), end: clockPart(m.end)});
-      }
-    }
-    return out.sort((a, b) => (a.day + (a.time || "")).localeCompare(b.day + (b.time || "")));
+    for (let day = from; day <= to; day = addDays(day, 1)) out.push(...dayMatches(records, day, offset));
+    return out;
   }
   function renderWeek() {
     const box = $("timeline");
@@ -380,9 +404,9 @@
     for (const e of weekEvents) {
       if (e.day !== last) { last = e.day; const h = document.createElement("div"); h.className = "sec info"; h.textContent = e.day; box.append(h); }
       const row = document.createElement("div"), tm = document.createElement("div"), ev = document.createElement("div");
-      row.className = "row"; tm.className = "tm"; tm.textContent = e.time || t.allDay;
+      row.className = "row"; tm.className = "tm"; tm.textContent = eventTimeLabel(e);
       ev.className = "ev"; ev.append(document.createTextNode(e.title));
-      detailButton(ev, e.title, e.record, e.day + " " + (e.time || t.allDay), eventItem(e.record), e.day);
+      detailButton(ev, e.title, e.record, e.day + " " + eventTimeLabel(e), eventItem(e.record), e.day);
       row.append(tm, ev); box.append(row);
     }
   }
@@ -419,9 +443,9 @@
     if (!day.length) { const p = document.createElement("p"); p.className = "empty"; p.textContent = t.noEvents; box.append(p); }
     for (const e of day) {
       const row = document.createElement("div"), tm = document.createElement("div"), ev = document.createElement("div");
-      row.className = "row"; tm.className = "tm"; tm.textContent = e.time || t.allDay;
+      row.className = "row"; tm.className = "tm"; tm.textContent = eventTimeLabel(e);
       ev.className = "ev"; ev.append(document.createTextNode(e.title));
-      detailButton(ev, e.title, e.record, e.day + " " + (e.time || t.allDay), eventItem(e.record), e.day);
+      detailButton(ev, e.title, e.record, e.day + " " + eventTimeLabel(e), eventItem(e.record), e.day);
       row.append(tm, ev); box.append(row);
     }
     box.scrollTop = keep;
@@ -446,22 +470,39 @@
     const box = $("timeline");
     box.replaceChildren();
     if (!events.length) { const p = document.createElement("p"); p.className = "empty"; p.textContent = t.noEvents; box.append(p); return; }
-    const nowTime = nowIso.slice(11, 16);
-    let placed = false;
+    dayRows = [];
     for (const e of events) {
-      if (!placed && e.time && e.time > nowTime) { box.append(nowLine()); placed = true; }
       const row = document.createElement("div"), tm = document.createElement("div"), ev = document.createElement("div");
-      row.className = "row"; tm.className = "tm"; tm.textContent = e.time || t.allDay;
-      ev.className = "ev" + (e.kind === "R" ? " g" : "") + (e.time && (e.end || e.time) <= nowTime ? " past" : "");
+      row.className = "row"; tm.className = "tm"; tm.textContent = eventTimeLabel(e);
+      ev.className = "ev" + (e.kind === "R" ? " g" : "");
       ev.append(document.createTextNode(e.title));
-      const range = e.time && e.end ? e.time + " – " + e.end : "";
-      if (range) { const s = document.createElement("small"); s.textContent = range; ev.append(s); }
-      detailButton(ev, e.title, e.record, range || e.time || t.allDay, eventItem(e.record), today);
+      const range = e.endTime ? (e.time ? e.time + " – " + e.endTime : fmt(t.eventUntil, {time: e.endTime}))
+        : e.later ? t.eventNextDay : "";
+      if (range) { const label = document.createElement("small"); label.textContent = range; ev.append(label); }
+      const status = document.createElement("small");
+      status.className = "event-ongoing"; status.textContent = t.eventOngoing; status.hidden = true; ev.append(status);
+      detailButton(ev, e.title, e.record, range || eventTimeLabel(e), eventItem(e.record), today);
       row.append(tm, ev); box.append(row);
+      dayRows.push({event: e, row, ev, status});
     }
-    if (!placed) box.append(nowLine());
-    const n = $("now-line");
+    const n = nowLine();
+    box.append(n);
+    updateDayTimeline(wallNow());
     box.scrollTop = Math.max(0, n.offsetTop - box.offsetTop - box.clientHeight / 3);
+  }
+  let dayRows = [];
+  function updateDayTimeline(d) {
+    const marker = $("now-line");
+    if (!marker) return;
+    const now = d.toISOString().slice(0, 19);
+    marker.firstChild.textContent = hhmm(d);
+    for (const {event, ev, status} of dayRows) {
+      const phase = eventPhase(event, now);
+      ev.classList.toggle("past", phase === "past");
+      status.hidden = phase !== "ongoing" || event.allDay;
+    }
+    const next = dayRows.find(({event}) => event.time && event.start > now)?.row ?? null;
+    if (marker.nextSibling !== next) marker.parentNode.insertBefore(marker, next);
   }
   function updateNext(d) {
     if (!loaded) { $("next-eta").textContent = ""; $("next-title").textContent = nextFailed ? t.loadFailed : t.loading; return; }
@@ -1066,8 +1107,9 @@
       }, () => { if (!tasksLoaded) note("tasks", t.loadFailed); }),
       block(["/api/agenda?from=" + from + "&to=" + to, "/api/items?type=E"], (agenda, elist) => {
         eventItems = elist.items || [];
-        events = buildEvents(agenda.records || []);
-        weekEvents = wanted !== "day" ? buildWeek(agenda.records || []) : [];
+        const offset = clock?.offset ?? -new Date().getTimezoneOffset();
+        events = dayMatches(agenda.records || [], today, offset);
+        weekEvents = wanted !== "day" ? buildWeek(agenda.records || [], from, to, offset) : [];
         loaded = true; nextFailed = false; shownMode = wanted; renderTimeline(); updateNext(wallNow());
       }, () => {
         if (!loaded) { nextFailed = true; updateNext(wallNow()); }
@@ -1210,25 +1252,30 @@
   const FLEXIBLE = ["calendar", "tasks", ...EXTRAS];
   const RATIOS = ["balanced", "left", "right"], FONTS = ["s", "m", "l"];
   const BLOCK_FONTS = ["s", "m", "l", "xl"], ZOOM = {s: .9, m: 1, l: 1.2, xl: 1.45};
-  const MIN_HEIGHT = 48, MAX_HEIGHT = 2000, MIN_SPLIT = 25, MAX_SPLIT = 75;
+  const MAX_HEIGHT = 2000, MIN_SPLIT = 25, MAX_SPLIT = 75;
+  const MIN_HEIGHTS = {clock: 96, status: 48, next: 48, capture: 76, calendar: 168, tasks: 140,
+    search: 200, attention: 168, scratch: 180};
+  const minHeight = name => MIN_HEIGHTS[name] ?? 132;
   const clamp = (v, low, high) => Math.min(high, Math.max(low, Math.round(v)));
   // Information blocks start hidden at the end of the right column.
-  const preset = (left, right, hidden = [], ratio = "balanced", font = "m") => ({cols: [left, [...right, ...EXTRAS]], hidden: [...hidden, ...EXTRAS], ratio, font, split: null, heights: {}, fonts: {}});
+  const preset = (left, right, hidden = [], ratio = "balanced", font = "m") => ({cols: [left, [...right, ...EXTRAS]], hidden: [...hidden, ...EXTRAS], ratio, font, split: null, heights: {}, fonts: {}, densities: {}});
   const PRESETS = {
     standard: preset(["clock", "status", "next", "calendar"], ["tasks", "capture"]),
     clock: preset(["clock", "status", "next"], ["calendar", "tasks", "capture"], ["capture"], "left", "l"),
     tasks: preset(["tasks", "capture"], ["clock", "status", "next", "calendar"], [], "left"),
     calendar: preset(["calendar"], ["clock", "status", "next", "tasks", "capture"], [], "left"),
     workday: workPreset([["clock", "status", "next", "calendar"], ["tasks", "capture", "attention"], ["search", "scratch"]]),
-    overview: workPreset([["clock", "status", "next"], ["calendar"], ["tasks", "attention"], ["deadlines", "summary"]])
+    overview: workPreset([["clock", "status", "next"], ["calendar"], ["tasks", "attention"], ["deadlines", "summary"]]),
+    triage: workPreset([["attention", "tasks"], ["search", "capture", "deadlines"]]),
+    notes: workPreset([["search", "scratch"], ["messages", "calendar"]])
   };
   function workPreset(cols) {
     const hidden = BLOCKS.filter(name => !cols.flat().includes(name));
     return {cols: [...cols.slice(0, -1), [...cols.at(-1), ...hidden]], hidden, ratio: "balanced",
-      font: "m", split: null, heights: {}, fonts: {}};
+      font: "m", split: null, heights: {}, fonts: {}, densities: {}};
   }
   const validColumns = columns => Array.isArray(columns) && columns.length >= 1 && columns.length <= 4 && columns.every(Array.isArray);
-  const copyLayout = v => ({cols: v.cols.map(c => [...c]), hidden: [...v.hidden], ratio: v.ratio, font: v.font, split: v.split, heights: {...v.heights}, fonts: {...v.fonts}});
+  const copyLayout = v => ({cols: v.cols.map(c => [...c]), hidden: [...v.hidden], ratio: v.ratio, font: v.font, split: v.split, heights: {...v.heights}, fonts: {...v.fonts}, densities: {...v.densities}});
   const validLayout = v => Boolean(v) && validColumns(v.cols) &&
     v.cols.flat().length === BLOCKS.length && BLOCKS.every(b => v.cols.flat().includes(b)) &&
     Array.isArray(v.hidden) && v.hidden.every(b => BLOCKS.includes(b)) && RATIOS.includes(v.ratio) && FONTS.includes(v.font);
@@ -1244,10 +1291,11 @@
     const v = addMissing(saved);
     if (!validLayout(v)) return null;
     const number = (n, low, high) => Number.isFinite(n) ? clamp(n, low, high) : null;
-    const entries = (o, read) => Object.fromEntries(BLOCKS.map(b => [b, read(o?.[b])]).filter(e => e[1] !== null));
+    const entries = (o, read) => Object.fromEntries(BLOCKS.map(b => [b, read(o?.[b], b)]).filter(e => e[1] !== null));
     return copyLayout({...v, split: v.cols.length === 2 ? number(v.split, MIN_SPLIT, MAX_SPLIT) : null,
-      heights: entries(v.heights, n => number(n, MIN_HEIGHT, MAX_HEIGHT)),
-      fonts: entries(v.fonts, f => BLOCK_FONTS.includes(f) ? f : null)});
+      heights: entries(v.heights, (n, name) => number(n, minHeight(name), MAX_HEIGHT)),
+      fonts: entries(v.fonts, f => BLOCK_FONTS.includes(f) ? f : null),
+      densities: entries(v.densities, d => d === "compact" ? d : null)});
   }
   let layout = copyLayout(PRESETS.standard), layoutInUrl = false;
   const zoomOf = name => ZOOM[layout.fonts[name] || layout.font];
@@ -1260,6 +1308,7 @@
   function sizeZone(name) {
     const zone = $(name + "-zone"), height = layout.heights[name], zoom = zoomOf(name);
     zone.style.zoom = zoom === 1 ? "" : zoom;
+    zone.toggleAttribute("data-compact", layout.densities[name] === "compact");
     zone.classList.toggle("sized", Boolean(height));
     // The stored height is in screen pixels; CSS lengths inside a zoomed block are scaled.
     if (height) zone.style.setProperty("--block-height", height / zoom + "px");
@@ -1316,7 +1365,7 @@
     bar.setAttribute("role", "separator"); bar.setAttribute("aria-orientation", "horizontal");
     bar.setAttribute("aria-label", fmt(t.splitBlock, {name: t.blockNames[name]}));
     resizer(bar, false, () => $(name + "-zone").getBoundingClientRect().height,
-      (from, by) => { layout.heights[name] = clamp(from + by, MIN_HEIGHT, MAX_HEIGHT); sizeZone(name); },
+      (from, by) => { layout.heights[name] = clamp(from + by, minHeight(name), MAX_HEIGHT); sizeZone(name); },
       () => { delete layout.heights[name]; sizeZone(name); });
     return bar;
   }
@@ -1391,6 +1440,7 @@
     while (next.cols.length < count) next.cols.push([]);
     next.split = null;
   }
+  let visualLayout = false, draggedWidget = null;
   function renderLayoutDialog(focus) {
     const box = $("layout-content"), keep = box.scrollTop;
     const button = (key, text, label, action, disabled) => {
@@ -1427,10 +1477,42 @@
     ];
     if (layout.cols.length === 2) controls.push(select("ratio", t.layoutRatio, RATIOS.map(v => [v, t.ratioNames[v]]),
       layout.ratio, v => edit("ratio", n => { n.ratio = v; n.split = null; })));
-    const nodes = [detailFields(...controls), note];
+    const visualToggle = button("visual", visualLayout ? t.listLayout : t.visualLayout,
+      visualLayout ? t.listLayout : t.visualLayout, () => {
+        visualLayout = !visualLayout;
+        renderLayoutDialog("visual");
+      });
+    visualToggle.setAttribute("aria-pressed", String(visualLayout));
+    const view = document.createElement("div");
+    if (visualLayout) {
+      view.className = "layout-preview";
+      view.style.setProperty("--preview-columns", String(layout.cols.length));
+    }
+    const nodes = [detailFields(...controls), note, visualToggle, view];
+    const dropWidget = (target, column, before) => {
+      target.ondragover = event => {
+        if (!draggedWidget) return;
+        event.preventDefault();
+        event.stopPropagation();
+      };
+      target.ondrop = event => {
+        const name = draggedWidget;
+        if (!name) return;
+        event.preventDefault();
+        event.stopPropagation();
+        draggedWidget = null;
+        if (name !== before) edit(name, n => {
+          const source = n.cols.find(col => col.includes(name));
+          source.splice(source.indexOf(name), 1);
+          const dest = n.cols[column];
+          dest.splice(before ? dest.indexOf(before) : dest.length, 0, name);
+        });
+      };
+    };
     layout.cols.forEach((names, c) => {
       const group = document.createElement("fieldset"), legend = document.createElement("legend");
       group.className = "layout-col"; legend.textContent = columnLabel(c); group.append(legend);
+      if (visualLayout) dropWidget(group, c);
       const available = names.filter(blockAvailable);
       available.forEach((name, position) => {
         const i = names.indexOf(name);
@@ -1438,6 +1520,17 @@
         row.className = "layout-row"; check.type = "checkbox"; check.checked = !layout.hidden.includes(name); check.dataset.key = name;
         check.onchange = () => edit(name, n => { n.hidden = check.checked ? n.hidden.filter(x => x !== name) : [...n.hidden, name]; });
         label.append(check, t.blockNames[name]);
+        if (visualLayout) {
+          row.toggleAttribute("data-preview-hidden", !check.checked);
+          row.toggleAttribute("data-preview-compact", layout.densities[name] === "compact");
+          const grip = document.createElement("span");
+          grip.className = "layout-grip"; grip.textContent = "⋮⋮"; grip.draggable = true;
+          grip.setAttribute("aria-hidden", "true");
+          grip.ondragstart = event => { draggedWidget = name; event.dataTransfer.setData("text/plain", name); };
+          grip.ondragend = () => { draggedWidget = null; };
+          label.prepend(grip);
+          dropWidget(row, c, name);
+        }
         const shift = by => edit(name + (by < 0 ? "-up" : "-down"), n => { const list = n.cols[c], j = list.indexOf(available[position + by]); [list[i], list[j]] = [list[j], list[i]]; });
         const move = v => edit(name + "-move", n => { n.cols[c].splice(i, 1); n.cols[Number(v)].push(name); });
         const size = document.createElement("select");
@@ -1459,9 +1552,27 @@
           destination.setAttribute("aria-label", t.blockNames[name] + ": " + t.columnCount);
           row.append(destination);
         }
+        const height = detailInput("layout-height-" + name, "number", layout.heights[name] || "");
+        height.dataset.key = name + "-height";
+        height.min = String(minHeight(name));
+        height.max = String(MAX_HEIGHT);
+        height.placeholder = String(minHeight(name));
+        height.onchange = () => edit(name + "-height", n => {
+          if (Number.isFinite(height.valueAsNumber)) n.heights[name] = clamp(height.valueAsNumber, minHeight(name), MAX_HEIGHT);
+          else delete n.heights[name];
+        });
+        const density = select(name + "-density", t.layoutDensity,
+          [["standard", t.densityStandard], ["compact", t.densityCompact]], layout.densities[name] || "standard",
+          v => edit(name + "-density", n => { if (v === "compact") n.densities[name] = v; else delete n.densities[name]; }));
+        height.setAttribute("aria-label", t.blockNames[name] + ": " + t.layoutHeight);
+        density.querySelector("select").setAttribute("aria-label", t.blockNames[name] + ": " + t.layoutDensity);
+        const sizing = document.createElement("div");
+        sizing.className = "layout-widget-sizing";
+        sizing.append(detailField(t.layoutHeight, height), density);
+        if (visualLayout) row.append(sizing);
         group.append(row);
       });
-      nodes.push(group);
+      view.append(group);
     });
     const actions = document.createElement("div");
     actions.className = "layout-actions";
@@ -1477,7 +1588,7 @@
         changeLayout(copyLayout(PRESETS.standard), "reset");
       }));
     const profiles = document.createElement("div");
-    profiles.className = "layout-actions";
+    profiles.className = "layout-actions layout-profiles";
     const name = detailInput("layout-name", "text", selectedLayout);
     name.maxLength = 48;
     const saveProfiles = (next, selected, key, message) => {

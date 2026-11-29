@@ -953,3 +953,16 @@ button,input{font:inherit;color:var(--ink)}button:focus-visible,a:focus-visible,
   .layout-canvas-toolbar { padding-inline: 10px; }
   .layout-editor-topbar .go { min-height: 34px; }
 }
+
+.layout-mobile-jump { display: none; }
+.layout-inspector-body .layout-widget-sizing > .fld:has(select[data-key$="-density"]) { grid-column: 1 / -1; }
+@media (max-width: 760px) {
+  .layout-mobile-jump { display: inline-flex; min-height: 34px; padding-inline: 9px; }
+  .layout-inspector-heading {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 3px 6px;
+  }
+  .layout-inspector-heading strong { grid-column: 1 / -1; }
+}

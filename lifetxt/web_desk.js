@@ -158,10 +158,10 @@
   });
   Object.assign(t, lang === "ja" ? {
     gridLabel: "プレビューのガイド", gridVertical: "縦線", gridHorizontal: "横線",
-    layoutOptions: "列・文字サイズ", layoutProfiles: "保存・共有", canvasWidgets: "ウィジェットを追加"
+    layoutOptions: "列・文字サイズ", layoutProfiles: "保存・共有", canvasWidgets: "ウィジェットを追加", jumpToPreview: "プレビューへ"
   } : {
     gridLabel: "Preview guides", gridVertical: "Vertical", gridHorizontal: "Horizontal",
-    layoutOptions: "Columns and text", layoutProfiles: "Save and share", canvasWidgets: "Add widgets"
+    layoutOptions: "Columns and text", layoutProfiles: "Save and share", canvasWidgets: "Add widgets", jumpToPreview: "Back to preview"
   });
   t.blockNames.timer = t.elapsedWidget;
   const dailyCopy = {
@@ -3410,6 +3410,8 @@
     hint.textContent = [t.editorHint, layout.free && (freePlacementActive() ? t.freeHint : t.freeNarrow)].filter(Boolean).join(" ");
     section.className = "layout-display";
     title.textContent = t.layoutLive;
+    title.tabIndex = -1;
+    title.dataset.key = "preview-title";
     const header = document.createElement("div"), guides = document.createElement("div");
     header.className = "layout-canvas-toolbar";
     guides.className = "layout-guide-controls";
@@ -3434,7 +3436,11 @@
       guides.append(toggle);
       update();
     }
-    header.append(title, guides);
+    const jump = controls.button("jump-inspector", t.widgetInspector, t.widgetInspector, () => {
+      $("desk-widget-inspector").querySelector("h3").focus();
+    });
+    jump.classList.add("layout-mobile-jump");
+    header.append(title, guides, jump);
     grid.className = "layout-display-grid";
     grid.toggleAttribute("data-free", freePlacementActive());
     const columns = layout.cols.map(col => col.filter(name => blockAvailable(name) && !layout.hidden.includes(name)));
@@ -3680,10 +3686,16 @@
     editor.className = "layout-editor";
     inspector.id = "desk-widget-inspector";
     inspectorTitle.textContent = t.widgetInspector;
+    inspectorTitle.tabIndex = -1;
+    inspectorTitle.dataset.key = "inspector-title";
     const inspectorHead = document.createElement("div"), inspectorBody = document.createElement("div");
     inspectorHead.className = "layout-inspector-heading";
     inspectorBody.className = "layout-inspector-body";
-    inspectorHead.append(inspectorTitle);
+    const jump = button("jump-preview", t.jumpToPreview, t.jumpToPreview, () => {
+      box.querySelector('[data-key="preview-title"]').focus();
+    });
+    jump.classList.add("layout-mobile-jump");
+    inspectorHead.append(inspectorTitle, jump);
     inspector.append(inspectorHead, inspectorBody);
     if (!visualLayout) nodes.push(view);
     const canCopy = layout.cols.flat().length < BLOCKS.length + copyLimit;

@@ -140,7 +140,7 @@ assert.equal(layout.clock.countdowns[0].label, "Private");
         )
         self.assertEqual(result.returncode, 0, result.stderr)
 
-    def test_desk_copies_have_independent_settings_and_wide_rows(self):
+    def test_desk_copies_have_independent_settings_and_wide_tracks(self):
         script = (
             Path(__file__).resolve().parents[1] / "lifetxt/web_desk.js"
         ).read_text(encoding="utf-8")
@@ -148,7 +148,7 @@ assert.equal(layout.clock.countdowns[0].label, "Private");
             script.index("  const INFORMATION") : script.index("  let layout =")
         ]
         grid = script[
-            script.index("  function widgetGrid") : script.index(
+            script.index("  function widgetFlow") : script.index(
                 "  const landscapeWidths"
             )
         ]
@@ -167,16 +167,33 @@ layout.spans[first] = 2;
 assert.deepEqual(readLayout(layout), layout);
 assert.equal(readLayout({...layout, cols: [[...layout.cols[0], first], layout.cols[1]]}), null);
 assert.equal(readLayout({...layout, cols: [[...layout.cols[0], "invalid~000000000003"], layout.cols[1]]}), null);
-const visible = [[first, "clock"], [second, "tasks"], ["capture"], ["calendar"]];
-const wide = widgetGrid(visible, {[first]: 2}, 4);
-assert.deepEqual(wide[first], {row: 1, column: 1, span: 2});
-assert.deepEqual(wide[second], {row: 2, column: 2, span: 1});
-const wrapped = widgetGrid(visible, {[second]: 2}, 2);
-assert.deepEqual(wrapped[second], {row: 2, column: 1, span: 2});
-assert.ok(wrapped.calendar.row > wrapped.tasks.row);
-const mobile = widgetGrid(visible, {[first]: 4}, 1);
-assert.deepEqual(mobile[first], {row: 1, column: 1, span: 1});
-assert.equal(mobile[second].row, 3);
+layout.widths = [40, 35, 25];
+assert.equal(Object.hasOwn(readLayout(layout), "widths"), false);
+layout.cols.push([]);
+assert.deepEqual(readLayout(layout).widths, [40, 35, 25]);
+assert.equal(Object.hasOwn(readLayout({...layout, widths: [60, 34, 6]}), "widths"), false);
+assert.equal(Object.hasOwn(readLayout({...layout, widths: [40, 35, 30]}), "widths"), false);
+assert.deepEqual(adjustTrackWidth([25, 25, 25, 25], 2, 55), [15, 15, 55, 15]);
+assert.deepEqual(adjustTrackWidth([15, 15, 55, 15], 2, 25), [25, 25, 25, 25]);
+const adjusted = adjustTrackWidth([33, 34, 33], 1, 41);
+assert.equal(adjusted[1], 41);
+assert.equal(adjusted.reduce((sum, n) => sum + n, 0), 100);
+const heights = {clock: 50, tasks: 400, [first]: 200, [second]: 60, capture: 60, calendar: 200};
+const visible = [["clock", first], ["tasks"], [second, "capture"], ["calendar"]];
+const wide = widgetFlow(visible, {[first]: 2}, 4, 16, name => heights[name]);
+assert.deepEqual(wide[first], {first: 0, count: 4, start: 0, span: 2, top: 416});
+assert.equal(wide.capture.top, 76);
+assert.equal(wide.calendar.top, 0);
+const wrapped = widgetFlow(visible, {[first]: 2}, 2, 16, name => heights[name]);
+assert.equal(wrapped[second].top, 632);
+assert.equal(wrapped.calendar.top, wrapped[second].top);
+assert.deepEqual(flowDimensions(wrapped[second], [25, 25, 35, 15], 16), {
+  left: "calc(0% + 0px)", width: "calc(70% + -11.2px)",
+});
+const mobile = widgetFlow(visible, {[first]: 4}, 1, 12, name => heights[name]);
+assert.equal(mobile[first].top, 62);
+assert.equal(mobile[first].span, 1);
+assert.equal(mobile.tasks.top, 274);
 """
         )
         run = subprocess.run(

@@ -1873,6 +1873,7 @@
     const box = $(name), keep = box.scrollTop;
     if (!nodes.length) nodes = [emptyMessage(empty)];
     box.replaceChildren(...nodes);
+    live?.resize();
     box.scrollTop = keep;
   }
   function renderHabits(list) {
@@ -2470,7 +2471,7 @@
   const FLEXIBLE = ["calendar", "tasks", ...EXTRAS];
   const RATIOS = ["balanced", "left", "right"], FONTS = ["s", "m", "l"];
   const BLOCK_FONTS = ["s", "m", "l", "xl"], ZOOM = {s: .9, m: 1, l: 1.2, xl: 1.45};
-  const MAX_HEIGHT = 2000, MIN_SPLIT = 25, MAX_SPLIT = 75;
+  const MAX_HEIGHT = 2000, MIN_SPLIT = 25, MAX_SPLIT = 75, MIN_TRACK = 15;
   const MIN_HEIGHTS = {clock: 96, status: 48, next: 48, capture: 76, calendar: 168, tasks: 140,
     search: 200, attention: 168, scratch: 180};
   const widgetType = name => name.split("~")[0];
@@ -2504,7 +2505,29 @@
   }
   const validColumns = columns => Array.isArray(columns) && columns.length >= 1 && columns.length <= 4 && columns.every(Array.isArray);
   const copyLayout = v => ({cols: v.cols.map(c => [...c]), hidden: [...v.hidden], ratio: v.ratio, font: v.font, split: v.split, heights: {...v.heights}, fonts: {...v.fonts}, densities: {...v.densities}, spans: {...v.spans},
+    ...(validTrackWidths(v.widths, v.cols.length) ? {widths: [...v.widths]} : {}),
     ...(v.clock && typeof v.clock === "object" ? {clock: DeskClock.read(v.clock)} : {})});
+  function validTrackWidths(widths, count) {
+    return count >= 3 && Array.isArray(widths) && widths.length === count &&
+      Array.from(widths).every(n => Number.isInteger(n) && n >= MIN_TRACK) &&
+      widths.reduce((sum, n) => sum + n, 0) === 100;
+  }
+  function equalWidths(count) {
+    return Array.from({length: count}, (_, i) => Math.round((i + 1) * 100 / count) - Math.round(i * 100 / count));
+  }
+  function adjustTrackWidth(widths, index, value) {
+    const width = clamp(value, MIN_TRACK, 100 - (widths.length - 1) * MIN_TRACK);
+    const spare = 100 - width - (widths.length - 1) * MIN_TRACK;
+    const otherWeights = widths.map((n, i) => i === index ? 0 : n - MIN_TRACK);
+    const total = otherWeights.reduce((sum, n) => sum + n, 0);
+    const shares = otherWeights.map((n, i) => i === index ? 0 :
+      spare * (total ? n / total : 1 / (widths.length - 1)));
+    const next = shares.map((n, i) => i === index ? width : MIN_TRACK + Math.floor(n));
+    const extras = 100 - next.reduce((sum, n) => sum + n, 0);
+    const remainders = shares.map((n, i) => ({i, remainder: n % 1})).filter(entry => entry.i !== index);
+    remainders.sort((a, b) => b.remainder - a.remainder).slice(0, extras).forEach(({i}) => { next[i]++; });
+    return next;
+  }
   const validLayout = v => Boolean(v) && validColumns(v.cols) &&
     validWidgets(v.cols.flat()) && Array.isArray(v.hidden) && v.hidden.every(b => v.cols.flat().includes(b)) &&
     RATIOS.includes(v.ratio) && FONTS.includes(v.font);
@@ -2553,16 +2576,17 @@
     // The stored height is in screen pixels; CSS lengths inside a zoomed block are scaled.
     if (height) zone.style.setProperty("--block-height", height / zoom + "px");
     else zone.style.removeProperty("--block-height");
+    zone.style.setProperty("--flow-min-height", Math.max(FLEXIBLE.includes(widgetType(name)) ? 220 : 0, minHeight(name)) / zoom + "px");
   }
   function currentSplit() {
-    if ($("cols").hasAttribute("data-spans")) return layout.split ?? ratioWidth(layout.ratio);
+    if ($("cols").hasAttribute("data-flow")) return layout.split ?? ratioWidth(layout.ratio);
     const left = $("col-0").offsetWidth, right = $("col-1").offsetWidth;
     return left + right ? clamp(left * 100 / (left + right), MIN_SPLIT, MAX_SPLIT) : 50;
   }
   const ratioWidth = ratio => ({balanced: 51, left: 63, right: 37})[ratio];
   function placeColumnSplitter() {
     const bar = $("col-splitter"), left = $("col-0");
-    const cols = $("cols"), wide = cols.hasAttribute("data-spans");
+    const cols = $("cols"), wide = cols.hasAttribute("data-flow");
     bar.hidden = layout.cols.length !== 2 || (wide ? responsiveTracks(2) < 2 : cols.classList.contains("single"));
     if (bar.hidden) return;
     const gap = parseFloat(getComputedStyle(cols).columnGap);
@@ -2576,6 +2600,7 @@
     const width = layout.split ?? ratioWidth(layout.ratio);
     cols.style.setProperty("--left", width + "fr");
     cols.style.setProperty("--right", 100 - width + "fr");
+    if (layout.cols.length === 2) dashboardFlow?.setWidths([width, 100 - width]);
     placeColumnSplitter();
   }
   // Pointer and keyboard resizing share one path: change, show, then save once.
@@ -2710,42 +2735,82 @@
       zone.remove();
     }
   }
-  // A spanning widget advances each affected track to keep later widgets from crossing it.
-  function widgetGrid(columns, spans, tracks) {
-    const occupied = Array(tracks).fill(1), positions = {};
-    const groups = Math.ceil(columns.length / tracks);
-    for (let group = 0; group < groups; group++) {
-      occupied.fill(Math.max(...occupied));
-      const first = group * tracks;
-      for (let index = 0; index < Math.max(...columns.slice(first, first + tracks).map(col => col.length)); index++) {
-        for (let column = 0; column < tracks; column++) {
-          const name = columns[first + column]?.[index];
+  // Each track advances independently. A span waits for the tallest track it covers.
+  function widgetFlow(columns, spans, tracks, gap, heightOf) {
+    const bottoms = Array(tracks).fill(0), positions = {};
+    for (let first = 0; first < columns.length; first += tracks) {
+      const band = columns.slice(first, first + tracks);
+      bottoms.fill(Math.max(...bottoms));
+      for (let index = 0; index < Math.max(...band.map(col => col.length)); index++) {
+        for (let column = 0; column < band.length; column++) {
+          const name = band[column][index];
           if (!name) continue;
-          const span = Math.min(spans[name] || 1, tracks);
-          const start = Math.min(column, tracks - span);
-          const row = Math.max(...occupied.slice(start, start + span));
-          positions[name] = {row, column: start + 1, span};
-          occupied.fill(row + 1, start, start + span);
+          const span = Math.min(spans[name] || 1, band.length);
+          const start = Math.min(column, band.length - span);
+          const top = Math.max(...bottoms.slice(start, start + span));
+          positions[name] = {first, count: band.length, start, span, top};
+          bottoms.fill(top + heightOf(name) + gap, start, start + span);
         }
       }
     }
     return positions;
   }
+  function flowDimensions(position, widths, gap) {
+    const {first, count, start, span} = position;
+    const band = widths.slice(first, first + count);
+    const sum = values => values.reduce((total, value) => total + value, 0);
+    const total = sum(band), gutters = (count - 1) * gap;
+    const left = sum(band.slice(0, start)) / total, width = sum(band.slice(start, start + span)) / total;
+    return {
+      left: "calc(" + left * 100 + "% + " + (start * gap - left * gutters) + "px)",
+      width: "calc(" + width * 100 + "% + " + ((span - 1) * gap - width * gutters) + "px)"
+    };
+  }
   const landscapeWidths = [720, 1059, 1319].map(width => matchMedia("(max-width: " + width + "px)"));
-  const responsiveTracks = count => Math.min(count, landscapeWidths[0].matches ? 1 : landscapeWidths[1].matches ? 2 : landscapeWidths[2].matches ? 3 : 4);
-  const layoutTracks = count => responsiveTracks(count === 4 && landscapeWidths[2].matches ? 2 : count);
-  function placeInGrid(zone, position) {
-    zone.style.setProperty("--widget-row", position.row);
-    zone.style.setProperty("--span-start", position.column);
-    zone.style.setProperty("--widget-span", position.span);
+  const responsiveTracks = count => Math.min(count, landscapeWidths[0].matches ? 1 :
+    landscapeWidths[1].matches || (count === 4 && landscapeWidths[2].matches) ? 2 : count);
+  function layoutWidths() {
+    if (layout.cols.length === 2) {
+      const split = layout.split ?? ratioWidth(layout.ratio);
+      return [split, 100 - split];
+    }
+    return layout.widths ?? equalWidths(layout.cols.length);
+  }
+  const usesWidgetFlow = columns => columns.length > 2 ||
+    (columns.every(col => col.length > 0) && columns.flat().some(name => layout.spans[name] > 1));
+  let dashboardFlow = null, previewFlow = null;
+  function mountFlow(items, columns, spans, tracks, gap, initialWidths, surface = null) {
+    const geometry = widgetFlow(columns, spans, tracks, gap, () => 0);
+    const measure = () => {
+      const heights = Object.fromEntries([...items].map(([name, node]) => [name, node.getBoundingClientRect().height]));
+      const positions = widgetFlow(columns, spans, tracks, gap, name => heights[name]);
+      for (const [name, node] of items) node.style.top = positions[name].top + "px";
+      if (surface) surface.style.height = Math.max(0, ...Object.entries(positions).map(([name, position]) =>
+        position.top + heights[name])) + "px";
+    };
+    const setWidths = widths => {
+      for (const [name, node] of items) Object.assign(node.style, flowDimensions(geometry[name], widths, gap));
+      measure();
+    };
+    let frame = 0;
+    const observer = new ResizeObserver(() => {
+      if (!frame) frame = requestAnimationFrame(() => { frame = 0; measure(); });
+    });
+    for (const node of items.values()) observer.observe(node);
+    setWidths(initialWidths);
+    return {setWidths, disconnect() { observer.disconnect(); cancelAnimationFrame(frame); }};
   }
   function applyLayout() {
+    dashboardFlow?.disconnect();
+    dashboardFlow = null;
     document.querySelectorAll(".row-splitter").forEach(n => n.remove());
     pruneWidgetCopies();
     const visibleColumns = layout.cols.map(col => col.filter(name => blockAvailable(name) && !layout.hidden.includes(name)));
-    const hasSpan = visibleColumns.flat().some(name => layout.spans[name] > 1);
-    const tracks = layoutTracks(layout.cols.length);
-    const positions = widgetGrid(visibleColumns, layout.spans, tracks);
+    const flow = usesWidgetFlow(visibleColumns);
+    const tracks = responsiveTracks(layout.cols.length);
+    const items = new Map();
+    const cols = $("cols"), scrollTop = cols.scrollTop;
+    cols.toggleAttribute("data-flow", flow);
     for (let index = 0; index < 4; index++) {
       const names = layout.cols[index] || [], column = $("col-" + index);
       const shown = visibleColumns[index] || [];
@@ -2759,25 +2824,36 @@
           zone.querySelector(".zh > h2").textContent = widgetTitle(name);
         }
         zone.hidden = name !== expanded && !shown.includes(name);
-        if (name !== expanded) column.append(zone);
-        if (positions[name]) {
-          placeInGrid(zone, positions[name]);
-          if (!hasSpan && name !== shown.at(-1)) column.append(blockSplitter(name));
+        if (name === expanded) continue;
+        const splitter = shown.includes(name) && name !== shown.at(-1) ? blockSplitter(name) : null;
+        if (flow && shown.includes(name)) {
+          const cell = document.createElement("div");
+          cell.className = "desk-flow-item";
+          cell.dataset.flowWidget = name;
+          cell.append(zone);
+          if (splitter) cell.append(splitter);
+          column.append(cell);
+          items.set(name, cell);
+        } else {
+          column.append(zone);
+          if (splitter) column.append(splitter);
         }
         sizeZone(name);
       }
       if (names.includes("clock")) $("clock-zone").classList.toggle("grow", !flexible);
       column.hidden = !shown.length;
     }
-    const cols = $("cols"), visible = cols.querySelectorAll(".col:not([hidden])").length;
+    for (const cell of cols.querySelectorAll(".desk-flow-item")) {
+      if (!items.has(cell.dataset.flowWidget) || items.get(cell.dataset.flowWidget) !== cell) cell.remove();
+    }
+    const visible = cols.querySelectorAll(".col:not([hidden])").length;
     cols.classList.toggle("single", visible < 2);
-    cols.toggleAttribute("data-spans", hasSpan);
-    cols.dataset.spanColumns = String(tracks);
-    cols.toggleAttribute("data-two-logical", layout.cols.length === 2);
-    cols.style.setProperty("--span-columns", String(tracks));
-    if (visible > 2) cols.dataset.multi = String(visible);
-    else delete cols.dataset.multi;
-    cols.style.setProperty("--desk-columns", String(visible));
+    if (flow) {
+      const gap = parseFloat(getComputedStyle(cols).columnGap);
+      dashboardFlow = mountFlow(items, visibleColumns.map(col => col.filter(name => items.has(name))),
+        layout.spans, tracks, gap, layoutWidths());
+      cols.scrollTop = scrollTop;
+    }
     cols.dataset.ratio = layout.cols.length === 2 ? layout.ratio : "balanced";
     $("desk").dataset.font = layout.font;
     document.querySelector(".skip").hidden = layout.hidden.includes("tasks");
@@ -2821,6 +2897,7 @@
     }
     while (next.cols.length < count) next.cols.push([]);
     next.split = null;
+    delete next.widths;
   }
   let visualLayout = true, draggedWidget = null, selectedWidget = "";
   function widgetPreview(name) {
@@ -2850,11 +2927,12 @@
     title.textContent = t.layoutLive;
     grid.className = "layout-display-grid";
     const visible = layout.cols.map(col => col.filter(name => blockAvailable(name) && !layout.hidden.includes(name)));
-    const spanning = visible.flat().some(name => layout.spans[name] > 1);
-    const columns = spanning ? visible : visible.filter(col => col.length);
-    const tracks = Math.max(1, layoutTracks(columns.length));
+    const flow = usesWidgetFlow(visible);
+    const columns = flow ? visible : visible.filter(col => col.length);
+    const tracks = Math.max(1, responsiveTracks(columns.length));
     grid.style.setProperty("--preview-columns", tracks);
-    const positions = widgetGrid(columns, layout.spans, tracks);
+    grid.toggleAttribute("data-flow", flow);
+    const items = new Map();
     const renderWidget = name => {
       const widget = document.createElement("div"), label = document.createElement("strong");
       widget.className = "layout-display-widget";
@@ -2866,11 +2944,11 @@
       widget.append(label, widgetPreview(name));
       return widget;
     };
-    if (spanning) {
-      for (const [name, position] of Object.entries(positions)) {
+    if (flow) {
+      for (const name of columns.flat()) {
         const widget = renderWidget(name);
-        placeInGrid(widget, position);
         grid.append(widget);
+        items.set(name, widget);
       }
     } else {
       for (const column of columns) {
@@ -2880,8 +2958,13 @@
         grid.append(stack);
       }
     }
-    section.append(title, grid);
-    return {section, grid, split: tracks === 2 && layout.cols.length === 2};
+    const scroller = document.createElement("div");
+    scroller.className = "layout-display-scroll";
+    scroller.append(grid);
+    section.append(title, scroller);
+    return {section, grid, resize() {
+      if (flow) previewFlow = mountFlow(items, columns, layout.spans, tracks, 6, layoutWidths(), grid);
+    }, split: !flow && tracks === 2};
   }
   function addWidgetCopy(settings, column, type) {
     const hex = Array.from(crypto.getRandomValues(new Uint8Array(6)), byte => byte.toString(16).padStart(2, "0"));
@@ -2890,6 +2973,7 @@
     return name;
   }
   function renderLayoutDialog(focus) {
+    clearLayoutPreview();
     const box = $("layout-content"), keep = box.scrollTop;
     const button = (key, text, label, action, disabled) => {
       const b = document.createElement("button");
@@ -2932,17 +3016,19 @@
       });
     visualToggle.setAttribute("aria-pressed", String(visualLayout));
     const view = document.createElement("div");
-    const width = layout.split ?? ratioWidth(layout.ratio);
+    const widths = layoutWidths();
+    const width = widths[0];
     const live = visualLayout ? layoutPreview() : null;
-    const previewSplit = value => {
-      const tracks = "minmax(0, " + value + "fr) minmax(0, " + (100 - value) + "fr)";
+    const previewWidths = values => {
+      const tracks = values.map(value => "minmax(0, " + value + "fr)").join(" ");
       view.style.setProperty("--preview-tracks", tracks);
       if (live?.split) live.grid.style.setProperty("--preview-tracks", tracks);
+      previewFlow?.setWidths(values);
     };
     if (visualLayout) {
       view.className = "layout-preview";
       view.style.setProperty("--preview-columns", String(layout.cols.length));
-      if (layout.cols.length === 2) previewSplit(width);
+      if (layout.cols.length > 1) previewWidths(widths);
     }
     const nodes = [detailFields(...controls), note];
     if (layout.cols.length === 2) {
@@ -2961,7 +3047,7 @@
           const value = clamp(input.valueAsNumber, MIN_SPLIT, MAX_SPLIT);
           (input === slider ? percent : slider).value = String(value);
           right.textContent = fmt(t.rightPercent, {n: 100 - value});
-          if (visualLayout) previewSplit(value);
+          if (visualLayout) previewWidths([value, 100 - value]);
         };
         input.onchange = () => edit(key, n => {
           n.split = Number.isFinite(input.valueAsNumber) ? clamp(input.valueAsNumber, MIN_SPLIT, MAX_SPLIT) : null;
@@ -2972,6 +3058,38 @@
       right.textContent = fmt(t.rightPercent, {n: 100 - width});
       widths.append(detailField(t.leftPercent, slider), percent, right);
       nodes.push(widths);
+    }
+    if (layout.cols.length > 2) {
+      const group = document.createElement("fieldset"), legend = document.createElement("legend");
+      group.className = "layout-track-widths";
+      legend.textContent = t.layoutRatio;
+      group.append(legend);
+      const inputs = widths.map((width, index) => {
+        const key = "track-width-" + index;
+        const input = detailInput("desk-" + key, "number", width);
+        input.dataset.key = key;
+        input.min = String(MIN_TRACK);
+        input.max = String(100 - MIN_TRACK * (widths.length - 1));
+        input.step = "1";
+        const adjusted = () => adjustTrackWidth(widths, index, input.valueAsNumber);
+        input.oninput = () => {
+          if (!Number.isFinite(input.valueAsNumber)) return;
+          const next = adjusted();
+          inputs.forEach((field, i) => { if (i !== index) field.value = String(next[i]); });
+          previewWidths(next);
+        };
+        input.onchange = () => edit(key, n => {
+          if (Number.isFinite(input.valueAsNumber)) n.widths = adjusted();
+        });
+        group.append(detailField(columnLabel(index) + " (%)", input));
+        return input;
+      });
+      const hint = document.createElement("small");
+      hint.className = "muted";
+      hint.textContent = lang === "ja" ? "合計が100%になるように、他の列の幅も調整します。" :
+        "Other columns adjust to keep the total at 100%.";
+      group.append(hint);
+      nodes.push(group);
     }
     nodes.push(visualToggle);
     if (live) nodes.push(live.section);
@@ -3152,8 +3270,8 @@
     });
     const actions = document.createElement("div");
     actions.className = "layout-actions";
-    actions.append(button("swap", t.layoutSwap, t.layoutSwap, () => edit("swap", n => { n.cols.reverse(); if (n.split !== null) n.split = 100 - n.split; })),
-      button("auto", t.layoutAuto, t.layoutAuto, () => edit("auto", n => { n.heights = {}; n.split = null; })),
+    actions.append(button("swap", t.layoutSwap, t.layoutSwap, () => edit("swap", n => { n.cols.reverse(); if (n.split !== null) n.split = 100 - n.split; n.widths?.reverse(); })),
+      button("auto", t.layoutAuto, t.layoutAuto, () => edit("auto", n => { n.heights = {}; n.split = null; delete n.widths; })),
       button("share", layoutCopy.share, layoutCopy.share, () => {
         layoutInUrl = true;
         saveLayout();
@@ -3204,6 +3322,7 @@
     profileHint.textContent = t.clockInProfile;
     nodes.push(actions, profiles, profileHint);
     box.replaceChildren(...nodes);
+    live?.resize();
     box.scrollTop = keep;
     if (!focus) return;
     // A button that became disabled hands focus to its block's checkbox.
@@ -3230,11 +3349,17 @@
       $("layout-close").focus();
     };
     $("layout-close").onclick = () => $("layout-dialog").close();
+    $("layout-dialog").addEventListener("close", clearLayoutPreview);
     for (const button of document.querySelectorAll("[data-settings]")) {
       button.onclick = () => openSettingsPanel(button.dataset.settings);
     }
   }
+  function clearLayoutPreview() {
+    previewFlow?.disconnect();
+    previewFlow = null;
+  }
   function openSettingsPanel(id) {
+    if (id !== "layout-content") clearLayoutPreview();
     for (const button of document.querySelectorAll("[data-settings]")) {
       const active = button.dataset.settings === id;
       button.setAttribute("aria-pressed", String(active));

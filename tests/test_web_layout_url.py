@@ -230,8 +230,9 @@ settings.free = {
 const saved = readLayout({...settings, freeWidth: 1600,
   free: {...settings.free, clock: {...settings.free.clock, h: 144}}});
 assert.equal(saved.freeWidth, 1600);
-assert.equal(freeLayoutScale({clientWidth: 960}, saved), .6);
-assert.equal(freeLayoutScale({clientWidth: 960}, settings), .8);
+assert.deepEqual(fitFreeCanvas(960, 720, saved.freeWidth, 800), {scale: .6, left: 0});
+assert.deepEqual(fitFreeCanvas(1600, 400, saved.freeWidth, 800), {scale: .5, left: 400});
+assert.deepEqual(fitFreeCanvas(1200, 600, saved.freeWidth, 800), {scale: .75, left: 0});
 assert.deepEqual(saved.free, {
   clock: {x: 1, y: 144, w: 3, h: 144},
   calendar: {x: 0, y: 112, w: 5},
@@ -243,6 +244,37 @@ const positions = freeWidgetPositions(["calendar", "clock", "tasks"], saved.free
 assert.equal(positions.calendar.y, 112);
 assert.equal(positions.clock.y, 288);
 assert.equal(positions.tasks.y, 960);
+"""
+        )
+        run = subprocess.run(
+            ["node", "-"],
+            input=code,
+            capture_output=True,
+            encoding="utf-8",
+            timeout=10,
+        )
+        self.assertEqual(run.returncode, 0, run.stderr)
+
+    def test_desk_uses_full_controls_until_a_tile_is_small(self):
+        script = (
+            Path(__file__).resolve().parents[1] / "lifetxt/web_desk.js"
+        ).read_text(encoding="utf-8")
+        policy = script[
+            script.index("  function useSummaryDensity") : script.index(
+                "  function wantsWidgetSummary"
+            )
+        ]
+        code = (
+            policy
+            + r"""
+const assert = require("node:assert/strict");
+assert.equal(useSummaryDensity(undefined, "calendar", 185, 420, true), false);
+assert.equal(useSummaryDensity(undefined, "calendar", 150, 250, true), false);
+assert.equal(useSummaryDensity(undefined, "calendar", 150, 100, true), true);
+assert.equal(useSummaryDensity(undefined, "clock", 120, 56, true), false);
+assert.equal(useSummaryDensity(undefined, "tasks", 110, 300, false), true);
+assert.equal(useSummaryDensity("full", "tasks", 95, 80, true), false);
+assert.equal(useSummaryDensity("summary", "calendar", 440, 300, true), true);
 """
         )
         run = subprocess.run(

@@ -31,7 +31,7 @@
       savedSearchRemove: "Remove widget", savedSearchFull: "Three search widgets are already saved. Remove one to add another.",
       savedSearchStoreFailed: "This browser could not save the search.",
       visualLayout: "Visual layout", listLayout: "List layout", layoutHeight: "Height (px)", layoutDensity: "Density",
-      densityStandard: "Standard", densityCompact: "Compact", densitySummary: "Small tile summary", presetTriage: "Triage", presetNotes: "Notes and search",
+      densityStandard: "Standard (adaptive)", densityFull: "Always show controls", densityCompact: "Compact", densitySummary: "Small tile summary", presetTriage: "Triage", presetNotes: "Notes and search",
       eventOngoing: "In progress", eventContinues: "Continues", eventUntil: "Until {time}", eventNextDay: "Continues after today",
       searchTitle: "Item search", searchText: "Keyword", searchTag: "Tag", searchProject: "Project",
       searchRun: "Search", searchAll: "All", searchPrompt: "Enter a keyword or choose a filter.",
@@ -53,7 +53,7 @@
       savedSearchRemove: "ウィジェットを削除", savedSearchFull: "検索ウィジェットが3件あります。追加するには1件削除してください。",
       savedSearchStoreFailed: "このブラウザーに検索を保存できませんでした。",
       visualLayout: "画面を見ながら設定", listLayout: "一覧で設定", layoutHeight: "高さ (px)", layoutDensity: "表示密度",
-      densityStandard: "標準", densityCompact: "コンパクト", densitySummary: "小さな枠向けの要約", presetTriage: "要対応の整理", presetNotes: "メモと検索",
+      densityStandard: "標準（自動調整）", densityFull: "常に操作欄を表示", densityCompact: "コンパクト", densitySummary: "小さな枠向けの要約", presetTriage: "要対応の整理", presetNotes: "メモと検索",
       eventOngoing: "進行中", eventContinues: "継続", eventUntil: "{time} まで", eventNextDay: "翌日以降も継続",
       searchTitle: "アイテム検索", searchText: "キーワード", searchTag: "タグ", searchProject: "プロジェクト",
       searchRun: "検索", searchAll: "すべて", searchPrompt: "キーワードまたは絞り込み条件を指定してください。",
@@ -498,7 +498,6 @@
         field("mode-" + option).setAttribute("aria-pressed", String(option === mode));
       }
       output.toggleAttribute("data-stopwatch", !isCountdown);
-      if (zone.closest("#cols") && !zone.hidden) updateWidgetSummary(zone, name);
       field("elapsed-duration").hidden = !isCountdown;
       field("elapsed-sound-label").hidden = !isCountdown;
       minutes.disabled = seconds.disabled = active || paused;
@@ -509,7 +508,10 @@
         drawControls();
         drawValue(Date.now());
         animateStopwatches();
-        field("elapsed-" + action).focus();
+        const summaryAction = zone.querySelector(".summary-timer-action");
+        const summaryFocused = document.activeElement === summaryAction;
+        if (summaryFocused) summaryAction.focus();
+        else field("elapsed-" + action).focus();
       };
       const toggle = workspaceButton(active ? t.pause : paused ? t.resume : t.start, () => {
         const now = Date.now();
@@ -530,6 +532,7 @@
       const reset = workspaceButton(t.resetTimer, () => replace(elapsedDefaults()[mode], "reset"));
       reset.id = id("reset");
       actions.replaceChildren(toggle, reset);
+      if (zone.closest("#cols") && !zone.hidden) updateWidgetSummary(zone, name);
     }
     for (const [key, input] of [["minutes", minutes], ["seconds", seconds]]) {
       input.value = String(state[key]);
@@ -2694,7 +2697,7 @@
     return copyLayout({...v, free: v.free && typeof v.free === "object" ? entries(v.free, readFreePosition) : null, split: v.cols.length === 2 ? number(v.split, MIN_SPLIT, MAX_SPLIT) : null,
       heights: entries(v.heights, (n, name) => number(n, minHeight(name), MAX_HEIGHT)),
       fonts: entries(v.fonts, f => BLOCK_FONTS.includes(f) ? f : null),
-      densities: entries(v.densities, d => ["compact", "summary"].includes(d) ? d : null),
+      densities: entries(v.densities, d => ["compact", "summary", "full"].includes(d) ? d : null),
       sizes: entries(v.sizes, (size, name) => typeof size === "string" && !Number.isFinite(v.heights?.[name]) &&
         (Object.hasOwn(WIDGET_SIZES, size) || size === "fill") ? size : null),
       spans: entries(v.spans, (n, name) => {
@@ -2750,10 +2753,8 @@
     zone.dataset.widgetSize = size || (height ? "fixed" : "auto");
     zone.toggleAttribute("data-compact", layout.densities[name] === "compact" || size === "s");
     zone.toggleAttribute("data-fill-height", fillsHeight(layout, name));
-    if (!zone.hidden) {
-      widgetWidthObserver.observe(zone);
-      updateWidgetSummary(zone, name);
-    } else widgetWidthObserver.unobserve(zone);
+    if (!zone.hidden) widgetWidthObserver.observe(zone);
+    else widgetWidthObserver.unobserve(zone);
     zone.classList.toggle("sized", Boolean(height));
     // The stored height is in screen pixels; CSS lengths inside a zoomed block are scaled.
     if (height) zone.style.setProperty("--block-height", height / zoom + "px");
@@ -2767,12 +2768,17 @@
       if (zone.closest("#cols") && !zone.hidden) updateWidgetSummary(zone, name);
     }
   });
+  function useSummaryDensity(density, type, width, height, bounded) {
+    if (density === "summary") return true;
+    if (density === "full" || width <= 0) return false;
+    const simple = ["clock", "status", "next"].includes(type);
+    const small = simple ? 91 : 126;
+    return width < small || (bounded && width < (simple ? 155 : 180) && height < (simple ? 50 : 108));
+  }
   function wantsWidgetSummary(zone, name) {
-    const type = widgetType(name);
-    const thresholds = {clock: 200, status: 145, next: 165, timer: 230, calendar: 250, tasks: 215,
-      capture: 240, focuswork: 250, scratch: 200, search: 240, attention: 220, review: 210, statistics: 190};
-    const width = zone.getBoundingClientRect().width;
-    return layout.densities[name] === "summary" || (width > 0 && width < (thresholds[type] || 190) * zoomOf(name));
+    const {width, height} = zone.getBoundingClientRect(), zoom = zoomOf(name);
+    return useSummaryDensity(layout.densities[name], widgetType(name), width / zoom, height / zoom,
+      freePlacementActive() || widgetHeight(layout, name) !== null);
   }
   function currentSplit() {
     if ($("cols").hasAttribute("data-flow")) return layout.split ?? ratioWidth(layout.ratio);
@@ -2836,7 +2842,7 @@
     };
     resizer(bar, false, () => $(name + "-zone").getBoundingClientRect().height,
       (from, by) => {
-        const scale = freePlacementActive() ? freeLayoutScale($("cols"), layout) : 1;
+        const scale = freePlacementActive() ? freeLayoutScale() : 1;
         setHeight((from + by) / scale);
       }, () => setHeight(null));
     return bar;
@@ -3023,26 +3029,34 @@
     }
     return placed;
   }
-  function freeLayoutScale(frame, settings) {
-    return frame.clientWidth / (settings.freeWidth || FREE_LEGACY_WIDTH);
+  function fitFreeCanvas(width, height, referenceWidth, referenceHeight) {
+    const scale = Math.min(width / referenceWidth, height / Math.max(1, referenceHeight));
+    return {scale, left: (width - referenceWidth * scale) / 2};
   }
+  let freeCanvas = {scale: 1, left: 0, width: FREE_LEGACY_WIDTH};
+  function freeLayoutScale() { return freeCanvas.scale; }
   function freeWidgetHeight(settings, name) {
     const type = widgetType(name);
     const fallback = ["clock", "status", "next", "capture"].includes(type) ? minHeight(name) + 24 : Math.max(220, minHeight(name));
     return widgetHeight(settings, name) ?? settings.free[name]?.h ?? fallback;
   }
-  function mountFreeLayout(items, settings, gap) {
-    const spots = settings.free;
-    const names = [...items.keys()].sort((a, b) => (spots[a]?.y ?? Infinity) - (spots[b]?.y ?? Infinity));
-    const frame = $("cols"), weights = Array(FREE_TRACKS).fill(1);
+  function mountFreeLayout(items, names, settings, gap) {
+    const spots = settings.free, frame = $("cols");
+    const order = [...names].sort((a, b) => (spots[a]?.y ?? Infinity) - (spots[b]?.y ?? Infinity));
+    const reference = settings.freeWidth || FREE_LEGACY_WIDTH;
+    const trackWidth = (reference - (FREE_TRACKS - 1) * gap) / FREE_TRACKS;
     const setWidths = () => {
-      const scale = freeLayoutScale(frame, settings);
-      if (!scale) return;
-      const heights = Object.fromEntries(names.map(name => [name, freeWidgetHeight(settings, name)]));
-      const placed = freeWidgetPositions(names, spots, heights, gap);
+      const heights = Object.fromEntries(order.map(name => [name, freeWidgetHeight(settings, name)]));
+      const placed = freeWidgetPositions(order, spots, heights, gap);
+      const bottom = Math.max(1, ...Object.values(placed).map(p => p.y + p.height));
+      const fit = fitFreeCanvas(frame.clientWidth, frame.clientHeight, reference, bottom);
+      if (fit.scale <= 0) return;
+      const {left, scale} = fit;
+      freeCanvas = {...fit, width: reference * scale, track: (trackWidth + gap) * scale};
       for (const [name, node] of items) {
         const {x, y, w, height} = placed[name];
-        Object.assign(node.style, flowDimensions({first: 0, count: FREE_TRACKS, start: x, span: w}, weights, gap * scale));
+        node.style.left = left + x * freeCanvas.track + "px";
+        node.style.width = ((trackWidth + gap) * w - gap) * scale + "px";
         node.style.top = y * scale + "px";
         node.style.setProperty("--free-tile-height", height * scale / zoomOf(name) + "px");
       }
@@ -3055,11 +3069,13 @@
   function measureFreePosition(name) {
     const canvas = $("cols"), origin = canvas.getBoundingClientRect(), zone = $(name + "-zone");
     const box = zone.getBoundingClientRect();
-    const scale = freePlacementActive() ? freeLayoutScale(canvas, layout) : 1;
+    const scale = freePlacementActive() ? freeLayoutScale() : 1;
+    const left = freePlacementActive() ? freeCanvas.left : 0;
+    const track = freePlacementActive() ? freeCanvas.track : canvas.clientWidth / FREE_TRACKS;
     return readFreePosition({
-      x: (box.left - origin.left) / canvas.clientWidth * FREE_TRACKS,
+      x: (box.left - origin.left - left) / track,
       y: (box.top - origin.top + canvas.scrollTop + (zone.closest(".col")?.scrollTop || 0)) / scale,
-      w: box.width / canvas.clientWidth * FREE_TRACKS,
+      w: box.width / track,
       h: box.height / scale
     });
   }
@@ -3152,7 +3168,7 @@
     cols.classList.toggle("single", visible < 2);
     if (flow) {
       const gap = parseFloat(getComputedStyle(cols).columnGap);
-      dashboardFlow = freePlacementActive() ? mountFreeLayout(items, layout, gap) :
+      dashboardFlow = freePlacementActive() ? mountFreeLayout(items, visibleColumns.flat(), layout, gap) :
         mountFlow(items, visibleColumns.map(col => col.filter(name => items.has(name))), layout.spans, tracks, gap,
           layoutWidths(), {fillTo: cols, fills: () => [...items.keys()].filter(name => fillsHeight(layout, name))});
       cols.scrollTop = scrollTop;
@@ -3161,6 +3177,9 @@
     $("desk").dataset.font = layout.font;
     document.querySelector(".skip").hidden = layout.hidden.includes("tasks");
     sizeColumns();
+    for (const name of visibleColumns.flat()) {
+      if (name !== expanded) updateWidgetSummary($(name + "-zone"), name);
+    }
     if (loaded) renderTimeline();
     renderHeaderTools();
   }
@@ -3237,12 +3256,15 @@
         return [result(), line("#count-deadlines")];
       case "summary":
         return previewLines(zone, ".sec, .tt, .empty", count);
-      case "inbox":
-        return primary(".desk-result-group > .sec", ".tt, .empty");
+      case "inbox": {
+        const counts = line(".desk-result-group > .sec");
+        return [counts?.split(" · ")[0], line(".tt, .empty")];
+      }
       case "review":
       case "statistics":
-        return [...zone.querySelectorAll(".desk-widget-metrics > div")].map(metric =>
-          metric.querySelector("dt").textContent + " · " + metric.querySelector("dd").textContent);
+        return [...zone.querySelectorAll(".desk-widget-metrics > div")].map(metric => ({
+          value: metric.querySelector("dd").textContent, label: metric.querySelector("dt").textContent
+        }));
       case "status":
         return primary("#status-state", "#status-title");
       case "next":
@@ -3269,24 +3291,30 @@
     if (!zone) return content;
     const samples = {status: "#status-state, #status-title", next: "#next-title", focuswork: "#desk-pomodoro",
       timer: "[role=timer]", capture: "#capture-text", scratch: "textarea"};
-    const count = summary || layout.densities[name] === "summary" ? 2 : ({s: 1, m: 2, l: 3, xl: 5}[layout.sizes?.[name]] || 3);
+    const small = summary || Boolean($(name + "-zone")?.querySelector(":scope > .desk-widget-summary"));
+    const count = small ? 2 : ({s: 1, m: 2, l: 3, xl: 5}[layout.sizes?.[name]] || 3);
     let lines;
     if (type === "clock") {
       const face = zone.querySelector("#clock");
       const time = previewLines(zone, "#clock", 1)[0] || "";
       const seconds = face.querySelector(".sec-part");
-      const suffix = seconds && !summary && !landscapeWidths[0].matches ? ":" + seconds.textContent : "";
+      const suffix = seconds && !small && !landscapeWidths[0].matches ? ":" + seconds.textContent : "";
       const period = face.querySelector(".period")?.textContent || "";
       const display = [time + suffix, period].filter(Boolean).join(" ");
       lines = [face.getAttribute("aria-label") || display,
         ...previewLines(zone, "#clock-date", 1)];
     } else {
-      lines = summary ? narrowWidgetLines(zone, type, samples, count) :
+      lines = small ? narrowWidgetLines(zone, type, samples, count) :
         previewLines(zone, samples[type] || ".tt, .ev, .empty", count);
     }
     for (const text of [...new Set(lines.filter(Boolean))].slice(0, count)) {
       const line = document.createElement("span");
-      line.textContent = text;
+      if (typeof text === "object") {
+        line.className = "widget-summary-metric";
+        const number = document.createElement("strong");
+        number.textContent = text.value;
+        line.append(number, document.createTextNode(" " + text.label));
+      } else line.textContent = text;
       content.append(line);
     }
     return content;
@@ -3295,10 +3323,9 @@
     const tile = zone.querySelector(":scope > .desk-widget-summary");
     if (!tile) return;
     const content = widgetPreview(tile.dataset.summaryWidget, true);
-    if (content.textContent !== tile.lastElementChild?.textContent || tile.children.length === 1) {
-      if (tile.children.length === 1) tile.append(content);
-      else tile.lastElementChild.replaceWith(content);
-    }
+    const current = tile.querySelector(".layout-card-content");
+    if (!current) tile.append(content);
+    else if (content.textContent !== current.textContent) current.replaceWith(content);
   }
   function updateWidgetSummary(zone, name) {
     let summary = zone.querySelector(":scope > .desk-widget-summary");
@@ -3310,8 +3337,17 @@
       summary = document.createElement("div");
       summary.className = "desk-widget-summary";
       summary.dataset.summaryWidget = name;
+      summary.dataset.summaryType = widgetType(name);
       const open = workspaceButton(widgetTitle(name), () => showExpandedWidget(name, true));
       summary.append(open);
+      if (widgetType(name) === "timer") {
+        const action = workspaceButton(t.start, () => {
+          const toggle = zone.querySelector(".desk-widget-actions [id$='desk-elapsed-toggle']");
+          toggle?.click();
+        });
+        action.className = "go summary-timer-action";
+        summary.append(action);
+      }
       zone.append(summary);
     }
     const open = summary.firstElementChild, title = widgetTitle(name);
@@ -3320,6 +3356,12 @@
     if (open.textContent !== shortTitle) open.textContent = shortTitle;
     const label = title + " · " + t.expandWidget;
     if (open.getAttribute("aria-label") !== label) open.setAttribute("aria-label", label);
+    const action = summary.querySelector(".summary-timer-action");
+    if (action) {
+      const toggle = zone.querySelector("[id$='desk-elapsed-toggle']");
+      const text = toggle?.textContent || t.start;
+      if (action.textContent !== text) action.textContent = text;
+    }
     refreshWidgetSummary(zone);
   }
   function refreshLayoutPreview() {
@@ -3397,6 +3439,11 @@
       const draw = () => {
         if (!grid.clientWidth || !surface.clientWidth) return;
         previewScale = grid.clientWidth / surface.clientWidth;
+        if (freePlacementActive()) {
+          grid.style.setProperty("--free-grid-start", freeCanvas.left * previewScale + "px");
+          grid.style.setProperty("--free-grid-width", freeCanvas.width * previewScale + "px");
+          grid.style.setProperty("--free-grid-track", freeCanvas.track * previewScale + "px");
+        }
         const origin = surface.getBoundingClientRect();
         let bottom = surface.clientHeight * previewScale;
         for (const {tile, zone, column} of items.values()) {
@@ -3610,10 +3657,10 @@
       const rect = grid.getBoundingClientRect();
       const tile = grid.querySelector('[data-widget="' + name + '"]');
       if (!tile) return;
-      const width = layout.free[name]?.w ?? Math.max(1, Math.round(tile.offsetWidth / grid.clientWidth * FREE_TRACKS));
+      const width = layout.free[name]?.w ?? measureFreePosition(name).w;
       selectedWidget = name;
-      const x = clamp((clientX - rect.left) / rect.width * FREE_TRACKS, 0, FREE_TRACKS - width);
-      const scale = freeLayoutScale($("cols"), layout);
+      const x = clamp(((clientX - rect.left) / previewScale - freeCanvas.left) / freeCanvas.track, 0, FREE_TRACKS - width);
+      const scale = freeLayoutScale();
       const spot = layout.free[name] || measureFreePosition(name);
       edit(name, next => { next.free[name] = readFreePosition({...spot, x, y: (clientY - rect.top) / (previewScale * scale), w: width}); });
     };
@@ -3658,7 +3705,7 @@
       const free = freePlacementActive() ? layout.free[name] || measureFreePosition(name) : null;
       const maximumSpan = free ? FREE_TRACKS - free.x : layout.cols.length - column;
       const currentSpan = free?.w ?? layout.spans[name] ?? 1;
-      const sizeScale = free ? freeLayoutScale($("cols"), layout) : 1;
+      const sizeScale = free ? freeLayoutScale() : 1;
       const currentHeight = () => $(name + "-zone").getBoundingClientRect().height / sizeScale;
       const save = (height, span) => {
         selectedWidget = name;
@@ -3679,7 +3726,7 @@
         if (event.button || !event.isPrimary) return;
         handle.setPointerCapture(event.pointerId);
         const x = event.clientX, y = event.clientY, height = currentHeight();
-        const rect = tile.getBoundingClientRect(), columnWidth = grid.clientWidth / tracks;
+        const rect = tile.getBoundingClientRect(), columnWidth = free ? freeCanvas.track * previewScale : grid.clientWidth / tracks;
         const scale = previewScale * sizeScale, originalWidth = tile.style.width, originalHeight = tile.style.height;
         let span = currentSpan, adjusted = null, moved = false;
         tile.toggleAttribute("data-resizing", true);
@@ -3760,7 +3807,8 @@
         height.placeholder = String(minHeight(name));
         height.onchange = () => edit(name + "-height", n => setWidgetHeight(n, name, height.valueAsNumber));
         const density = select(name + "-density", t.layoutDensity,
-          [["standard", t.densityStandard], ["compact", t.densityCompact], ["summary", t.densitySummary]], layout.densities[name] || "standard",
+          [["standard", t.densityStandard], ["compact", t.densityCompact],
+            ["summary", t.densitySummary], ["full", t.densityFull]], layout.densities[name] || "standard",
           v => edit(name + "-density", n => { if (v === "standard") delete n.densities[name]; else n.densities[name] = v; }));
         height.setAttribute("aria-label", widgetTitle(name) + ": " + t.layoutHeight);
         density.querySelector("select").setAttribute("aria-label", widgetTitle(name) + ": " + t.layoutDensity);

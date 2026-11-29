@@ -1884,7 +1884,7 @@
     const box = $(name), keep = box.scrollTop;
     if (!nodes.length) nodes = [emptyMessage(empty)];
     box.replaceChildren(...nodes);
-    live?.resize();
+    live?.observe();
     if (live) live.scroller.scrollTop = previewScroll;
     box.scrollTop = keep;
   }
@@ -2975,16 +2975,43 @@
     delete next.widths;
   }
   let visualLayout = true, draggedWidget = null, selectedWidget = "";
+  function previewLines(source, selectors, count) {
+    const lines = [];
+    for (const row of source.querySelectorAll(selectors)) {
+      const hidden = row.closest("[hidden]");
+      if (hidden && hidden !== source && source.contains(hidden)) continue;
+      const title = [...row.childNodes].filter(node => node.nodeType === Node.TEXT_NODE)
+        .map(node => node.textContent).join(" ");
+      const value = row.matches("input, textarea") ? row.value : title.trim() || row.textContent;
+      const text = value.replace(/\s+/g, " ").trim();
+      if (text && !lines.includes(text)) lines.push(text);
+      if (lines.length === count) break;
+    }
+    return lines;
+  }
   function widgetPreview(name) {
     const type = widgetType(name), zone = $((type === "timer" ? name : type) + "-zone");
     const content = document.createElement("div");
     content.className = "layout-card-content";
-    const sample = {clock: "#clock", status: "#status-state", next: "#next-title", focuswork: "#desk-pomodoro", timer: "[role=timer]"};
+    content.inert = true;
+    if (!zone) return content;
+    const samples = {status: "#status-state, #status-title", next: "#next-title", focuswork: "#desk-pomodoro",
+      timer: "[role=timer]", capture: "#capture-text", scratch: "textarea"};
     const count = {s: 1, m: 2, l: 3, xl: 5}[layout.sizes?.[name]] || 3;
-    const rows = [...(zone?.querySelectorAll(sample[type] || ".tt, .ev, .empty, .capture textarea, .widget-body textarea") || [])].slice(0, count);
-    for (const row of rows) {
-      const text = (row.value || row.textContent).trim();
-      if (!text) continue;
+    let lines;
+    if (type === "clock") {
+      const face = zone.querySelector("#clock");
+      const time = previewLines(zone, "#clock", 1)[0] || "";
+      const seconds = face.querySelector(".sec-part");
+      const suffix = seconds?.getClientRects().length ? ":" + seconds.textContent : "";
+      const period = face.querySelector(".period")?.textContent || "";
+      const display = [time + suffix, period].filter(Boolean).join(" ");
+      lines = [face.getAttribute("aria-label") || display,
+        ...previewLines(zone, "#clock-date", 1)];
+    } else {
+      lines = previewLines(zone, samples[type] || ".tt, .ev, .empty", count);
+    }
+    for (const text of lines.filter(Boolean).slice(0, count)) {
       const line = document.createElement("span");
       line.textContent = text;
       content.append(line);
@@ -2994,10 +3021,15 @@
   function refreshLayoutPreview() {
     for (const widget of $("layout-content").querySelectorAll("[data-preview-widget]")) {
       const next = widgetPreview(widget.dataset.previewWidget);
-      if (next.textContent !== widget.lastElementChild.textContent) widget.lastElementChild.replaceWith(next);
+      const current = widget.lastElementChild;
+      if (next.textContent !== current.textContent) current.replaceWith(next);
     }
   }
-  const PREVIEW_SCALE = .34;
+  function projectWidget(rect, origin, scale, scrollTop) {
+    return {left: (rect.left - origin.left) * scale, top: (rect.top - origin.top + scrollTop) * scale,
+      width: rect.width * scale, height: rect.height * scale};
+  }
+  let previewScale = 1;
   function layoutPreview(controls) {
     const section = document.createElement("div"), title = document.createElement("h3"), grid = document.createElement("div");
     const hint = document.createElement("p");
@@ -3006,13 +3038,9 @@
     section.className = "layout-display";
     title.textContent = t.layoutLive;
     grid.className = "layout-display-grid";
-    const visible = layout.cols.map(col => col.filter(name => blockAvailable(name) && !layout.hidden.includes(name)));
-    const flow = usesWidgetFlow(visible);
-    const columns = flow ? visible : visible.filter(col => col.length);
-    const tracks = Math.max(1, responsiveTracks(columns.length));
-    grid.style.setProperty("--preview-columns", tracks);
-    grid.toggleAttribute("data-flow", flow);
-    const items = new Map();
+    const columns = layout.cols.map(col => col.filter(name => blockAvailable(name) && !layout.hidden.includes(name)));
+    const tracks = Math.max(1, responsiveTracks(columns.filter(col => col.length).length));
+    const surface = $("cols"), items = new Map();
     const renderWidget = name => {
       const widget = document.createElement("div");
       const column = layout.cols.findIndex(col => col.includes(name));
@@ -3023,8 +3051,6 @@
       widget.toggleAttribute("data-selected", selectedWidget === name);
       widget.toggleAttribute("data-preview-compact", layout.densities[name] === "compact" || layout.sizes?.[name] === "s");
       widget.style.setProperty("--preview-font", zoomOf(name));
-      const height = widgetHeight(layout, name) ?? $(name + "-zone").getBoundingClientRect().height;
-      widget.style.minHeight = Math.max(48, Math.round(height * PREVIEW_SCALE)) + "px";
       const heading = controls.button(name, widgetTitle(name), fmt(t.editWidget, {title: widgetTitle(name)}), () => {
         selectedWidget = name;
         renderLayoutDialog(name);
@@ -3052,27 +3078,50 @@
       controls.drop(widget, column, name);
       return widget;
     };
-    if (flow) {
-      for (const name of columns.flat()) {
-        const widget = renderWidget(name);
-        grid.append(widget);
-        items.set(name, widget);
-      }
-    } else {
-      for (const column of columns) {
-        const stack = document.createElement("div");
-        stack.className = "layout-display-column";
-        stack.append(...column.map(renderWidget));
-        grid.append(stack);
-      }
+    for (const name of columns.flat()) {
+      const tile = renderWidget(name), zone = $(name + "-zone");
+      items.set(name, {tile, zone, column: zone.closest(".col")});
+      grid.append(tile);
     }
     const scroller = document.createElement("div");
     scroller.className = "layout-display-scroll";
     scroller.append(grid);
     section.append(title, hint, scroller);
-    return {section, grid, scroller, resize() {
-      if (flow) previewFlow = mountFlow(items, columns, layout.spans, tracks, 6, layoutWidths(), {surface: grid});
-    }, split: !flow && tracks === 2};
+    return {section, scroller, observe() {
+      const draw = () => {
+        if (!grid.clientWidth || !surface.clientWidth) return;
+        previewScale = grid.clientWidth / surface.clientWidth;
+        const origin = surface.getBoundingClientRect();
+        let bottom = surface.clientHeight * previewScale;
+        for (const {tile, zone, column} of items.values()) {
+          const bounds = projectWidget(zone.getBoundingClientRect(), origin, previewScale,
+            surface.scrollTop + (column?.scrollTop || 0));
+          bottom = Math.max(bottom, bounds.top + bounds.height);
+          if (tile.hasAttribute("data-resizing")) continue;
+          for (const [key, value] of Object.entries(bounds)) {
+            const length = value + "px";
+            if (tile.style[key] !== length) tile.style[key] = length;
+          }
+        }
+        const height = Math.ceil(bottom) + "px";
+        if (grid.style.height !== height) grid.style.height = height;
+      };
+      let frame = 0;
+      const observer = new ResizeObserver(() => {
+        if (!frame) frame = requestAnimationFrame(() => { frame = 0; draw(); });
+      });
+      observer.observe(scroller);
+      observer.observe(surface);
+      for (const {zone} of items.values()) observer.observe(zone);
+      const columns = new Set([surface, ...[...items.values()].map(item => item.column)].filter(Boolean));
+      for (const column of columns) column.addEventListener("scroll", draw, {passive: true});
+      draw();
+      previewFlow = {disconnect() {
+        observer.disconnect();
+        cancelAnimationFrame(frame);
+        for (const column of columns) column.removeEventListener("scroll", draw);
+      }};
+    }};
   }
   function addWidgetCopy(settings, column, type) {
     const hex = Array.from(crypto.getRandomValues(new Uint8Array(6)), byte => byte.toString(16).padStart(2, "0"));
@@ -3128,12 +3177,9 @@
     const widths = layoutWidths();
     const width = widths[0];
     let live = null;
-    const previewWidths = values => {
-      const tracks = values.map(value => "minmax(0, " + value + "fr)").join(" ");
-      if (live?.split) live.grid.style.setProperty("--preview-tracks", tracks);
-      previewFlow?.setWidths(values);
-    };
-    const nodes = [detailFields(...controls), note];
+    const toolbar = detailFields(...controls);
+    toolbar.classList.add("layout-editor-toolbar");
+    const nodes = [toolbar, note];
     if (layout.cols.length === 2) {
       const slider = detailInput("desk-column-slider", "range", width);
       const percent = detailInput("desk-column-percent", "number", width);
@@ -3150,7 +3196,6 @@
           const value = clamp(input.valueAsNumber, MIN_SPLIT, MAX_SPLIT);
           (input === slider ? percent : slider).value = String(value);
           right.textContent = fmt(t.rightPercent, {n: 100 - value});
-          if (visualLayout) previewWidths([value, 100 - value]);
         };
         input.onchange = () => edit(key, n => {
           n.split = Number.isFinite(input.valueAsNumber) ? clamp(input.valueAsNumber, MIN_SPLIT, MAX_SPLIT) : null;
@@ -3179,7 +3224,6 @@
           if (!Number.isFinite(input.valueAsNumber)) return;
           const next = adjusted();
           inputs.forEach((field, i) => { if (i !== index) field.value = String(next[i]); });
-          previewWidths(next);
         };
         input.onchange = () => edit(key, n => {
           if (Number.isFinite(input.valueAsNumber)) n.widths = adjusted();
@@ -3200,7 +3244,11 @@
     editor.className = "layout-editor";
     inspector.id = "desk-widget-inspector";
     inspectorTitle.textContent = t.widgetInspector;
-    inspector.append(inspectorTitle);
+    const inspectorHead = document.createElement("div"), inspectorBody = document.createElement("div");
+    inspectorHead.className = "layout-inspector-heading";
+    inspectorBody.className = "layout-inspector-body";
+    inspectorHead.append(inspectorTitle);
+    inspector.append(inspectorHead, inspectorBody);
     if (!visualLayout) nodes.push(view);
     const canCopy = layout.cols.flat().length < BLOCKS.length + copyLimit;
     const duplicate = (type, column) => {
@@ -3297,25 +3345,25 @@
         handle.setPointerCapture(event.pointerId);
         const x = event.clientX, y = event.clientY, height = currentHeight();
         const rect = tile.getBoundingClientRect(), columnWidth = grid.clientWidth / tracks;
-        const originalWidth = tile.style.width, originalHeight = tile.style.minHeight;
+        const scale = previewScale, originalWidth = tile.style.width, originalHeight = tile.style.height;
         let span = currentSpan, adjusted = null, moved = false;
         tile.toggleAttribute("data-resizing", true);
         handle.onpointermove = move => {
           const dx = move.clientX - x, dy = move.clientY - y;
           moved ||= Math.abs(dx) > 4 || Math.abs(dy) > 4;
           if (!moved) return;
-          if (Math.abs(dy) > 4) adjusted = clamp(height + dy / PREVIEW_SCALE, minHeight(name), MAX_HEIGHT);
+          if (Math.abs(dy) > 4) adjusted = clamp(height + dy / scale, minHeight(name), MAX_HEIGHT);
           if (tracks > 1) {
             span = clamp(currentSpan + Math.round(dx / columnWidth), 1, maximumSpan);
             tile.style.width = clamp(rect.width + dx, 48, grid.clientWidth) + "px";
           }
-          if (adjusted !== null) tile.style.minHeight = Math.max(48, Math.round(adjusted * PREVIEW_SCALE)) + "px";
+          if (adjusted !== null) tile.style.height = adjusted * scale + "px";
         };
         handle.onpointerup = handle.onpointercancel = end => {
           handle.onpointermove = handle.onpointerup = handle.onpointercancel = null;
           tile.removeAttribute("data-resizing");
           tile.style.width = originalWidth;
-          tile.style.minHeight = originalHeight;
+          tile.style.height = originalHeight;
           if (end.type === "pointerup" && (adjusted !== null || span !== currentSpan)) save(adjusted, span);
         };
       };
@@ -3324,7 +3372,6 @@
       const visible = layout.cols.flat().filter(name => blockAvailable(name) && !layout.hidden.includes(name));
       if (!visible.includes(selectedWidget)) selectedWidget = visible[0] || "";
       live = layoutPreview({button, drag: dragWidget, drop: dropWidget, resize: resizeWidget});
-      previewWidths(widths);
       editor.append(live.section, inspector);
       nodes.push(editor);
     }
@@ -3344,7 +3391,7 @@
         if (visualLayout) {
           const selected = document.createElement("strong");
           selected.textContent = widgetTitle(name);
-          inspector.append(selected);
+          inspectorHead.append(selected);
         }
         const shift = by => edit(name + (by < 0 ? "-up" : "-down"), n => { const list = n.cols[c], j = list.indexOf(available[position + by]); [list[i], list[j]] = [list[j], list[i]]; });
         const move = v => edit(name + "-move", n => { n.cols[c].splice(i, 1); n.cols[Number(v)].push(name); });
@@ -3359,7 +3406,7 @@
         const options = visualLayout ? document.createElement("div") : row;
         if (visualLayout) options.className = "layout-card-options";
         if (!visualLayout) options.append(label);
-        options.append(size,
+        options.append(visualLayout ? detailField(t.layoutBlockFont, size) : size,
           button(name + "-up", "↑", widgetTitle(name) + ": " + t.layoutUp, () => shift(-1), position === 0),
           button(name + "-down", "↓", widgetTitle(name) + ": " + t.layoutDown, () => shift(1), position === available.length - 1));
         if (layout.cols.length === 2) options.append(button(name + "-move", c ? "←" : "→",
@@ -3413,7 +3460,7 @@
             openSettingsPanel("clock-content");
             $("clock-open").focus();
           }));
-          inspector.append(options, sizing);
+          inspectorBody.append(sizing, options);
         } else {
           row.append(sizing);
           group.append(row);
@@ -3454,7 +3501,7 @@
         const empty = document.createElement("p");
         empty.className = "muted";
         empty.textContent = t.selectWidget;
-        inspector.append(empty);
+        inspectorBody.append(empty);
       }
       editor.append(palette);
     }
@@ -3512,7 +3559,7 @@
     profileHint.textContent = t.clockInProfile;
     nodes.push(actions, profiles, profileHint);
     box.replaceChildren(...nodes);
-    live?.resize();
+    live?.observe();
     if (live) live.scroller.scrollTop = previewScroll;
     box.scrollTop = keep;
     if (!focus) return;

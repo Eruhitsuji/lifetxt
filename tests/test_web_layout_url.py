@@ -205,6 +205,35 @@ assert.equal(mobile.tasks.top, 274);
         )
         self.assertEqual(run.returncode, 0, run.stderr)
 
+    def test_desk_preview_projects_fixed_and_automatic_bounds_at_one_scale(self):
+        script = (
+            Path(__file__).resolve().parents[1] / "lifetxt/web_desk.js"
+        ).read_text(encoding="utf-8")
+        project = script[
+            script.index("  function projectWidget") : script.index(
+                "  let previewScale"
+            )
+        ]
+        code = (
+            project
+            + r"""
+const assert = require("node:assert/strict");
+const frame = {left: 16, top: 60};
+assert.deepEqual(projectWidget({left: 16, top: 90, width: 450, height: 72}, frame, .5, 0),
+  {left: 0, top: 15, width: 225, height: 36});
+assert.deepEqual(projectWidget({left: 482, top: -32, width: 434, height: 480}, frame, .5, 120),
+  {left: 233, top: 14, width: 217, height: 240});
+"""
+        )
+        run = subprocess.run(
+            ["node", "-"],
+            input=code,
+            capture_output=True,
+            encoding="utf-8",
+            timeout=10,
+        )
+        self.assertEqual(run.returncode, 0, run.stderr)
+
     def test_desk_sizes_and_fill_preserve_fixed_and_unrelated_heights(self):
         script = (
             Path(__file__).resolve().parents[1] / "lifetxt/web_desk.js"

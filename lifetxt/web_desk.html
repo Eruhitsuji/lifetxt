@@ -186,6 +186,30 @@
 <div class="zh"><h2 id="summary-heading" data-i18n="summaryTitle">Summary</h2><span class="spacer"></span></div>
 <div id="summary" class="zb" tabindex="0" aria-live="polite"></div>
 </section>
+<section id="inbox-zone" class="zone widget-zone" aria-labelledby="inbox-heading" hidden>
+  <div class="zh"><h2 id="inbox-heading" data-i18n="inboxTitle">Inbox</h2>
+    <a id="desk-open-inbox" class="go" href="/?view=today#today-inbox" data-i18n="openInbox">Open inbox in Today</a>
+  </div>
+  <div id="inbox" class="zb widget-body" tabindex="0" aria-live="polite"></div>
+</section>
+<section id="review-zone" class="zone widget-zone" aria-labelledby="review-heading" hidden>
+  <div class="zh"><h2 id="review-heading" data-i18n="reviewTitle">Review</h2>
+    <a id="desk-open-review" class="go" href="/?view=review" data-i18n="openReview">Open review</a>
+  </div>
+  <label class="desk-review-period"><span data-i18n="reviewPeriod">Review period</span>
+    <select id="desk-review-period">
+      <option value="week" data-i18n="reviewWeek">This week</option>
+      <option value="month" data-i18n="reviewMonth">This month</option>
+    </select>
+  </label>
+  <div id="review" class="zb widget-body" tabindex="0" aria-live="polite"></div>
+</section>
+<section id="statistics-zone" class="zone widget-zone" aria-labelledby="statistics-heading" hidden>
+  <div class="zh"><h2 id="statistics-heading" data-i18n="statsTitle">Statistics</h2>
+    <a id="desk-open-statistics" class="go" href="/?view=stats" data-i18n="openStatistics">Open statistics</a>
+  </div>
+  <div id="statistics" class="zb widget-body" tabindex="0" aria-live="polite"></div>
+</section>
 </div>
 </div>
 </div>

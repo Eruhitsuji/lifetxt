@@ -15,6 +15,37 @@ def _between(start, end):
 
 
 @unittest.skipUnless(shutil.which("node"), "node is not available")
+class DeskWidgetRenderingTests(unittest.TestCase):
+    def test_fill_renders_widgets_independently_of_the_layout_editor(self):
+        code = (
+            _between("  function fill(name", "  function renderHabits")
+            + """
+const assert = require("node:assert/strict");
+const box = {scrollTop: 25, replaceChildren(...rows) {
+  this.rows = rows;
+  this.scrollTop = 0;
+}};
+const $ = name => name === "habits" ? box : null;
+const emptyMessage = title => ({title});
+fill("habits", [{title: "Read"}], "No habits.");
+assert.deepEqual(box.rows, [{title: "Read"}]);
+assert.equal(box.scrollTop, 25);
+fill("habits", [], "No habits.");
+assert.deepEqual(box.rows, [{title: "No habits."}]);
+assert.equal(box.scrollTop, 25);
+"""
+        )
+        result = subprocess.run(
+            ["node", "-"],
+            input=code,
+            capture_output=True,
+            encoding="utf-8",
+            timeout=10,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+
+
+@unittest.skipUnless(shutil.which("node"), "node is not available")
 class DeskPendingTests(unittest.TestCase):
     def run_node(self, body):
         code = (
@@ -239,6 +270,11 @@ assert.equal(readElapsedWidget({sound: true}).sound, true);
 assert.equal(readElapsedWidget({sound: "true"}).sound, false);
 assert.equal(elapsedValue(state, "countdown", 4000), 72000);
 assert.equal(elapsedValue(state, "stopwatch", 4000), 7000);
+const pad = n => String(n).padStart(2, "0");
+assert.equal(formatElapsed(0, "stopwatch"), "00:00:00.000");
+assert.equal(formatElapsed(elapsedValue(state, "stopwatch", 4123), "stopwatch"), "00:00:07.123");
+assert.equal(formatElapsed(3661007, "stopwatch"), "01:01:01.007");
+assert.equal(formatElapsed(1001, "countdown"), "00:00:02");
 assert.equal(elapsedValue(state, "countdown", 100000), 0);
 assert.equal(elapsedValue(readElapsedWidget({minutes: 0, seconds: 15}), "countdown", 100000), 15000);
 assert.equal(elapsedValue(readElapsedWidget({stopwatch: {runningAt: null, value: 12345}}),

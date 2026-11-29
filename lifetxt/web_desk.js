@@ -111,12 +111,12 @@
     layoutLive: "Display preview"
   });
   Object.assign(t, lang === "ja" ? {
-    widgetSize: "ウィジェットのサイズ", widgetAuto: "自動", widgetFill: "下まで広げる", widgetFixed: "高さ固定",
+    widgetColumn: "配置する列", widgetSize: "ウィジェットのサイズ", widgetAuto: "自動", widgetFill: "下まで広げる", widgetFixed: "高さ固定",
     widgetInspector: "ウィジェット設定", selectWidget: "プレビューでウィジェットを選択してください。",
     editorHint: "カードをドラッグして移動し、右下のハンドルでサイズを変更できます。",
     resizeWidget: "{title}のサイズ変更（ドラッグまたは矢印キー）", dropAtEnd: "{column}の末尾"
   } : {
-    widgetSize: "Widget size", widgetAuto: "Automatic", widgetFill: "Fill remaining space", widgetFixed: "Fixed height",
+    widgetColumn: "Column", widgetSize: "Widget size", widgetAuto: "Automatic", widgetFill: "Fill remaining space", widgetFixed: "Fixed height",
     widgetInspector: "Widget settings", selectWidget: "Select a widget in the preview.",
     editorHint: "Drag cards to move them. Drag the bottom-right handle to resize.",
     resizeWidget: "Resize {title} (drag or use the arrow keys)", dropAtEnd: "End of {column}"
@@ -1884,8 +1884,6 @@
     const box = $(name), keep = box.scrollTop;
     if (!nodes.length) nodes = [emptyMessage(empty)];
     box.replaceChildren(...nodes);
-    live?.observe();
-    if (live) live.scroller.scrollTop = previewScroll;
     box.scrollTop = keep;
   }
   function renderHabits(list) {
@@ -2615,6 +2613,8 @@
   function sizeZone(name) {
     const zone = $(name + "-zone"), height = widgetHeight(layout, name), zoom = zoomOf(name);
     zone.style.zoom = zoom === 1 ? "" : zoom;
+    zone.style.setProperty("--widget-zoom", zoom);
+    zone.style.setProperty("--widget-min-height", minHeight(name) / zoom + "px");
     const size = layout.sizes?.[name];
     zone.dataset.widgetSize = size || (height ? "fixed" : "auto");
     zone.toggleAttribute("data-compact", layout.densities[name] === "compact" || size === "s");
@@ -2691,7 +2691,15 @@
       (from, by) => { layout.split = clamp(from.split + by * 100 / (from.width || 1), MIN_SPLIT, MAX_SPLIT); sizeColumns(); },
       () => { layout.split = null; sizeColumns(); });
     $("col-splitter").setAttribute("aria-label", t.splitColumns);
-    new ResizeObserver(placeColumnSplitter).observe($("cols"));
+    const canvas = $("cols");
+    const syncViewport = () => {
+      if (canvas.clientHeight) {
+        canvas.style.setProperty("--desk-available-height", canvas.clientHeight + "px");
+      }
+      placeColumnSplitter();
+    };
+    syncViewport();
+    new ResizeObserver(syncViewport).observe(canvas);
     for (const breakpoint of landscapeWidths) breakpoint.addEventListener("change", () => {
       applyLayout();
       if ($("layout-dialog").open && !$("layout-content").hidden) renderLayoutDialog();
@@ -3325,7 +3333,7 @@
     const resizeWidget = (handle, tile, name, column, grid, tracks) => {
       const maximumSpan = layout.cols.length - column;
       const currentSpan = layout.spans[name] || 1;
-      const currentHeight = () => widgetHeight(layout, name) ?? $(name + "-zone").getBoundingClientRect().height;
+      const currentHeight = () => $(name + "-zone").getBoundingClientRect().height;
       const save = (height, span) => {
         selectedWidget = name;
         edit(name + "-resize", next => {
@@ -3412,9 +3420,9 @@
         if (layout.cols.length === 2) options.append(button(name + "-move", c ? "←" : "→",
           widgetTitle(name) + ": " + (c ? t.layoutLeft : t.layoutRight), () => move(1 - c)));
         if (layout.cols.length > 2) {
-          const destination = select(name + "-move", widgetTitle(name) + ": " + t.columnCount,
-            layout.cols.map((_, j) => [String(j), columnLabel(j)]), String(c), move).querySelector("select");
-          destination.setAttribute("aria-label", widgetTitle(name) + ": " + t.columnCount);
+          const destination = select(name + "-move", t.widgetColumn,
+            layout.cols.map((_, j) => [String(j), columnLabel(j)]), String(c), move);
+          destination.querySelector("select").setAttribute("aria-label", widgetTitle(name) + ": " + t.widgetColumn);
           options.append(destination);
         }
         const height = detailInput("layout-height-" + name, "number", widgetHeight(layout, name) || "");

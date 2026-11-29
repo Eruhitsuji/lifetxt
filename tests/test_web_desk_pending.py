@@ -15,6 +15,37 @@ def _between(start, end):
 
 
 @unittest.skipUnless(shutil.which("node"), "node is not available")
+class DeskWidgetRenderingTests(unittest.TestCase):
+    def test_fill_renders_widgets_independently_of_the_layout_editor(self):
+        code = (
+            _between("  function fill(name", "  function renderHabits")
+            + """
+const assert = require("node:assert/strict");
+const box = {scrollTop: 25, replaceChildren(...rows) {
+  this.rows = rows;
+  this.scrollTop = 0;
+}};
+const $ = name => name === "habits" ? box : null;
+const emptyMessage = title => ({title});
+fill("habits", [{title: "Read"}], "No habits.");
+assert.deepEqual(box.rows, [{title: "Read"}]);
+assert.equal(box.scrollTop, 25);
+fill("habits", [], "No habits.");
+assert.deepEqual(box.rows, [{title: "No habits."}]);
+assert.equal(box.scrollTop, 25);
+"""
+        )
+        result = subprocess.run(
+            ["node", "-"],
+            input=code,
+            capture_output=True,
+            encoding="utf-8",
+            timeout=10,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+
+
+@unittest.skipUnless(shutil.which("node"), "node is not available")
 class DeskPendingTests(unittest.TestCase):
     def run_node(self, body):
         code = (

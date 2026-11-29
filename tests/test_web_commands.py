@@ -8,8 +8,8 @@ import tempfile
 import unittest
 
 from lifetxt.tui_app import COMMANDS, COMMANDS_BY_NAME
+from lifetxt.web_assets import DESK_HTML_PAGE
 from lifetxt.webapp import HTML_PAGE, WEB_COMMAND_NOTES, WEB_COMMANDS
-
 
 SCRIPT = "\n".join(re.findall(r"<script>(.*?)</script>", HTML_PAGE, re.S))
 
@@ -333,6 +333,93 @@ class BrowserHandlerTests(unittest.TestCase):
     def test_page_javascript_braces_and_parens_balance(self):
         self.assertEqual(SCRIPT.count("{"), SCRIPT.count("}"))
         self.assertEqual(SCRIPT.count("("), SCRIPT.count(")"))
+
+
+class DeskCommandParityTests(unittest.TestCase):
+    def test_desk_handles_every_web_command(self):
+        handlers = DESK_HTML_PAGE.split("async function runDeskCommand", 1)[1].split(
+            "function setShareView", 1
+        )[0]
+        self.assertEqual(WEB_COMMANDS, set(re.findall(r'case "([a-z]+)":', handlers)))
+        self.assertIn('api("/api/commands")', DESK_HTML_PAGE)
+
+    @unittest.skipUnless(shutil.which("node"), "Node.js unavailable")
+    def test_desk_resolves_shared_aliases_and_preserves_search_terms(self):
+        script = DESK_HTML_PAGE.split("function parseDeskCommand", 1)[1].split(
+            "function renderDeskCommandCatalog", 1
+        )[0]
+        code = (
+            "function parseDeskCommand"
+            + script
+            + r"""
+const assert = require("node:assert/strict");
+const catalog = [
+  {name: "search", alias: "f", web: true},
+  {name: "done", alias: "d", web: true},
+  {name: "edit", alias: "e", web: false},
+];
+assert.deepEqual(parseDeskCommand("Alpha beta", catalog), {name: "search", arg: "Alpha beta"});
+assert.deepEqual(parseDeskCommand("/F Alpha beta", catalog), {name: "search", arg: "Alpha beta", terminalOnly: false});
+assert.equal(parseDeskCommand("/srch tag:home", catalog).name, "search");
+assert.equal(parseDeskCommand("/d", catalog).name, "done");
+assert.equal(parseDeskCommand("/e", catalog).terminalOnly, true);
+assert.equal(parseDeskCommand("/", catalog).name, "");
+"""
+        )
+        result = subprocess.run(
+            ["node", "-"], input=code, text=True, capture_output=True, timeout=10
+        )
+        self.assertEqual(0, result.returncode, result.stderr)
+
+    @unittest.skipUnless(shutil.which("node"), "Node.js unavailable")
+    def test_desk_command_batch_stops_at_conflict_without_upgrading_snapshot(self):
+        script = DESK_HTML_PAGE.split("async function updateCommandItems", 1)[1].split(
+            "function commandDetailChange", 1
+        )[0]
+        code = (
+            "async function updateCommandItems"
+            + script
+            + r"""
+const assert = require("node:assert/strict");
+const targets = [{line: 2}, {line: 3}, {line: 1}];
+let commandTarget = null, commandItem = null, commandMarks = [...targets];
+let searchQuery = null;
+const recordRevisions = new Map(targets.map(item => [item, '"before"']));
+const isEditable = item => targets.includes(item);
+const requireCommandWrite = () => {};
+const $ = () => ({close() {}});
+const mutate = run => run();
+const pathFor = item => "/api/items/" + item.line;
+const itemRef = item => item;
+const sameRef = (left, right) => left === right;
+const t = {commandPartial: "partial", noRevision: "missing revision"};
+const fmt = (label, args) => label + ":" + args.n + ":" + args.error;
+const called = [];
+async function api(path, options) {
+  called.push([path, options.expectedRevision]);
+  if (called.length === 2) throw Error("conflict");
+  const result = {};
+  recordRevisions.set(result, '"after-own-write"');
+  return result;
+}
+(async () => {
+  await assert.rejects(updateCommandItems(() => ({}), {remove: true}), /partial:1:conflict/);
+  assert.deepEqual(called, [
+    ["/api/items/3", '"before"'],
+    ["/api/items/2", '"after-own-write"'],
+  ]);
+  assert.equal(commandMarks.length, 0);
+  commandMarks = [...targets];
+  recordRevisions.set(targets[0], '"newer"');
+  await assert.rejects(updateCommandItems(() => ({}), {remove: true}), /missing revision/);
+  assert.equal(called.length, 2);
+})().catch(error => { console.error(error); process.exitCode = 1; });
+"""
+        )
+        result = subprocess.run(
+            ["node", "-"], input=code, text=True, capture_output=True, timeout=10
+        )
+        self.assertEqual(0, result.returncode, result.stderr)
 
 
 class CommandBackingEndpointTests(unittest.TestCase):

@@ -1,10 +1,12 @@
 """Browser regression for the Desk add-widget flow and bounded results."""
 
+import json
 import socket
 import tempfile
 import threading
 import time
 import unittest
+from datetime import date
 from pathlib import Path
 
 from tests.test_web_planner_browser import browser_path
@@ -30,8 +32,11 @@ class DeskLayoutBrowserTests(unittest.TestCase):
             if not Path(executable).is_file():
                 self.skipTest("Optional Chromium unavailable")
             source = Path(directory, "desk.txt")
+            day = date.today().isoformat()
+            title = "Quarterly planning " + "LongUnbrokenTitle" * 12
             source.write_text(
-                "".join(f'[ ] T "Desk sample {index}"\n' for index in range(30)),
+                f'[ ] E "{title}" at:{day}T18:00\n'
+                + "".join(f'[ ] T "Desk sample {index}"\n' for index in range(30)),
                 encoding="utf-8",
             )
             app = create_app(paths=[str(source)], read_only=True)
@@ -55,10 +60,37 @@ class DeskLayoutBrowserTests(unittest.TestCase):
                     )
                     try:
                         page = browser.new_page(viewport={"width": 1440, "height": 900})
+
+                        def noon(route):
+                            response = route.fetch()
+                            config = response.json()
+                            config.update(
+                                today=day, current_datetime=f"{day}T12:00:00+00:00"
+                            )
+                            route.fulfill(response=response, json=config)
+
+                        page.route("**/api/config", noon)
                         page.goto(f"http://127.0.0.1:{port}/desk?lang=en")
                         expect(page.locator("#desk-refresh")).to_be_enabled()
                         search = page.locator("#search-zone")
                         expect(search).to_be_hidden()
+
+                        next_event = page.locator("#next-event")
+                        expect(next_event).to_be_enabled()
+                        expect(page.locator("#next-title")).to_have_text(
+                            "18:00 " + title
+                        )
+                        expect(next_event).to_have_attribute("title", "18:00 " + title)
+                        self.assertTrue(
+                            next_event.evaluate(
+                                "el => el.offsetHeight > el.parentElement.clientHeight "
+                                "&& el.parentElement.scrollWidth === el.parentElement.clientWidth"
+                            )
+                        )
+                        next_event.focus()
+                        next_event.press("Enter")
+                        expect(page.locator("#detail-heading")).to_have_text(title)
+                        page.locator("#detail-close").click()
 
                         page.keyboard.press("/")
                         expect(page.locator("#desk-command-reference")).to_contain_text(
@@ -119,6 +151,46 @@ class DeskLayoutBrowserTests(unittest.TestCase):
                                 "element => element.scrollHeight > element.clientHeight"
                             )
                         )
+                        page.locator("#layout-open").click()
+                        editor.locator('[data-key="tasks"]').click()
+                        growth = editor.locator('[data-key="tasks-height-growth"]')
+                        growth.select_option("none")
+                        expect(page.locator("#tasks-zone")).not_to_have_attribute(
+                            "data-fill-height", ""
+                        )
+                        growth.select_option("")
+                        expect(page.locator("#tasks-zone")).to_have_attribute(
+                            "data-fill-height", ""
+                        )
+                        editor.locator('[data-key="add-widget"]').click()
+                        editor.locator('[data-key="widget-query"]').fill("commands")
+                        editor.locator('[data-key="pick-commands"]').click()
+                        growth = editor.locator('[data-key="commands-height-growth"]')
+                        growth.select_option("fill")
+                        expect(page.locator("#commands-zone")).to_have_attribute(
+                            "data-fill-height", ""
+                        )
+                        growth.select_option("none")
+                        page.locator("#layout-close").click()
+                        inline_command = page.locator(
+                            '#commands-zone input[name="command"]'
+                        )
+                        page.locator("#commands-zone [data-command-list]").click()
+                        expect(page.locator("#desk-command-reference")).to_contain_text(
+                            "/search"
+                        )
+                        page.locator("#desk-command-close").click()
+                        inline_command.fill("/f Desk sample")
+                        inline_command.press("Enter")
+                        expect(page.locator("#search")).to_contain_text("Desk sample 0")
+                        page.locator("#desk-expanded-close").click()
+                        inline_command.fill("/delete yes")
+                        inline_command.press("Enter")
+                        expect(page.locator("#desk-command-error")).to_contain_text(
+                            "read-only", ignore_case=True
+                        )
+                        page.locator("#desk-command-close").click()
+
                         page.set_viewport_size({"width": 1440, "height": 510})
                         page.wait_for_function(
                             "initial => document.getElementById('search-zone').offsetHeight < initial",
@@ -178,6 +250,10 @@ class DeskLayoutBrowserTests(unittest.TestCase):
                             viewport={"width": 1440, "height": 900}
                         )
                         shared.goto(page.url)
+                        expect(shared.locator("#commands-zone")).to_be_visible()
+                        expect(shared.locator("#commands-zone")).not_to_have_attribute(
+                            "data-fill-height", ""
+                        )
                         expect(shared.locator("#cols")).to_have_attribute(
                             "data-fixed-heights", ""
                         )
@@ -250,6 +326,36 @@ class DeskLayoutBrowserTests(unittest.TestCase):
                         expect(field(f"{name}-height")).to_have_value("243")
                         expect(field(f"{name}-size")).to_have_value("m")
                         expect(field(f"{name}-summary-rows")).to_have_value("1")
+
+                        short = browser.new_page(
+                            viewport={"width": 1100, "height": 510}
+                        )
+                        settings = page.evaluate(
+                            """() => {
+                                const saved = JSON.parse(localStorage.getItem("desk-layout"));
+                                delete saved.autoHeight;
+                                delete saved.free;
+                                saved.hidden = saved.cols.flat().filter(id => id !== "commands");
+                                saved.heightGrowth = {commands: "fill"};
+                                return saved;
+                            }"""
+                        )
+                        short.add_init_script(
+                            "localStorage.setItem('desk-layout', "
+                            + json.dumps(json.dumps(settings))
+                            + ")"
+                        )
+                        short.goto(f"http://127.0.0.1:{port}/desk?lang=en")
+                        expect(short.locator("#commands-zone")).to_have_attribute(
+                            "data-explicit-fill", ""
+                        )
+                        short.wait_for_function(
+                            """() => {
+                                const canvas = document.getElementById('cols');
+                                const tile = document.getElementById('commands-zone');
+                                return Math.abs(tile.offsetHeight - canvas.clientHeight) < 5;
+                            }"""
+                        )
                     finally:
                         browser.close()
                 finally:

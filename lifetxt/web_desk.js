@@ -158,6 +158,7 @@
   });
   Object.assign(t, lang === "ja" ? {
     gridLabel: "プレビューのガイド", gridVertical: "縦線", gridHorizontal: "横線",
+    heightGrowth: "自動高さの伸び方", defaultGrowth: "ウィジェットの既定", growToFill: "空き領域まで伸ばす", keepAutoHeight: "伸ばさない",
     summaryRows: "要約の最大行数", resetWidgetHeight: "高さの指定を解除",
     decreaseWidgetHeight: "高さを8 px減らす", increaseWidgetHeight: "高さを8 px増やす",
     autoHeight: "高さの自動調整", heightFitsWindow: "画面に合わせる", heightStaysFixed: "高さを維持する",
@@ -165,6 +166,7 @@
     unusedWidgets: "未表示のウィジェット", duplicateWidgets: "表示中のウィジェットを複製", noWidgetChoices: "該当するウィジェットはありません。"
   } : {
     gridLabel: "Preview guides", gridVertical: "Vertical", gridHorizontal: "Horizontal",
+    heightGrowth: "Automatic height growth", defaultGrowth: "Widget default", growToFill: "Fill available space", keepAutoHeight: "Keep default height",
     summaryRows: "Maximum summary lines", resetWidgetHeight: "Reset custom height",
     decreaseWidgetHeight: "Decrease height by 8 px", increaseWidgetHeight: "Increase height by 8 px",
     autoHeight: "Automatic height adjustment", heightFitsWindow: "Fit to window", heightStaysFixed: "Keep heights",
@@ -257,6 +259,7 @@
     commandSetUsage: "/set キー 値", commandDeleteUsage: "削除するには /delete yes を実行してください。",
     commandNoPresence: "記録中の状態はありません。", commandExportUsage: "/export csv|json|markdown|life",
     commandThemeUsage: "/theme dark|light|auto",
+    browseCommands: "コマンド一覧",
     commandHint: "キーワードでアイテム検索、/ でコマンド",
     chooseTarget: "先に項目の詳細を開くか、集中タスクを選んでください。", commandInvalid: "候補からコマンドを選んでください。",
     timerUsage: "/timer start|pause|resume|stop|status|cancel",
@@ -280,6 +283,7 @@
     commandSetUsage: "/set KEY VALUE", commandDeleteUsage: "Run /delete yes to confirm deletion.",
     commandNoPresence: "There is no active status.", commandExportUsage: "/export csv|json|markdown|life",
     commandThemeUsage: "/theme dark|light|auto",
+    browseCommands: "Browse commands",
     commandHint: "Type a keyword to find items, or / for commands",
     chooseTarget: "Open an item or choose a focus task first.", commandInvalid: "Choose a command from the list.",
     timerUsage: "/timer start|pause|resume|stop|status|cancel",
@@ -288,7 +292,7 @@
     freeSlots: "Add event in free time", noFreeSlots: "There are no free slots of at least 30 minutes on this day.", createEvent: "Add event",
     widgetSpan: "Column span", addWidget: "Add widget", focusPreset: "Focus work",
   }));
-  Object.assign(t.blockNames, {focuswork: t.focusWork, bookmarks: t.bookmarks});
+  Object.assign(t.blockNames, {focuswork: t.focusWork, bookmarks: t.bookmarks, commands: t.commands});
   t.presetNames.focus = t.focusPreset;
 
   const workspaceButton = (label, action) => {
@@ -910,7 +914,7 @@
     if (!box.childElementCount) box.textContent = t.commandInvalid;
   }
   function openDeskCommands(prefix = "") {
-    if ($("desk").hasAttribute("data-private") || document.querySelector("dialog[open]") || busy()) return;
+    if ($("desk").hasAttribute("data-private") || document.querySelector("dialog[open]") || commandRunning || busy()) return false;
     commandTarget = commandItem || focusItem;
     $("desk-command-target").textContent = commandMarks.length ? fmt(t.commandMarked, {n: commandMarks.length}) :
       commandTarget ? fmt(t.commandTarget, {title: commandTarget.title}) : t.commandHint;
@@ -920,6 +924,19 @@
     if (prefix === "/") renderDeskCommandCatalog("");
     $("desk-command-dialog").showModal();
     $("desk-command-input").focus();
+    return true;
+  }
+  function initCommandWidget(zone) {
+    const form = zone.querySelector("form"), input = form.elements.command;
+    input.placeholder = t.commandHint;
+    form.onsubmit = event => {
+      event.preventDefault();
+      const value = input.value.trim();
+      if (!value || !openDeskCommands(value)) return;
+      input.value = "";
+      $("desk-command-form").requestSubmit();
+    };
+    form.querySelector("[data-command-list]").onclick = () => openDeskCommands("/");
   }
   function openCommandSearch(values) {
     const form = $("search-form");
@@ -1227,6 +1244,7 @@
       setPomodoro({...state, duration});
     } else setPomodoro(pomo);
     initElapsedWidget();
+    initCommandWidget($("commands-zone"));
     $("desk-commands").onclick = () => openDeskCommands();
     $("desk-command-input").placeholder = t.commandHint;
     $("desk-command-close").onclick = () => $("desk-command-dialog").close();
@@ -2011,14 +2029,24 @@
     if (marker.nextSibling !== position) marker.parentNode.insertBefore(marker, position);
   }
   function updateNext(d) {
-    if (!loaded) { $("next-eta").textContent = ""; $("next-title").textContent = nextFailed ? t.loadFailed : t.loading; return; }
+    const button = $("next-event"), title = $("next-title"), eta = $("next-eta");
     const nowTime = hhmm(d);
-    const nxt = events.find(e => e.time && e.time > nowTime);
-    if (!nxt) { $("next-eta").textContent = ""; $("next-title").textContent = t.noNext; return; }
-    const [h, m] = nxt.time.split(":").map(Number);
+    const next = loaded && events.find(event => event.time && event.time > nowTime);
+    const unavailable = nextFailed ? t.loadFailed : t.loading;
+    const text = !loaded ? unavailable : next ? next.time + " " + next.title : t.noNext;
+    if (title.textContent !== text) title.textContent = text;
+    button.disabled = !next;
+    if (!next) {
+      button.removeAttribute("title");
+      button.onclick = null;
+      eta.textContent = "";
+      return;
+    }
+    button.title = text;
+    button.onclick = () => showDetail(next.record, next.day + " " + eventTimeLabel(next), eventItem(next.record), next.day);
+    const [h, m] = next.time.split(":").map(Number);
     const diff = h * 60 + m - (d.getUTCHours() * 60 + d.getUTCMinutes());
-    $("next-eta").textContent = diff < 60 ? fmt(t.etaMin, {n: diff}) : fmt(t.etaHour, {h: Math.floor(diff / 60), m: diff % 60});
-    $("next-title").textContent = nxt.time + " " + nxt.title;
+    eta.textContent = diff < 60 ? fmt(t.etaMin, {n: diff}) : fmt(t.etaHour, {h: Math.floor(diff / 60), m: diff % 60});
   }
 
   // ---- Tasks ----
@@ -2887,7 +2915,7 @@
   // ---- Layout: per-browser arrangement of the screen blocks ----
   const INFORMATION = ["habits", "messages", "deadlines", "summary", "inbox", "review", "statistics"];
   const SAVED_SEARCH_SLOTS = ["search1", "search2", "search3"];
-  const WIDGETS = ["search", "attention", "scratch", "focuswork", "bookmarks", "timer", ...SAVED_SEARCH_SLOTS];
+  const WIDGETS = ["commands", "search", "attention", "scratch", "focuswork", "bookmarks", "timer", ...SAVED_SEARCH_SLOTS];
   const EXTRAS = [...INFORMATION, ...WIDGETS];
   const BLOCKS = ["clock", "status", "next", "calendar", "tasks", "capture", ...EXTRAS];
   const FLEXIBLE = ["calendar", "tasks", ...EXTRAS];
@@ -2899,7 +2927,7 @@
   const MIN_HEIGHTS = {clock: 96, status: 48, next: 48, capture: 76, calendar: 168, tasks: 140,
     search: 200, attention: 168, scratch: 180};
   const AUTO_HEIGHTS = {clock: 124, status: 92, next: 56, capture: 88, calendar: 420, tasks: 400,
-    search: 400, focuswork: 420, timer: 400, statistics: 400};
+    commands: 200, search: 400, focuswork: 420, timer: 400, statistics: 400};
   const widgetType = name => name.split("~")[0];
   const isCopy = name => name.includes("~");
   const copyLimit = 32;
@@ -2935,6 +2963,7 @@
     ...(validTrackWidths(v.widths, v.cols.length) ? {widths: [...v.widths]} : {}),
     ...(Object.keys(v.sizes || {}).length ? {sizes: {...v.sizes}} : {}),
     ...(Object.keys(v.summaryRows || {}).length ? {summaryRows: {...v.summaryRows}} : {}),
+    ...(Object.keys(v.heightGrowth || {}).length ? {heightGrowth: {...v.heightGrowth}} : {}),
     ...(v.free && typeof v.free === "object" ? {
       free: Object.fromEntries(Object.entries(v.free).map(([name, pos]) => [name, {...pos}])),
       ...(Number.isFinite(v.freeWidth) ? {freeWidth: clamp(v.freeWidth, 720, 10000)} : {})
@@ -2995,6 +3024,7 @@
       densities: entries(v.densities, d => ["compact", "summary", "full"].includes(d) ? d : null),
       sizes: entries(v.sizes, size => typeof size === "string" &&
         (Object.hasOwn(WIDGET_SIZES, size) || size === "fill") ? size : null),
+      heightGrowth: entries(v.heightGrowth, value => value === "fill" || value === "none" ? value : null),
       summaryRows: entries(v.summaryRows, n => Number.isInteger(n) && n >= 1 && n <= 5 ? n : null),
       spans: entries(v.spans, (n, name) => {
         const start = v.cols.findIndex(col => col.includes(name));
@@ -3017,8 +3047,9 @@
   }
   function fillsHeight(settings, name) {
     return settings.autoHeight !== false && widgetHeight(settings, name) === null &&
-      settings.densities[name] !== "summary" &&
-      (settings.sizes?.[name] === "fill" || ["calendar", "tasks"].includes(widgetType(name)));
+      (settings.heightGrowth?.[name] ? settings.heightGrowth[name] === "fill" :
+        settings.densities[name] !== "summary" &&
+        (settings.sizes?.[name] === "fill" || ["calendar", "tasks"].includes(widgetType(name))));
   }
   function setWidgetHeight(settings, name, value) {
     if (Number.isFinite(value)) settings.heights[name] = clamp(value, minHeight(name), MAX_HEIGHT);
@@ -3047,6 +3078,7 @@
     const size = layout.sizes?.[name];
     zone.dataset.widgetSize = size || (height ? "fixed" : "auto");
     zone.toggleAttribute("data-fill-height", fillsHeight(layout, name));
+    zone.toggleAttribute("data-explicit-fill", layout.heightGrowth?.[name] === "fill" && fillsHeight(layout, name));
     zone.toggleAttribute("data-auto-height", !height && !fillsHeight(layout, name));
     zone.style.setProperty("--widget-default-height", Math.max(minHeight(name), AUTO_HEIGHTS[widgetType(name)] ?? 352) / zoom + "px");
     zone.toggleAttribute("data-summary-height", !height && layout.densities[name] === "summary");
@@ -3208,6 +3240,9 @@
         else node.id = elapsedId(name, node.id);
       }
       initElapsedWidget(name, zone);
+    } else if (type === "commands") {
+      body.replaceWith(source.querySelector(".widget-body").cloneNode(true));
+      initCommandWidget(zone);
     } else {
       head.append(workspaceButton(t.openWidget, () => showExpandedWidget(type, true)));
       const projection = document.createElement("div");
@@ -3315,19 +3350,30 @@
   let dashboardFlow = null, previewFlow = null;
   function fillFlowHeights(columns, spans, tracks, gap, heights, available, fills) {
     const filled = {...heights};
-    for (const name of fills) {
+    for (const [index, name] of fills.entries()) {
       const positions = widgetFlow(columns, spans, tracks, gap, id => filled[id]);
       const origin = positions[name], affected = new Set();
-      let bottom = origin.top + filled[name], reached = false;
+      let bottom = origin.top + filled[name], bandBottom = 0, layoutBottom = 0, reached = false;
       for (const [id, position] of Object.entries(positions)) {
+        const edge = position.top + filled[id];
+        layoutBottom = Math.max(layoutBottom, edge);
+        if (position.first !== origin.first) continue;
+        bandBottom = Math.max(bandBottom, edge);
         if (id === name) reached = true;
-        if (!reached || position.first !== origin.first) continue;
+        if (!reached) continue;
         const slots = Array.from({length: position.span}, (_, i) => position.start + i);
         if (id !== name && !slots.some(slot => affected.has(slot))) continue;
         slots.forEach(slot => affected.add(slot));
-        bottom = Math.max(bottom, position.top + filled[id]);
+        bottom = Math.max(bottom, edge);
       }
-      filled[name] += Math.max(0, available - bottom);
+      const sharing = fills.slice(index + 1).filter(id => {
+        const candidate = positions[id];
+        return candidate.first === origin.first &&
+          Array.from({length: candidate.span}, (_, slot) => candidate.start + slot).some(slot => affected.has(slot));
+      }).length;
+      // In a folded layout the next band starts after the tallest track in this one.
+      const slack = Math.min(available - bottom, available - layoutBottom + bandBottom - bottom);
+      filled[name] += Math.max(0, slack) / (sharing + 1);
     }
     return filled;
   }
@@ -3343,6 +3389,16 @@
       placed[name] = {...spot, y, height: heights[name]};
     }
     return placed;
+  }
+  function fillFreeHeights(placed, names, limit, gap) {
+    const entries = Object.values(placed);
+    for (const name of names) {
+      const spot = placed[name];
+      const below = entries.filter(neighbor => neighbor.y > spot.y &&
+        spot.x < neighbor.x + neighbor.w && neighbor.x < spot.x + spot.w);
+      const bottom = Math.min(limit, ...below.map(neighbor => neighbor.y - gap));
+      spot.height = Math.max(spot.height, bottom - spot.y);
+    }
   }
   function freeCanvasGeometry(width, reference, gap) {
     const scale = width / reference;
@@ -3375,6 +3431,8 @@
         }
       }
       const placed = freeWidgetPositions(order, spots, heights, gap);
+      const growers = order.filter(name => settings.heightGrowth?.[name] === "fill" && fillsHeight(settings, name));
+      if (growers.length) fillFreeHeights(placed, growers, frame.clientHeight / heightScale, gap);
       freeCanvas = {...fit, heightScale};
       for (const [name, node] of items) {
         const {x, y, w, height} = placed[name];
@@ -3412,7 +3470,8 @@
   function mountFlow(items, columns, spans, tracks, gap, initialWidths, {surface, fillTo, fills = () => []} = {}) {
     const geometry = widgetFlow(columns, spans, tracks, gap, () => 0);
     const measure = () => {
-      const filling = fillTo && tracks >= columns.length ? fills() : [];
+      const filling = fillTo ? fills().filter(name => tracks >= columns.length ||
+        items.get(name).firstElementChild.hasAttribute("data-explicit-fill")) : [];
       for (const node of items.values()) node.style.removeProperty("--flow-fill-height");
       let heights = Object.fromEntries([...items].map(([name, node]) => [name, node.getBoundingClientRect().height]));
       if (filling.length) {
@@ -3482,7 +3541,8 @@
         }
         sizeZone(name);
       }
-      if (names.includes("clock")) $("clock-zone").classList.toggle("grow", layout.autoHeight !== false && !flexible);
+      if (names.includes("clock")) $("clock-zone").classList.toggle("grow",
+        layout.autoHeight !== false && !layout.heightGrowth?.clock && !flexible);
       column.hidden = !shown.length;
     }
     for (const cell of cols.querySelectorAll(".desk-flow-item")) {
@@ -3639,7 +3699,8 @@
       const display = [time + suffix, period].filter(Boolean).join(" ");
       lines = [small ? display : face.getAttribute("aria-label") || display,
         ...previewLines(zone, "#clock-date", 1)];
-    } else {
+    } else if (type === "commands") lines = [t.commandHint];
+    else {
       lines = small ? narrowWidgetLines(zone, type, samples, count) :
         previewLines(zone, samples[type] || ".tt, .ev, .empty", count);
     }
@@ -3679,6 +3740,8 @@
       summary.dataset.summaryWidget = name;
       summary.dataset.summaryType = widgetType(name);
       const open = workspaceButton(widgetTitle(name), () => {
+        if (widgetType(name) === "commands") { openDeskCommands(); return; }
+        if (widgetType(name) === "next" && !$("next-event").disabled) { $("next-event").click(); return; }
         showExpandedWidget(name, true);
         zone.querySelector("#capture-text:not(:disabled), #search-form input[name=q], #scratch-title")?.focus();
       });
@@ -4141,7 +4204,7 @@
       const next = copyLayout(layout), sourceName = name;
       if (copy) {
         name = addWidgetCopy(next, column, widgetType(sourceName));
-        for (const key of ["heights", "fonts", "densities", "sizes", "summaryRows"]) {
+        for (const key of ["heights", "fonts", "densities", "sizes", "summaryRows", "heightGrowth"]) {
           if (Object.hasOwn(next[key] || {}, sourceName)) next[key][name] = next[key][sourceName];
         }
         setWidgetSpan(next, name, Math.min(next.spans[sourceName] || 1, next.cols.length - column));
@@ -4492,7 +4555,13 @@
         actions.append(button(heightKey + "-reset", t.resetWidgetHeight, t.resetWidgetHeight,
           () => edit(heightKey, n => setWidgetHeight(n, name, null)), !Object.hasOwn(layout.heights, name)));
         heightControls.append(detailField(t.layoutHeight, height), actions);
-        sizing.append(heightControls, density, summaryRows);
+        const growth = select(name + "-height-growth", t.heightGrowth,
+          [["", t.defaultGrowth], ["fill", t.growToFill], ["none", t.keepAutoHeight]], layout.heightGrowth?.[name] ?? "",
+          value => edit(name + "-height-growth", next => {
+            if (value) (next.heightGrowth ??= {})[name] = value;
+            else if (next.heightGrowth) delete next.heightGrowth[name];
+          }));
+        sizing.append(heightControls, growth, density, summaryRows);
         if (visualLayout && freePlacementActive()) {
           const spot = layout.free[name] || measureFreePosition(name);
           for (const [field, text, offset, max, step] of [

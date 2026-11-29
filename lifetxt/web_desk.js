@@ -132,7 +132,25 @@
     reviewPeriod: "Review period", reviewWeek: "This week", reviewMonth: "This month", reviewCompleted: "Completed tasks",
     reviewOpen: "Open tasks", reviewJournals: "Journal entries", reviewNoCompletions: "No tasks were completed in this period."
   });
-  Object.assign(t.blockNames, {inbox: t.inboxTitle, review: t.reviewTitle});
+  Object.assign(t, lang === "ja" ? {
+    statsTitle: "統計", openStatistics: "統計を開く", statsTotal: "全アイテム", statsByType: "種類別",
+    statsByStatus: "状態別", statsEmpty: "集計対象がありません。", statsStatuses: ["未着手", "進行中", "完了", "中止", "保留", "未定", "ノート"]
+  } : {
+    statsTitle: "Statistics", openStatistics: "Open statistics", statsTotal: "Total items", statsByType: "By type",
+    statsByStatus: "By status", statsEmpty: "No items to count.", statsStatuses: ["Open", "In progress", "Done", "Cancelled", "Deferred", "Tentative", "Note"]
+  });
+  Object.assign(t.blockNames, {inbox: t.inboxTitle, review: t.reviewTitle, statistics: t.statsTitle});
+  Object.assign(t, lang === "ja" ? {
+    placement: "配置方式", stacked: "列に沿って配置", freePlacement: "自由配置",
+    freeHint: "空いている場所へドラッグできます。重なる場合は下に移動します。",
+    freeNarrow: "この画面幅では列に沿って表示します。",
+    freeLeft: "横位置（1〜12）", freeTop: "上からの位置 (px)", freeWidth: "幅（1〜12）"
+  } : {
+    placement: "Placement", stacked: "Stack in columns", freePlacement: "Free placement",
+    freeHint: "Drag tiles into open space. A tile moves down if it would overlap.",
+    freeNarrow: "Widgets follow the column order at this screen width.",
+    freeLeft: "Horizontal position (1–12)", freeTop: "Distance from top (px)", freeWidth: "Width (1–12)"
+  });
   t.blockNames.timer = t.elapsedWidget;
   const dailyCopy = {
     en: {
@@ -966,7 +984,7 @@
     attachPanelRefresh("bookmarks", loadBookmarks);
     for (const name of INFORMATION) attachPanelRefresh(name, () => loadInfoPanel(name));
     $("desk-review-period").onchange = () => loadInfoPanel("review");
-    for (const [name, view] of [["inbox", "today"], ["review", "review"]]) {
+    for (const [name, view] of [["inbox", "today"], ["review", "review"], ["statistics", "stats"]]) {
       $("desk-open-" + name).href = "/?view=" + view + "&lang=" + lang + (name === "inbox" ? "#today-inbox" : "");
     }
   }
@@ -2356,19 +2374,34 @@
       ...(messages.length ? [resultGroup(t.messagesHeading, messages, "")] : [])], "");
   }
   function renderReview(data) {
+    const summary = metricList([[t.reviewCompleted, data.completed_tasks], [t.reviewOpen, data.open_tasks], [t.reviewJournals, data.journals]]);
+    const completed = [...(data.completed || [])].sort((a, b) => String(b.done || "").localeCompare(String(a.done || "")));
+    fill("review", [heading([data.from, data.to].filter(Boolean).join(" – ")), summary,
+      resultGroup(t.reviewCompleted, completed.slice(0, 5).map(item => infoRow(item.title,
+        [item.done?.slice(0, 10), item.project].filter(Boolean).join(" · "))), t.reviewNoCompletions)], "");
+  }
+  function metricList(metrics) {
     const summary = document.createElement("dl");
-    summary.className = "desk-review-counts";
-    for (const [label, count] of [[t.reviewCompleted, data.completed_tasks], [t.reviewOpen, data.open_tasks], [t.reviewJournals, data.journals]]) {
+    summary.className = "desk-widget-metrics";
+    for (const [label, count] of metrics) {
       const metric = document.createElement("div"), term = document.createElement("dt"), value = document.createElement("dd");
       term.textContent = label;
       value.textContent = String(count || 0);
       metric.append(term, value);
       summary.append(metric);
     }
-    const completed = [...(data.completed || [])].sort((a, b) => String(b.done || "").localeCompare(String(a.done || "")));
-    fill("review", [heading([data.from, data.to].filter(Boolean).join(" – ")), summary,
-      resultGroup(t.reviewCompleted, completed.slice(0, 5).map(item => infoRow(item.title,
-        [item.done?.slice(0, 10), item.project].filter(Boolean).join(" · "))), t.reviewNoCompletions)], "");
+    return summary;
+  }
+  function renderStatistics(data) {
+    const types = Object.fromEntries(searchKinds.map((kind, i) => [kind, t.kinds[i]]));
+    const statuses = Object.fromEntries(["[ ]", "[/]", "[x]", "[-]", "[>]", "[?]", "[N]"].map((key, i) => [key, t.statsStatuses[i]]));
+    const breakdown = (title, counts, labels) => {
+      const rows = Object.entries(counts || {}).sort((a, b) => b[1] - a[1]).map(([key, value]) =>
+        infoRow(labels[key] || key, "", ["pill-info", String(value)]));
+      return resultGroup(title, rows, t.statsEmpty);
+    };
+    fill("statistics", [metricList([[t.statsTotal, data.total]]),
+      breakdown(t.statsByType, data.by_type, types), breakdown(t.statsByStatus, data.by_status, statuses)], "");
   }
   function reviewQuery() {
     if ($("desk-review-period").value === "month") return "month=" + today.slice(0, 7);
@@ -2397,7 +2430,8 @@
       messages: [[scoped(date + "&person=self"), scoped("/api/notes?limit=5")], renderMessages],
       deadlines: [[scoped(date + "&horizon=14")], renderDeadlines],
       summary: [[scoped(date), scopedList("/api/items?type=T")], renderSummary],
-      inbox: [[scoped(date + "&person=self")], renderInbox]
+      inbox: [[scoped(date + "&person=self")], renderInbox],
+      statistics: [["/api/stats/summary"], renderStatistics]
     }[name];
     return loadPanel(name, paths, render, onFirstFailure);
   }
@@ -2545,7 +2579,7 @@
     scheduleRefresh();
   }
   // ---- Layout: per-browser arrangement of the screen blocks ----
-  const INFORMATION = ["habits", "messages", "deadlines", "summary", "inbox", "review"];
+  const INFORMATION = ["habits", "messages", "deadlines", "summary", "inbox", "review", "statistics"];
   const SAVED_SEARCH_SLOTS = ["search1", "search2", "search3"];
   const WIDGETS = ["search", "attention", "scratch", "focuswork", "bookmarks", "timer", ...SAVED_SEARCH_SLOTS];
   const EXTRAS = [...INFORMATION, ...WIDGETS];
@@ -2553,6 +2587,7 @@
   const FLEXIBLE = ["calendar", "tasks", ...EXTRAS];
   const RATIOS = ["balanced", "left", "right"], FONTS = ["s", "m", "l"];
   const BLOCK_FONTS = ["s", "m", "l", "xl"], ZOOM = {s: .9, m: 1, l: 1.2, xl: 1.45};
+  const FREE_TRACKS = 12, FREE_STEP = 16, FREE_TOP_LIMIT = 8000;
   const WIDGET_SIZES = {s: [1, 32], m: [1, 104], l: [2, 196], xl: [3, 308]};
   const MAX_HEIGHT = 2000, MIN_SPLIT = 25, MAX_SPLIT = 75, MIN_TRACK = 15;
   const MIN_HEIGHTS = {clock: 96, status: 48, next: 48, capture: 76, calendar: 168, tasks: 140,
@@ -2590,6 +2625,7 @@
   const copyLayout = v => ({cols: v.cols.map(c => [...c]), hidden: [...v.hidden], ratio: v.ratio, font: v.font, split: v.split, heights: {...v.heights}, fonts: {...v.fonts}, densities: {...v.densities}, spans: {...v.spans},
     ...(validTrackWidths(v.widths, v.cols.length) ? {widths: [...v.widths]} : {}),
     ...(Object.keys(v.sizes || {}).length ? {sizes: {...v.sizes}} : {}),
+    ...(v.free && typeof v.free === "object" ? {free: Object.fromEntries(Object.entries(v.free).map(([name, pos]) => [name, {...pos}]))} : {}),
     ...(v.clock && typeof v.clock === "object" ? {clock: DeskClock.read(v.clock)} : {})});
   function validTrackWidths(widths, count) {
     return count >= 3 && Array.isArray(widths) && widths.length === count &&
@@ -2628,12 +2664,18 @@
     const missing = EXTRAS.filter(b => !v.cols.flat().includes(b));
     return {...v, cols: [...v.cols.slice(0, -1), [...v.cols.at(-1), ...missing]], hidden: [...new Set([...v.hidden, ...missing])]};
   }
+  function readFreePosition(value) {
+    if (!value || ![value.x, value.y, value.w].every(Number.isFinite)) return null;
+    const x = clamp(value.x, 0, FREE_TRACKS - 1);
+    return {x, y: clamp(value.y / FREE_STEP, 0, FREE_TOP_LIMIT / FREE_STEP) * FREE_STEP,
+      w: clamp(value.w, 1, FREE_TRACKS - x)};
+  }
   function readLayout(saved) {
     const v = addMissing(saved);
     if (!validLayout(v)) return null;
     const number = (n, low, high) => Number.isFinite(n) ? clamp(n, low, high) : null;
     const entries = (o, read) => Object.fromEntries(v.cols.flat().map(b => [b, read(o?.[b], b)]).filter(e => e[1] !== null));
-    return copyLayout({...v, split: v.cols.length === 2 ? number(v.split, MIN_SPLIT, MAX_SPLIT) : null,
+    return copyLayout({...v, free: v.free && typeof v.free === "object" ? entries(v.free, readFreePosition) : null, split: v.cols.length === 2 ? number(v.split, MIN_SPLIT, MAX_SPLIT) : null,
       heights: entries(v.heights, (n, name) => number(n, minHeight(name), MAX_HEIGHT)),
       fonts: entries(v.fonts, f => BLOCK_FONTS.includes(f) ? f : null),
       densities: entries(v.densities, d => d === "compact" ? d : null),
@@ -2706,7 +2748,7 @@
   function placeColumnSplitter() {
     const bar = $("col-splitter"), left = $("col-0");
     const cols = $("cols"), wide = cols.hasAttribute("data-flow");
-    bar.hidden = layout.cols.length !== 2 || (wide ? responsiveTracks(2) < 2 : cols.classList.contains("single"));
+    bar.hidden = freePlacementActive() || layout.cols.length !== 2 || (wide ? responsiveTracks(2) < 2 : cols.classList.contains("single"));
     if (bar.hidden) return;
     const gap = parseFloat(getComputedStyle(cols).columnGap);
     bar.style.left = (wide ? (cols.clientWidth - gap) * currentSplit() / 100 + gap / 2 :
@@ -2903,7 +2945,8 @@
     }
     return layout.widths ?? equalWidths(layout.cols.length);
   }
-  const usesWidgetFlow = columns => columns.length > 2 ||
+  const freePlacementActive = () => Boolean(layout.free && responsiveTracks(2) > 1);
+  const usesWidgetFlow = columns => freePlacementActive() || columns.length > 2 ||
     (columns.every(col => col.length > 0) && columns.flat().some(name => layout.spans[name] > 1));
   let dashboardFlow = null, previewFlow = null;
   function fillFlowHeights(columns, spans, tracks, gap, heights, available, fills) {
@@ -2923,6 +2966,56 @@
       filled[name] += Math.max(0, available - bottom);
     }
     return filled;
+  }
+  function freeWidgetPositions(names, settings, heights, gap) {
+    const placed = {};
+    for (const name of names) {
+      const spot = settings[name] || {x: 0, y: Math.max(0, ...Object.values(placed).map(p => p.y + p.height + gap)), w: 4};
+      const overlaps = Object.values(placed).filter(p => spot.x < p.x + p.w && p.x < spot.x + spot.w);
+      let y = spot.y;
+      for (const p of overlaps.sort((a, b) => a.y - b.y)) {
+        if (y < p.y + p.height + gap && y + heights[name] + gap > p.y) y = p.y + p.height + gap;
+      }
+      placed[name] = {...spot, y, height: heights[name]};
+    }
+    return placed;
+  }
+  function mountFreeLayout(items, settings, gap) {
+    const names = [...items.keys()].sort((a, b) => (settings[a]?.y ?? Infinity) - (settings[b]?.y ?? Infinity));
+    const frame = $("cols");
+    const measure = () => {
+      const heights = Object.fromEntries([...items].map(([name, node]) => [name, node.getBoundingClientRect().height]));
+      const placed = freeWidgetPositions(names, settings, heights, gap);
+      for (const [name, node] of items) node.style.top = placed[name].y + "px";
+    };
+    const setWidths = () => {
+      for (const [name, node] of items) {
+        const {x, w} = settings[name] || {x: 0, w: 4};
+        Object.assign(node.style, flowDimensions({first: 0, count: FREE_TRACKS, start: x, span: w},
+          Array(FREE_TRACKS).fill(1), gap));
+      }
+      measure();
+    };
+    const observer = new ResizeObserver(measure);
+    observer.observe(frame);
+    for (const node of items.values()) observer.observe(node);
+    setWidths();
+    return {setWidths, disconnect() { observer.disconnect(); }};
+  }
+  function measureFreePosition(name) {
+    const canvas = $("cols"), origin = canvas.getBoundingClientRect(), zone = $(name + "-zone");
+    const box = zone.getBoundingClientRect();
+    return readFreePosition({
+      x: (box.left - origin.left) / canvas.clientWidth * FREE_TRACKS,
+      y: box.top - origin.top + canvas.scrollTop + (zone.closest(".col")?.scrollTop || 0),
+      w: box.width / canvas.clientWidth * FREE_TRACKS
+    });
+  }
+  function useFreePlacement(settings) {
+    settings.free = {};
+    for (const name of settings.cols.flat()) {
+      if (!settings.hidden.includes(name) && blockAvailable(name)) settings.free[name] = measureFreePosition(name);
+    }
   }
   function mountFlow(items, columns, spans, tracks, gap, initialWidths, {surface, fillTo, fills = () => []} = {}) {
     const geometry = widgetFlow(columns, spans, tracks, gap, () => 0);
@@ -3005,8 +3098,9 @@
     cols.classList.toggle("single", visible < 2);
     if (flow) {
       const gap = parseFloat(getComputedStyle(cols).columnGap);
-      dashboardFlow = mountFlow(items, visibleColumns.map(col => col.filter(name => items.has(name))),
-        layout.spans, tracks, gap, layoutWidths(), {fillTo: cols, fills: () => [...items.keys()].filter(name => fillsHeight(layout, name))});
+      dashboardFlow = freePlacementActive() ? mountFreeLayout(items, layout.free, gap) :
+        mountFlow(items, visibleColumns.map(col => col.filter(name => items.has(name))), layout.spans, tracks, gap,
+          layoutWidths(), {fillTo: cols, fills: () => [...items.keys()].filter(name => fillsHeight(layout, name))});
       cols.scrollTop = scrollTop;
     }
     cols.dataset.ratio = layout.cols.length === 2 ? layout.ratio : "balanced";
@@ -3114,12 +3208,14 @@
     const section = document.createElement("div"), title = document.createElement("h3"), grid = document.createElement("div");
     const hint = document.createElement("p");
     hint.className = "muted layout-editor-hint";
-    hint.textContent = t.editorHint;
+    hint.textContent = [t.editorHint, layout.free && (freePlacementActive() ? t.freeHint : t.freeNarrow)].filter(Boolean).join(" ");
     section.className = "layout-display";
     title.textContent = t.layoutLive;
     grid.className = "layout-display-grid";
+    grid.toggleAttribute("data-free", freePlacementActive());
     const columns = layout.cols.map(col => col.filter(name => blockAvailable(name) && !layout.hidden.includes(name)));
-    const tracks = Math.max(1, responsiveTracks(columns.filter(col => col.length).length));
+    const tracks = freePlacementActive() ? FREE_TRACKS : Math.max(1, responsiveTracks(columns.filter(col => col.length).length));
+    if (freePlacementActive()) controls.dropFree(grid);
     const surface = $("cols"), items = new Map();
     const renderWidget = name => {
       const widget = document.createElement("div");
@@ -3155,7 +3251,7 @@
       resize.className = "layout-tile-resize";
       controls.resize(resize, widget, name, column, grid, tracks);
       widget.append(head, resize, widgetPreview(name));
-      controls.drop(widget, column, name);
+      if (!freePlacementActive()) controls.drop(widget, column, name);
       return widget;
     };
     for (const name of columns.flat()) {
@@ -3183,7 +3279,7 @@
             if (tile.style[key] !== length) tile.style[key] = length;
           }
         }
-        const height = Math.ceil(bottom) + "px";
+        const height = Math.ceil(bottom + (freePlacementActive() ? Math.max(80, surface.clientHeight * previewScale / 3) : 0)) + "px";
         if (grid.style.height !== height) grid.style.height = height;
       };
       let frame = 0;
@@ -3236,6 +3332,8 @@
     note.setAttribute("role", "status");
     note.textContent = layoutInUrl ? layoutCopy.scoped : t.layoutShow;
     const controls = [
+      select("placement", t.placement, [["stacked", t.stacked], ["free", t.freePlacement]], layout.free ? "free" : "stacked",
+        value => edit("placement", next => { if (value === "free") useFreePlacement(next); else delete next.free; })),
       select("preset", t.layoutPreset, presets, current, v => {
         if (!Object.hasOwn(PRESETS, v)) return;
         selectedLayout = "";
@@ -3245,7 +3343,7 @@
         v => edit("columns", n => setColumnCount(n, Number(v)))),
       select("font", t.layoutFont, FONTS.map(v => [v, t.fontNames[v]]), layout.font, v => edit("font", n => { n.font = v; }))
     ];
-    if (layout.cols.length === 2) controls.push(select("ratio", t.layoutRatio, RATIOS.map(v => [v, t.ratioNames[v]]),
+    if (!freePlacementActive() && layout.cols.length === 2) controls.push(select("ratio", t.layoutRatio, RATIOS.map(v => [v, t.ratioNames[v]]),
       layout.ratio, v => edit("ratio", n => { n.ratio = v; n.split = null; })));
     const visualToggle = button("visual", visualLayout ? t.listLayout : t.visualLayout,
       visualLayout ? t.listLayout : t.visualLayout, () => {
@@ -3260,7 +3358,7 @@
     const toolbar = detailFields(...controls);
     toolbar.classList.add("layout-editor-toolbar");
     const nodes = [toolbar, note];
-    if (layout.cols.length === 2) {
+    if (!freePlacementActive() && layout.cols.length === 2) {
       const slider = detailInput("desk-column-slider", "range", width);
       const percent = detailInput("desk-column-percent", "number", width);
       const right = document.createElement("output");
@@ -3287,7 +3385,7 @@
       widths.append(detailField(t.leftPercent, slider), percent, right);
       nodes.push(widths);
     }
-    if (layout.cols.length > 2) {
+    if (!freePlacementActive() && layout.cols.length > 2) {
       const group = document.createElement("fieldset"), legend = document.createElement("legend");
       group.className = "layout-track-widths";
       legend.textContent = t.layoutRatio;
@@ -3341,6 +3439,7 @@
       const source = settings.cols.find(col => col.includes(name));
       source.splice(source.indexOf(name), 1);
       settings.hidden = settings.hidden.filter(id => id !== name);
+      if (settings.free) delete settings.free[name];
     };
     const moveWidget = (name, column, target, after = false) => {
       if (name === target) return;
@@ -3377,6 +3476,24 @@
         moveWidget(moving, column, name, after(event));
       };
     };
+    const placeFree = (name, grid, clientX, clientY) => {
+      const rect = grid.getBoundingClientRect();
+      const tile = grid.querySelector('[data-widget="' + name + '"]');
+      if (!tile) return;
+      const width = layout.free[name]?.w ?? Math.max(1, Math.round(tile.offsetWidth / grid.clientWidth * FREE_TRACKS));
+      selectedWidget = name;
+      const x = clamp((clientX - rect.left) / rect.width * FREE_TRACKS, 0, FREE_TRACKS - width);
+      edit(name, next => { next.free[name] = readFreePosition({x, y: (clientY - rect.top) / previewScale, w: width}); });
+    };
+    const dropFree = grid => {
+      grid.ondragover = event => { if (draggedWidget) event.preventDefault(); };
+      grid.ondrop = event => {
+        if (!draggedWidget) return;
+        event.preventDefault();
+        placeFree(draggedWidget, grid, event.clientX, event.clientY);
+        draggedWidget = null;
+      };
+    };
     const dragWidget = (grip, name) => {
       grip.draggable = true;
       grip.ondragstart = event => {
@@ -3396,21 +3513,26 @@
       };
       grip.onpointerup = event => {
         if (event.pointerType === "mouse" || !grip.hasPointerCapture(event.pointerId)) return;
-        const target = document.elementFromPoint(event.clientX, event.clientY)?.closest("[data-drop-column]");
+        const hit = document.elementFromPoint(event.clientX, event.clientY);
+        const grid = hit?.closest(".layout-display-grid");
+        if (grid && freePlacementActive()) { placeFree(name, grid, event.clientX, event.clientY); return; }
+        const target = hit?.closest("[data-drop-column]");
         if (!target) return;
         const rect = target.getBoundingClientRect();
         moveWidget(name, Number(target.dataset.dropColumn), target.dataset.widget, event.clientY > rect.top + rect.height / 2);
       };
     };
     const resizeWidget = (handle, tile, name, column, grid, tracks) => {
-      const maximumSpan = layout.cols.length - column;
-      const currentSpan = layout.spans[name] || 1;
+      const free = freePlacementActive() ? layout.free[name] || measureFreePosition(name) : null;
+      const maximumSpan = free ? FREE_TRACKS - free.x : layout.cols.length - column;
+      const currentSpan = free?.w ?? layout.spans[name] ?? 1;
       const currentHeight = () => $(name + "-zone").getBoundingClientRect().height;
       const save = (height, span) => {
         selectedWidget = name;
         edit(name + "-resize", next => {
           if (height !== null) setWidgetHeight(next, name, height);
-          setWidgetSpan(next, name, clamp(span, 1, maximumSpan));
+          if (free) next.free[name] = readFreePosition({...free, w: span});
+          else setWidgetSpan(next, name, clamp(span, 1, maximumSpan));
         });
       };
       handle.onkeydown = event => {
@@ -3451,7 +3573,7 @@
     if (visualLayout) {
       const visible = layout.cols.flat().filter(name => blockAvailable(name) && !layout.hidden.includes(name));
       if (!visible.includes(selectedWidget)) selectedWidget = visible[0] || "";
-      live = layoutPreview({button, drag: dragWidget, drop: dropWidget, resize: resizeWidget});
+      live = layoutPreview({button, drag: dragWidget, drop: dropWidget, dropFree, resize: resizeWidget});
       editor.append(live.section, inspector);
       nodes.push(editor);
     }
@@ -3516,12 +3638,37 @@
             ["l", t.fontNames.l], ["xl", t.fontXl]];
           if (chosen === "fixed") sizes.push(["fixed", t.widgetFixed]);
           const preset = select(name + "-size", t.widgetSize, sizes, chosen, v => {
-            if (v !== "fixed") edit(name + "-size", n => setWidgetSize(n, name, v, c));
+            if (v === "fixed") return;
+            edit(name + "-size", n => {
+              setWidgetSize(n, name, v, c);
+              const width = {s: 3, m: 4, l: 6, xl: 9}[v];
+              if (freePlacementActive() && width) {
+                const spot = layout.free[name] || measureFreePosition(name);
+                n.free[name] = readFreePosition({...spot, x: Math.min(spot.x, FREE_TRACKS - width), w: width});
+              }
+            });
           });
           sizing.append(preset);
         }
         sizing.append(detailField(t.layoutHeight, height), density);
-        if (visualLayout && c < layout.cols.length - 1) {
+        if (visualLayout && freePlacementActive()) {
+          const spot = layout.free[name] || measureFreePosition(name);
+          for (const [field, text, offset, max, step] of [
+            ["x", t.freeLeft, 1, FREE_TRACKS, 1], ["y", t.freeTop, 0, FREE_TOP_LIMIT, FREE_STEP], ["w", t.freeWidth, 0, FREE_TRACKS - spot.x, 1]
+          ]) {
+            const key = name + "-free-" + field;
+            const input = detailInput(key, "number", spot[field] + offset);
+            input.dataset.key = key;
+            input.min = String(field === "y" ? 0 : 1);
+            input.max = String(max);
+            input.step = String(step);
+            input.onchange = () => edit(key, next => {
+              const value = input.valueAsNumber;
+              if (Number.isFinite(value)) next.free[name] = readFreePosition({...spot, [field]: value - offset});
+            });
+            sizing.append(detailField(text, input));
+          }
+        } else if (visualLayout && c < layout.cols.length - 1) {
           const span = select(name + "-span", t.widgetSpan, Array.from({length: layout.cols.length - c}, (_, i) => [String(i + 1), String(i + 1)]),
             String(layout.spans[name] || 1), v => edit(name + "-span", n => {
               if (v === "1") delete n.spans[name];

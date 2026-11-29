@@ -490,7 +490,7 @@ button,input{font:inherit;color:var(--ink)}button:focus-visible,a:focus-visible,
   .zone .tm { width: 3.4em; }
   .zone .row { gap: 6px; }
   .zone .ev { padding-inline: 7px; }
-  .desk-panel-refresh { flex-wrap: nowrap; }
+  .zone .desk-panel-refresh { flex-basis: 100%; }
 }
 @media (pointer: coarse) {
   .zone:not([data-compact]) :is(.go, .mday, summary) { min-height: 38px; }
@@ -748,18 +748,29 @@ button,input{font:inherit;color:var(--ink)}button:focus-visible,a:focus-visible,
   background: var(--field);
   font: inherit;
 }
-.desk-review-counts {
+.desk-widget-metrics {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 95px), 1fr));
   gap: 6px;
   margin: 6px 0 12px;
 }
-.desk-review-counts > div {
+.desk-widget-metrics > div {
   min-width: 0;
   padding: 7px;
   border-radius: 8px;
   background: var(--raise);
   overflow-wrap: anywhere;
 }
-.desk-review-counts dt { color: var(--muted); font-size: 12px; }
-.desk-review-counts dd { margin: 3px 0 0; font-size: 18px; font-weight: 650; font-variant-numeric: tabular-nums; }
+.desk-widget-metrics dt { color: var(--muted); font-size: 12px; }
+.desk-widget-metrics dd { margin: 3px 0 0; font-size: 18px; font-weight: 650; font-variant-numeric: tabular-nums; }
+
+
+:is(#inbox, #review, #statistics) .desk-result-group > .sec { margin-block: 0 6px; }
+:is(#inbox, #review, #statistics) .desk-result-group + .desk-result-group { margin-block-start: 12px; }
+:is(#inbox, #review, #statistics) .task { padding-block: 4px; }
+
+
+.layout-display-grid[data-free] {
+  background-image: linear-gradient(to right, var(--line) 1px, transparent 1px);
+  background-size: calc(100% / 12) 100%;
+}

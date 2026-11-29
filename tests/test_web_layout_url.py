@@ -205,6 +205,51 @@ assert.equal(mobile.tasks.top, 274);
         )
         self.assertEqual(run.returncode, 0, run.stderr)
 
+    def test_desk_free_positions_keep_gaps_and_normalize_shared_settings(self):
+        script = (
+            Path(__file__).resolve().parents[1] / "lifetxt/web_desk.js"
+        ).read_text(encoding="utf-8")
+        sections = (
+            ("  const INFORMATION", "  let layout ="),
+            ("  function freeWidgetPositions", "  function mountFreeLayout"),
+        )
+        code = (
+            "".join(
+                script[script.index(start) : script.index(end)]
+                for start, end in sections
+            )
+            + r"""
+const assert = require("node:assert/strict");
+const settings = copyLayout(PRESETS.standard);
+settings.free = {
+  clock: {x: 1, y: 143, w: 3},
+  tasks: {x: 7, y: 960, w: 10},
+  calendar: {x: 0, y: 112, w: 5},
+  bogus: {x: 0, y: 0, w: 12},
+};
+const saved = readLayout(settings);
+assert.deepEqual(saved.free, {
+  clock: {x: 1, y: 144, w: 3},
+  calendar: {x: 0, y: 112, w: 5},
+  tasks: {x: 7, y: 960, w: 5},
+});
+assert.deepEqual(readLayout(saved), saved);
+const positions = freeWidgetPositions(["calendar", "clock", "tasks"], saved.free,
+  {calendar: 160, clock: 85, tasks: 120}, 16);
+assert.equal(positions.calendar.y, 112);
+assert.equal(positions.clock.y, 288);
+assert.equal(positions.tasks.y, 960);
+"""
+        )
+        run = subprocess.run(
+            ["node", "-"],
+            input=code,
+            capture_output=True,
+            encoding="utf-8",
+            timeout=10,
+        )
+        self.assertEqual(run.returncode, 0, run.stderr)
+
     def test_desk_preview_projects_fixed_and_automatic_bounds_at_one_scale(self):
         script = (
             Path(__file__).resolve().parents[1] / "lifetxt/web_desk.js"

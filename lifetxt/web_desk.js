@@ -3425,12 +3425,12 @@
   function nextPreviewTile(current, candidates, key) {
     const horizontal = key === "ArrowLeft" || key === "ArrowRight";
     const forward = key === "ArrowRight" || key === "ArrowDown";
+    const direction = forward ? 1 : -1;
     const [start, end, crossStart, crossEnd] = horizontal ?
       ["left", "right", "top", "bottom"] : ["top", "bottom", "left", "right"];
     let nearest = "", nearestDistance = Infinity, nearestAligned = false;
     for (const [name, rect] of candidates) {
-      const advance = forward ? rect[start] - current[start] : current[end] - rect[end];
-      if (advance <= 1) continue;
+      if ((rect[start] - current[start]) * direction <= 1 || (rect[end] - current[end]) * direction < -1) continue;
       const gap = Math.max(0, forward ? rect[start] - current[end] : current[start] - rect[end]);
       const aligned = rect[crossStart] < current[crossEnd] && rect[crossEnd] > current[crossStart];
       // Start edges align with the tile headings even when one widget fills the column.

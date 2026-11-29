@@ -5,6 +5,17 @@ traceability:
     - requirement_id: req-web-desk-v1
       capability_id: cap-web-desk
       epic: https://github.com/Eruhitsuji/lifetxt/issues/1829
+      task_issue: https://github.com/Eruhitsuji/lifetxt/issues/1868
+      pull_request: https://github.com/Eruhitsuji/lifetxt/pull/1869
+      changed_files_or_scope: ["Desk layout replacement undo and directional keyboard navigation in the preview."]
+      tests_or_evidence:
+        - tests/test_web_layout_url.py
+        - Chromium checked both saved layout entry points, clock restoration, protection of subsequent edits, and arrow navigation at desktop and mobile widths
+      status: in_review
+
+    - requirement_id: req-web-desk-v1
+      capability_id: cap-web-desk
+      epic: https://github.com/Eruhitsuji/lifetxt/issues/1829
       task_issue: https://github.com/Eruhitsuji/lifetxt/issues/1866
       pull_request: https://github.com/Eruhitsuji/lifetxt/pull/1867
       changed_files_or_scope: ["Layout editor review fixes and readable Desk layouts across desktop and mobile viewport sizes."]

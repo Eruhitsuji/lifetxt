@@ -149,7 +149,9 @@ class DeskLayoutBrowserTests(unittest.TestCase):
                                 fixed_height, search.bounding_box()["height"], delta=1
                             )
                             fullscreen.click()
-                            expect(fullscreen).to_have_attribute("aria-pressed", "false")
+                            expect(fullscreen).to_have_attribute(
+                                "aria-pressed", "false"
+                            )
                         page.reload()
                         expect(page.locator("#cols")).to_have_attribute(
                             "data-fixed-heights", ""
@@ -172,7 +174,9 @@ class DeskLayoutBrowserTests(unittest.TestCase):
 
                         page.locator("#layout-open").click()
                         editor.locator('[data-key="share"]').click()
-                        shared = browser.new_page(viewport={"width": 1440, "height": 900})
+                        shared = browser.new_page(
+                            viewport={"width": 1440, "height": 900}
+                        )
                         shared.goto(page.url)
                         expect(shared.locator("#cols")).to_have_attribute(
                             "data-fixed-heights", ""

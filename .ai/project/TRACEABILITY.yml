@@ -5,6 +5,17 @@ traceability:
     - requirement_id: req-web-desk-v1
       capability_id: cap-web-desk
       epic: https://github.com/Eruhitsuji/lifetxt/issues/1829
+      task_issue: https://github.com/Eruhitsuji/lifetxt/issues/1860
+      pull_request: https://github.com/Eruhitsuji/lifetxt/pull/1861
+      changed_files_or_scope: ["Desk widget-specific narrow summaries and proportional free layouts."]
+      tests_or_evidence:
+        - tests/test_web_layout_url.py
+        - Chromium checked narrow English and Japanese tiles, fullscreen, width changes, and a shared layout in another browser context
+      status: in_review
+
+    - requirement_id: req-web-desk-v1
+      capability_id: cap-web-desk
+      epic: https://github.com/Eruhitsuji/lifetxt/issues/1829
       task_issue: https://github.com/Eruhitsuji/lifetxt/issues/1858
       pull_request: https://github.com/Eruhitsuji/lifetxt/pull/1859
       changed_files_or_scope: ["Desk widget rendering, viewport adaptation, stopwatch precision, bilingual overview widgets, optional free placement and small tile summaries."]

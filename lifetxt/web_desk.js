@@ -31,7 +31,7 @@
       savedSearchRemove: "Remove widget", savedSearchFull: "Three search widgets are already saved. Remove one to add another.",
       savedSearchStoreFailed: "This browser could not save the search.",
       visualLayout: "Visual layout", listLayout: "List layout", layoutHeight: "Height (px)", layoutDensity: "Density",
-      densityStandard: "Standard", densityCompact: "Compact", presetTriage: "Triage", presetNotes: "Notes and search",
+      densityStandard: "Standard", densityCompact: "Compact", densitySummary: "Small tile summary", presetTriage: "Triage", presetNotes: "Notes and search",
       eventOngoing: "In progress", eventContinues: "Continues", eventUntil: "Until {time}", eventNextDay: "Continues after today",
       searchTitle: "Item search", searchText: "Keyword", searchTag: "Tag", searchProject: "Project",
       searchRun: "Search", searchAll: "All", searchPrompt: "Enter a keyword or choose a filter.",
@@ -53,7 +53,7 @@
       savedSearchRemove: "ウィジェットを削除", savedSearchFull: "検索ウィジェットが3件あります。追加するには1件削除してください。",
       savedSearchStoreFailed: "このブラウザーに検索を保存できませんでした。",
       visualLayout: "画面を見ながら設定", listLayout: "一覧で設定", layoutHeight: "高さ (px)", layoutDensity: "表示密度",
-      densityStandard: "標準", densityCompact: "コンパクト", presetTriage: "要対応の整理", presetNotes: "メモと検索",
+      densityStandard: "標準", densityCompact: "コンパクト", densitySummary: "小さな枠向けの要約", presetTriage: "要対応の整理", presetNotes: "メモと検索",
       eventOngoing: "進行中", eventContinues: "継続", eventUntil: "{time} まで", eventNextDay: "翌日以降も継続",
       searchTitle: "アイテム検索", searchText: "キーワード", searchTag: "タグ", searchProject: "プロジェクト",
       searchRun: "検索", searchAll: "すべて", searchPrompt: "キーワードまたは絞り込み条件を指定してください。",
@@ -465,6 +465,10 @@
     const now = Date.now();
     for (const widget of elapsedWidgets.values()) widget.tick(now);
     animateStopwatches();
+    for (const tile of $("cols").querySelectorAll(".desk-widget-summary")) {
+      const zone = tile.parentElement;
+      if (!zone.hidden && !zone.matches(".elapsed-widget")) refreshWidgetSummary(zone);
+    }
     if ($("layout-dialog").open && !$("layout-content").hidden) refreshLayoutPreview();
   }
   function initElapsedWidget(name = "timer", zone = $("timer-zone")) {
@@ -479,6 +483,8 @@
     function drawValue(now) {
       const value = formatElapsed(elapsedValue(state, state.mode, now), state.mode);
       if (output.textContent !== value) output.textContent = value;
+      const summary = zone.querySelector(".desk-widget-summary .layout-card-content span");
+      if (summary && summary.textContent !== value) summary.textContent = value;
     }
     function drawControls() {
       const mode = state.mode, timer = state[mode], isCountdown = mode === "countdown";
@@ -2678,7 +2684,7 @@
     return copyLayout({...v, free: v.free && typeof v.free === "object" ? entries(v.free, readFreePosition) : null, split: v.cols.length === 2 ? number(v.split, MIN_SPLIT, MAX_SPLIT) : null,
       heights: entries(v.heights, (n, name) => number(n, minHeight(name), MAX_HEIGHT)),
       fonts: entries(v.fonts, f => BLOCK_FONTS.includes(f) ? f : null),
-      densities: entries(v.densities, d => d === "compact" ? d : null),
+      densities: entries(v.densities, d => ["compact", "summary"].includes(d) ? d : null),
       sizes: entries(v.sizes, (size, name) => typeof size === "string" && !Number.isFinite(v.heights?.[name]) &&
         (Object.hasOwn(WIDGET_SIZES, size) || size === "fill") ? size : null),
       spans: entries(v.spans, (n, name) => {
@@ -2702,6 +2708,7 @@
   }
   function fillsHeight(settings, name) {
     return widgetHeight(settings, name) === null &&
+      settings.densities[name] !== "summary" &&
       (settings.sizes?.[name] === "fill" || ["calendar", "tasks"].includes(widgetType(name)));
   }
   function setWidgetHeight(settings, name, value) {
@@ -2733,6 +2740,7 @@
     zone.dataset.widgetSize = size || (height ? "fixed" : "auto");
     zone.toggleAttribute("data-compact", layout.densities[name] === "compact" || size === "s");
     zone.toggleAttribute("data-fill-height", fillsHeight(layout, name));
+    if (!zone.hidden || zone.querySelector(".desk-widget-summary")) updateWidgetSummary(zone, name);
     zone.classList.toggle("sized", Boolean(height));
     // The stored height is in screen pixels; CSS lengths inside a zoomed block are scaled.
     if (height) zone.style.setProperty("--block-height", height / zoom + "px");
@@ -2859,7 +2867,7 @@
           text.textContent = fields[index].value;
           field.replaceWith(text);
         });
-        snapshot.querySelectorAll("input, select, textarea, [hidden], .zh, .desk-date-controls, .desk-panel-refresh, .desk-widget-actions, .habit-actions")
+        snapshot.querySelectorAll("input, select, textarea, [hidden], .zh, .desk-date-controls, .desk-panel-refresh, .desk-widget-actions, .habit-actions, .desk-widget-summary")
           .forEach(node => node.remove());
         for (const control of snapshot.querySelectorAll("button, a")) {
           const text = document.createElement("span");
@@ -3163,27 +3171,31 @@
     }
     return lines;
   }
-  function widgetPreview(name) {
+  function widgetPreview(name, summary = false) {
     const type = widgetType(name), zone = $((type === "timer" ? name : type) + "-zone");
     const content = document.createElement("div");
     content.className = "layout-card-content";
-    content.inert = true;
+    content.inert = !summary;
     if (!zone) return content;
     const samples = {status: "#status-state, #status-title", next: "#next-title", focuswork: "#desk-pomodoro",
       timer: "[role=timer]", capture: "#capture-text", scratch: "textarea"};
-    const count = {s: 1, m: 2, l: 3, xl: 5}[layout.sizes?.[name]] || 3;
+    const count = summary || layout.densities[name] === "summary" ? 2 : ({s: 1, m: 2, l: 3, xl: 5}[layout.sizes?.[name]] || 3);
     let lines;
     if (type === "clock") {
       const face = zone.querySelector("#clock");
       const time = previewLines(zone, "#clock", 1)[0] || "";
       const seconds = face.querySelector(".sec-part");
-      const suffix = seconds?.getClientRects().length ? ":" + seconds.textContent : "";
+      const suffix = seconds && !landscapeWidths[0].matches ? ":" + seconds.textContent : "";
       const period = face.querySelector(".period")?.textContent || "";
       const display = [time + suffix, period].filter(Boolean).join(" ");
       lines = [face.getAttribute("aria-label") || display,
         ...previewLines(zone, "#clock-date", 1)];
+    } else if (summary && ["review", "statistics"].includes(type)) {
+      lines = [...zone.querySelectorAll(".desk-widget-metrics > div")].map(metric =>
+        metric.querySelector("dt").textContent + " · " + metric.querySelector("dd").textContent);
     } else {
-      lines = previewLines(zone, samples[type] || ".tt, .ev, .empty", count);
+      const selector = summary && type === "inbox" ? ".desk-result-group > .sec, .tt, .empty" : samples[type];
+      lines = previewLines(zone, selector || ".tt, .ev, .empty", count);
     }
     for (const text of lines.filter(Boolean).slice(0, count)) {
       const line = document.createElement("span");
@@ -3191,6 +3203,34 @@
       content.append(line);
     }
     return content;
+  }
+  function refreshWidgetSummary(zone) {
+    const tile = zone.querySelector(":scope > .desk-widget-summary");
+    if (!tile) return;
+    const content = widgetPreview(tile.dataset.summaryWidget, true);
+    if (content.textContent !== tile.lastElementChild?.textContent || tile.children.length === 1) {
+      if (tile.children.length === 1) tile.append(content);
+      else tile.lastElementChild.replaceWith(content);
+    }
+  }
+  function updateWidgetSummary(zone, name) {
+    let summary = zone.querySelector(":scope > .desk-widget-summary");
+    if (layout.densities[name] !== "summary") {
+      summary?.remove();
+      return;
+    }
+    if (!summary) {
+      summary = document.createElement("div");
+      summary.className = "desk-widget-summary";
+      summary.dataset.summaryWidget = name;
+      const open = workspaceButton(widgetTitle(name), () => showExpandedWidget(name, true));
+      summary.append(open);
+      zone.append(summary);
+    }
+    const open = summary.firstElementChild;
+    open.textContent = widgetTitle(name);
+    open.setAttribute("aria-label", widgetTitle(name) + " · " + t.expandWidget);
+    refreshWidgetSummary(zone);
   }
   function refreshLayoutPreview() {
     for (const widget of $("layout-content").querySelectorAll("[data-preview-widget]")) {
@@ -3626,8 +3666,8 @@
         height.placeholder = String(minHeight(name));
         height.onchange = () => edit(name + "-height", n => setWidgetHeight(n, name, height.valueAsNumber));
         const density = select(name + "-density", t.layoutDensity,
-          [["standard", t.densityStandard], ["compact", t.densityCompact]], layout.densities[name] || "standard",
-          v => edit(name + "-density", n => { if (v === "compact") n.densities[name] = v; else delete n.densities[name]; }));
+          [["standard", t.densityStandard], ["compact", t.densityCompact], ["summary", t.densitySummary]], layout.densities[name] || "standard",
+          v => edit(name + "-density", n => { if (v === "standard") delete n.densities[name]; else n.densities[name] = v; }));
         height.setAttribute("aria-label", widgetTitle(name) + ": " + t.layoutHeight);
         density.querySelector("select").setAttribute("aria-label", widgetTitle(name) + ": " + t.layoutDensity);
         const sizing = document.createElement("div");

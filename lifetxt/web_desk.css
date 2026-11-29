@@ -774,3 +774,30 @@ button,input{font:inherit;color:var(--ink)}button:focus-visible,a:focus-visible,
   background-image: linear-gradient(to right, var(--line) 1px, transparent 1px);
   background-size: calc(100% / 12) 100%;
 }
+
+
+.desk-widget-summary { display: none; }
+.cols .zone:has(> .desk-widget-summary) > :not(.desk-widget-summary) { display: none; }
+.cols .zone > .desk-widget-summary {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+  padding: 6px var(--widget-inset) 9px;
+}
+.cols .zone:not(.sized):has(> .desk-widget-summary) { flex: none !important; min-height: 0 !important; }
+.desk-widget-summary .go {
+  justify-self: start;
+  min-height: 32px;
+  min-width: 0;
+  max-width: 100%;
+  padding: 0 6px 0 0;
+  border: 0;
+  background: transparent;
+  text-align: start;
+}
+.desk-widget-summary .go::after { content: "↗"; margin-inline-start: 6px; color: var(--accent); }
+.desk-widget-summary .layout-card-content { padding: 0; }
+.desk-widget-summary .layout-card-content span:first-child { color: var(--ink); font-weight: 600; }
+.elapsed-widget .desk-widget-summary .layout-card-content { font-size: clamp(15px, 8cqi, 40px); font-variant-numeric: tabular-nums; }
+#desk[data-private] .desk-widget-summary { display: none; }
+#desk[data-private] #clock-zone > .clock-main { display: flex; }

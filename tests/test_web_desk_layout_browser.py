@@ -1,5 +1,6 @@
 """Browser regression for the Desk add-widget flow and bounded results."""
 
+import json
 import socket
 import tempfile
 import threading
@@ -325,6 +326,36 @@ class DeskLayoutBrowserTests(unittest.TestCase):
                         expect(field(f"{name}-height")).to_have_value("243")
                         expect(field(f"{name}-size")).to_have_value("m")
                         expect(field(f"{name}-summary-rows")).to_have_value("1")
+
+                        short = browser.new_page(
+                            viewport={"width": 1100, "height": 510}
+                        )
+                        settings = page.evaluate(
+                            """() => {
+                                const saved = JSON.parse(localStorage.getItem("desk-layout"));
+                                delete saved.autoHeight;
+                                delete saved.free;
+                                saved.hidden = saved.cols.flat().filter(id => id !== "commands");
+                                saved.heightGrowth = {commands: "fill"};
+                                return saved;
+                            }"""
+                        )
+                        short.add_init_script(
+                            "localStorage.setItem('desk-layout', "
+                            + json.dumps(json.dumps(settings))
+                            + ")"
+                        )
+                        short.goto(f"http://127.0.0.1:{port}/desk?lang=en")
+                        expect(short.locator("#commands-zone")).to_have_attribute(
+                            "data-explicit-fill", ""
+                        )
+                        short.wait_for_function(
+                            """() => {
+                                const canvas = document.getElementById('cols');
+                                const tile = document.getElementById('commands-zone');
+                                return Math.abs(tile.offsetHeight - canvas.clientHeight) < 5;
+                            }"""
+                        )
                     finally:
                         browser.close()
                 finally:

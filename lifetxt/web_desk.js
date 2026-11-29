@@ -3353,21 +3353,27 @@
     for (const [index, name] of fills.entries()) {
       const positions = widgetFlow(columns, spans, tracks, gap, id => filled[id]);
       const origin = positions[name], affected = new Set();
-      let bottom = origin.top + filled[name], reached = false;
+      let bottom = origin.top + filled[name], bandBottom = 0, layoutBottom = 0, reached = false;
       for (const [id, position] of Object.entries(positions)) {
+        const edge = position.top + filled[id];
+        layoutBottom = Math.max(layoutBottom, edge);
+        if (position.first !== origin.first) continue;
+        bandBottom = Math.max(bandBottom, edge);
         if (id === name) reached = true;
-        if (!reached || position.first !== origin.first) continue;
+        if (!reached) continue;
         const slots = Array.from({length: position.span}, (_, i) => position.start + i);
         if (id !== name && !slots.some(slot => affected.has(slot))) continue;
         slots.forEach(slot => affected.add(slot));
-        bottom = Math.max(bottom, position.top + filled[id]);
+        bottom = Math.max(bottom, edge);
       }
       const sharing = fills.slice(index + 1).filter(id => {
         const candidate = positions[id];
         return candidate.first === origin.first &&
           Array.from({length: candidate.span}, (_, slot) => candidate.start + slot).some(slot => affected.has(slot));
       }).length;
-      filled[name] += Math.max(0, available - bottom) / (sharing + 1);
+      // In a folded layout the next band starts after the tallest track in this one.
+      const slack = Math.min(available - bottom, available - layoutBottom + bandBottom - bottom);
+      filled[name] += Math.max(0, slack) / (sharing + 1);
     }
     return filled;
   }
@@ -3464,7 +3470,8 @@
   function mountFlow(items, columns, spans, tracks, gap, initialWidths, {surface, fillTo, fills = () => []} = {}) {
     const geometry = widgetFlow(columns, spans, tracks, gap, () => 0);
     const measure = () => {
-      const filling = fillTo && tracks >= columns.length ? fills() : [];
+      const filling = fillTo ? fills().filter(name => tracks >= columns.length ||
+        items.get(name).firstElementChild.hasAttribute("data-explicit-fill")) : [];
       for (const node of items.values()) node.style.removeProperty("--flow-fill-height");
       let heights = Object.fromEntries([...items].map(([name, node]) => [name, node.getBoundingClientRect().height]));
       if (filling.length) {

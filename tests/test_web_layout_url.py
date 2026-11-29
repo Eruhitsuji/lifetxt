@@ -466,6 +466,10 @@ assert.equal(positions.next.top, 0);
 assert.deepEqual(fillFlowHeights(cols, {}, 3, 16, heights, 200, ["calendar", "tasks"]), heights);
 const shared = fillFlowHeights([["clock", "calendar"]], {}, 1, 16, heights, 650, ["clock", "calendar"]);
 assert.equal(shared.clock - heights.clock, shared.calendar - heights.calendar);
+const folded = fillFlowHeights([["clock"], ["calendar"], ["tasks"]], {}, 2, 16, heights, 650, ["clock"]);
+assert.equal(folded.clock, 414);
+assert.equal(widgetFlow([["clock"], ["calendar"], ["tasks"]], {}, 2, 16,
+  name => folded[name]).tasks.top + heights.tasks, 650);
 const placed = {clock: {x: 0, y: 0, w: 4, height: 100}, calendar: {x: 0, y: 300, w: 4, height: 200},
   tasks: {x: 4, y: 0, w: 4, height: 120}};
 fillFreeHeights(placed, ["clock", "calendar"], 700, 16);

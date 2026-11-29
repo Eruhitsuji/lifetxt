@@ -121,6 +121,18 @@
     editorHint: "Drag cards to move them. Drag the bottom-right handle to resize.",
     resizeWidget: "Resize {title} (drag or use the arrow keys)", dropAtEnd: "End of {column}"
   });
+  Object.assign(t, lang === "ja" ? {
+    inboxTitle: "受信箱", reviewTitle: "振り返り", inboxPending: "未処理 {n} 件", inboxDeferred: "保留 {n} 件",
+    inboxEmpty: "未処理の項目はありません。", openInbox: "Todayの受信箱を開く", openReview: "振り返りを開く",
+    reviewPeriod: "集計期間", reviewWeek: "今週", reviewMonth: "今月", reviewCompleted: "完了したタスク",
+    reviewOpen: "未完了のタスク", reviewJournals: "日誌", reviewNoCompletions: "期間内に完了したタスクはありません。"
+  } : {
+    inboxTitle: "Inbox", reviewTitle: "Review", inboxPending: "{n} pending", inboxDeferred: "{n} deferred",
+    inboxEmpty: "There are no pending items.", openInbox: "Open inbox in Today", openReview: "Open review",
+    reviewPeriod: "Review period", reviewWeek: "This week", reviewMonth: "This month", reviewCompleted: "Completed tasks",
+    reviewOpen: "Open tasks", reviewJournals: "Journal entries", reviewNoCompletions: "No tasks were completed in this period."
+  });
+  Object.assign(t.blockNames, {inbox: t.inboxTitle, review: t.reviewTitle});
   t.blockNames.timer = t.elapsedWidget;
   const dailyCopy = {
     en: {
@@ -953,6 +965,10 @@
     attachPanelRefresh("focuswork", loadFocus);
     attachPanelRefresh("bookmarks", loadBookmarks);
     for (const name of INFORMATION) attachPanelRefresh(name, () => loadInfoPanel(name));
+    $("desk-review-period").onchange = () => loadInfoPanel("review");
+    for (const [name, view] of [["inbox", "today"], ["review", "review"]]) {
+      $("desk-open-" + name).href = "/?view=" + view + "&lang=" + lang + (name === "inbox" ? "#today-inbox" : "");
+    }
   }
   function restoreShareView() {
     try { if (sessionStorage.getItem("desk-share-view") === "1") setShareView(true); } catch (_) {}
@@ -1881,7 +1897,7 @@
     row.className = "task"; text.className = "tt";
     text.append(document.createTextNode(title));
     if (note) { const s = document.createElement("small"); s.textContent = note; text.append(s); }
-    detailButton(text, title, record, when, item, "");
+    if (record) detailButton(text, title, record, when, item, "");
     row.append(text);
     if (mark) { const pill = document.createElement("span"); pill.className = "pill " + mark[0]; pill.textContent = mark[1]; row.append(pill); }
     return row;
@@ -2331,6 +2347,36 @@
     };
   }
 
+  function renderInbox(day) {
+    const inbox = day.inbox || {};
+    const counts = [fmt(t.inboxPending, {n: inbox.pending_count || 0}), fmt(t.inboxDeferred, {n: inbox.deferred_count || 0})];
+    const proposals = (inbox.pending || []).map(item => infoRow(item.summary || item.id, item.source || ""));
+    const messages = (day.messages || []).map(item => infoRow(item.title, item.project || "", null, item, "", null));
+    fill("inbox", [resultGroup(counts.join(" · "), proposals, t.inboxEmpty),
+      ...(messages.length ? [resultGroup(t.messagesHeading, messages, "")] : [])], "");
+  }
+  function renderReview(data) {
+    const summary = document.createElement("dl");
+    summary.className = "desk-review-counts";
+    for (const [label, count] of [[t.reviewCompleted, data.completed_tasks], [t.reviewOpen, data.open_tasks], [t.reviewJournals, data.journals]]) {
+      const metric = document.createElement("div"), term = document.createElement("dt"), value = document.createElement("dd");
+      term.textContent = label;
+      value.textContent = String(count || 0);
+      metric.append(term, value);
+      summary.append(metric);
+    }
+    const completed = [...(data.completed || [])].sort((a, b) => String(b.done || "").localeCompare(String(a.done || "")));
+    fill("review", [heading([data.from, data.to].filter(Boolean).join(" – ")), summary,
+      resultGroup(t.reviewCompleted, completed.slice(0, 5).map(item => infoRow(item.title,
+        [item.done?.slice(0, 10), item.project].filter(Boolean).join(" · "))), t.reviewNoCompletions)], "");
+  }
+  function reviewQuery() {
+    if ($("desk-review-period").value === "month") return "month=" + today.slice(0, 7);
+    const weekday = new Date(today + "T00:00:00Z").getUTCDay();
+    const start = addDays(today, -((weekday + 6) % 7));
+    return "from=" + start + "&to=" + addDays(start, 6);
+  }
+
   // Each block loads on its own, so one failing request leaves the others usable.
   function loadInfoPanel(name) {
     if (!widgetVisible(name)) return;
@@ -2343,14 +2389,17 @@
           : [heading(t.noDueOnDate)])], "");
       }, () => fill(name, [], t.loadFailed));
     }
+    const onFirstFailure = () => fill(name, [], t.loadFailed);
+    if (name === "review") return loadPanel(name, ["/api/review?" + reviewQuery()], renderReview, onFirstFailure);
     const date = "/api/command-center?date=" + today;
     const [paths, render] = {
       habits: [[scopedList("/api/items?type=H")], renderHabits],
       messages: [[scoped(date + "&person=self"), scoped("/api/notes?limit=5")], renderMessages],
       deadlines: [[scoped(date + "&horizon=14")], renderDeadlines],
-      summary: [[scoped(date), scopedList("/api/items?type=T")], renderSummary]
+      summary: [[scoped(date), scopedList("/api/items?type=T")], renderSummary],
+      inbox: [[scoped(date + "&person=self")], renderInbox]
     }[name];
-    return loadPanel(name, paths, render, () => fill(name, [], t.loadFailed));
+    return loadPanel(name, paths, render, onFirstFailure);
   }
 
   function addDays(iso, n) {
@@ -2496,7 +2545,7 @@
     scheduleRefresh();
   }
   // ---- Layout: per-browser arrangement of the screen blocks ----
-  const INFORMATION = ["habits", "messages", "deadlines", "summary"];
+  const INFORMATION = ["habits", "messages", "deadlines", "summary", "inbox", "review"];
   const SAVED_SEARCH_SLOTS = ["search1", "search2", "search3"];
   const WIDGETS = ["search", "attention", "scratch", "focuswork", "bookmarks", "timer", ...SAVED_SEARCH_SLOTS];
   const EXTRAS = [...INFORMATION, ...WIDGETS];

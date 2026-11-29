@@ -1892,6 +1892,8 @@ The **Display preview** in **Settings → Layout** is also the layout editor. It
 
 Sizes can be changed directly: in a two-column layout, drag the boundary between the columns to set their widths (25–75%), or the boundary below a block to set its height (touch works too). Boundaries are keyboard focusable: arrow keys adjust them, and double-click or Enter returns to automatic. The Layout dialog also sets a text size per block (default, small, medium, large, extra large). **Reset sizes** returns widths and heights to automatic, and choosing a column width clears a dragged width. Sizes are saved in the same browser. Narrow screens have no drag boundaries but keep the saved heights.
 
+Use **Settings → Layout → Add widget** to add **Inbox** or **Review**. Inbox shows pending and deferred counts, pending proposals, and unread messages. Review shows workspace-wide totals for completed tasks, open tasks, and journal entries, along with recent completions. Choose this week or this month. Each widget links to its full view.
+
 ### Focus and item actions
 
 - Select **Focus work** under **Settings → Layout → Add widget** and choose a task, or set it as the focus task from its details. Start, pause, and resume the focus, short-break, or long-break timer. Under **Pomodoro lengths**, set each phase from 1 to 180 minutes (defaults of 25, 5, and 15). The next time you start a phase, it uses the updated length. Editable tasks with an ID support shared work time tracking and adding or completing subtasks.

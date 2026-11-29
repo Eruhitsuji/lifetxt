@@ -5,6 +5,17 @@ traceability:
     - requirement_id: req-web-desk-v1
       capability_id: cap-web-desk
       epic: https://github.com/Eruhitsuji/lifetxt/issues/1829
+      task_issue: https://github.com/Eruhitsuji/lifetxt/issues/1864
+      pull_request: https://github.com/Eruhitsuji/lifetxt/pull/1865
+      changed_files_or_scope: ["Desk preview guides, responsive editor draft preservation, and editor layout."]
+      tests_or_evidence:
+        - tests/test_web_layout_url.py
+        - Chromium checked resize and fullscreen, linked preview geometry, focus and drafts, guide persistence, and Japanese mobile controls
+      status: in_review
+
+    - requirement_id: req-web-desk-v1
+      capability_id: cap-web-desk
+      epic: https://github.com/Eruhitsuji/lifetxt/issues/1829
       task_issue: https://github.com/Eruhitsuji/lifetxt/issues/1862
       pull_request: https://github.com/Eruhitsuji/lifetxt/pull/1863
       changed_files_or_scope: ["Desk narrow-tile usability, explicit density control and proportional fitting in both viewport dimensions."]

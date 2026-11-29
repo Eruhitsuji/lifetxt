@@ -50,6 +50,9 @@ for (const values of [
   const params = new URLSearchParams(values.map(value => ["layout", value]));
   assert.equal(layoutUrl.read(params), null);
 }
+const longer = new URLSearchParams({layout: JSON.stringify({v: 1, ignored: "x".repeat(2200)})});
+assert.equal(layoutUrl.read(longer), null);
+assert.equal(layoutUrl.read(longer, 6144).ignored.length, 2200);
 """
                 )
                 with tempfile.TemporaryDirectory() as directory:
@@ -136,6 +139,54 @@ assert.equal(layout.clock.countdowns[0].label, "Private");
             timeout=10,
         )
         self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_desk_copies_have_independent_settings_and_wide_rows(self):
+        script = (
+            Path(__file__).resolve().parents[1] / "lifetxt/web_desk.js"
+        ).read_text(encoding="utf-8")
+        settings = script[
+            script.index("  const INFORMATION") : script.index("  let layout =")
+        ]
+        grid = script[
+            script.index("  function widgetGrid") : script.index(
+                "  const landscapeWidths"
+            )
+        ]
+        code = (
+            settings
+            + grid
+            + r"""
+const assert = require("node:assert/strict");
+const first = "timer~000000000001", second = "timer~000000000002";
+const layout = copyLayout(PRESETS.standard);
+layout.cols[0].unshift(first);
+layout.cols[1].unshift(second);
+layout.heights[first] = 420;
+layout.densities[second] = "compact";
+layout.spans[first] = 2;
+assert.deepEqual(readLayout(layout), layout);
+assert.equal(readLayout({...layout, cols: [[...layout.cols[0], first], layout.cols[1]]}), null);
+assert.equal(readLayout({...layout, cols: [[...layout.cols[0], "invalid~000000000003"], layout.cols[1]]}), null);
+const visible = [[first, "clock"], [second, "tasks"], ["capture"], ["calendar"]];
+const wide = widgetGrid(visible, {[first]: 2}, 4);
+assert.deepEqual(wide[first], {row: 1, column: 1, span: 2});
+assert.deepEqual(wide[second], {row: 2, column: 2, span: 1});
+const wrapped = widgetGrid(visible, {[second]: 2}, 2);
+assert.deepEqual(wrapped[second], {row: 2, column: 1, span: 2});
+assert.ok(wrapped.calendar.row > wrapped.tasks.row);
+const mobile = widgetGrid(visible, {[first]: 4}, 1);
+assert.deepEqual(mobile[first], {row: 1, column: 1, span: 1});
+assert.equal(mobile[second].row, 3);
+"""
+        )
+        run = subprocess.run(
+            ["node", "-"],
+            input=code,
+            capture_output=True,
+            encoding="utf-8",
+            timeout=10,
+        )
+        self.assertEqual(run.returncode, 0, run.stderr)
 
     def test_saved_search_slots_preserve_previous_desk_layouts(self):
         script = (

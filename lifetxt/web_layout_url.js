@@ -1,7 +1,7 @@
 const layoutUrl = {
-  read(params) {
+  read(params, maxLength = 2048) {
     const values = params.getAll("layout");
-    if (values.length !== 1 || values[0].length > 2048) return null;
+    if (values.length !== 1 || values[0].length > maxLength) return null;
     try {
       const value = JSON.parse(values[0]);
       return value?.v === 1 ? value : null;

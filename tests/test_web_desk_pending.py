@@ -228,12 +228,15 @@ assert.deepEqual(freeSlots([], day, 1398), [[1410, 1440]]);
 @unittest.skipUnless(shutil.which("node"), "node is not available")
 class DeskElapsedTimingTests(unittest.TestCase):
     def test_countdown_and_stopwatch_advance_independently(self):
-        script = _between("  const elapsedDefaults", "  let elapsedState")
+        script = _between("  const elapsedDefaults", "  const elapsedWidgets")
         scenario = """
 const assert = require("node:assert/strict");
 const state = readElapsedWidget({minutes: 1, seconds: 15, mode: "stopwatch",
   countdown: {runningAt: 1000, value: 75000}, stopwatch: {runningAt: 2000, value: 5000}});
 assert.equal(state.mode, "stopwatch");
+assert.equal(state.sound, false);
+assert.equal(readElapsedWidget({sound: true}).sound, true);
+assert.equal(readElapsedWidget({sound: "true"}).sound, false);
 assert.equal(elapsedValue(state, "countdown", 4000), 72000);
 assert.equal(elapsedValue(state, "stopwatch", 4000), 7000);
 assert.equal(elapsedValue(state, "countdown", 100000), 0);

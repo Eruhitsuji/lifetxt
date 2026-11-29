@@ -158,11 +158,13 @@
   });
   Object.assign(t, lang === "ja" ? {
     gridLabel: "プレビューのガイド", gridVertical: "縦線", gridHorizontal: "横線",
-    layoutOptions: "列・文字サイズ", layoutProfiles: "保存・共有", jumpToPreview: "プレビューへ", widgetQuery: "ウィジェット名で絞り込む", widgetDestination: "追加先",
+    autoHeight: "高さの自動調整", heightFitsWindow: "画面に合わせる", heightStaysFixed: "高さを維持する",
+    layoutOptions: "列・文字サイズ・高さ", layoutProfiles: "保存・共有", jumpToPreview: "プレビューへ", widgetQuery: "ウィジェット名で絞り込む", widgetDestination: "追加先",
     unusedWidgets: "未表示のウィジェット", duplicateWidgets: "表示中のウィジェットを複製", noWidgetChoices: "該当するウィジェットはありません。"
   } : {
     gridLabel: "Preview guides", gridVertical: "Vertical", gridHorizontal: "Horizontal",
-    layoutOptions: "Columns and text", layoutProfiles: "Save and share", jumpToPreview: "Back to preview", widgetQuery: "Filter by widget name", widgetDestination: "Add to",
+    autoHeight: "Automatic height adjustment", heightFitsWindow: "Fit to window", heightStaysFixed: "Keep heights",
+    layoutOptions: "Columns, text and height", layoutProfiles: "Save and share", jumpToPreview: "Back to preview", widgetQuery: "Filter by widget name", widgetDestination: "Add to",
     unusedWidgets: "Available widgets", duplicateWidgets: "Duplicate a visible widget", noWidgetChoices: "No matching widgets."
   });
   Object.assign(t, lang === "ja" ? {
@@ -2924,6 +2926,7 @@
   }
   const validColumns = columns => Array.isArray(columns) && columns.length >= 1 && columns.length <= 4 && columns.every(Array.isArray);
   const copyLayout = v => ({cols: v.cols.map(c => [...c]), hidden: [...v.hidden], ratio: v.ratio, font: v.font, split: v.split, heights: {...v.heights}, fonts: {...v.fonts}, densities: {...v.densities}, spans: {...v.spans},
+    ...(v.autoHeight === false ? {autoHeight: false} : {}),
     ...(validTrackWidths(v.widths, v.cols.length) ? {widths: [...v.widths]} : {}),
     ...(Object.keys(v.sizes || {}).length ? {sizes: {...v.sizes}} : {}),
     ...(v.free && typeof v.free === "object" ? {
@@ -3006,7 +3009,7 @@
       minHeight(name) + WIDGET_SIZES[settings.sizes[name]][1] : null);
   }
   function fillsHeight(settings, name) {
-    return widgetHeight(settings, name) === null &&
+    return settings.autoHeight !== false && widgetHeight(settings, name) === null &&
       settings.densities[name] !== "summary" &&
       (settings.sizes?.[name] === "fill" || ["calendar", "tasks"].includes(widgetType(name)));
   }
@@ -3046,7 +3049,8 @@
     else widgetWidthObserver.unobserve(zone);
     zone.classList.toggle("sized", Boolean(height));
     // The stored height is in screen pixels; CSS lengths inside a zoomed block are scaled.
-    if (height) zone.style.setProperty("--block-height", height / zoom + "px");
+    const preferredHeight = layout.autoHeight === false && layout.free ? freeWidgetHeight(layout, name) : height;
+    if (preferredHeight) zone.style.setProperty("--block-height", preferredHeight / zoom + "px");
     else zone.style.removeProperty("--block-height");
     zone.style.setProperty("--flow-min-height", Math.max(FLEXIBLE.includes(widgetType(name)) ? 220 : 0, minHeight(name)) / zoom + "px");
   }
@@ -3135,7 +3139,7 @@
     };
     resizer(bar, false, () => $(name + "-zone").getBoundingClientRect().height,
       (from, by) => {
-        const scale = freePlacementActive() ? freeLayoutScale() : 1;
+        const scale = freePlacementActive() ? freeHeightScale() : 1;
         setHeight((from + by) / scale);
       }, () => setHeight(null));
     return bar;
@@ -3334,8 +3338,8 @@
     const scale = width / reference;
     return {scale, left: 0, width, track: (reference + gap) / FREE_TRACKS * scale};
   }
-  let freeCanvas = {scale: 1, left: 0, width: FREE_LEGACY_WIDTH};
-  function freeLayoutScale() { return freeCanvas.scale; }
+  let freeCanvas = {heightScale: 1, left: 0, width: FREE_LEGACY_WIDTH};
+  function freeHeightScale() { return freeCanvas.heightScale; }
   function freeWidgetHeight(settings, name) {
     const type = widgetType(name);
     const fallback = ["clock", "status", "next", "capture"].includes(type) ? minHeight(name) + 24 : Math.max(220, minHeight(name));
@@ -3345,25 +3349,29 @@
     const spots = settings.free, frame = $("cols");
     const order = [...names].sort((a, b) => (spots[a]?.y ?? Infinity) - (spots[b]?.y ?? Infinity));
     const reference = settings.freeWidth || FREE_LEGACY_WIDTH;
+    const fitHeight = settings.autoHeight !== false;
     const trackWidth = (reference - (FREE_TRACKS - 1) * gap) / FREE_TRACKS;
     const setWidths = () => {
       const heights = Object.fromEntries(order.map(name => [name, freeWidgetHeight(settings, name)]));
       const fit = freeCanvasGeometry(frame.clientWidth, reference, gap);
       const {left, scale} = fit;
       if (scale <= 0) return;
-      for (const name of order) {
-        const type = widgetType(name), compact = settings.densities[name] === "summary";
-        const floor = compact ? 72 : ({clock: 112, status: 82, next: 60, capture: 126, calendar: 318, tasks: 258}[type] ?? minHeight(name));
-        heights[name] = Math.max(floor, Math.min(heights[name] * scale, frame.clientHeight)) / scale;
+      const heightScale = fitHeight ? scale : 1;
+      if (fitHeight) {
+        for (const name of order) {
+          const type = widgetType(name), compact = settings.densities[name] === "summary";
+          const floor = compact ? 72 : ({clock: 112, status: 82, next: 60, capture: 126, calendar: 318, tasks: 258}[type] ?? minHeight(name));
+          heights[name] = Math.max(floor, Math.min(heights[name] * scale, frame.clientHeight)) / scale;
+        }
       }
       const placed = freeWidgetPositions(order, spots, heights, gap);
-      freeCanvas = fit;
+      freeCanvas = {...fit, heightScale};
       for (const [name, node] of items) {
         const {x, y, w, height} = placed[name];
         node.style.left = left + x * freeCanvas.track + "px";
         node.style.width = ((trackWidth + gap) * w - gap) * scale + "px";
-        node.style.top = y * scale + "px";
-        node.style.setProperty("--free-tile-height", height * scale / zoomOf(name) + "px");
+        node.style.top = y * heightScale + "px";
+        node.style.setProperty("--free-tile-height", height * heightScale / zoomOf(name) + "px");
       }
     };
     const observer = new ResizeObserver(setWidths);
@@ -3374,7 +3382,7 @@
   function measureFreePosition(name) {
     const canvas = $("cols"), origin = canvas.getBoundingClientRect(), zone = $(name + "-zone");
     const box = zone.getBoundingClientRect();
-    const scale = freePlacementActive() ? freeLayoutScale() : 1;
+    const scale = freePlacementActive() ? freeHeightScale() : 1;
     const left = freePlacementActive() ? freeCanvas.left : 0;
     const track = freePlacementActive() ? freeCanvas.track : canvas.clientWidth / FREE_TRACKS;
     return readFreePosition({
@@ -3433,6 +3441,7 @@
     const items = new Map();
     const cols = $("cols"), scrollTop = cols.scrollTop;
     cols.toggleAttribute("data-flow", flow);
+    cols.toggleAttribute("data-fixed-heights", layout.autoHeight === false);
     cols.toggleAttribute("data-free-layout", freePlacementActive());
     for (let index = 0; index < 4; index++) {
       const names = layout.cols[index] || [], column = $("col-" + index);
@@ -3463,7 +3472,7 @@
         }
         sizeZone(name);
       }
-      if (names.includes("clock")) $("clock-zone").classList.toggle("grow", !flexible);
+      if (names.includes("clock")) $("clock-zone").classList.toggle("grow", layout.autoHeight !== false && !flexible);
       column.hidden = !shown.length;
     }
     for (const cell of cols.querySelectorAll(".desk-flow-item")) {
@@ -3844,7 +3853,7 @@
         if (!grid.clientWidth || !surface.clientWidth) return;
         previewScale = grid.clientWidth / surface.clientWidth;
         const free = freePlacementActive();
-        const guideScale = previewScale * (free ? freeCanvas.scale : 1);
+        const guideScale = previewScale * (free ? freeHeightScale() : 1);
         grid.style.setProperty("--preview-grid-row", previewGuideStep(FREE_STEP * guideScale) + "px");
         if (free) {
           grid.style.setProperty("--free-grid-start", freeCanvas.left * previewScale + "px");
@@ -3993,7 +4002,12 @@
       section.append(heading, ...items);
       return section;
     };
-    for (const field of controls.slice(2)) setup.append(field);
+    setup.append(...controls.slice(2), select("auto-height", t.autoHeight,
+      [["on", t.heightFitsWindow], ["off", t.heightStaysFixed]], layout.autoHeight === false ? "off" : "on",
+      value => edit("auto-height", next => {
+        if (value === "off") next.autoHeight = false;
+        else delete next.autoHeight;
+      })));
     const topbar = document.createElement("div");
     topbar.className = "layout-editor-topbar";
     const topActions = document.createElement("div");
@@ -4159,7 +4173,7 @@
       const width = layout.free[name]?.w ?? measureFreePosition(name).w;
       selectedWidget = name;
       const x = clamp(((clientX - rect.left) / previewScale - freeCanvas.left) / freeCanvas.track, 0, FREE_TRACKS - width);
-      const scale = freeLayoutScale();
+      const scale = freeHeightScale();
       const spot = layout.free[name] || measureFreePosition(name);
       edit(name, next => { next.free[name] = readFreePosition({...spot, x, y: (clientY - rect.top) / (previewScale * scale), w: width}); });
     };
@@ -4177,7 +4191,7 @@
         if (!tile || !track) return;
         const width = layout.free[draggedWidget]?.w || Math.max(1, Math.round(tile.offsetWidth / track));
         const x = clamp((event.clientX - rect.left - origin) / track, 0, FREE_TRACKS - width);
-        const step = FREE_STEP * previewScale * freeLayoutScale();
+        const step = FREE_STEP * previewScale * freeHeightScale();
         marker.style.left = origin + x * track + "px";
         marker.style.top = Math.max(0, Math.round((event.clientY - rect.top) / step) * step) + "px";
         marker.style.width = tile.offsetWidth + "px";
@@ -4228,7 +4242,7 @@
       const free = freePlacementActive() ? layout.free[name] || measureFreePosition(name) : null;
       const maximumSpan = free ? FREE_TRACKS - free.x : layout.cols.length - column;
       const currentSpan = free?.w ?? layout.spans[name] ?? 1;
-      const sizeScale = free ? freeLayoutScale() : 1;
+      const sizeScale = free ? freeHeightScale() : 1;
       const currentHeight = () => $(name + "-zone").getBoundingClientRect().height / sizeScale;
       const save = (height, span) => {
         selectedWidget = name;

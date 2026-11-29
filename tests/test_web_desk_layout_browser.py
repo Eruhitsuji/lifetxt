@@ -189,6 +189,67 @@ class DeskLayoutBrowserTests(unittest.TestCase):
                             shared.locator("#search-zone").bounding_box()["height"],
                             delta=1,
                         )
+
+                        shared.locator("#layout-open").click()
+                        shared_editor = shared.locator("#layout-content")
+
+                        def field(key):
+                            return shared_editor.locator(f'[data-key="{key}"]')
+
+                        field("search").click()
+                        field("search-size").select_option("m")
+                        field("search-height").fill("243")
+                        field("search-height").dispatch_event("change")
+                        expect(field("search-height")).to_have_value("243")
+                        expect(field("search-size")).to_have_value("m")
+                        field("search-height-up").click()
+                        expect(field("search-height")).to_have_value("251")
+                        field("search-height-reset").click()
+                        expect(field("search-height")).to_have_value("")
+                        expect(field("search-size")).to_have_value("m")
+                        field("search-density").select_option("summary")
+                        field("search-summary-rows").select_option("1")
+                        shared.locator("#layout-close").click()
+                        summary = shared.locator("#search-zone .desk-widget-summary")
+                        expect(
+                            summary.locator(".layout-card-content > span")
+                        ).to_have_count(1)
+                        summary.locator("button").first.click()
+                        expect(
+                            shared.locator('#search-form input[name="q"]')
+                        ).to_be_focused()
+                        shared.locator("#desk-expanded-close").click()
+                        shared.reload()
+                        expect(shared.locator("#search-zone")).to_have_attribute(
+                            "data-widget-display", "summary"
+                        )
+                        expect(
+                            summary.locator(".layout-card-content > span")
+                        ).to_have_count(1)
+
+                        shared.locator("#layout-open").click()
+                        field("search").click()
+                        field("search-density").select_option("standard")
+                        field("search-free-w").fill("1")
+                        field("search-free-w").dispatch_event("change")
+                        expect(shared.locator("#search-zone")).to_have_attribute(
+                            "data-widget-display", "summary"
+                        )
+                        field("search-free-w").fill("4")
+                        field("search-free-w").dispatch_event("change")
+                        expect(shared.locator("#search-zone")).to_have_attribute(
+                            "data-widget-display", "full"
+                        )
+                        field("search-height").fill("243")
+                        field("search-height").dispatch_event("change")
+                        field("search-copy").click()
+                        duplicate = shared_editor.locator(
+                            '[data-preview-widget^="search~"]'
+                        )
+                        name = duplicate.get_attribute("data-preview-widget")
+                        expect(field(f"{name}-height")).to_have_value("243")
+                        expect(field(f"{name}-size")).to_have_value("m")
+                        expect(field(f"{name}-summary-rows")).to_have_value("1")
                     finally:
                         browser.close()
                 finally:

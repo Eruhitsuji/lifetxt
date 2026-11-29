@@ -259,21 +259,28 @@ assert.equal(positions.tasks.y, 960);
             Path(__file__).resolve().parents[1] / "lifetxt/web_desk.js"
         ).read_text(encoding="utf-8")
         policy = script[
-            script.index("  function useSummaryDensity") : script.index(
-                "  function wantsWidgetSummary"
+            script.index("  function widgetDisplayMode") : script.index(
+                "  function currentSplit"
             )
         ]
         code = (
             policy
             + r"""
 const assert = require("node:assert/strict");
-assert.equal(useSummaryDensity(undefined, "calendar", 185, 420, true), false);
-assert.equal(useSummaryDensity(undefined, "calendar", 150, 250, true), false);
-assert.equal(useSummaryDensity(undefined, "calendar", 150, 100, true), true);
-assert.equal(useSummaryDensity(undefined, "clock", 120, 56, true), true);
-assert.equal(useSummaryDensity(undefined, "tasks", 110, 300, false), true);
-assert.equal(useSummaryDensity("full", "tasks", 95, 80, true), false);
-assert.equal(useSummaryDensity("summary", "calendar", 440, 300, true), true);
+assert.equal(widgetDisplayMode(undefined, "calendar", 185, 420), "compact");
+assert.equal(widgetDisplayMode(undefined, "calendar", 150, 250), "compact");
+assert.equal(widgetDisplayMode(undefined, "calendar", 150, 100), "summary");
+assert.equal(widgetDisplayMode(undefined, "calendar", 500, 90), "summary");
+assert.equal(widgetDisplayMode(undefined, "calendar", 245, 250, "s"), "summary");
+assert.equal(widgetDisplayMode(undefined, "clock", 120, 56), "summary");
+assert.equal(widgetDisplayMode(undefined, "tasks", 110, 300), "summary");
+assert.equal(widgetDisplayMode("full", "tasks", 95, 80), "full");
+assert.equal(widgetDisplayMode("summary", "calendar", 440, 300), "summary");
+assert.equal(widgetDisplayMode(undefined, "calendar", 340, 270), "full");
+assert.equal(summaryLineCount(72, "tasks"), 2);
+assert.equal(summaryLineCount(180, "tasks", 3), 3);
+assert.equal(summaryLineCount(72, "timer", 5), 1);
+assert.equal(summaryLineCount(200, "timer", 2), 2);
 """
         )
         run = subprocess.run(
@@ -421,14 +428,22 @@ assert.equal(widgetHeight(readLayout(source), "calendar"), 364);
 assert.equal(fillsHeight(source, "calendar"), false);
 setWidgetHeight(source, "calendar", 276);
 assert.equal(widgetHeight(readLayout(source), "calendar"), 276);
-assert.equal(Object.hasOwn(readLayout(source), "sizes"), false);
+assert.equal(readLayout(source).sizes.calendar, "l");
+setWidgetSize(source, "calendar", "m", 0);
+assert.equal(widgetHeight(readLayout(source), "calendar"), 276);
+assert.equal(readLayout(source).sizes.calendar, "m");
+setWidgetHeight(source, "calendar", NaN);
+assert.equal(widgetHeight(readLayout(source), "calendar"), 272);
 setWidgetSize(source, "calendar", "auto", 0);
 assert.equal(source.spans.calendar, undefined);
 assert.equal(fillsHeight(source, "calendar"), true);
 setWidgetSize(source, "clock", "fill", 0);
 assert.equal(fillsHeight(readLayout(source), "clock"), true);
 assert.equal(Object.hasOwn(readLayout({...source, sizes: {clock: "constructor"}}), "sizes"), false);
-assert.equal(Object.hasOwn(readLayout({...source, heights: {clock: 320}}), "sizes"), false);
+assert.equal(readLayout({...source, heights: {clock: 320}}).sizes.clock, "fill");
+const rows = readLayout({...source, summaryRows: {clock: 2, tasks: 9, calendar: "3", capture: 0}});
+assert.deepEqual(rows.summaryRows, {clock: 2});
+assert.deepEqual(copyLayout(rows).summaryRows, {clock: 2});
 
 const cols = [["clock", "calendar"], ["tasks", "capture"], ["next"]];
 const heights = {clock: 100, calendar: 200, tasks: 220, capture: 70, next: 52};

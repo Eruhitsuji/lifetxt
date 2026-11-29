@@ -1063,3 +1063,18 @@ button,input{font:inherit;color:var(--ink)}button:focus-visible,a:focus-visible,
   text-align: start; white-space: normal; overflow-wrap: anywhere;
 }
 #desk-command-reference small { color: var(--muted); font-weight: 400; }
+
+.layout-height-controls { min-width: 0; flex: 1 1 12rem; }
+.layout-inspector-body .layout-height-controls { grid-column: 1 / -1; }
+.layout-height-actions { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+.layout-height-actions .go { min-height: 32px; padding-inline: 8px; }
+.layout-height-actions .go:last-child { margin-inline-start: auto; }
+
+.summary-widget-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cols .zone > .desk-widget-summary[data-short-summary] { padding: 3px 6px; gap: 2px; }
+.desk-widget-summary[data-short-summary] > .go:first-child { min-height: 18px; }
+.desk-widget-summary[data-short-summary] .layout-card-content { gap: 1px; }
+.desk-widget-summary[data-short-summary] .layout-card-content > span:first-child {
+  font-size: clamp(11px, 8cqi, 16px);
+}
+.desk-widget-summary[data-short-summary] .summary-timer-action { min-height: 20px; }

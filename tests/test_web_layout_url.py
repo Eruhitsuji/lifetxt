@@ -205,6 +205,64 @@ assert.equal(mobile.tasks.top, 274);
         )
         self.assertEqual(run.returncode, 0, run.stderr)
 
+    def test_desk_sizes_and_fill_preserve_fixed_and_unrelated_heights(self):
+        script = (
+            Path(__file__).resolve().parents[1] / "lifetxt/web_desk.js"
+        ).read_text(encoding="utf-8")
+        sections = (
+            ("  const INFORMATION", "  let layout ="),
+            ("  function widgetHeight", "  function sizeZone"),
+            ("  function widgetFlow", "  const landscapeWidths"),
+            ("  function fillFlowHeights", "  function mountFlow"),
+        )
+        code = (
+            "".join(
+                script[script.index(start) : script.index(end)]
+                for start, end in sections
+            )
+            + r"""
+const assert = require("node:assert/strict");
+const source = copyLayout(PRESETS.standard);
+assert.equal(fillsHeight(source, "calendar"), true);
+assert.equal(fillsHeight(source, "tasks"), true);
+assert.equal(fillsHeight(source, "clock"), false);
+setWidgetSize(source, "calendar", "l", 0);
+assert.equal(source.spans.calendar, 2);
+assert.equal(widgetHeight(readLayout(source), "calendar"), 364);
+assert.equal(fillsHeight(source, "calendar"), false);
+setWidgetHeight(source, "calendar", 276);
+assert.equal(widgetHeight(readLayout(source), "calendar"), 276);
+assert.equal(Object.hasOwn(readLayout(source), "sizes"), false);
+setWidgetSize(source, "calendar", "auto", 0);
+assert.equal(source.spans.calendar, undefined);
+assert.equal(fillsHeight(source, "calendar"), true);
+setWidgetSize(source, "clock", "fill", 0);
+assert.equal(fillsHeight(readLayout(source), "clock"), true);
+assert.equal(Object.hasOwn(readLayout({...source, sizes: {clock: "constructor"}}), "sizes"), false);
+assert.equal(Object.hasOwn(readLayout({...source, heights: {clock: 320}}), "sizes"), false);
+
+const cols = [["clock", "calendar"], ["tasks", "capture"], ["next"]];
+const heights = {clock: 100, calendar: 200, tasks: 220, capture: 70, next: 52};
+const independent = fillFlowHeights(cols, {}, 3, 16, heights, 650, ["calendar", "tasks"]);
+assert.deepEqual(independent, {clock: 100, calendar: 534, tasks: 564, capture: 70, next: 52});
+const spans = {clock: 2};
+const linked = fillFlowHeights(cols, spans, 3, 16, heights, 650, ["calendar", "tasks"]);
+const positions = widgetFlow(cols, spans, 3, 16, name => linked[name]);
+assert.equal(positions.calendar.top + linked.calendar, 650);
+assert.equal(positions.capture.top + linked.capture, 650);
+assert.equal(positions.next.top, 0);
+assert.deepEqual(fillFlowHeights(cols, {}, 3, 16, heights, 200, ["calendar", "tasks"]), heights);
+"""
+        )
+        run = subprocess.run(
+            ["node", "-"],
+            input=code,
+            capture_output=True,
+            encoding="utf-8",
+            timeout=10,
+        )
+        self.assertEqual(run.returncode, 0, run.stderr)
+
     def test_saved_search_slots_preserve_previous_desk_layouts(self):
         script = (
             Path(__file__).resolve().parents[1] / "lifetxt/web_desk.js"

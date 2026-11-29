@@ -5,6 +5,17 @@ traceability:
     - requirement_id: req-web-desk-v1
       capability_id: cap-web-desk
       epic: https://github.com/Eruhitsuji/lifetxt/issues/1829
+      task_issue: https://github.com/Eruhitsuji/lifetxt/issues/1854
+      pull_request: https://github.com/Eruhitsuji/lifetxt/pull/1855
+      changed_files_or_scope: ["Desk tile editing and side inspector, preset dimensions and fixed heights, and automatic vertical fill with mixed spans."]
+      tests_or_evidence:
+        - tests/test_web_layout_url.py
+        - Chromium checks of default fill, mixed spans, pointer drag and resize, keyboard sizing, and narrow inspector
+      status: in_review
+
+    - requirement_id: req-web-desk-v1
+      capability_id: cap-web-desk
+      epic: https://github.com/Eruhitsuji/lifetxt/issues/1829
       task_issue: https://github.com/Eruhitsuji/lifetxt/issues/1852
       pull_request: https://github.com/Eruhitsuji/lifetxt/pull/1853
       changed_files_or_scope: ["Three- and four-column Desk widths, independent vertical tracks, and measured previews for mixed spans."]

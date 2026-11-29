@@ -550,6 +550,10 @@ button,input{font:inherit;color:var(--ink)}button:focus-visible,a:focus-visible,
   font-variant-numeric: tabular-nums;
   margin-block: 6px;
 }
+.elapsed-widget [data-stopwatch] {
+  font-size: clamp(17px, 9cqi, 58px);
+  overflow-wrap: anywhere;
+}
 .elapsed-widget .desk-widget-actions [aria-pressed="true"] {
   background: var(--accent-bg);
   border-color: var(--accent);

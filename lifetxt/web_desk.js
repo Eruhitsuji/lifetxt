@@ -409,12 +409,32 @@
       ? Math.max(0, (timer.value ?? (state.minutes * 60 + state.seconds) * 1000) - extra)
       : timer.value + extra;
   }
+  function formatElapsed(ms, mode) {
+    const countdown = mode === "countdown";
+    const seconds = countdown ? Math.ceil(ms / 1000) : Math.floor(ms / 1000);
+    const time = pad(Math.floor(seconds / 3600)) + ":" + pad(Math.floor(seconds / 60) % 60) + ":" + pad(seconds % 60);
+    return countdown ? time : time + "." + String(Math.floor(ms % 1000)).padStart(3, "0");
+  }
   const elapsedWidgets = new Map();
   const elapsedId = (name, id) => name === "timer" ? id : name + "-" + id;
   const elapsedStorageKey = name => name === "timer" ? elapsedKey : elapsedKey + ":" + name;
+  let stopwatchFrame = null;
+  function animateStopwatches() {
+    if (stopwatchFrame !== null || document.hidden) return;
+    if (![...elapsedWidgets.values()].some(widget => widget.isAnimating())) return;
+    stopwatchFrame = requestAnimationFrame(() => {
+      stopwatchFrame = null;
+      const now = Date.now();
+      for (const widget of elapsedWidgets.values()) {
+        if (widget.isAnimating()) widget.drawValue(now);
+      }
+      animateStopwatches();
+    });
+  }
   function renderElapsedWidget() {
     const now = Date.now();
     for (const widget of elapsedWidgets.values()) widget.tick(now);
+    animateStopwatches();
     if ($("layout-dialog").open && !$("layout-content").hidden) refreshLayoutPreview();
   }
   function initElapsedWidget(name = "timer", zone = $("timer-zone")) {
@@ -427,9 +447,7 @@
     const output = field("elapsed-value"), message = field("elapsed-status");
     const sound = field("elapsed-sound"), actions = field("elapsed-actions");
     function drawValue(now) {
-      const ms = elapsedValue(state, state.mode, now);
-      const seconds = state.mode === "countdown" ? Math.ceil(ms / 1000) : Math.floor(ms / 1000);
-      const value = pad(Math.floor(seconds / 3600)) + ":" + pad(Math.floor(seconds / 60) % 60) + ":" + pad(seconds % 60);
+      const value = formatElapsed(elapsedValue(state, state.mode, now), state.mode);
       if (output.textContent !== value) output.textContent = value;
     }
     function drawControls() {
@@ -438,6 +456,7 @@
       for (const option of ["countdown", "stopwatch"]) {
         field("mode-" + option).setAttribute("aria-pressed", String(option === mode));
       }
+      output.toggleAttribute("data-stopwatch", !isCountdown);
       field("elapsed-duration").hidden = !isCountdown;
       field("elapsed-sound-label").hidden = !isCountdown;
       minutes.disabled = seconds.disabled = active || paused;
@@ -447,6 +466,7 @@
         save();
         drawControls();
         drawValue(Date.now());
+        animateStopwatches();
         field("elapsed-" + action).focus();
       };
       const toggle = workspaceButton(active ? t.pause : paused ? t.resume : t.start, () => {
@@ -486,6 +506,7 @@
         save();
         drawControls();
         drawValue(Date.now());
+        animateStopwatches();
       };
     }
     sound.checked = state.sound;
@@ -495,7 +516,9 @@
       if (state.sound) prepareSound(true);
       save();
     };
-    elapsedWidgets.set(name, {soundArmed: () => state.sound && state.countdown.runningAt !== null, tick(now) {
+    const isAnimating = () => state.mode === "stopwatch" && state.stopwatch.runningAt !== null &&
+      zone.isConnected && !zone.hidden && !$("desk").hasAttribute("data-private");
+    elapsedWidgets.set(name, {isAnimating, drawValue, soundArmed: () => state.sound && state.countdown.runningAt !== null, tick(now) {
       const {runningAt} = state.countdown;
       if (runningAt !== null && !elapsedValue(state, "countdown", now)) {
         state.countdown = {runningAt: null, value: 0};

@@ -270,6 +270,11 @@ assert.equal(readElapsedWidget({sound: true}).sound, true);
 assert.equal(readElapsedWidget({sound: "true"}).sound, false);
 assert.equal(elapsedValue(state, "countdown", 4000), 72000);
 assert.equal(elapsedValue(state, "stopwatch", 4000), 7000);
+const pad = n => String(n).padStart(2, "0");
+assert.equal(formatElapsed(0, "stopwatch"), "00:00:00.000");
+assert.equal(formatElapsed(elapsedValue(state, "stopwatch", 4123), "stopwatch"), "00:00:07.123");
+assert.equal(formatElapsed(3661007, "stopwatch"), "01:01:01.007");
+assert.equal(formatElapsed(1001, "countdown"), "00:00:02");
 assert.equal(elapsedValue(state, "countdown", 100000), 0);
 assert.equal(elapsedValue(readElapsedWidget({minutes: 0, seconds: 15}), "countdown", 100000), 15000);
 assert.equal(elapsedValue(readElapsedWidget({stopwatch: {runningAt: null, value: 12345}}),

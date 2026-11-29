@@ -168,7 +168,7 @@
     editingWidget: "編集中：{title}", previewMode: "プレビュー", listMode: "一覧", layoutView: "編集表示",
     editClockDisplay: "時計の表示設定…", detachWidget: "このウィジェットを外す",
     clearSizing: "幅・高さの指定を解除", removeSavedConfirm: "保存済みレイアウト「{name}」を削除しますか？",
-    choosePlacement: "ここに追加／ドロップ", moreDesk: "その他", editKeys: "矢印でカードを移動し、Shift＋矢印でサイズを変更できます。"
+    choosePlacement: "ここに追加／ドロップ", moreDesk: "その他", editKeys: "矢印キーでカード間を移動し、Shift＋矢印キーでサイズを変更できます。"
   } : {
     layoutUndo: "Undo layout change", layoutReplaced: "Layout changed. You can restore the previous layout.",
     editingWidget: "Editing {title}", previewMode: "Preview", listMode: "List", layoutView: "Editor view",
@@ -934,11 +934,9 @@
     expand.replaceChildren(new Option(t.expandWidget, ""), ...choices.map(name => new Option(widgetTitle(name), name)));
     expand.disabled = !choices.length;
   }
-  function toggleSaveLayout(name) {
-    const entry = namedLayouts.find(layout => layout.name === name);
-    if (!entry) return;
-    selectedLayout = name;
-    changeLayout(copyLayout(entry.layout));
+  function loadNamedLayout(name, focus) {
+    const entry = namedLayouts.find(candidate => candidate.name === name);
+    if (entry) replaceEditorLayout(entry.layout, focus, name);
   }
   function initWorkspace() {
     pinnedRefs = savedRefs("desk-pinned-items");
@@ -994,7 +992,7 @@
     });
     $("desk-privacy").onclick = () => setShareView(!$("desk").hasAttribute("data-private"));
     $("desk-profiles").setAttribute("aria-label", t.savedLayouts);
-    $("desk-profiles").onchange = event => toggleSaveLayout(event.target.value);
+    $("desk-profiles").onchange = event => loadNamedLayout(event.target.value);
     $("desk-expand").setAttribute("aria-label", t.expandWidget);
     $("desk-expand").onchange = event => {
       showExpandedWidget(event.target.value);
@@ -2827,7 +2825,11 @@
   }
   // Pointer and keyboard resizing share one path: change, show, then save once.
   function resizer(bar, vertical, begin, apply, reset) {
-    const finish = () => { saveLayout(); if (loaded) renderTimeline(); };
+    const finish = () => {
+      editorUndo = null;
+      saveLayout();
+      if (loaded) renderTimeline();
+    };
     bar.onpointerdown = e => {
       if (e.button) return;
       e.preventDefault();
@@ -3215,7 +3217,8 @@
     if (loaded) renderTimeline();
     renderHeaderTools();
   }
-  function changeLayout(next, focus) {
+  function changeLayout(next, focus, undo = null) {
+    editorUndo = undo;
     const previous = layout;
     const revealed = name => !widgetVisible(name, previous) && widgetVisible(name, layout);
     layout = readLayout(next) || layout;
@@ -3419,6 +3422,27 @@
   function previewGuideStep(step) {
     return step > 0 ? step * Math.max(1, Math.ceil(7 / step)) : 0;
   }
+  function nextPreviewTile(current, candidates, key) {
+    const horizontal = key === "ArrowLeft" || key === "ArrowRight";
+    const forward = key === "ArrowRight" || key === "ArrowDown";
+    const [start, end, crossStart, crossEnd] = horizontal ?
+      ["left", "right", "top", "bottom"] : ["top", "bottom", "left", "right"];
+    let nearest = "", nearestDistance = Infinity, nearestAligned = false;
+    for (const [name, rect] of candidates) {
+      const advance = forward ? rect[start] - current[start] : current[end] - rect[end];
+      if (advance <= 1) continue;
+      const gap = Math.max(0, forward ? rect[start] - current[end] : current[start] - rect[end]);
+      const aligned = rect[crossStart] < current[crossEnd] && rect[crossEnd] > current[crossStart];
+      // Start edges align with the tile headings even when one widget fills the column.
+      const distance = gap ** 2 + (rect[crossStart] - current[crossStart]) ** 2;
+      if ((aligned && !nearestAligned) || (aligned === nearestAligned && distance < nearestDistance)) {
+        nearest = name;
+        nearestDistance = distance;
+        nearestAligned = aligned;
+      }
+    }
+    return nearest;
+  }
   let previewScale = 1;
   function layoutPreview(controls) {
     const section = document.createElement("div"), title = document.createElement("h3"), grid = document.createElement("div");
@@ -3505,15 +3529,15 @@
       resize.tabIndex = -1;
       controls.resize(resize, widget, name, column, grid, tracks);
       heading.onkeydown = event => {
-        const direction = {ArrowUp: -1, ArrowLeft: -1, ArrowDown: 1, ArrowRight: 1}[event.key];
-        if (!direction) return;
+        if (!["ArrowUp", "ArrowLeft", "ArrowDown", "ArrowRight"].includes(event.key)) return;
         event.preventDefault();
         if (event.shiftKey) {
           resize.dispatchEvent(new KeyboardEvent("keydown", {key: event.key}));
           return;
         }
-        const names = columns.flat();
-        const next = names[names.indexOf(name) + direction];
+        const candidates = [...items].filter(([id]) => id !== name)
+          .map(([id, {tile}]) => [id, tile.getBoundingClientRect()]);
+        const next = nextPreviewTile(widget.getBoundingClientRect(), candidates, event.key);
         if (next) {
           selectedWidget = next;
           renderLayoutDialog(next);
@@ -3621,10 +3645,10 @@
   }
   let editorUndo = null;
   function replaceEditorLayout(next, key, profile = "") {
-    editorUndo = {layout: copyLayout({...layout, clock: clockView.getSettings()}), profile: selectedLayout, widget: selectedWidget};
+    const undo = {layout: copyLayout({...layout, clock: clockView.getSettings()}), profile: selectedLayout, widget: selectedWidget};
     selectedLayout = profile;
     viewportDrafts.clear();
-    changeLayout(copyLayout(next), key);
+    changeLayout(copyLayout(next), key, undo);
   }
   function renderLayoutDialog(focus) {
     clearLayoutPreview();
@@ -3713,8 +3737,7 @@
     if (editorUndo) {
       const previous = editorUndo;
       const undo = button("layout-undo", t.layoutUndo, t.layoutUndo, () => {
-        editorUndo = null;
-        selectedLayout = previous.profile;
+        selectedLayout = namedLayouts.some(entry => entry.name === previous.profile) ? previous.profile : "";
         selectedWidget = previous.widget;
         viewportDrafts.clear();
         changeLayout(previous.layout, "preset");
@@ -4174,10 +4197,11 @@
     profiles.append(
       select("saved", t.savedLayouts, [["", t.layoutCustom], ...namedLayouts.map(entry => [entry.name, entry.name])],
         selectedLayout, v => {
-          selectedLayout = v;
-          const saved = namedLayouts.find(entry => entry.name === v);
-          if (saved) changeLayout(copyLayout(saved.layout), "saved");
-          else renderLayoutDialog("saved");
+          if (v) loadNamedLayout(v, "saved");
+          else {
+            selectedLayout = "";
+            renderLayoutDialog("saved");
+          }
         }),
       detailField(t.layoutName, name),
       button("save-profile", t.saveLayout, t.saveLayout, () => {
@@ -4362,6 +4386,7 @@
     clockView = DeskClock.create({lang, field: detailField,
       nextEvent: now => loaded ? events.find(e => e.time && e.time > now) : null,
       onChange: settings => {
+        editorUndo = null;
         if (!layoutInUrl) {
           layout.clock = settings;
           saveLayout();

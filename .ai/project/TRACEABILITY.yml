@@ -5,6 +5,17 @@ traceability:
     - requirement_id: req-web-desk-v1
       capability_id: cap-web-desk
       epic: https://github.com/Eruhitsuji/lifetxt/issues/1829
+      task_issue: https://github.com/Eruhitsuji/lifetxt/issues/1866
+      pull_request: https://github.com/Eruhitsuji/lifetxt/pull/1867
+      changed_files_or_scope: ["Layout editor review fixes and readable Desk layouts across desktop and mobile viewport sizes."]
+      tests_or_evidence:
+        - tests/test_web_layout_url.py
+        - Chromium covered undo and named layouts, keyboard and touch-style selection, short and narrow list rendering, and free-layout minimum height
+      status: in_review
+
+    - requirement_id: req-web-desk-v1
+      capability_id: cap-web-desk
+      epic: https://github.com/Eruhitsuji/lifetxt/issues/1829
       task_issue: https://github.com/Eruhitsuji/lifetxt/issues/1864
       pull_request: https://github.com/Eruhitsuji/lifetxt/pull/1865
       changed_files_or_scope: ["Desk preview guides, responsive editor draft preservation, and editor layout."]

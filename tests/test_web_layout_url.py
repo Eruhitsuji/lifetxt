@@ -230,9 +230,8 @@ settings.free = {
 const saved = readLayout({...settings, freeWidth: 1600,
   free: {...settings.free, clock: {...settings.free.clock, h: 144}}});
 assert.equal(saved.freeWidth, 1600);
-assert.deepEqual(fitFreeCanvas(960, 720, saved.freeWidth, 800), {scale: .6, left: 0});
-assert.deepEqual(fitFreeCanvas(1600, 400, saved.freeWidth, 800), {scale: .5, left: 400});
-assert.deepEqual(fitFreeCanvas(1200, 600, saved.freeWidth, 800), {scale: .75, left: 0});
+assert.deepEqual(freeCanvasGeometry(960, saved.freeWidth, 20), {scale: .6, left: 0, width: 960, track: 81});
+assert.deepEqual(freeCanvasGeometry(1600, saved.freeWidth, 20), {scale: 1, left: 0, width: 1600, track: 135});
 assert.deepEqual(saved.free, {
   clock: {x: 1, y: 144, w: 3, h: 144},
   calendar: {x: 0, y: 112, w: 5},
@@ -271,7 +270,7 @@ const assert = require("node:assert/strict");
 assert.equal(useSummaryDensity(undefined, "calendar", 185, 420, true), false);
 assert.equal(useSummaryDensity(undefined, "calendar", 150, 250, true), false);
 assert.equal(useSummaryDensity(undefined, "calendar", 150, 100, true), true);
-assert.equal(useSummaryDensity(undefined, "clock", 120, 56, true), false);
+assert.equal(useSummaryDensity(undefined, "clock", 120, 56, true), true);
 assert.equal(useSummaryDensity(undefined, "tasks", 110, 300, false), true);
 assert.equal(useSummaryDensity("full", "tasks", 95, 80, true), false);
 assert.equal(useSummaryDensity("summary", "calendar", 440, 300, true), true);

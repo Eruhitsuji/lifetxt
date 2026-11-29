@@ -342,6 +342,47 @@ assert.deepEqual(projectWidget({left: 482, top: -32, width: 434, height: 480}, f
         )
         self.assertEqual(run.returncode, 0, run.stderr)
 
+    def test_desk_preview_arrows_follow_visible_geometry(self):
+        script = (
+            Path(__file__).resolve().parents[1] / "lifetxt/web_desk.js"
+        ).read_text(encoding="utf-8")
+        navigation = script[
+            script.index("  function nextPreviewTile") : script.index(
+                "  let previewScale"
+            )
+        ]
+        code = (
+            navigation
+            + r"""
+const assert = require("node:assert/strict");
+const current = {left: 100, right: 200, top: 100, bottom: 160};
+const candidates = [
+  ["below", {left: 100, right: 200, top: 220, bottom: 260}],
+  ["diagonal", {left: 204, right: 242, top: 162, bottom: 182}],
+  ["right", {left: 250, right: 300, top: 125, bottom: 150}],
+  ["left", {left: 25, right: 90, top: 60, bottom: 130}],
+];
+assert.equal(nextPreviewTile(current, candidates, "ArrowRight"), "right");
+assert.equal(nextPreviewTile(current, candidates, "ArrowLeft"), "left");
+assert.equal(nextPreviewTile(current, candidates, "ArrowDown"), "below");
+assert.equal(nextPreviewTile(current, candidates, "ArrowUp"), "left");
+assert.equal(nextPreviewTile(current, candidates.slice(0, 3), "ArrowUp"), "");
+const tall = {left: 250, right: 300, top: 100, bottom: 800};
+assert.equal(nextPreviewTile(tall, [
+  ["calendar", {left: 100, right: 200, top: 360, bottom: 800}],
+  ["clock", current],
+], "ArrowLeft"), "clock");
+"""
+        )
+        run = subprocess.run(
+            ["node", "-"],
+            input=code,
+            capture_output=True,
+            encoding="utf-8",
+            timeout=10,
+        )
+        self.assertEqual(run.returncode, 0, run.stderr)
+
     def test_desk_sizes_and_fill_preserve_fixed_and_unrelated_heights(self):
         script = (
             Path(__file__).resolve().parents[1] / "lifetxt/web_desk.js"

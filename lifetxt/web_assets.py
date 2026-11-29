@@ -67,6 +67,7 @@ _CSS_RESOURCE_NAMES = (
     "web_assets_css_05.css",
 )
 _JS_RESOURCE_NAMES = (
+    "web_assets_js_items_export.js",
     "web_assets_js_01.js",
     "web_assets_js_02.js",
     "web_assets_js_03.js",
@@ -139,6 +140,7 @@ def _assemble_desk_html() -> str:
         _read_resource("web_layout_url.js")
         + _read_resource("web_presence.js")
         + _read_resource("web_desk_clock.js")
+        + _read_resource("web_assets_js_items_export.js")
         + _read_resource("web_desk.js")
     )
     return template.replace(

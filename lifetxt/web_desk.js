@@ -83,12 +83,12 @@
   });
   Object.assign(t, lang === "ja" ? {
     deskSettings: "設定", clockSettings: "時計", appearance: "外観", automatic: "自動", dark: "ダーク", light: "ライト",
-    leftPercent: "左の列の幅 (%)", rightPercent: "右 {n}%", addToColumn: "{column}に追加",
+    leftPercent: "左の列の幅 (%)", rightPercent: "右 {n}%",
     editWidget: "{title}の設定", removeWidget: "{title}を非表示", clockInProfile: "時計の設定も名前付きレイアウトに保存します。",
     settingsLocal: "共有URLには配置・サイズのみを含めます。時計・外観・通知の設定はこのブラウザーに保存します。"
   } : {
     deskSettings: "Settings", clockSettings: "Clock", appearance: "Appearance", automatic: "Auto", dark: "Dark", light: "Light",
-    leftPercent: "Left column width (%)", rightPercent: "Right {n}%", addToColumn: "Add to {column}",
+    leftPercent: "Left column width (%)", rightPercent: "Right {n}%",
     editWidget: "Edit {title}", removeWidget: "Hide {title}", clockInProfile: "Named layouts also save clock settings.",
     settingsLocal: "Layout URLs carry placement and sizing. Clock, appearance, and alert settings stay in this browser."
   });
@@ -158,10 +158,12 @@
   });
   Object.assign(t, lang === "ja" ? {
     gridLabel: "プレビューのガイド", gridVertical: "縦線", gridHorizontal: "横線",
-    layoutOptions: "列・文字サイズ", layoutProfiles: "保存・共有", canvasWidgets: "ウィジェットを追加", jumpToPreview: "プレビューへ"
+    layoutOptions: "列・文字サイズ", layoutProfiles: "保存・共有", jumpToPreview: "プレビューへ", widgetQuery: "ウィジェット名で絞り込む", widgetDestination: "追加先",
+    unusedWidgets: "未表示のウィジェット", duplicateWidgets: "表示中のウィジェットを複製", noWidgetChoices: "該当するウィジェットはありません。"
   } : {
     gridLabel: "Preview guides", gridVertical: "Vertical", gridHorizontal: "Horizontal",
-    layoutOptions: "Columns and text", layoutProfiles: "Save and share", canvasWidgets: "Add widgets", jumpToPreview: "Back to preview"
+    layoutOptions: "Columns and text", layoutProfiles: "Save and share", jumpToPreview: "Back to preview", widgetQuery: "Filter by widget name", widgetDestination: "Add to",
+    unusedWidgets: "Available widgets", duplicateWidgets: "Duplicate a visible widget", noWidgetChoices: "No matching widgets."
   });
   Object.assign(t, lang === "ja" ? {
     layoutUndo: "配置を元に戻す", layoutReplaced: "配置を切り替えました。直前の配置に戻せます。",
@@ -241,9 +243,17 @@
     bookmarks: "ピン留めと最近開いた項目", pinned: "ピン留め", recent: "最近開いた項目",
     pinItem: "ピン留めする", unpinItem: "ピン留め解除", missingItem: "項目が見つからないか、移動されています。",
     commands: "コマンド", commandLabel: "コマンド", runCommand: "実行", commandTarget: "対象: {title}",
+    terminalCommand: "端末専用のコマンドです。", commandMarked: "{n} 件を選択中", commandUpdated: "{n} 件を更新しました。",
+    commandPartial: "{n} 件を更新したところで停止しました。{error}", commandDownload: "ダウンロードを開始しました。",
+    commandViewUsage: "/view all|dashboard|agenda|timeline|calendar|focus|review|team|stats|graph",
+    commandSortUsage: "/sort line|time|title|type|status|source", commandGotoUsage: "/goto ID を指定してください。",
+    commandMarkUsage: "/mark all または /mark none を指定してください。", commandStatusUsage: "/status の後に状態を指定してください。",
+    commandSetUsage: "/set キー 値", commandDeleteUsage: "削除するには /delete yes を実行してください。",
+    commandNoPresence: "記録中の状態はありません。", commandExportUsage: "/export csv|json|markdown|life",
+    commandThemeUsage: "/theme dark|light|auto",
+    commandHint: "キーワードでアイテム検索、/ でコマンド",
     chooseTarget: "先に項目の詳細を開くか、集中タスクを選んでください。", commandInvalid: "候補からコマンドを選んでください。",
-    dueUsage: "/due YYYY-MM-DD の形式で入力してください。", addUsage: "/add の後に入力内容を指定してください。",
-    stateUsage: "/state の後に状態を指定してください。", timerUsage: "/timer start|pause|resume|stop|status|cancel",
+    timerUsage: "/timer start|pause|resume|stop|status|cancel",
     privacy: "画面共有モード", privacyExit: "画面共有モードを解除", expandWidget: "ウィジェットを拡大",
     linkTasks: "選択日の期限タスクを表示", linkDeadlines: "選択日の締切を表示", selectDate: "選択日", noDueOnDate: "この日に期限のあるタスクはありません。", noEventsOnDate: "選択日の予定はありません。",
     freeSlots: "空き時間から予定を追加", noFreeSlots: "この日に30分以上の空き時間はありません。", createEvent: "予定を追加",
@@ -256,8 +266,16 @@
     bookmarks: "Pinned and recent", pinned: "Pinned", recent: "Recently opened",
     pinItem: "Pin item", unpinItem: "Unpin item", missingItem: "This item has been moved or is unavailable.",
     commands: "Commands", commandLabel: "Command", runCommand: "Run", commandTarget: "Target: {title}",
+    terminalCommand: "This command runs in the terminal.", commandMarked: "{n} items marked", commandUpdated: "Updated {n} items.",
+    commandPartial: "Stopped after updating {n} items. {error}", commandDownload: "Download started.",
+    commandViewUsage: "/view all|dashboard|agenda|timeline|calendar|focus|review|team|stats|graph",
+    commandSortUsage: "/sort line|time|title|type|status|source", commandGotoUsage: "Use /goto ID.",
+    commandMarkUsage: "Use /mark all or /mark none.", commandStatusUsage: "Enter a status after /status.",
+    commandSetUsage: "/set KEY VALUE", commandDeleteUsage: "Run /delete yes to confirm deletion.",
+    commandNoPresence: "There is no active status.", commandExportUsage: "/export csv|json|markdown|life",
+    commandThemeUsage: "/theme dark|light|auto",
+    commandHint: "Type a keyword to find items, or / for commands",
     chooseTarget: "Open an item or choose a focus task first.", commandInvalid: "Choose a command from the list.",
-    dueUsage: "Use /due YYYY-MM-DD.", addUsage: "Enter capture text after /add.", stateUsage: "Enter a status after /state.",
     timerUsage: "/timer start|pause|resume|stop|status|cancel",
     privacy: "Share view", privacyExit: "Exit share view", expandWidget: "Expand widget",
     linkTasks: "Show due tasks for selected date", linkDeadlines: "Show deadlines for selected date", selectDate: "Selected date", noDueOnDate: "No tasks are due on this day.", noEventsOnDate: "There are no events on the selected date.",
@@ -834,77 +852,308 @@
     else { actions.classList.add("desk-zone-refresh"); zone.append(actions); }
   }
 
-  let commandTarget = null, expanded = null;
-  function openDeskCommands() {
+  let commandTarget = null, expanded = null, deskCommandCatalog = [];
+  let commandMarks = [], commandSearchRows = null, commandSort = "line", commandRunning = false;
+  const commandViews = ["", "dashboard", "agenda", "timeline", "calendar", "focus", "review", "team", "stats", "graph"];
+  const commandSorts = ["line", "time", "title", "type", "status", "source"];
+  const commandStatus = {
+    open: "[ ]", todo: "[ ]", active: "[/]", progress: "[/]", doing: "[/]", done: "[x]", complete: "[x]",
+    dropped: "[-]", cancelled: "[-]", canceled: "[-]", deferred: "[>]", moved: "[>]", pending: "[?]"
+  };
+
+  function parseDeskCommand(typed, catalog) {
+    const value = typed.trim();
+    if (!value.startsWith("/")) return {name: "search", arg: value};
+    const [, key = "", arg = ""] = /^\/([^\s]*)(?:\s+([\s\S]*))?$/.exec(value) || [];
+    const name = key.toLowerCase();
+    const entry = catalog.find(command => command.name === name || command.alias && command.alias === name) ??
+      (name ? catalog.find(command => matchesDeskCommand(command, name)) : null);
+    return {name: entry?.name ?? name, arg, terminalOnly: entry?.web === false};
+  }
+  function matchesDeskCommand(command, query) {
+    let index = 0;
+    for (const letter of command.name) if (letter === query[index]) index++;
+    return command.alias === query || index === query.length;
+  }
+  function renderDeskCommandCatalog(query) {
+    const box = $("desk-command-reference");
+    box.replaceChildren();
+    for (const command of deskCommandCatalog) {
+      if (!matchesDeskCommand(command, query)) continue;
+      const syntax = "/" + command.name + (command.usage ? " " + command.usage : "");
+      const description = document.createElement("small");
+      const alias = command.alias ? " · /" + command.alias : "";
+      description.textContent = (command.web ? command.summary : t.terminalCommand) + alias;
+      if (command.web) {
+        const button = workspaceButton(syntax, () => {
+          const input = $("desk-command-input");
+          input.value = "/" + command.name + (command.usage ? " " : "");
+          input.focus();
+          box.hidden = true;
+        });
+        button.append(description);
+        box.append(button);
+      } else {
+        const row = document.createElement("div");
+        row.textContent = syntax;
+        row.append(description);
+        box.append(row);
+      }
+    }
+    box.hidden = false;
+    if (!box.childElementCount) box.textContent = t.commandInvalid;
+  }
+  function openDeskCommands(prefix = "") {
     if ($("desk").hasAttribute("data-private") || document.querySelector("dialog[open]") || busy()) return;
     commandTarget = commandItem || focusItem;
-    $("desk-command-target").textContent = commandTarget ? fmt(t.commandTarget, {title: commandTarget.title}) : t.chooseTarget;
+    $("desk-command-target").textContent = commandMarks.length ? fmt(t.commandMarked, {n: commandMarks.length}) :
+      commandTarget ? fmt(t.commandTarget, {title: commandTarget.title}) : t.commandHint;
     $("desk-command-error").textContent = "";
-    $("desk-command-input").value = "";
+    $("desk-command-input").value = prefix;
+    $("desk-command-reference").hidden = prefix !== "/";
+    if (prefix === "/") renderDeskCommandCatalog("");
     $("desk-command-dialog").showModal();
     $("desk-command-input").focus();
   }
+  function openCommandSearch(values) {
+    const form = $("search-form");
+    form.reset();
+    for (const key of searchFields) form.elements[key].value = values[key] ?? "";
+    updateSearchFilterCount();
+    $("desk-command-dialog").close();
+    showExpandedWidget("search", true);
+    return submitDeskSearch(values);
+  }
+  function commandItemsQuery(values = searchQuery ?? {}) {
+    return new URLSearchParams({...values, sort: commandSort});
+  }
+  function requireCommandWrite() {
+    if (!writable) throw Error(t.readonly);
+  }
+  async function updateCommandItems(change, {remove = false, completeNow = false} = {}) {
+    requireCommandWrite();
+    const targets = commandMarks.length ? [...commandMarks] : [commandTarget];
+    if (!targets.every(isEditable)) throw Error(t.chooseTarget);
+    let expected = recordRevisions.get(targets[0]);
+    if (!expected || !targets.every(item => recordRevisions.get(item) === expected)) throw Error(t.noRevision);
+    // Updating a record may change its length, so also preserve line-based
+    // addresses for records below the cursor during multi-item updates.
+    targets.sort((a, b) => b.line - a.line);
+    $("desk-command-dialog").close();
+    await mutate(async () => {
+      commandMarks = [];
+      let saved = 0;
+      try {
+        for (const item of targets) {
+          const path = pathFor(item), repeating = completeNow && item.id && item.details?.repeat?.length;
+          const body = {status: item.status, type: item.type, title: item.title, details: item.details || {}, ...change(item)};
+          const result = await api(repeating ? path + "/complete" : path, remove ?
+            {method: "DELETE", expectedRevision: expected} :
+            jsonWrite(repeating ? "POST" : "PUT", repeating ? {done_at: first(body, "done")} : body, expected));
+          saved++;
+          if (sameRef(itemRef(item), itemRef(commandItem))) commandItem = remove ? null : result.item ?? null;
+          // Chain the revision returned by each successful write. A concurrent edit stops the batch.
+          expected = recordRevisions.get(result);
+          if (!expected && saved < targets.length) throw Error(t.noRevision);
+        }
+      } catch (error) {
+        throw Error(saved ? fmt(t.commandPartial, {n: saved, error: error.message}) : error.message);
+      }
+      return fmt(t.commandUpdated, {n: saved});
+    });
+    if (searchQuery && !widgetVisible("search")) commandSearchRows = null;
+  }
+  function commandDetailChange(key, value) {
+    return updateCommandItems(item => {
+      if (value) return {details: {...item.details, [key]: [value]}};
+      const details = {...item.details};
+      delete details[key];
+      return {details};
+    });
+  }
+  async function exportDeskItems(format) {
+    if (!["csv", "json", "markdown", "life"].includes(format)) throw Error(t.commandExportUsage);
+    const query = commandItemsQuery(), day = new Date().toISOString().slice(0, 10);
+    if (format === "life") {
+      const response = await fetch("/api/items/export?" + query, {cache: "no-store"});
+      if (!response.ok) throw Error(t.requestFailed);
+      const count = Number(response.headers.get("X-Lifetxt-Count"));
+      if (!Number.isSafeInteger(count) || count <= 0) throw Error(t.searchEmpty);
+      WebItemsExport.download(await response.blob(), "lifetxt-filtered-" + day + ".txt");
+      return;
+    }
+    const {items = []} = await api("/api/items?" + query);
+    if (!items.length) throw Error(t.searchEmpty);
+    const {blob, extension} = WebItemsExport.serialize(items, format, detailsText);
+    WebItemsExport.download(blob, "lifetxt-items-" + day + "." + extension);
+  }
   async function runDeskCommand(event) {
     event.preventDefault();
-    if (pending || timerBusy) return;
+    if (pending || timerBusy || commandRunning) return;
     const input = $("desk-command-input"), dialog = $("desk-command-dialog"), error = $("desk-command-error");
-    const entry = /^(\/\S+)(?:\s+(.*))?$/.exec(input.value.trim());
-    const command = entry?.[1], arg = entry?.[2] || "", task = commandTarget;
-    const expected = (task && recordRevisions.get(task)) || null;
-    const requireWrite = () => { if (!writable) throw Error(t.readonly); };
-    const requireTask = () => { if (task?.type !== "T" || !isEditable(task) || !expected) throw Error(t.chooseTarget); };
-    const send = (path, method, body, revision) => {
+    const {name, arg, terminalOnly} = parseDeskCommand(input.value, deskCommandCatalog);
+    const target = commandMarks[0] || commandTarget;
+    const goToView = view => location.assign("/?" + new URLSearchParams({lang, ...(view ? {view} : {})}));
+    const send = (path, body, expected) => {
+      requireCommandWrite();
       dialog.close();
-      return mutate(() => api(path, jsonWrite(method, body, revision)));
+      return mutate(() => api(path, jsonWrite("POST", body, expected)));
     };
     error.textContent = "";
+    commandRunning = true;
     try {
-      switch (command) {
-        case "/add": {
-          requireWrite();
-          if (!arg) throw Error(t.addUsage);
-          const source = revision;
-          await send("/api/items/capture", "POST", {text: arg, expected_source_revision: rawRevision(source)}, source);
+      if (terminalOnly) throw Error(t.terminalCommand);
+      switch (name) {
+        case "":
+        case "help":
+          renderDeskCommandCatalog(arg.replace(/^\//, "").toLowerCase());
+          break;
+        case "view": {
+          const view = ["all", "items"].includes(arg.toLowerCase()) ? "" : arg.toLowerCase();
+          if (!commandViews.includes(view)) throw Error(t.commandViewUsage);
+          goToView(view);
           break;
         }
-        case "/state": {
-          requireWrite();
-          if (!arg) throw Error(t.stateUsage);
-          const match = /^(\S+)(?:\s+(.*))?$/.exec(arg);
-          const state = match[1], body = state === "end" ? {end: true} : {state, title: match[2] || ""};
-          await send("/api/status", "POST", body, statusRevision);
+        case "stats":
+          goToView("stats");
           break;
-        }
-        case "/done":
-          requireWrite();
-          requireTask();
+        case "search":
+          await openCommandSearch(searchValues({q: arg}));
+          break;
+        case "next":
+          await openCommandSearch({status: "[ ]"});
+          break;
+        case "project":
+        case "context":
+        case "tag":
+          await openCommandSearch(arg ? {q: name + ":" + (name === "tag" ? arg.replace(/^#/, "") : arg)} : {});
+          break;
+        case "sort":
+          if (!commandSorts.includes(arg.toLowerCase())) throw Error(t.commandSortUsage);
+          commandSort = arg.toLowerCase();
+          await openCommandSearch(searchQuery ?? {});
+          break;
+        case "clear":
+          commandMarks = [];
+          commandSort = "line";
+          await openCommandSearch({});
+          break;
+        case "goto": {
+          if (!arg) throw Error(t.commandGotoUsage);
+          const item = (await api("/api/items/id/" + encodeURIComponent(arg))).item;
+          if (!dialog.open) return;
           dialog.close();
-          showCompletion(task);
+          showReferencedItem(item);
           break;
-        case "/due":
-          requireWrite();
-          requireTask();
-          if (!validDay(arg)) throw Error(t.dueUsage);
-          await send(pathFor(task), "PUT", {status: task.status, type: task.type, title: task.title,
-            details: {...task.details, due: [arg + first(task, "due").slice(10)]}}, expected);
+        }
+        case "detail":
+          if (!target) throw Error(t.chooseTarget);
+          dialog.close();
+          showReferencedItem(target);
           break;
-        case "/timer": {
-          const action = arg || "status";
+        case "mark": {
+          const action = arg.toLowerCase();
+          if (action !== "all" && action !== "none") throw Error(t.commandMarkUsage);
+          if (action === "none") commandMarks = [];
+          else {
+            const query = commandItemsQuery();
+            if (searchQuery) query.set("limit", String(searchLimit));
+            const rows = commandSearchRows ?? (await api("/api/items?" + query)).items ?? [];
+            if (!dialog.open) return;
+            commandMarks = rows.filter(isEditable);
+          }
+          $("desk-command-target").textContent = fmt(t.commandMarked, {n: commandMarks.length});
+          break;
+        }
+        case "done":
+          await updateCommandItems(item => ({status: "[x]", details: {...item.details, done: [nowStamp()]}}), {completeNow: true});
+          break;
+        case "status": {
+          const status = commandStatus[arg.toLowerCase()] ?? arg;
+          if (!searchStatuses.includes(status)) throw Error(t.commandStatusUsage);
+          await updateCommandItems(() => ({status}));
+          break;
+        }
+        case "set": {
+          const [, key, value = ""] = /^(\S+)(?:\s+([\s\S]*))?$/.exec(arg) || [];
+          if (!key) throw Error(t.commandSetUsage);
+          await commandDetailChange(key, value);
+          break;
+        }
+        case "due": {
+          requireCommandWrite();
+          const due = arg ? (await api("/api/shorthand/parse", jsonWrite("POST", {date: arg}))).date : "";
+          if (dialog.open) await commandDetailChange("due", due);
+          break;
+        }
+        case "assign":
+          await commandDetailChange("assignee", arg);
+          break;
+        case "add":
+          requireCommandWrite();
+          if (!arg) {
+            dialog.close();
+            showExpandedWidget("capture", true);
+            $("capture-text").focus();
+          } else await send("/api/items/capture", {text: arg, expected_source_revision: rawRevision(revision)}, revision);
+          break;
+        case "delete":
+          if (arg.toLowerCase() !== "yes") throw Error(t.commandDeleteUsage);
+          await updateCommandItems(() => ({}), {remove: true});
+          break;
+        case "state": {
+          const [, state = "", title = ""] = /^(\S+)(?:\s+([\s\S]*))?$/.exec(arg) || [];
+          await send("/api/status", !state || state.toLowerCase() === "end" ? {end: true} : {state, title}, statusRevision);
+          break;
+        }
+        case "now": {
+          const data = await api("/api/status?active=true");
+          if (!dialog.open) return;
+          const active = (data.records || []).filter(row => row.active);
+          dialog.close();
+          say(active.map(row => [row.person, row.state, row.from].filter(Boolean).join(" · ")).join(" / ") || t.commandNoPresence);
+          break;
+        }
+        case "timer": {
+          const action = arg.toLowerCase() || "status";
           if (!["status", "start", "pause", "resume", "stop", "cancel"].includes(action)) throw Error(t.timerUsage);
-          if (action !== "status") { requireWrite(); requireTask(); }
+          if (action !== "status") requireCommandWrite();
           const state = await readSharedTimer();
           if (!dialog.open) return;
           if (action === "status") {
-            error.textContent = state.running ? (state.file === writePath ? state.title + " · " + state.elapsed : t.timerOther) : t.noTimer;
-            return;
+            dialog.close();
+            say(state.running ? [state.title || state.id, state.elapsed].filter(Boolean).join(" · ") : t.noTimer);
+          } else {
+            const item = action === "start" ? target : {id: state.id};
+            await changeSharedTimer(action, item, state);
+            if (dialog.open) dialog.close();
           }
-          await changeSharedTimer(action, task, state);
+          break;
+        }
+        case "export":
+          await exportDeskItems(arg.toLowerCase() || "markdown");
+          if (dialog.open) { dialog.close(); say(t.commandDownload); }
+          break;
+        case "reload":
+          dialog.close();
+          await refreshDesk(true);
+          break;
+        case "theme": {
+          const dark = theme === "dark" || (theme === "auto" && matchMedia("(prefers-color-scheme: dark)").matches);
+          const wanted = arg.toLowerCase() || (dark ? "light" : "dark");
+          if (!THEMES.includes(wanted)) throw Error(t.commandThemeUsage);
+          applyTheme(wanted);
+          try { localStorage.setItem("desk-theme", theme); } catch (_) {}
           dialog.close();
           break;
         }
-        default: throw Error(t.commandInvalid);
+        default:
+          throw Error(t.commandInvalid);
       }
-    } catch (cause) { error.textContent = cause.message; }
+    } catch (cause) {
+      if (dialog.open) error.textContent = cause.message;
+      else say(cause.message, true);
+    } finally { commandRunning = false; }
   }
   function setShareView(on) {
     if (on) for (const dialog of document.querySelectorAll("dialog[open]")) dialog.close();
@@ -971,23 +1220,31 @@
       setPomodoro({...state, duration});
     } else setPomodoro(pomo);
     initElapsedWidget();
-    $("desk-commands").onclick = openDeskCommands;
+    $("desk-commands").onclick = () => openDeskCommands();
+    $("desk-command-input").placeholder = t.commandHint;
     $("desk-command-close").onclick = () => $("desk-command-dialog").close();
     $("desk-command-form").onsubmit = runDeskCommand;
-    const hints = {add: ["/add "], state: ["/state "], done: ["/done"], due: ["/due "],
-      timer: ["status", "start", "pause", "resume", "stop", "cancel"].map(action => "/timer " + action)};
-    const options = names => $("desk-command-list").replaceChildren(...names.flatMap(name => hints[name].map(command => new Option(command))));
-    options(Object.keys(hints));
+    $("desk-command-input").oninput = event => {
+      const typed = event.target.value;
+      if (/^\/[^\s]*$/.test(typed)) renderDeskCommandCatalog(typed.slice(1).toLowerCase());
+      else $("desk-command-reference").hidden = true;
+    };
     api("/api/commands").then(data => {
-      const supported = new Set((data.commands || []).filter(entry => entry.web).map(entry => entry.name));
-      const available = Object.keys(hints).filter(name => supported.has(name));
-      if (available.length) options(available);
+      deskCommandCatalog = Array.isArray(data.commands) ? data.commands : [];
+      $("desk-command-list").replaceChildren(...deskCommandCatalog.filter(command => command.web).flatMap(command =>
+        [command.name, command.alias].filter(Boolean).map(name => new Option("/" + name + (command.usage ? " " : "")))));
+      const input = $("desk-command-input");
+      if ($("desk-command-dialog").open && /^\/[^\s]*$/.test(input.value)) renderDeskCommandCatalog(input.value.slice(1).toLowerCase());
     }).catch(() => {});
     document.addEventListener("keydown", event => {
-      if ((event.ctrlKey || event.metaKey) && !event.altKey && event.key.toLowerCase() === "k"
-          && !$("desk").hasAttribute("data-private") && !document.querySelector("dialog[open]")) {
+      if (event.defaultPrevented || event.isComposing || $("desk").hasAttribute("data-private") ||
+          document.querySelector("dialog[open]") || busy()) return;
+      const shortcut = (event.ctrlKey || event.metaKey) && !event.altKey && event.key.toLowerCase() === "k";
+      const slash = event.key === "/" && !event.ctrlKey && !event.metaKey && !event.altKey &&
+        !event.target.closest("input, select, textarea, [contenteditable]");
+      if (shortcut || slash) {
         event.preventDefault();
-        openDeskCommands();
+        openDeskCommands(slash ? "/" : "");
       }
     });
     $("desk-privacy").onclick = () => setShareView(!$("desk").hasAttribute("data-private"));
@@ -2127,20 +2384,27 @@
     }));
   }
   const formSearchValues = form => searchValues(Object.fromEntries(new FormData(form)));
+  function updateSearchFilterCount() {
+    const count = Object.keys(formSearchValues($("search-form"))).filter(key => key !== "q").length;
+    $("search-filter-count").textContent = count ? String(count) : "";
+  }
   async function loadSearch(name = "search", values = searchQuery) {
-    if (!widgetVisible(name) || !values) return;
+    const visible = () => expanded === name || widgetVisible(name);
+    if (!visible() || !values) return;
     const request = Symbol(), feedback = $(name + "-feedback");
     searchRequests.set(name, request);
     feedback.textContent = t.loading;
     feedback.removeAttribute("data-failed");
-    const current = () => searchRequests.get(name) === request && widgetVisible(name);
-    const query = new URLSearchParams(values);
+    const current = () => searchRequests.get(name) === request && visible();
+    const query = name === "search" ? commandItemsQuery(values) : new URLSearchParams(values);
     query.set("limit", String(searchLimit + 1));
     try {
       const data = await api("/api/items?" + query);
       if (!current()) return;
       const records = data.items || [];
-      const rows = records.slice(0, searchLimit).map(item => widgetItem(item,
+      const displayed = records.slice(0, searchLimit);
+      if (name === "search") commandSearchRows = displayed;
+      const rows = displayed.map(item => widgetItem(item,
         [item.type, item.status, first(item, "project"), first(item, "due")].filter(Boolean).join(" · ")));
       fill(name, rows, t.searchEmpty);
       const stamp = fmt(t.updated, {time: hhmm(wallNow())});
@@ -2153,6 +2417,17 @@
         feedback.setAttribute("data-failed", "");
       }
     }
+  }
+  function submitDeskSearch(values) {
+    searchRequests.delete("search");
+    $("search").replaceChildren();
+    delete $("search-feedback").dataset.lastUpdated;
+    searchQuery = values;
+    commandMarks = [];
+    commandSearchRows = null;
+    $("desk-refresh-search").disabled = !searchQuery;
+    if (searchQuery) return loadSearch();
+    $("search-feedback").textContent = t.searchPrompt;
   }
   const loadSavedSearch = name => loadSearch(name, savedSearches.get(name)?.values ?? null);
   function readSavedSearch(entry) {
@@ -2332,20 +2607,11 @@
     select("search-status", searchStatuses.map(v => [v, v]));
     initSavedSearches();
     $("search-feedback").textContent = t.searchPrompt;
-    $("search-form").addEventListener("input", event => {
-      const count = Object.keys(formSearchValues(event.currentTarget)).filter(key => key !== "q").length;
-      $("search-filter-count").textContent = count ? String(count) : "";
-    });
+    $("search-form").addEventListener("input", updateSearchFilterCount);
     $("search-form").onsubmit = event => {
       event.preventDefault();
-      searchRequests.delete("search");
-      $("search").replaceChildren();
-      delete $("search-feedback").dataset.lastUpdated;
       const values = formSearchValues(event.currentTarget);
-      searchQuery = Object.keys(values).length ? values : null;
-      $("desk-refresh-search").disabled = !searchQuery;
-      if (!searchQuery) { $("search-feedback").textContent = t.searchPrompt; return; }
-      loadSearch();
+      submitDeskSearch(Object.keys(values).length ? values : null);
     };
     const saved = localJson("desk-attention-filters", null);
     for (const filter of attentionFilters()) {
@@ -2625,6 +2891,8 @@
   const MAX_HEIGHT = 2000, MIN_SPLIT = 25, MAX_SPLIT = 75, MIN_TRACK = 15;
   const MIN_HEIGHTS = {clock: 96, status: 48, next: 48, capture: 76, calendar: 168, tasks: 140,
     search: 200, attention: 168, scratch: 180};
+  const AUTO_HEIGHTS = {clock: 124, status: 92, next: 56, capture: 88, calendar: 420, tasks: 400,
+    search: 400, focuswork: 420, timer: 400, statistics: 400};
   const widgetType = name => name.split("~")[0];
   const isCopy = name => name.includes("~");
   const copyLimit = 32;
@@ -2771,6 +3039,9 @@
     zone.dataset.widgetSize = size || (height ? "fixed" : "auto");
     zone.toggleAttribute("data-compact", layout.densities[name] === "compact" || size === "s");
     zone.toggleAttribute("data-fill-height", fillsHeight(layout, name));
+    zone.toggleAttribute("data-auto-height", !height && !fillsHeight(layout, name));
+    zone.style.setProperty("--widget-default-height", Math.max(minHeight(name), AUTO_HEIGHTS[widgetType(name)] ?? 352) / zoom + "px");
+    zone.toggleAttribute("data-summary-height", !height && layout.densities[name] === "summary");
     if (!zone.hidden) widgetWidthObserver.observe(zone);
     else widgetWidthObserver.unobserve(zone);
     zone.classList.toggle("sized", Boolean(height));
@@ -3083,7 +3354,7 @@
       for (const name of order) {
         const type = widgetType(name), compact = settings.densities[name] === "summary";
         const floor = compact ? 72 : ({clock: 112, status: 82, next: 60, capture: 126, calendar: 318, tasks: 258}[type] ?? minHeight(name));
-        heights[name] = Math.max(heights[name], floor / scale);
+        heights[name] = Math.max(floor, Math.min(heights[name] * scale, frame.clientHeight)) / scale;
       }
       const placed = freeWidgetPositions(order, spots, heights, gap);
       freeCanvas = fit;
@@ -3551,13 +3822,8 @@
     const emptySlots = [];
     for (const [column, names] of columns.entries()) {
       if (names.length || freePlacementActive()) continue;
-      const slot = controls.button("empty-" + column, t.choosePlacement, columnLabel(column) + " · " + t.choosePlacement, () => {
-        const picker = $("layout-content").querySelector('[data-key="widget-picker-' + column + '"]');
-        if (picker) {
-          picker.closest("details").open = true;
-          picker.focus();
-        }
-      });
+      const slot = controls.button("empty-" + column, t.choosePlacement, columnLabel(column) + " · " + t.choosePlacement,
+        () => controls.openPicker(column));
       slot.className = "go layout-empty-slot";
       slot.dataset.dropColumn = String(column);
       controls.drop(slot, column);
@@ -3821,12 +4087,28 @@
     jump.classList.add("layout-mobile-jump");
     inspectorHead.append(inspectorTitle, jump);
     inspector.append(inspectorHead, inspectorBody);
-    if (!visualLayout) nodes.push(view);
     const canCopy = layout.cols.flat().length < BLOCKS.length + copyLimit;
-    const duplicate = (type, column) => {
+    const addToLayout = (name, column, copy = false) => {
       const next = copyLayout(layout);
-      selectedWidget = addWidgetCopy(next, column, type);
-      changeLayout(next, selectedWidget);
+      if (copy) name = addWidgetCopy(next, column, widgetType(name));
+      else {
+        const source = next.cols.find(col => col.includes(name));
+        source.splice(source.indexOf(name), 1);
+        next.cols[column].push(name);
+        next.hidden = next.hidden.filter(id => id !== name);
+      }
+      if (next.free) {
+        const x = clamp(widths.slice(0, column).reduce((sum, width) => sum + width, 0) * FREE_TRACKS / 100, 0, FREE_TRACKS - 1);
+        const w = clamp(widths[column] * FREE_TRACKS / 100, 1, FREE_TRACKS - x);
+        const gap = parseFloat(getComputedStyle($("cols")).columnGap) || 0;
+        const bottom = Math.max(0, ...Object.entries(next.free)
+          .filter(([id, pos]) => id !== name && !next.hidden.includes(id) && x < pos.x + pos.w && pos.x < x + w)
+          .map(([id, pos]) => pos.y + freeWidgetHeight(next, id) + gap));
+        next.free[name] = readFreePosition({x, w, y: Math.ceil(bottom / FREE_STEP) * FREE_STEP});
+      }
+      selectedWidget = name;
+      changeLayout(next, name);
+      box.querySelector('[data-key="' + name + '"]')?.scrollIntoView({block: "nearest", inline: "nearest"});
     };
     const hideWidget = (settings, name) => {
       if (!isCopy(name)) { settings.hidden.push(name); return; }
@@ -3991,10 +4273,72 @@
         };
       };
     };
+    const previousPicker = box.querySelector("#layout-widget-catalog:not([hidden])");
+    const picker = document.createElement("section");
+    picker.className = "layout-widget-catalog";
+    picker.id = "layout-widget-catalog";
+    picker.setAttribute("aria-label", t.addWidget);
+    const filter = detailInput("layout-widget-query", "search", previousPicker?.querySelector("input").value ?? "");
+    filter.dataset.key = "widget-query";
+    const destination = document.createElement("select");
+    destination.dataset.key = "widget-destination";
+    destination.replaceChildren(...layout.cols.map((_, i) => new Option(columnLabel(i), String(i))));
+    destination.value = String(Math.max(0, layout.cols.findIndex(names => names.includes(selectedWidget))));
+    const previousDestination = previousPicker?.querySelector("select").value;
+    if (previousDestination && Number(previousDestination) < layout.cols.length) destination.value = previousDestination;
+    const choices = document.createElement("div"), emptyChoices = document.createElement("p");
+    choices.className = "layout-widget-catalog-choices";
+    emptyChoices.className = "muted";
+    emptyChoices.setAttribute("role", "status");
+    emptyChoices.textContent = t.noWidgetChoices;
+    const togglePicker = button("add-widget", t.addWidget, t.addWidget, () => {
+      if (picker.hidden) openPicker();
+      else setPickerOpen(false);
+    });
+    togglePicker.classList.add("go-primary");
+    togglePicker.setAttribute("aria-controls", picker.id);
+    const setPickerOpen = open => {
+      picker.hidden = !open;
+      togglePicker.setAttribute("aria-expanded", String(open));
+    };
+    const openPicker = column => {
+      if (column !== undefined) destination.value = String(column);
+      setPickerOpen(true);
+      filter.focus();
+    };
+    const renderChoices = () => {
+      const needle = filter.value.trim().normalize("NFKC").toLocaleLowerCase();
+      const rows = [[t.unusedWidgets, layout.cols.flat().filter(name => blockAvailable(name) && layout.hidden.includes(name)), false],
+        [t.duplicateWidgets, canCopy ? BLOCKS.filter(name => blockAvailable(name) && widgetVisible(name)) : [], true]];
+      choices.replaceChildren();
+      for (const [label, names, copy] of rows) {
+        const matches = names.filter(name => widgetTitle(name).normalize("NFKC").toLocaleLowerCase().includes(needle));
+        if (!matches.length) continue;
+        const group = document.createElement("fieldset"), heading = document.createElement("legend"), grid = document.createElement("div");
+        heading.textContent = label;
+        for (const name of matches) {
+          const title = widgetTitle(name);
+          grid.append(button("pick-" + (copy ? "copy-" : "") + name, title, title, () => {
+            setPickerOpen(false);
+            addToLayout(name, Number(destination.value), copy);
+          }));
+        }
+        group.append(heading, grid);
+        choices.append(group);
+      }
+      emptyChoices.hidden = choices.childElementCount > 0;
+    };
+    filter.oninput = renderChoices;
+    picker.append(detailFields(detailField(t.widgetQuery, filter), detailField(t.widgetDestination, destination)), choices, emptyChoices);
+    setPickerOpen(Boolean(previousPicker));
+    renderChoices();
+    topActions.append(togglePicker);
+    nodes.push(picker);
+    if (!visualLayout) nodes.push(view);
     if (visualLayout) {
       const visible = layout.cols.flat().filter(name => blockAvailable(name) && !layout.hidden.includes(name));
       if (!visible.includes(selectedWidget)) selectedWidget = visible[0] || "";
-      live = layoutPreview({button, drag: dragWidget, drop: dropWidget, dropFree, resize: resizeWidget});
+      live = layoutPreview({button, drag: dragWidget, drop: dropWidget, dropFree, openPicker, resize: resizeWidget});
       editor.append(live.section, inspector);
       nodes.push(editor);
     }
@@ -4109,10 +4453,10 @@
           sizing.append(span);
         }
         if (visualLayout) {
-          options.append(button(name + "-copy", t.copyWidget, t.copyWidget, () => duplicate(widgetType(name), c), !canCopy),
+          options.append(button(name + "-copy", t.copyWidget, t.copyWidget, () => addToLayout(name, c, true), !canCopy),
             button(name + "-hide", t.detachWidget, fmt(t.removeWidget, {title: widgetTitle(name)}), () => {
               selectedWidget = "";
-              edit("widget-picker-" + c, n => hideWidget(n, name));
+              edit("add-widget", n => hideWidget(n, name));
             }));
           if (widgetType(name) === "clock") options.append(button("widget-clock-settings", t.editClockDisplay, t.editClockDisplay, () => {
             openSettingsPanel("clock-content");
@@ -4124,26 +4468,6 @@
         }
       });
       if (visualLayout) {
-        const hidden = layout.cols.flat().filter(name => blockAvailable(name) && layout.hidden.includes(name));
-        const additions = canCopy ? BLOCKS.filter(name => blockAvailable(name) && !layout.hidden.includes(name)) : [];
-        if (hidden.length || additions.length) {
-          const picker = select("widget-picker-" + c, fmt(t.addToColumn, {column: columnLabel(c)}), [["", t.addWidget],
-            ...hidden.map(name => [name, widgetTitle(name)]),
-            ...additions.map(name => ["copy:" + name, widgetTitle(name) + " · " + t.copyWidget])],
-            "", name => {
-              if (!name) return;
-              if (name.startsWith("copy:")) { duplicate(name.slice(5), c); return; }
-              selectedWidget = name;
-              edit(name, n => {
-                const source = n.cols.find(col => col.includes(name));
-                source.splice(source.indexOf(name), 1);
-                n.cols[c].push(name);
-                n.hidden = n.hidden.filter(id => id !== name);
-              });
-            });
-          picker.classList.add("layout-widget-picker");
-          group.append(picker);
-        }
         const drop = document.createElement("span");
         drop.className = "layout-drop-target";
         drop.textContent = fmt(t.dropAtEnd, {column: columnLabel(c)});
@@ -4160,7 +4484,7 @@
         empty.textContent = t.selectWidget;
         inspectorBody.append(empty);
       }
-      editor.append(sections("widgets", t.canvasWidgets, palette));
+      if (!freePlacementActive()) editor.append(palette);
     }
     const actions = document.createElement("div");
     actions.className = "layout-actions";

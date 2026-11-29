@@ -167,40 +167,8 @@
         return;
       }
       if (!items.length) { showToast("No items to export.", "warning"); return; }
-      let content, mime, ext;
-      if (format === "json") {
-        content = JSON.stringify(items.map(i => ({
-          line: i.line, source: i.source, status: i.status, type: i.type,
-          title: i.title, details: i.details || {},
-        })), null, 2);
-        mime = "application/json"; ext = "json";
-      } else if (format === "markdown") {
-        content = items.map(i => {
-          const tick = i.status === "[x]" ? "x" : i.status === "[-]" ? "-" : " ";
-          const due = i?.details?.due?.[0] ? ` (due: ${i.details.due[0]})` : "";
-          const proj = i?.details?.project?.[0] ? ` [${i.details.project[0]}]` : "";
-          return `- [${tick}] **${i.type}** ${i.title}${due}${proj}`;
-        }).join("\n");
-        mime = "text/markdown"; ext = "md";
-      } else {
-        const esc = v => `"${String(v ?? "").replace(/"/g, '""')}"`;
-        const header = ["line", "source", "status", "type", "title", "due", "project", "tags", "details"].join(",");
-        const rows = items.map(i => [
-          i.line ?? "", i.source ?? "", i.status, i.type, i.title,
-          i?.details?.due?.[0] || "",
-          (i?.details?.project || []).join(";"),
-          (i?.details?.tag || []).join(";"),
-          detailText(i.details),
-        ].map(esc).join(","));
-        content = [header, ...rows].join("\n");
-        mime = "text/csv"; ext = "csv";
-      }
-      const blob = new Blob([content], {type: mime});
-      const a = document.createElement("a");
-      a.href = URL.createObjectURL(blob);
-      a.download = `lifetxt-items-${new Date().toISOString().slice(0, 10)}.${ext}`;
-      a.click();
-      URL.revokeObjectURL(a.href);
+      const {blob, extension: ext} = WebItemsExport.serialize(items, format, detailText);
+      WebItemsExport.download(blob, `lifetxt-items-${new Date().toISOString().slice(0, 10)}.${ext}`);
       showToast(`Exported ${items.length} item(s) as ${ext.toUpperCase()}.`, "success");
     }
 

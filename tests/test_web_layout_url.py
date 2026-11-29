@@ -90,6 +90,7 @@ const legacy = {
 const expanded = readLayout(legacy);
 assert.deepEqual(expanded.cols, [legacy.cols[0], [...legacy.cols[1], ...EXTRAS]]);
 assert.deepEqual(expanded.hidden, EXTRAS);
+assert.ok(expanded.hidden.includes("commands"));
 assert.equal(expanded.split, 62);
 assert.deepEqual(expanded.heights, {tasks: 240});
 assert.deepEqual(expanded.fonts, {clock: "l"});
@@ -410,6 +411,13 @@ const assert = require("node:assert/strict");
 const source = copyLayout(PRESETS.standard);
 assert.equal(fillsHeight(source, "calendar"), true);
 assert.equal(fillsHeight(source, "tasks"), true);
+const growth = readLayout({...source, heightGrowth: {tasks: "none", search: "fill", next: false}});
+assert.deepEqual(growth.heightGrowth, {tasks: "none", search: "fill"});
+assert.equal(fillsHeight(growth, "tasks"), false);
+assert.equal(fillsHeight(growth, "search"), true);
+assert.equal(fillsHeight({...growth, heights: {search: 300}}, "search"), false);
+assert.equal(fillsHeight({...growth, autoHeight: false}, "search"), false);
+assert.equal(fillsHeight({...growth, densities: {search: "summary"}}, "search"), true);
 const fixed = readLayout({...source, autoHeight: false});
 assert.equal(fixed.autoHeight, false);
 assert.equal(copyLayout(fixed).autoHeight, false);
@@ -456,6 +464,12 @@ assert.equal(positions.calendar.top + linked.calendar, 650);
 assert.equal(positions.capture.top + linked.capture, 650);
 assert.equal(positions.next.top, 0);
 assert.deepEqual(fillFlowHeights(cols, {}, 3, 16, heights, 200, ["calendar", "tasks"]), heights);
+const shared = fillFlowHeights([["clock", "calendar"]], {}, 1, 16, heights, 650, ["clock", "calendar"]);
+assert.equal(shared.clock - heights.clock, shared.calendar - heights.calendar);
+const placed = {clock: {x: 0, y: 0, w: 4, height: 100}, calendar: {x: 0, y: 300, w: 4, height: 200},
+  tasks: {x: 4, y: 0, w: 4, height: 120}};
+fillFreeHeights(placed, ["clock", "calendar"], 700, 16);
+assert.deepEqual(Object.values(placed).map(spot => spot.height), [284, 400, 120]);
 """
         )
         run = subprocess.run(

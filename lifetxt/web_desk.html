@@ -30,7 +30,7 @@
 <button type="button" id="status-card" class="status-card" aria-haspopup="dialog" disabled><span class="status-label" data-i18n="statusNow">Status</span><span id="status-state" class="pill presence-pill p-unknown"></span><span id="status-title" class="status-title"></span><span id="status-since" class="muted status-since"></span></button>
 </div>
 <div id="next-zone" class="zone">
-<div class="next-row"><span id="next-eta" class="next-eta"></span><span id="next-title" class="next-title"></span></div>
+<button type="button" id="next-event" class="next-row" aria-haspopup="dialog" disabled><span id="next-eta" class="next-eta"></span><span id="next-title" class="next-title"></span></button>
 </div>
 <section id="calendar-zone" class="zone" aria-labelledby="calendar-heading">
 <div class="zh"><h2 id="calendar-heading" data-i18n="calendar">Calendar</h2><span class="spacer"></span>
@@ -123,6 +123,18 @@
 <section id="bookmarks-zone" class="zone widget-zone" aria-labelledby="desk-bookmarks-heading" hidden>
   <div class="zh"><h2 id="desk-bookmarks-heading" data-i18n="bookmarks">Pinned and recent</h2></div>
   <div id="desk-bookmarks" class="zb widget-body"></div>
+</section>
+<section id="commands-zone" class="zone widget-zone" aria-labelledby="desk-command-widget-heading" hidden>
+  <div class="zh"><h2 id="desk-command-widget-heading" data-i18n="commands">Commands</h2></div>
+  <div class="zb widget-body">
+    <form class="widget-controls desk-command-widget-form">
+      <label class="fld"><span data-i18n="commandLabel">Command</span><input name="command" list="desk-command-list" autocomplete="off" required></label>
+      <div class="desk-widget-actions">
+        <button type="submit" class="go go-primary" data-i18n="runCommand">Run</button>
+        <button type="button" class="go" data-command-list aria-haspopup="dialog" data-i18n="browseCommands">Browse commands</button>
+      </div>
+    </form>
+  </div>
 </section>
 <section id="search-zone" class="zone widget-zone" aria-labelledby="search-heading" hidden>
   <div class="zh"><h2 id="search-heading" data-i18n="searchTitle">Item search</h2></div>

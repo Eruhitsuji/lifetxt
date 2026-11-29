@@ -124,6 +124,71 @@ class DeskLayoutBrowserTests(unittest.TestCase):
                             "initial => document.getElementById('search-zone').offsetHeight < initial",
                             arg=tall - 20,
                         )
+
+                        page.locator("#layout-open").click()
+                        editor.locator('[data-key="section-setup"]').click()
+                        height = editor.locator('[data-key="auto-height"]')
+                        expect(height).to_have_value("on")
+                        height.select_option("off")
+                        expect(page.locator("#cols")).to_have_attribute(
+                            "data-fixed-heights", ""
+                        )
+                        fixed_height = search.bounding_box()["height"]
+                        self.assertGreater(fixed_height, tall - 2)
+                        page.locator("#layout-close").click()
+
+                        page.set_viewport_size({"width": 1200, "height": 740})
+                        self.assertAlmostEqual(
+                            fixed_height, search.bounding_box()["height"], delta=1
+                        )
+                        fullscreen = page.locator("#fullscreen-toggle")
+                        if fullscreen.is_visible():
+                            fullscreen.click()
+                            expect(fullscreen).to_have_attribute("aria-pressed", "true")
+                            self.assertAlmostEqual(
+                                fixed_height, search.bounding_box()["height"], delta=1
+                            )
+                            fullscreen.click()
+                            expect(fullscreen).to_have_attribute(
+                                "aria-pressed", "false"
+                            )
+                        page.reload()
+                        expect(page.locator("#cols")).to_have_attribute(
+                            "data-fixed-heights", ""
+                        )
+                        page.locator("#layout-open").click()
+                        editor.locator('[data-key="placement"]').select_option("free")
+                        page.locator("#layout-close").click()
+                        canvas = page.locator("#cols")
+                        expect(canvas).to_have_attribute("data-free-layout", "")
+                        free_height = search.bounding_box()["height"]
+                        page.set_viewport_size({"width": 1000, "height": 375})
+                        self.assertAlmostEqual(
+                            free_height, search.bounding_box()["height"], delta=1
+                        )
+                        page.set_viewport_size({"width": 390, "height": 690})
+                        expect(canvas).not_to_have_attribute("data-free-layout", "")
+                        self.assertAlmostEqual(
+                            free_height, search.bounding_box()["height"], delta=1
+                        )
+
+                        page.locator("#layout-open").click()
+                        editor.locator('[data-key="share"]').click()
+                        shared = browser.new_page(
+                            viewport={"width": 1440, "height": 900}
+                        )
+                        shared.goto(page.url)
+                        expect(shared.locator("#cols")).to_have_attribute(
+                            "data-fixed-heights", ""
+                        )
+                        expect(shared.locator("#cols")).to_have_attribute(
+                            "data-free-layout", ""
+                        )
+                        self.assertAlmostEqual(
+                            free_height,
+                            shared.locator("#search-zone").bounding_box()["height"],
+                            delta=1,
+                        )
                     finally:
                         browser.close()
                 finally:

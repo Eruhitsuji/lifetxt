@@ -286,6 +286,34 @@ assert.equal(useSummaryDensity("summary", "calendar", 440, 300, true), true);
         )
         self.assertEqual(run.returncode, 0, run.stderr)
 
+    def test_desk_grid_thins_subpixel_guides_without_changing_snap_coordinates(self):
+        script = (
+            Path(__file__).resolve().parents[1] / "lifetxt/web_desk.js"
+        ).read_text(encoding="utf-8")
+        step = script[
+            script.index("  function previewGuideStep") : script.index(
+                "  let previewScale ="
+            )
+        ]
+        code = (
+            step
+            + r"""
+const assert = require("node:assert/strict");
+assert.equal(previewGuideStep(0), 0);
+assert.equal(previewGuideStep(8), 8);
+assert.equal(previewGuideStep(3), 9);
+assert.equal(previewGuideStep(1.5), 7.5);
+"""
+        )
+        run = subprocess.run(
+            ["node", "-"],
+            input=code,
+            capture_output=True,
+            encoding="utf-8",
+            timeout=10,
+        )
+        self.assertEqual(run.returncode, 0, run.stderr)
+
     def test_desk_preview_projects_fixed_and_automatic_bounds_at_one_scale(self):
         script = (
             Path(__file__).resolve().parents[1] / "lifetxt/web_desk.js"

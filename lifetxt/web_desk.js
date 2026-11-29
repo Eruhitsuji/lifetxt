@@ -156,6 +156,13 @@
   } : {
     tileOpenCapture: "Open quick add", tileNoDraft: "No draft", tileOpenSearch: "Open item search"
   });
+  Object.assign(t, lang === "ja" ? {
+    gridLabel: "プレビューのガイド", gridVertical: "縦線", gridHorizontal: "横線",
+    layoutOptions: "列・文字サイズ", layoutProfiles: "保存・共有", canvasWidgets: "ウィジェットを追加", jumpToPreview: "プレビューへ"
+  } : {
+    gridLabel: "Preview guides", gridVertical: "Vertical", gridHorizontal: "Horizontal",
+    layoutOptions: "Columns and text", layoutProfiles: "Save and share", canvasWidgets: "Add widgets", jumpToPreview: "Back to preview"
+  });
   t.blockNames.timer = t.elapsedWidget;
   const dailyCopy = {
     en: {
@@ -2854,18 +2861,26 @@
       () => { layout.split = null; sizeColumns(); });
     $("col-splitter").setAttribute("aria-label", t.splitColumns);
     const canvas = $("cols");
-    const syncViewport = () => {
-      if (canvas.clientHeight) {
-        canvas.style.setProperty("--desk-available-height", canvas.clientHeight + "px");
+    let mode = landscapeWidths.map(query => query.matches).join();
+    let frame = null;
+    function syncViewport() {
+      frame = null;
+      if (canvas.clientHeight) canvas.style.setProperty("--desk-available-height", canvas.clientHeight + "px");
+      const nextMode = landscapeWidths.map(query => query.matches).join();
+      if (nextMode !== mode) {
+        mode = nextMode;
+        applyLayout();
+        if ($("layout-dialog").open && !$("layout-content").hidden) restoreEditorViewport();
       }
       placeColumnSplitter();
-    };
+      previewFlow?.refresh();
+    }
+    const schedule = () => { if (frame === null) frame = requestAnimationFrame(syncViewport); };
     syncViewport();
-    new ResizeObserver(syncViewport).observe(canvas);
-    for (const breakpoint of landscapeWidths) breakpoint.addEventListener("change", () => {
-      applyLayout();
-      if ($("layout-dialog").open && !$("layout-content").hidden) renderLayoutDialog();
-    });
+    new ResizeObserver(schedule).observe(canvas);
+    for (const breakpoint of landscapeWidths) breakpoint.addEventListener("change", schedule);
+    window.addEventListener("resize", schedule, {passive: true});
+    document.addEventListener("fullscreenchange", schedule);
   }
   const blockAvailable = name => !SAVED_SEARCH_SLOTS.includes(widgetType(name)) || savedSearches.has(widgetType(name));
   const widgetVisible = (name, settings = layout) => settings.cols.some(col =>
@@ -3375,6 +3390,18 @@
     return {left: (rect.left - origin.left) * scale, top: (rect.top - origin.top + scrollTop) * scale,
       width: rect.width * scale, height: rect.height * scale};
   }
+  const previewGridKey = "desk-preview-guides";
+  let previewGuideSettings;
+  const viewportDrafts = new Map();
+  let viewportFocus = null, restoringEditor = false;
+  function restoreEditorViewport() {
+    restoringEditor = true;
+    renderLayoutDialog(viewportFocus);
+    restoringEditor = false;
+  }
+  function previewGuideStep(step) {
+    return step > 0 ? step * Math.max(1, Math.ceil(7 / step)) : 0;
+  }
   let previewScale = 1;
   function layoutPreview(controls) {
     const section = document.createElement("div"), title = document.createElement("h3"), grid = document.createElement("div");
@@ -3383,6 +3410,37 @@
     hint.textContent = [t.editorHint, layout.free && (freePlacementActive() ? t.freeHint : t.freeNarrow)].filter(Boolean).join(" ");
     section.className = "layout-display";
     title.textContent = t.layoutLive;
+    title.tabIndex = -1;
+    title.dataset.key = "preview-title";
+    const header = document.createElement("div"), guides = document.createElement("div");
+    header.className = "layout-canvas-toolbar";
+    guides.className = "layout-guide-controls";
+    guides.setAttribute("role", "group");
+    guides.setAttribute("aria-label", t.gridLabel);
+    if (!previewGuideSettings) {
+      const stored = localJson(previewGridKey, null);
+      previewGuideSettings = {vertical: stored?.vertical !== false, horizontal: stored?.horizontal === true};
+    }
+    const guideSettings = previewGuideSettings;
+    for (const [axis, label] of [["vertical", t.gridVertical], ["horizontal", t.gridHorizontal]]) {
+      const update = () => {
+        const enabled = guideSettings[axis] === true;
+        grid.toggleAttribute("data-grid-" + axis, enabled);
+        toggle.setAttribute("aria-pressed", String(enabled));
+      };
+      const toggle = controls.button("grid-" + axis, label, t.gridLabel + " · " + label, () => {
+        guideSettings[axis] = !guideSettings[axis];
+        saveLocalJson(previewGridKey, guideSettings);
+        update();
+      });
+      guides.append(toggle);
+      update();
+    }
+    const jump = controls.button("jump-inspector", t.widgetInspector, t.widgetInspector, () => {
+      $("desk-widget-inspector").querySelector("h3").focus();
+    });
+    jump.classList.add("layout-mobile-jump");
+    header.append(title, guides, jump);
     grid.className = "layout-display-grid";
     grid.toggleAttribute("data-free", freePlacementActive());
     const columns = layout.cols.map(col => col.filter(name => blockAvailable(name) && !layout.hidden.includes(name)));
@@ -3434,42 +3492,52 @@
     const scroller = document.createElement("div");
     scroller.className = "layout-display-scroll";
     scroller.append(grid);
-    section.append(title, hint, scroller);
+    section.append(header, hint, scroller);
     return {section, scroller, observe() {
       const draw = () => {
         if (!grid.clientWidth || !surface.clientWidth) return;
         previewScale = grid.clientWidth / surface.clientWidth;
-        if (freePlacementActive()) {
+        const free = freePlacementActive();
+        const guideScale = previewScale * (free ? freeCanvas.scale : 1);
+        grid.style.setProperty("--preview-grid-row", previewGuideStep(FREE_STEP * guideScale) + "px");
+        if (free) {
           grid.style.setProperty("--free-grid-start", freeCanvas.left * previewScale + "px");
           grid.style.setProperty("--free-grid-width", freeCanvas.width * previewScale + "px");
           grid.style.setProperty("--free-grid-track", freeCanvas.track * previewScale + "px");
         }
         const origin = surface.getBoundingClientRect();
         let bottom = surface.clientHeight * previewScale;
+        const edges = new Set();
         for (const {tile, zone, column} of items.values()) {
           const bounds = projectWidget(zone.getBoundingClientRect(), origin, previewScale,
             surface.scrollTop + (column?.scrollTop || 0));
           bottom = Math.max(bottom, bounds.top + bounds.height);
+          edges.add(Math.round(bounds.left));
+          edges.add(Math.round(bounds.left + bounds.width));
           if (tile.hasAttribute("data-resizing")) continue;
           for (const [key, value] of Object.entries(bounds)) {
             const length = value + "px";
             if (tile.style[key] !== length) tile.style[key] = length;
           }
         }
-        const height = Math.ceil(bottom + (freePlacementActive() ? Math.max(80, surface.clientHeight * previewScale / 3) : 0)) + "px";
+        if (!free) {
+          const lines = [...edges].filter(x => x >= 0 && x < grid.clientWidth).sort((a, b) => a - b)
+            .map(x => "transparent " + x + "px, var(--preview-guide) " + x + "px " + (x + 1) + "px, transparent " + (x + 1) + "px");
+          grid.style.setProperty("--preview-column-lines", lines.length ? "linear-gradient(to right, " + lines.join(",") + ")" : "none");
+        }
+        const height = Math.ceil(bottom + (free ? Math.max(80, surface.clientHeight * previewScale / 3) : 0)) + "px";
         if (grid.style.height !== height) grid.style.height = height;
       };
       let frame = 0;
-      const observer = new ResizeObserver(() => {
-        if (!frame) frame = requestAnimationFrame(() => { frame = 0; draw(); });
-      });
+      const refresh = () => { if (!frame) frame = requestAnimationFrame(() => { frame = 0; draw(); }); };
+      const observer = new ResizeObserver(refresh);
       observer.observe(scroller);
       observer.observe(surface);
       for (const {zone} of items.values()) observer.observe(zone);
       const columns = new Set([surface, ...[...items.values()].map(item => item.column)].filter(Boolean));
       for (const column of columns) column.addEventListener("scroll", draw, {passive: true});
       draw();
-      previewFlow = {disconnect() {
+      previewFlow = {refresh, disconnect() {
         observer.disconnect();
         cancelAnimationFrame(frame);
         for (const column of columns) column.removeEventListener("scroll", draw);
@@ -3499,7 +3567,11 @@
       s.value = value; s.onchange = () => action(s.value);
       return detailField(label, s);
     };
-    const edit = (key, change) => { const next = copyLayout(layout); change(next); changeLayout(next, key); };
+    const edit = (key, change) => {
+      if (restoringEditor) return;
+      viewportDrafts.delete(key);
+      const next = copyLayout(layout); change(next); changeLayout(next, key);
+    };
     const same = JSON.stringify(shareableLayout(layout));
     const current = Object.keys(PRESETS).find(n => JSON.stringify(PRESETS[n]) === same) || "";
     const presets = Object.keys(PRESETS).map(n => [n, t.presetNames[n]]);
@@ -3507,7 +3579,7 @@
     const note = document.createElement("p");
     note.className = "muted";
     note.setAttribute("role", "status");
-    note.textContent = layoutInUrl ? layoutCopy.scoped : t.layoutShow;
+    note.textContent = layoutInUrl ? layoutCopy.scoped : t.settingsLocal;
     const controls = [
       select("placement", t.placement, [["stacked", t.stacked], ["free", t.freePlacement]], layout.free ? "free" : "stacked",
         value => edit("placement", next => { if (value === "free") useFreePlacement(next); else { delete next.free; delete next.freeWidth; } })),
@@ -3534,7 +3606,23 @@
     let live = null;
     const toolbar = detailFields(...controls);
     toolbar.classList.add("layout-editor-toolbar");
-    const nodes = [toolbar, note];
+    const setup = document.createElement("div");
+    setup.className = "layout-secondary-fields";
+    const sections = (key, label, ...items) => {
+      const section = document.createElement("details"), heading = document.createElement("summary");
+      section.className = "layout-secondary";
+      section.dataset.editorSection = key;
+      section.open = box.querySelector('[data-editor-section="' + key + '"]')?.open || false;
+      heading.textContent = label;
+      heading.dataset.key = "section-" + key;
+      section.append(heading, ...items);
+      return section;
+    };
+    for (const field of controls.slice(2)) setup.append(field);
+    const topbar = document.createElement("div");
+    topbar.className = "layout-editor-topbar";
+    topbar.append(toolbar, visualToggle);
+    const nodes = [topbar];
     if (!freePlacementActive() && layout.cols.length === 2) {
       const slider = detailInput("desk-column-slider", "range", width);
       const percent = detailInput("desk-column-percent", "number", width);
@@ -3560,7 +3648,7 @@
       percent.setAttribute("aria-label", t.leftPercent);
       right.textContent = fmt(t.rightPercent, {n: 100 - width});
       widths.append(detailField(t.leftPercent, slider), percent, right);
-      nodes.push(widths);
+      setup.append(widths);
     }
     if (!freePlacementActive() && layout.cols.length > 2) {
       const group = document.createElement("fieldset"), legend = document.createElement("legend");
@@ -3591,18 +3679,23 @@
       hint.textContent = lang === "ja" ? "合計が100%になるように、他の列の幅も調整します。" :
         "Other columns adjust to keep the total at 100%.";
       group.append(hint);
-      nodes.push(group);
+      setup.append(group);
     }
-    nodes.push(visualToggle);
     const editor = document.createElement("div"), inspector = document.createElement("aside");
     const inspectorTitle = document.createElement("h3");
     editor.className = "layout-editor";
     inspector.id = "desk-widget-inspector";
     inspectorTitle.textContent = t.widgetInspector;
+    inspectorTitle.tabIndex = -1;
+    inspectorTitle.dataset.key = "inspector-title";
     const inspectorHead = document.createElement("div"), inspectorBody = document.createElement("div");
     inspectorHead.className = "layout-inspector-heading";
     inspectorBody.className = "layout-inspector-body";
-    inspectorHead.append(inspectorTitle);
+    const jump = button("jump-preview", t.jumpToPreview, t.jumpToPreview, () => {
+      box.querySelector('[data-key="preview-title"]').focus();
+    });
+    jump.classList.add("layout-mobile-jump");
+    inspectorHead.append(inspectorTitle, jump);
     inspector.append(inspectorHead, inspectorBody);
     if (!visualLayout) nodes.push(view);
     const canCopy = layout.cols.flat().length < BLOCKS.length + copyLimit;
@@ -3912,7 +4005,7 @@
         empty.textContent = t.selectWidget;
         inspectorBody.append(empty);
       }
-      editor.append(palette);
+      editor.append(sections("widgets", t.canvasWidgets, palette));
     }
     const actions = document.createElement("div");
     actions.className = "layout-actions";
@@ -3929,11 +4022,13 @@
       }));
     const profiles = document.createElement("div");
     profiles.className = "layout-actions layout-profiles";
-    const name = detailInput("layout-name", "text", selectedLayout);
+    const name = detailInput("layout-name", "text", viewportDrafts.get("layout-name") ?? selectedLayout);
     name.maxLength = 48;
+    name.dataset.key = "layout-name";
     const saveProfiles = (next, selected, key, message) => {
       if (!saveLocalJson(namedLayoutKey, next)) { note.textContent = t.layoutStoreFailed; return; }
       namedLayouts = next;
+      viewportDrafts.delete("layout-name");
       selectedLayout = selected;
       renderHeaderTools();
       renderLayoutDialog(key);
@@ -3966,8 +4061,18 @@
     const profileHint = document.createElement("p");
     profileHint.className = "muted";
     profileHint.textContent = t.clockInProfile;
-    nodes.push(actions, profiles, profileHint);
+    nodes.push(note, sections("setup", t.layoutOptions, setup),
+      sections("profiles", t.layoutProfiles, actions, profiles, profileHint));
     box.replaceChildren(...nodes);
+    for (const field of box.querySelectorAll("input[data-key]")) {
+      const key = field.dataset.key;
+      if (!viewportDrafts.has(key)) continue;
+      const value = viewportDrafts.get(key);
+      if (field.value !== value) {
+        field.value = value;
+        field.dataset.restoredDraft = "";
+      }
+    }
     live?.observe();
     if (live) live.scroller.scrollTop = previewScroll;
     box.scrollTop = keep;
@@ -3975,7 +4080,10 @@
     // A button that became disabled hands focus to its block's checkbox.
     const find = key => box.querySelector('[data-key="' + key + '"]');
     const target = find(focus);
-    (target && !target.disabled ? target : find(selectedWidget))?.focus();
+    const next = target && !target.disabled ? target : find(selectedWidget);
+    const section = next?.closest("details.layout-secondary");
+    if (section) section.open = true;
+    next?.focus({preventScroll: true});
   }
   function initLayout() {
     const wanted = params.get("preset");
@@ -3996,7 +4104,29 @@
       $("layout-close").focus();
     };
     $("layout-close").onclick = () => $("layout-dialog").close();
-    $("layout-dialog").addEventListener("close", clearLayoutPreview);
+    const editor = $("layout-content");
+    editor.addEventListener("focusin", event => {
+      if (!restoringEditor) viewportFocus = event.target.dataset.key || null;
+    });
+    editor.addEventListener("input", event => {
+      const input = event.target, key = input.dataset.key;
+      if (key && input.matches('input[type="number"], input[type="text"], input[type="range"]')) {
+        viewportDrafts.set(key, input.value);
+      }
+    });
+    editor.addEventListener("focusout", event => {
+      const field = event.target;
+      if (!restoringEditor && field.isConnected && field.hasAttribute("data-restored-draft") &&
+          viewportDrafts.has(field.dataset.key) && field.onchange) {
+        field.removeAttribute("data-restored-draft");
+        field.dispatchEvent(new Event("change", {bubbles: true}));
+      }
+    });
+    $("layout-dialog").addEventListener("close", () => {
+      viewportDrafts.clear();
+      viewportFocus = null;
+      clearLayoutPreview();
+    });
     for (const button of document.querySelectorAll("[data-settings]")) {
       button.onclick = () => openSettingsPanel(button.dataset.settings);
     }

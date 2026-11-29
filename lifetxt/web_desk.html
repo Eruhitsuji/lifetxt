@@ -7,14 +7,17 @@
 <a class="skip" href="#tasks-zone" data-i18n="skip">Skip to tasks</a>
 <div id="desk" class="desk">
 <header class="toolbar"><h1 id="clock-heading" data-i18n="title">Desk</h1><span class="spacer"></span>
-<select class="go" id="desk-scope" aria-label="Display scope" disabled></select>
 <button type="button" class="go" id="desk-refresh" data-i18n="refresh" disabled>Refresh</button>
-
+<button type="button" class="go" id="layout-open" aria-haspopup="dialog" data-i18n="deskSettings">Settings</button>
+<button type="button" class="go" id="desk-more" aria-expanded="false" aria-controls="desk-more-controls" data-i18n="moreDesk">More</button>
+<div id="desk-more-controls">
+<select class="go" id="desk-scope" aria-label="Display scope" disabled></select>
 <button type="button" class="go" id="desk-commands" aria-haspopup="dialog" data-i18n="commands">Commands</button>
 <button type="button" class="go" id="desk-privacy" aria-pressed="false" data-i18n="privacy">Share view</button>
 <select class="go" id="desk-profiles" hidden></select>
 <select class="go" id="desk-expand"></select>
-<button type="button" class="go" id="layout-open" aria-haspopup="dialog" data-i18n="deskSettings">Settings</button><button type="button" class="go" id="fullscreen-toggle" aria-pressed="false" hidden></button><a class="go" id="open-top" href="/" data-i18n="top">Top</a><a class="go" id="open-planner" href="/planner" data-i18n="planner">Planner</a></header>
+<button type="button" class="go" id="fullscreen-toggle" aria-pressed="false" hidden></button><a class="go" id="open-top" href="/" data-i18n="top">Top</a><a class="go" id="open-planner" href="/planner" data-i18n="planner">Planner</a>
+</div></header>
 <div id="cols" class="cols">
 <div id="col-0" class="col">
 <section id="clock-zone" class="zone clock" aria-labelledby="clock-heading">

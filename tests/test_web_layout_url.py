@@ -227,9 +227,13 @@ settings.free = {
   calendar: {x: 0, y: 112, w: 5},
   bogus: {x: 0, y: 0, w: 12},
 };
-const saved = readLayout(settings);
+const saved = readLayout({...settings, freeWidth: 1600,
+  free: {...settings.free, clock: {...settings.free.clock, h: 144}}});
+assert.equal(saved.freeWidth, 1600);
+assert.equal(freeLayoutScale({clientWidth: 960}, saved), .6);
+assert.equal(freeLayoutScale({clientWidth: 960}, settings), .8);
 assert.deepEqual(saved.free, {
-  clock: {x: 1, y: 144, w: 3},
+  clock: {x: 1, y: 144, w: 3, h: 144},
   calendar: {x: 0, y: 112, w: 5},
   tasks: {x: 7, y: 960, w: 5},
 });

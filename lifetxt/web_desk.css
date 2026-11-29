@@ -801,3 +801,33 @@ button,input{font:inherit;color:var(--ink)}button:focus-visible,a:focus-visible,
 .elapsed-widget .desk-widget-summary .layout-card-content { font-size: clamp(15px, 8cqi, 40px); font-variant-numeric: tabular-nums; }
 #desk[data-private] .desk-widget-summary { display: none; }
 #desk[data-private] #clock-zone > .clock-main { display: flex; }
+
+
+.cols[data-free-layout] .desk-flow-item > .zone {
+  height: var(--free-tile-height);
+  min-height: 0 !important;
+  max-height: none;
+}
+
+
+.clock .desk-widget-summary .layout-card-content span:first-child,
+.elapsed-widget .desk-widget-summary .layout-card-content span:first-child {
+  font-size: clamp(9px, 9cqi, 38px);
+  font-variant-numeric: tabular-nums;
+}
+@container (max-width: 120px) {
+  .cols .zone > .desk-widget-summary { padding: 2px 4px 4px; gap: 1px; }
+  .desk-widget-summary .go {
+    min-height: 20px;
+    justify-content: start;
+    line-height: 1.15;
+    font-size: 10px;
+    padding-inline-end: 0;
+  }
+  .desk-widget-summary .go::after { margin-inline-start: 3px; }
+  .desk-widget-summary .layout-card-content { font-size: 10px; }
+  .elapsed-widget .desk-widget-summary .layout-card-content span:first-child {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+}

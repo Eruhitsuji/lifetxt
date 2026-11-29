@@ -345,19 +345,26 @@ button,input{font:inherit;color:var(--ink)}button:focus-visible,a:focus-visible,
 #desk[data-private] :is(.clock-side, .clock-extra, .splitter), body:has(#desk[data-private]) :is(#feedback, #desk-undo, .skip) { display: none !important; }
 #desk[data-private] .cols:has(#clock-zone:not([hidden])) { display: block; }
 #desk[data-private] .col { display: contents; }
-@media (min-width: 1060px) {
-  .cols[data-spans] { grid-template-columns: repeat(var(--span-columns), minmax(0, 1fr)); }
-  .cols[data-spans] { overflow-y: auto; grid-auto-rows: minmax(min-content, auto); grid-template-rows: none; align-content: start; }
-  .cols[data-spans] .col { display: contents; }
-  .cols[data-spans] .zone { grid-column: var(--span-start) / span var(--widget-span); }
-  .cols[data-spans] .splitter { display: none; }
+.cols[data-spans] {
+  grid-template-columns: repeat(var(--span-columns), minmax(0, 1fr));
+  grid-template-rows: none;
+  grid-auto-rows: max-content;
+  align-content: start;
+  align-items: start;
+  overflow-y: auto;
 }
-@media (min-width: 1320px) { .cols[data-spans] { grid-template-columns: repeat(var(--span-columns), minmax(0, 1fr)); } }
-@media (min-width: 1060px) and (max-width: 1319px) {
-  .cols[data-spans][data-span-columns="4"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .cols[data-spans][data-span-columns="4"] .zone { grid-column: auto; }
-  .cols[data-spans][data-span-columns="4"] .zone[data-span]:not([data-span="1"]) { grid-column: span 2; }
+.cols[data-spans][data-span-columns="2"][data-two-logical] {
+  grid-template-columns: minmax(0, var(--left)) minmax(0, var(--right));
 }
+.cols[data-spans] .col:not([hidden]) { display: contents; }
+.cols[data-spans] .zone {
+  grid-row: var(--widget-row);
+  grid-column: var(--span-start) / span var(--widget-span);
+  min-height: auto;
+  max-height: 65vh;
+}
+.cols[data-spans] .zone.sized { height: var(--block-height); max-height: none; }
+.cols[data-spans] .col-splitter { bottom: auto; height: 64px; }
 
 /* Card content adapts to the space assigned to the widget, including expanded views. */
 .zone {
@@ -558,7 +565,7 @@ button,input{font:inherit;color:var(--ink)}button:focus-visible,a:focus-visible,
 @media (pointer: coarse) { .layout-card-header .go, .layout-preview .layout-grip, .desk-settings-nav .go { min-height: 40px; } }
 .pomo-settings { margin-top: 9px; }
 #desk-pomo-lengths { margin-top: 6px; }
-#desk-elapsed-value {
+.elapsed-widget [role="timer"] {
   display: block;
   font-weight: 650;
   font-size: clamp(22px, 12cqi, 58px);
@@ -566,10 +573,39 @@ button,input{font:inherit;color:var(--ink)}button:focus-visible,a:focus-visible,
   font-variant-numeric: tabular-nums;
   margin-block: 6px;
 }
-#timer-zone .desk-widget-actions [aria-pressed="true"] {
+.elapsed-widget .desk-widget-actions [aria-pressed="true"] {
   background: var(--accent-bg);
   border-color: var(--accent);
   color: var(--ink);
 }
-#desk-elapsed-duration { margin-bottom: 8px; }
-#desk-elapsed-status { margin: 3px 0 7px; }
+.elapsed-widget .widget-fields { margin-bottom: 8px; }
+.elapsed-widget [role="status"] { margin: 3px 0 7px; }
+.elapsed-sound { display: flex; align-items: center; gap: 7px; margin-bottom: 8px; }
+.widget-copy-content { min-width: 0; }
+.widget-copy-content .go { display: none; }
+.widget-copy-draft { white-space: pre-wrap; overflow-wrap: anywhere; }
+.widget-copy-draft:empty { display: none; }
+.widget-copy-content .clock-time { font-size: clamp(1.3rem, 15cqi, 5rem); }
+.layout-display { min-width: 0; margin-block: 8px; }
+.layout-display h3 { font-size: 14px; margin: 0 0 6px; }
+.layout-display-grid {
+  display: grid;
+  grid-template-columns: var(--preview-tracks, repeat(var(--preview-columns), minmax(0, 1fr)));
+  align-items: start;
+  gap: 6px;
+  max-height: 20rem;
+  overflow: auto;
+}
+.layout-display-column { display: grid; min-width: 0; gap: 6px; }
+.layout-display-widget {
+  grid-row: var(--widget-row);
+  grid-column: var(--span-start) / span var(--widget-span);
+  min-width: 0;
+  font-size: calc(12px * var(--preview-font, 1));
+  padding: 7px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--panel);
+  overflow-wrap: anywhere;
+}
+.layout-display-widget[data-preview-compact] { padding-block: 3px; }

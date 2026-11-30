@@ -1182,11 +1182,38 @@ button,input{font:inherit;color:var(--ink)}button:focus-visible,a:focus-visible,
     grid-template-columns: auto minmax(0, 1fr);
     grid-template-rows: auto minmax(0, 1fr);
   }
-  #cols { grid-column: 1 / -1; }
-  #desk-jump { justify-self: end; align-self: center; }
+  #cols { grid-column: 1 / -1; grid-row: 2; order: 1; }
+  #desk-jump { grid-column: 2; grid-row: 1; justify-self: end; align-self: center; }
 }
 
-/* The portrait detail sheet keeps its header outside the scrolling content. */
+@media (max-width: 720px) and (orientation: portrait) {
+  #desk-jump {
+    border-block-start: 1px solid var(--line);
+    padding-block-start: 8px;
+  }
+  #desk-jump > a {
+    flex: 1 1 0;
+    min-width: 0;
+    text-align: center;
+    overflow-wrap: anywhere;
+  }
+  /* Keep status messages and their controls clear of the shortcuts. */
+  body:has(#desk:not([data-private]) > #desk-jump:not([hidden])) {
+    --desk-shortcuts-inset: max(12px, env(safe-area-inset-bottom));
+  }
+  body:has(#desk:not([data-private]) > #desk-jump:not([hidden])) .feedback {
+    bottom: calc(var(--desk-shortcuts-inset) + 60px);
+    pointer-events: none;
+  }
+  body:has(#desk:not([data-private]) > #desk-jump:not([hidden])) .desk-undo {
+    bottom: calc(var(--desk-shortcuts-inset) + 56px);
+  }
+  body:has(#desk:not([data-private]) > #desk-jump:not([hidden])) .desk-alerts {
+    bottom: calc(var(--desk-shortcuts-inset) + 104px);
+  }
+}
+
+/* Keep the title and the close button outside the scrolling detail content. */
 @media (max-width: 600px) and (orientation: portrait) {
   #detail-dialog {
     --detail-sheet-height: calc(var(--detail-visible-height, 100dvh) * .92);
@@ -1199,7 +1226,11 @@ button,input{font:inherit;color:var(--ink)}button:focus-visible,a:focus-visible,
     border-width: 1px 0 0;
     border-radius: 20px 20px 0 0;
   }
-  #detail-dialog .detail-sheet { max-height: calc(var(--detail-sheet-height) - 1px); }
+  #detail-dialog .detail-sheet {
+    --detail-close-inset: max(10px, env(safe-area-inset-bottom));
+    max-height: calc(var(--detail-sheet-height) - 1px);
+    padding-block-end: calc(var(--detail-close-inset) + 52px);
+  }
   #detail-dialog .detail-header {
     flex: none;
     align-items: start;
@@ -1212,9 +1243,14 @@ button,input{font:inherit;color:var(--ink)}button:focus-visible,a:focus-visible,
     font-size: 20px;
     max-height: min(8rem, calc(var(--detail-visible-height, 100dvh) * .27));
   }
-  #detail-close { flex: none; min-width: 44px; }
+  #detail-close {
+    position: absolute;
+    inset-block-end: var(--detail-close-inset);
+    inset-inline: max(16px, env(safe-area-inset-left)) max(16px, env(safe-area-inset-right));
+    min-height: 44px;
+  }
   #detail-dialog .detail-body {
-    padding-block: 14px max(18px, env(safe-area-inset-bottom));
+    padding-block: 14px 12px;
     padding-inline: max(16px, env(safe-area-inset-left)) max(16px, env(safe-area-inset-right));
     scroll-padding-block: 12px;
   }

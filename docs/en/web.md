@@ -1864,9 +1864,9 @@ Personal Context next-step links and the Server backup guide link use underlined
 
 ## Desk (`/desk`)
 
-Desk stacks widgets in one column on narrow screens and on short, wide touch screens. On short, wide touch screens, the shortcuts share the header row and secondary controls are available under **More**. Scroll the dashboard or jump to **Calendar**, **Tasks**, or **Quick add** from the dashboard shortcuts. Automatic height lets the widget show its contents in that scroll area. Fixed heights and explicit summaries still apply. In **Settings → Layout**, tap a preview tile to reach its settings and use **Back to preview** to return to the same tile.
+Desk stacks widgets in one column on narrow screens and on short, wide touch screens. On short, wide touch screens, the shortcuts share the header row and secondary controls are available under **More**. Scroll the dashboard or jump to **Calendar**, **Tasks**, or **Quick add** from the dashboard shortcuts at the bottom of a portrait screen. Automatic height lets the widget show its contents in that scroll area. Fixed heights and explicit summaries still apply. In **Settings → Layout**, tap a preview tile to reach its settings and use **Back to preview** to return to the same tile.
 
-In a narrow portrait window, tap an event or task to open its details from the bottom of the screen. Scroll within the details to read longer entries and use **Close** at the top to return to the dashboard.
+In a narrow portrait window, tap an event or task to open its details from the bottom of the screen. Scroll within the details to read longer entries and use **Close** at the bottom to return to the dashboard.
 
 Expand **Filters** in Item search or **Linked widgets** in Calendar when you need those controls. Saved search widgets show the criteria they use. Focus work and Habits also show progress bars. Widget headings and actions wrap according to their column width.
 

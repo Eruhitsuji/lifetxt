@@ -18,11 +18,6 @@
 <select class="go" id="desk-expand"></select>
 <button type="button" class="go" id="fullscreen-toggle" aria-pressed="false" hidden></button><a class="go" id="open-top" href="/" data-i18n="top">Top</a><a class="go" id="open-planner" href="/planner" data-i18n="planner">Planner</a>
 </div></header>
-<nav id="desk-jump" data-i18n-label="jumpToWidget" aria-label="Jump to widget" hidden>
-<a class="go" href="#calendar-zone" data-i18n="calendar">Calendar</a>
-<a class="go" href="#tasks-zone" data-i18n="tasks">Tasks</a>
-<a class="go" href="#capture-zone" data-i18n="captureLabel">Quick add</a>
-</nav>
 <div id="cols" class="cols">
 <div id="col-0" class="col">
 <section id="clock-zone" class="zone clock" aria-labelledby="clock-heading">
@@ -231,7 +226,11 @@
   <div id="statistics" class="zb widget-body" tabindex="0" aria-live="polite"></div>
 </section>
 </div>
-</div>
+<nav id="desk-jump" data-i18n-label="jumpToWidget" aria-label="Jump to widget" hidden>
+<a class="go" href="#calendar-zone" data-i18n="calendar">Calendar</a>
+<a class="go" href="#tasks-zone" data-i18n="tasks">Tasks</a>
+<a class="go" href="#capture-zone" data-i18n="captureLabel">Quick add</a>
+</nav>
 </div>
 <dialog id="detail-dialog" aria-labelledby="detail-heading">
   <div class="detail-sheet">

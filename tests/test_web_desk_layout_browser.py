@@ -356,6 +356,16 @@ class DeskLayoutBrowserTests(unittest.TestCase):
                                 return Math.abs(tile.offsetHeight - canvas.clientHeight) < 5;
                             }"""
                         )
+                        desktop = browser.new_page(
+                            viewport={"width": 844, "height": 390}
+                        )
+                        desktop.goto(f"http://127.0.0.1:{port}/desk?lang=en")
+                        expect(desktop.locator("#desk-refresh")).to_be_enabled()
+                        expect(desktop.locator("#desk-jump")).to_be_hidden()
+                        self.assertGreater(
+                            desktop.locator("#tasks-zone").bounding_box()["x"],
+                            desktop.locator("#calendar-zone").bounding_box()["x"],
+                        )
                         self.check_phone(browser, port, noon, title)
                     finally:
                         browser.close()
@@ -436,6 +446,7 @@ class DeskLayoutBrowserTests(unittest.TestCase):
             heading = inspector.locator("h3")
             expect(heading).to_be_focused()
             expect(heading).to_be_in_viewport()
+            inspector.locator('[data-key="tasks-density"]').select_option("full")
             inspector.locator('[data-key="jump-preview"]').tap()
             expect(tile.locator(".layout-tile-title")).to_be_focused()
             page.locator("#layout-close").tap()
@@ -446,13 +457,61 @@ class DeskLayoutBrowserTests(unittest.TestCase):
             page.locator("#desk-privacy").tap()
             expect(shortcuts).to_be_visible()
 
-            page.set_viewport_size({"width": 844, "height": 390})
+            page.locator("#desk-more").tap()
+            saved_layout = page.evaluate("localStorage.getItem('desk-layout')")
+            self.assertEqual(json.loads(saved_layout)["densities"]["tasks"], "full")
+            calendar_link = shortcuts.locator('a[href="#calendar-zone"]')
+            for width, height in ((667, 375), (844, 390), (932, 430), (844, 260)):
+                with self.subTest(landscape=(width, height)):
+                    page.set_viewport_size({"width": width, "height": height})
+                    expect(shortcuts).to_be_visible()
+                    expect(page.locator("#desk-more")).to_be_visible()
+                    expect(page.locator("#desk-privacy")).to_be_hidden()
+                    self.assertAlmostEqual(
+                        tasks.bounding_box()["x"], calendar.bounding_box()["x"], delta=1
+                    )
+                    self.assertTrue(
+                        canvas.evaluate(
+                            """el => el.scrollWidth === el.clientWidth
+                              && el.clientHeight > innerHeight - 100
+                              && ['timeline', 'tasks'].every(id => {
+                                const list = document.getElementById(id);
+                                return list.scrollHeight <= list.clientHeight + 1;
+                              })"""
+                        )
+                    )
+                    self.assertAlmostEqual(
+                        calendar_link.bounding_box()["y"],
+                        page.locator("#desk-refresh").bounding_box()["y"],
+                        delta=2,
+                    )
+
+            calendar_link.tap()
+            expect(calendar).to_be_focused()
+            event = page.locator("#timeline .ev").filter(has_text=title)
+            event.tap()
+            expect(page.locator("#detail-heading")).to_contain_text(
+                "Quarterly planning"
+            )
+            page.locator("#detail-close").tap()
+
+            page.locator("#layout-open").tap()
+            expect(page.locator("#layout-content")).to_be_visible()
+            page.locator("#layout-close").tap()
+            page.locator("#desk-more").tap()
+            expect(page.locator("#desk-commands")).to_be_visible()
+            page.locator("#desk-privacy").tap()
             expect(shortcuts).to_be_hidden()
-            self.assertGreater(tasks.bounding_box()["x"], calendar.bounding_box()["x"])
+            page.locator("#desk-privacy").tap()
+            expect(shortcuts).to_be_visible()
+
             page.set_viewport_size({"width": 390, "height": 844})
             expect(shortcuts).to_be_visible()
             self.assertAlmostEqual(
                 tasks.bounding_box()["x"], calendar.bounding_box()["x"], delta=1
+            )
+            self.assertEqual(
+                saved_layout, page.evaluate("localStorage.getItem('desk-layout')")
             )
 
             page.emulate_media(color_scheme="light")

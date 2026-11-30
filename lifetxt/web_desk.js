@@ -3124,7 +3124,7 @@
   function placeColumnSplitter() {
     const bar = $("col-splitter"), left = $("col-0");
     const cols = $("cols"), wide = cols.hasAttribute("data-flow");
-    bar.hidden = freePlacementActive() || layout.cols.length !== 2 || (wide ? responsiveTracks(2) < 2 : cols.classList.contains("single"));
+    bar.hidden = landscapeWidths[0].matches || freePlacementActive() || layout.cols.length !== 2 || (wide ? responsiveTracks(2) < 2 : cols.classList.contains("single"));
     if (bar.hidden) return;
     const gap = parseFloat(getComputedStyle(cols).columnGap);
     bar.style.left = (wide ? (cols.clientWidth - gap) * currentSplit() / 100 + gap / 2 :
@@ -3334,7 +3334,11 @@
       width: "calc(" + width * 100 + "% + " + ((span - 1) * gap - width * gutters) + "px)"
     };
   }
-  const landscapeWidths = [720, 1059, 1319].map(width => matchMedia("(max-width: " + width + "px)"));
+  const landscapeWidths = [
+    "(max-width: 720px), (min-width: 600px) and (max-width: 1024px) and (max-height: 500px) and (pointer: coarse)",
+    "(max-width: 1059px)",
+    "(max-width: 1319px)"
+  ].map(query => matchMedia(query));
   const responsiveTracks = count => Math.min(count, landscapeWidths[0].matches ? 1 :
     landscapeWidths[1].matches || (count === 4 && landscapeWidths[2].matches) ? 2 : count);
   function layoutWidths() {

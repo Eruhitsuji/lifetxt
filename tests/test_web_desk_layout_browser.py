@@ -432,12 +432,30 @@ class DeskLayoutBrowserTests(unittest.TestCase):
                               })"""
                         )
                     )
-                    self.assertGreaterEqual(
-                        shortcuts.locator('a[href="#tasks-zone"]').bounding_box()[
-                            "height"
-                        ],
-                        44,
+                    self.assertTrue(
+                        shortcuts.evaluate(
+                            """nav => {
+                                const dock = nav.getBoundingClientRect();
+                                const canvas = document.querySelector('#cols').getBoundingClientRect();
+                                return dock.top >= canvas.bottom && dock.bottom > innerHeight - 32
+                                    && dock.bottom <= innerHeight
+                                    && [...nav.querySelectorAll('a:not([hidden])')].every(link => {
+                                        const rect = link.getBoundingClientRect();
+                                        return rect.width >= 44 && rect.height >= 44
+                                            && rect.top >= dock.top && rect.bottom <= dock.bottom;
+                                    });
+                            }"""
+                        )
                     )
+
+            dock_y = shortcuts.bounding_box()["y"]
+            canvas.evaluate("el => { el.scrollTop = el.scrollHeight; }")
+            self.assertAlmostEqual(shortcuts.bounding_box()["y"], dock_y, delta=1)
+            page.locator("#desk-refresh").tap()
+            feedback = page.locator("#feedback")
+            expect(feedback).to_be_visible()
+            status = feedback.bounding_box()
+            self.assertLessEqual(status["y"] + status["height"], dock_y)
 
             shortcuts.locator('a[href="#tasks-zone"]').tap()
             expect(tasks).to_be_focused()
@@ -484,6 +502,13 @@ class DeskLayoutBrowserTests(unittest.TestCase):
                 0,
             )
             expect(close).to_be_in_viewport()
+            close_rect = close.bounding_box()
+            body_rect = detail_body.bounding_box()
+            self.assertGreaterEqual(close_rect["height"], 44)
+            self.assertGreaterEqual(
+                close_rect["y"], body_rect["y"] + body_rect["height"]
+            )
+            self.assertAlmostEqual(close_rect["y"] + close_rect["height"], 301, delta=1)
             page.evaluate("setTestVisibleViewport(undefined)")
             close.tap()
             expect(event).to_be_focused()

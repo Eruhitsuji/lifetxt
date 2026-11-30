@@ -34,8 +34,9 @@ class DeskLayoutBrowserTests(unittest.TestCase):
             source = Path(directory, "desk.txt")
             day = date.today().isoformat()
             title = "Quarterly planning " + "LongUnbrokenTitle" * 12
+            description = "Agenda with context and follow-up notes. " * 90
             source.write_text(
-                f'[ ] E "{title}" at:{day}T18:00\n'
+                f'[ ] E "{title}" at:{day}T18:00 description:"{description.strip()}"\n'
                 + "".join(f'[ ] T "Desk sample {index}"\n' for index in range(30)),
                 encoding="utf-8",
             )
@@ -90,6 +91,12 @@ class DeskLayoutBrowserTests(unittest.TestCase):
                         next_event.focus()
                         next_event.press("Enter")
                         expect(page.locator("#detail-heading")).to_have_text(title)
+                        desktop_dialog = page.locator("#detail-dialog").bounding_box()
+                        self.assertAlmostEqual(
+                            desktop_dialog["x"] + desktop_dialog["width"] / 2,
+                            720,
+                            delta=1,
+                        )
                         page.locator("#detail-close").click()
 
                         page.keyboard.press("/")
@@ -385,6 +392,23 @@ class DeskLayoutBrowserTests(unittest.TestCase):
         )
         try:
             page = phone.new_page()
+            page.add_init_script(
+                """(() => {
+                    const viewport = new EventTarget();
+                    let height, offset = 0;
+                    Object.defineProperties(viewport, {
+                        height: {get: () => height ?? innerHeight},
+                        offsetTop: {get: () => offset},
+                        scale: {value: 1},
+                    });
+                    Object.defineProperty(window, 'visualViewport', {value: viewport});
+                    window.setTestVisibleViewport = (nextHeight, nextOffset = 0) => {
+                        height = nextHeight;
+                        offset = nextOffset;
+                        viewport.dispatchEvent(new Event('resize'));
+                    };
+                })()"""
+            )
             page.route("**/api/config", noon)
             page.goto(f"http://127.0.0.1:{port}/desk?lang=ja")
             expect(page.locator("#desk-refresh")).to_be_enabled()
@@ -431,9 +455,42 @@ class DeskLayoutBrowserTests(unittest.TestCase):
             expect(calendar).to_be_focused()
             page.locator("#mode-week").tap()
             expect(page.locator("#mode-week")).to_have_attribute("aria-pressed", "true")
-            page.locator("#timeline .ev").filter(has_text=title).tap()
+            event = page.locator("#timeline .ev").filter(has_text=title)
+            event.focus()
+            event.tap()
             expect(page.locator("#detail-heading")).to_have_text(title)
-            page.locator("#detail-close").tap()
+            dialog = page.locator("#detail-dialog")
+            detail_body = dialog.locator(".detail-body")
+            close = page.locator("#detail-close")
+            for width in (320, 390, 430):
+                page.set_viewport_size({"width": width, "height": 844})
+                rect = dialog.bounding_box()
+                self.assertAlmostEqual(rect["x"], 0, delta=1)
+                self.assertAlmostEqual(rect["width"], width, delta=1)
+                self.assertAlmostEqual(rect["y"] + rect["height"], 844, delta=1)
+                self.assertTrue(
+                    detail_body.evaluate("el => el.scrollWidth === el.clientWidth")
+                )
+            page.evaluate("setTestVisibleViewport(280, 31)")
+            page.wait_for_function(
+                """() => Math.abs(document.querySelector('#detail-dialog')
+                    .getBoundingClientRect().bottom - 311) < 1"""
+            )
+            expect(close).to_be_in_viewport()
+            self.assertGreater(
+                detail_body.evaluate(
+                    "el => { el.scrollTop = el.scrollHeight; return el.scrollTop; }"
+                ),
+                0,
+            )
+            expect(close).to_be_in_viewport()
+            page.evaluate("setTestVisibleViewport(undefined)")
+            close.tap()
+            expect(event).to_be_focused()
+            event.tap()
+            self.assertEqual(detail_body.evaluate("el => el.scrollTop"), 0)
+            page.keyboard.press("Escape")
+            expect(dialog).to_be_hidden()
 
             shortcuts.locator('a[href="#capture-zone"]').tap()
             expect(page.locator("#capture-zone")).to_be_focused()
@@ -534,6 +591,7 @@ class DeskLayoutBrowserTests(unittest.TestCase):
             page = context.new_page()
             touch = context.new_cdp_session(page)
             page.goto(f"http://127.0.0.1:{port}/desk?lang=en")
+            expect(page.locator("#desk-refresh")).to_be_enabled()
             page.locator("#layout-open").tap()
             editor = page.locator("#layout-content")
 

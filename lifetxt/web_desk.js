@@ -407,8 +407,7 @@
       setFocusItem(openItems[Number(select.value)]);
     };
     $("detail-content").replaceChildren(detailField(t.chooseFocus, select));
-    $("detail-dialog").showModal();
-    select.focus();
+    openDetailDialog(select);
   }
   const pomoDefaults = {focus: 25, break: 5, long: 15};
   let pomoLengths = {...pomoDefaults};
@@ -761,8 +760,7 @@
     $("detail-error").textContent = "";
     $("detail-content").replaceChildren(detailFields(detailField(t.evTitle, title), detailField(t.evStart, start), detailField(t.evEnd, end)));
     $("detail-actions").replaceChildren(save);
-    dialog.showModal();
-    title.focus();
+    openDetailDialog(title);
   }
 
   const panelUpdates = new Map(), panelRequests = new Map();
@@ -1636,6 +1634,26 @@
   }
 
   // ---- Details dialog ----
+  function syncDetailViewport() {
+    const dialog = $("detail-dialog"), viewport = window.visualViewport;
+    // Follow the visible area when a mobile keyboard opens without resizing the layout viewport.
+    if (!viewport || viewport.scale !== 1) {
+      dialog.style.removeProperty("--detail-visible-height");
+      dialog.style.removeProperty("--detail-visible-bottom");
+      return;
+    }
+    dialog.style.setProperty("--detail-visible-height", viewport.height + "px");
+    const bottom = Math.max(0, window.innerHeight - viewport.height - viewport.offsetTop);
+    dialog.style.setProperty("--detail-visible-bottom", bottom + "px");
+  }
+  function openDetailDialog(focus = $("detail-close")) {
+    const dialog = $("detail-dialog");
+    syncDetailViewport();
+    dialog.showModal();
+    dialog.querySelector(".detail-body").scrollTop = 0;
+    $("detail-heading").scrollTop = 0;
+    focus.focus();
+  }
   // Keeps an open dialog (and what was typed) when a write cannot start yet.
   function dialogBlocked() { if (pending) showDetailError(t.busy); return pending; }
   function showDetailError(message) {
@@ -1797,9 +1815,7 @@
       a.href = "/planner?date=" + encodeURIComponent(day) + (lang === "ja" ? "&lang=ja" : "");
       acts.append(a);
     }
-    $("detail-dialog").showModal();
-    box.parentElement.scrollTop = 0;
-    $("detail-close").focus();
+    openDetailDialog();
   }
   function detailButton(node, label, record, when, item, day) {
     node.setAttribute("role", "button");
@@ -2108,9 +2124,7 @@
     $("detail-content").replaceChildren(form);
     $("detail-actions").replaceChildren(now, selected);
     $("detail-error").textContent = "";
-    dialog.showModal();
-    form.closest(".detail-body").scrollTop = 0;
-    now.focus();
+    openDetailDialog(now);
   }
   const toggleStart = i => mutate(() => saveWithUndo(i,
     JSON.parse(putBody(i, i.status === "[/]" ? "[ ]" : "[/]"))));
@@ -2228,9 +2242,7 @@
     if (current) actions.push(button(t.statusEnd, () => send({end: true})));
     $("detail-actions").replaceChildren(...actions);
     $("detail-error").textContent = "";
-    $("detail-dialog").showModal();
-    $("detail-content").parentElement.scrollTop = 0;
-    $("detail-close").focus();
+    openDetailDialog();
   }
 
   // ---- Optional information blocks: fetched only while shown ----
@@ -4888,6 +4900,10 @@
     writePath = health.writable_path || "";
     $("capture-text").disabled = !writable; $("capture-form").querySelector("button").disabled = !writable;
     $("detail-close").onclick = () => $("detail-dialog").close();
+    const updateOpenDetail = () => { if ($("detail-dialog").open) syncDetailViewport(); };
+    window.visualViewport?.addEventListener("resize", updateOpenDetail, {passive: true});
+    window.visualViewport?.addEventListener("scroll", updateOpenDetail, {passive: true});
+    window.addEventListener("resize", updateOpenDetail, {passive: true});
     $("capture-form").onsubmit = capture;
     $("capture-text").oninput = livePreview; $("capture-syntax").onchange = livePreview;
     initTheme();

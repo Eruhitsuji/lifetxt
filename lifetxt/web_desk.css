@@ -1107,3 +1107,57 @@ button,input{font:inherit;color:var(--ink)}button:focus-visible,a:focus-visible,
     flex: 1 0 var(--auto-height);
   }
 }
+
+#desk-jump, #desk[data-private] #desk-jump { display: none; }
+@media (max-width: 720px) {
+  .desk {
+    padding: max(8px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right))
+      max(12px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+  }
+  #desk-jump { display: flex; flex: none; gap: 6px; flex-wrap: wrap; }
+  #desk-jump > a { flex: 1 1 auto; padding-inline: 7px; }
+  #cols { scroll-padding-block: 4px; overscroll-behavior-y: contain; }
+  #cols .zb { overscroll-behavior-y: auto; }
+  #cols:not([data-fixed-heights]) .col > .zone:not(.sized, [data-summary-height]) {
+    height: auto;
+    flex: none !important;
+  }
+  #cols:not([data-fixed-heights]) .zone:not(.sized, [data-summary-height]) > :is(.zb, .clock-main) {
+    flex: none;
+    overflow: visible;
+  }
+  #cols .zone:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+  #cols .clock-main { padding-block: 10px; }
+  #cols :is(#status-card, #next-event) { min-block-size: 44px; }
+  #tasks-zone .zh { flex-wrap: wrap; }
+  .toolbar .go, #desk-jump .go, dialog .go,
+  #cols :is(.go, .mday, .cb, .tt.clickable, .ev.clickable, summary) { min-block-size: 44px; }
+  #cols .cb {
+    display: grid;
+    place-items: center;
+    inline-size: 44px;
+    border: 0;
+  }
+  #cols .cb::before {
+    content: "";
+    inline-size: 20px;
+    block-size: 20px;
+    border: 2px solid var(--ctl-line);
+    border-radius: 50%;
+  }
+  #cols .cb.bad::before { border-color: var(--bad); }
+  #cols .cb:hover:not(:disabled)::before { border-color: var(--ok); }
+  #cols .tt.clickable { align-content: center; }
+  #cols .zh .go, #cols summary { font-size: .8125rem; }
+  #cols .zone :is(input:not([type="checkbox"], [type="radio"], [type="range"]), select, textarea),
+  dialog .detail-body :is(input:not([type="checkbox"], [type="radio"], [type="range"]), select, textarea) {
+    font-size: 1rem;
+    min-block-size: 44px;
+  }
+  #cols .desk-widget-summary[data-short-summary] .go { min-block-size: 32px; }
+  #cols #capture-text { flex: 1 0 100%; min-width: 0; order: -1; }
+  #cols .capture select { background-position-y: center; }
+  .layout-tile-title { min-height: min(40px, 50cqh); }
+  .layout-display-widget { container-type: size; }
+  .layout-display-widget[data-label-only] .layout-tile-resize { width: 28px; }
+}

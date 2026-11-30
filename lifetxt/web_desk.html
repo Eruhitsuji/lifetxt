@@ -18,6 +18,11 @@
 <select class="go" id="desk-expand"></select>
 <button type="button" class="go" id="fullscreen-toggle" aria-pressed="false" hidden></button><a class="go" id="open-top" href="/" data-i18n="top">Top</a><a class="go" id="open-planner" href="/planner" data-i18n="planner">Planner</a>
 </div></header>
+<nav id="desk-jump" data-i18n-label="jumpToWidget" aria-label="Jump to widget" hidden>
+<a class="go" href="#calendar-zone" data-i18n="calendar">Calendar</a>
+<a class="go" href="#tasks-zone" data-i18n="tasks">Tasks</a>
+<a class="go" href="#capture-zone" data-i18n="captureLabel">Quick add</a>
+</nav>
 <div id="cols" class="cols">
 <div id="col-0" class="col">
 <section id="clock-zone" class="zone clock" aria-labelledby="clock-heading">
@@ -32,7 +37,7 @@
 <div id="next-zone" class="zone">
 <button type="button" id="next-event" class="next-row" aria-haspopup="dialog" disabled><span id="next-eta" class="next-eta"></span><span id="next-title" class="next-title"></span></button>
 </div>
-<section id="calendar-zone" class="zone" aria-labelledby="calendar-heading">
+<section id="calendar-zone" class="zone" tabindex="-1" aria-labelledby="calendar-heading">
 <div class="zh"><h2 id="calendar-heading" data-i18n="calendar">Calendar</h2><span class="spacer"></span>
 <div class="calendar-modes" role="group" aria-labelledby="calendar-heading">
 <button type="button" class="go" id="mode-day" aria-pressed="true" data-i18n="modeDay">Today</button><button type="button" class="go" id="mode-week" aria-pressed="false" data-i18n="modeWeek">7 days</button><button type="button" class="go" id="mode-month" aria-pressed="false" data-i18n="modeMonth">Month</button></div></div>
@@ -51,12 +56,12 @@
 </div>
 <div id="col-splitter" class="splitter col-splitter" role="separator" aria-orientation="vertical" aria-valuemin="25" aria-valuemax="75" tabindex="0"></div>
 <div id="col-1" class="col">
-<section id="tasks-zone" class="zone" aria-labelledby="tasks-heading">
+<section id="tasks-zone" class="zone" tabindex="-1" aria-labelledby="tasks-heading">
 <div class="zh"><h2 id="tasks-heading" data-i18n="tasks">Tasks</h2><span class="spacer"></span>
 <span id="count-overdue" class="pill pill-bad"></span><span id="count-today" class="pill pill-warn"></span><span id="count-next" class="pill pill-info"></span></div>
 <div id="tasks" class="zb" tabindex="0" aria-live="polite"></div>
 </section>
-<div id="capture-zone" class="zone">
+<div id="capture-zone" class="zone" tabindex="-1" role="region" data-i18n-label="captureLabel" aria-label="Quick add">
 <form id="capture-form" class="capture"><label class="sr" for="capture-text" data-i18n="captureLabel">Quick add</label>
 <select id="capture-syntax" aria-label="Syntax"><option value="quick">Quick</option><option value="todo">todo.txt</option></select>
 <input id="capture-text" autocomplete="off" data-i18n-placeholder="capturePlaceholder" placeholder="Quick add: title @project !high ^tomorrow">

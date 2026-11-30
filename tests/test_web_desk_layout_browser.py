@@ -1,4 +1,4 @@
-"""Browser regression for the Desk add-widget flow and bounded results."""
+"""Browser regressions for Desk layout, results, and touch navigation."""
 
 import json
 import socket
@@ -356,8 +356,109 @@ class DeskLayoutBrowserTests(unittest.TestCase):
                                 return Math.abs(tile.offsetHeight - canvas.clientHeight) < 5;
                             }"""
                         )
+                        self.check_phone(browser, port, noon, title)
                     finally:
                         browser.close()
                 finally:
                     server.should_exit = True
                     thread.join(timeout=5)
+
+    def check_phone(self, browser, port, noon, title):
+        from playwright.sync_api import expect
+
+        phone = browser.new_context(
+            viewport={"width": 390, "height": 844},
+            is_mobile=True,
+            has_touch=True,
+            color_scheme="dark",
+        )
+        try:
+            page = phone.new_page()
+            page.route("**/api/config", noon)
+            page.goto(f"http://127.0.0.1:{port}/desk?lang=ja")
+            expect(page.locator("#desk-refresh")).to_be_enabled()
+            shortcuts = page.locator("#desk-jump")
+            expect(shortcuts).to_have_attribute("aria-label", "ウィジェットへ移動")
+            canvas = page.locator("#cols")
+            calendar = page.locator("#calendar-zone")
+            tasks = page.locator("#tasks-zone")
+            expect(page.locator("#timeline .ev").filter(has_text=title)).to_be_visible()
+            expect(page.locator("#tasks .task").first).to_be_visible()
+            for width in (320, 390, 430):
+                with self.subTest(width=width):
+                    page.set_viewport_size({"width": width, "height": 844})
+                    self.assertTrue(
+                        canvas.evaluate(
+                            """el => el.scrollWidth === el.clientWidth
+                              && el.scrollHeight > el.clientHeight
+                              && ['timeline', 'tasks'].every(id => {
+                                const list = document.getElementById(id);
+                                return list.scrollHeight <= list.clientHeight + 1;
+                              })"""
+                        )
+                    )
+                    self.assertGreaterEqual(
+                        shortcuts.locator('a[href="#tasks-zone"]').bounding_box()[
+                            "height"
+                        ],
+                        44,
+                    )
+
+            shortcuts.locator('a[href="#tasks-zone"]').tap()
+            expect(tasks).to_be_focused()
+            expect(page.locator("#tasks .tt").first).to_be_in_viewport()
+            first_task = page.locator("#tasks .tt").first
+            task_title = first_task.inner_text()
+            first_task.tap()
+            expect(page.locator("#detail-heading")).to_contain_text(
+                task_title.splitlines()[0]
+            )
+            expect(page.locator("#tasks .cb").first).to_be_disabled()
+            page.locator("#detail-close").tap()
+
+            shortcuts.locator('a[href="#calendar-zone"]').tap()
+            expect(calendar).to_be_focused()
+            page.locator("#mode-week").tap()
+            expect(page.locator("#mode-week")).to_have_attribute("aria-pressed", "true")
+            page.locator("#timeline .ev").filter(has_text=title).tap()
+            expect(page.locator("#detail-heading")).to_have_text(title)
+            page.locator("#detail-close").tap()
+
+            shortcuts.locator('a[href="#capture-zone"]').tap()
+            expect(page.locator("#capture-zone")).to_be_focused()
+            expect(page.locator("#capture-text")).to_be_in_viewport()
+            expect(page.locator("#capture-text")).to_be_disabled()
+
+            page.locator("#layout-open").tap()
+            tile = page.locator('[data-preview-widget="tasks"]')
+            tile.locator(".layout-tile-title").tap()
+            inspector = page.locator("#desk-widget-inspector")
+            heading = inspector.locator("h3")
+            expect(heading).to_be_focused()
+            expect(heading).to_be_in_viewport()
+            inspector.locator('[data-key="jump-preview"]').tap()
+            expect(tile.locator(".layout-tile-title")).to_be_focused()
+            page.locator("#layout-close").tap()
+
+            page.locator("#desk-more").tap()
+            page.locator("#desk-privacy").tap()
+            expect(shortcuts).to_be_hidden()
+            page.locator("#desk-privacy").tap()
+            expect(shortcuts).to_be_visible()
+
+            page.set_viewport_size({"width": 844, "height": 390})
+            expect(shortcuts).to_be_hidden()
+            self.assertGreater(tasks.bounding_box()["x"], calendar.bounding_box()["x"])
+            page.set_viewport_size({"width": 390, "height": 844})
+            expect(shortcuts).to_be_visible()
+            self.assertAlmostEqual(
+                tasks.bounding_box()["x"], calendar.bounding_box()["x"], delta=1
+            )
+
+            page.emulate_media(color_scheme="light")
+            page.goto(f"http://127.0.0.1:{port}/desk?lang=en&preset=clock")
+            expect(page.locator("#desk-refresh")).to_be_enabled()
+            expect(shortcuts.get_by_role("link", name="Calendar")).to_be_visible()
+            expect(shortcuts.get_by_role("link", name="Quick add")).to_be_hidden()
+        finally:
+            phone.close()

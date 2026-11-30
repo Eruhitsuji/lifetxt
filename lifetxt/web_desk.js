@@ -30,7 +30,7 @@
       savedSearchTitle: "Saved search", savedSearchAdd: "Save as widget", savedSearchName: "Widget name",
       savedSearchRemove: "Remove widget", savedSearchFull: "Three search widgets are already saved. Remove one to add another.",
       savedSearchStoreFailed: "This browser could not save the search.",
-      visualLayout: "Visual layout", listLayout: "List layout", layoutHeight: "Height (px)", layoutDensity: "Density",
+      jumpToWidget: "Jump to widget", visualLayout: "Visual layout", listLayout: "List layout", layoutHeight: "Height (px)", layoutDensity: "Density",
       densityStandard: "Standard (adaptive)", densityFull: "Always show controls", densityCompact: "Compact", densitySummary: "Small tile summary", presetTriage: "Triage", presetNotes: "Notes and search",
       eventOngoing: "In progress", eventContinues: "Continues", eventUntil: "Until {time}", eventNextDay: "Continues after today",
       searchTitle: "Item search", searchText: "Keyword", searchTag: "Tag", searchProject: "Project",
@@ -52,7 +52,7 @@
       savedSearchTitle: "保存した検索", savedSearchAdd: "ウィジェットとして保存", savedSearchName: "ウィジェット名",
       savedSearchRemove: "ウィジェットを削除", savedSearchFull: "検索ウィジェットが3件あります。追加するには1件削除してください。",
       savedSearchStoreFailed: "このブラウザーに検索を保存できませんでした。",
-      visualLayout: "画面を見ながら設定", listLayout: "一覧で設定", layoutHeight: "高さ (px)", layoutDensity: "表示密度",
+      jumpToWidget: "ウィジェットへ移動", visualLayout: "画面を見ながら設定", listLayout: "一覧で設定", layoutHeight: "高さ (px)", layoutDensity: "表示密度",
       densityStandard: "標準（自動調整）", densityFull: "常に操作欄を表示", densityCompact: "コンパクト", densitySummary: "小さな枠向けの要約", presetTriage: "要対応の整理", presetNotes: "メモと検索",
       eventOngoing: "進行中", eventContinues: "継続", eventUntil: "{time} まで", eventNextDay: "翌日以降も継続",
       searchTitle: "アイテム検索", searchText: "キーワード", searchTag: "タグ", searchProject: "プロジェクト",
@@ -3107,7 +3107,7 @@
     if (width < narrow || height > 0 && height < (simple ? 48 : 112) ||
         size === "s" && width < 260 && !simple) return "summary";
     if (density === "compact" || size === "s" || width < 220 ||
-        !simple && (height < 190 || size === "m" && width < 320)) return "compact";
+        !simple && (height > 0 && height < 190 || size === "m" && width < 320)) return "compact";
     return "full";
   }
   function summaryLineCount(height, type, limit = 5) {
@@ -3345,8 +3345,8 @@
     return layout.widths ?? equalWidths(layout.cols.length);
   }
   const freePlacementActive = () => Boolean(layout.free && responsiveTracks(2) > 1);
-  const usesWidgetFlow = columns => freePlacementActive() || columns.length > 2 ||
-    (columns.every(col => col.length > 0) && columns.flat().some(name => layout.spans[name] > 1));
+  const usesWidgetFlow = columns => !landscapeWidths[0].matches && (freePlacementActive() || columns.length > 2 ||
+    (columns.every(col => col.length > 0) && columns.flat().some(name => layout.spans[name] > 1)));
   let dashboardFlow = null, previewFlow = null;
   function fillFlowHeights(columns, spans, tracks, gap, heights, available, fills) {
     const filled = {...heights};
@@ -3555,11 +3555,14 @@
       dashboardFlow = freePlacementActive() ? mountFreeLayout(items, visibleColumns.flat(), layout, gap) :
         mountFlow(items, visibleColumns.map(col => col.filter(name => items.has(name))), layout.spans, tracks, gap,
           layoutWidths(), {fillTo: cols, fills: () => [...items.keys()].filter(name => fillsHeight(layout, name))});
-      cols.scrollTop = scrollTop;
     }
+    cols.scrollTop = scrollTop;
     cols.dataset.ratio = layout.cols.length === 2 ? layout.ratio : "balanced";
     $("desk").dataset.font = layout.font;
     document.querySelector(".skip").hidden = layout.hidden.includes("tasks");
+    const shortcuts = $("desk-jump");
+    for (const link of shortcuts.children) link.hidden = $(link.hash.slice(1)).hidden;
+    shortcuts.hidden = [...shortcuts.children].every(link => link.hidden);
     sizeColumns();
     for (const name of visibleColumns.flat()) {
       if (name !== expanded) updateWidgetSummary($(name + "-zone"), name);
@@ -3727,7 +3730,10 @@
   function updateWidgetSummary(zone, name) {
     let summary = zone.querySelector(":scope > .desk-widget-summary");
     const {width, height} = zone.getBoundingClientRect(), zoom = zoomOf(name);
-    const mode = widgetDisplayMode(layout.densities[name], widgetType(name), width / zoom, height / zoom, layout.sizes?.[name]);
+    // A content-sized tile must grow with its controls, even if it initially has no data.
+    const naturalHeight = landscapeWidths[0].matches && layout.autoHeight !== false && !widgetHeight(layout, name);
+    const mode = widgetDisplayMode(layout.densities[name], widgetType(name), width / zoom,
+      naturalHeight ? 0 : height / zoom, layout.sizes?.[name]);
     zone.dataset.widgetDisplay = mode;
     zone.toggleAttribute("data-compact", mode === "compact");
     if (mode !== "summary") {
@@ -3878,8 +3884,9 @@
       widget.style.setProperty("--preview-font", zoomOf(name));
       const selectTile = () => {
         selectedWidget = name;
-        renderLayoutDialog(name);
-        if (matchMedia("(max-width: 760px)").matches) $("desk-widget-inspector").querySelector("h3").focus();
+        const narrow = matchMedia("(max-width: 760px)").matches;
+        renderLayoutDialog(narrow ? "inspector-title" : name);
+        if (narrow) $("desk-widget-inspector").querySelector("h3").scrollIntoView({block: "start"});
       };
       const heading = controls.button(name, widgetTitle(name), fmt(t.editWidget, {title: widgetTitle(name)}), selectTile);
       heading.tabIndex = selectedWidget === name ? 0 : -1;
@@ -4194,7 +4201,8 @@
     inspectorHead.className = "layout-inspector-heading";
     inspectorBody.className = "layout-inspector-body";
     const jump = button("jump-preview", t.jumpToPreview, t.jumpToPreview, () => {
-      box.querySelector('[data-key="preview-title"]').focus();
+      const tile = box.querySelector(".layout-tile-title[aria-pressed=true]");
+      (tile || box.querySelector('[data-key="preview-title"]')).focus();
     });
     jump.classList.add("layout-mobile-jump");
     inspectorHead.append(inspectorTitle, jump);
@@ -4798,6 +4806,14 @@
     note.textContent = t.settingsLocal;
     $("desk-theme-content").replaceChildren(detailField(t.appearance, select), note);
   }
+  $("desk-jump").addEventListener("click", event => {
+    const link = event.target.closest("a");
+    if (!link || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    const widget = $(link.hash.slice(1));
+    event.preventDefault();
+    widget.scrollIntoView({block: "start", inline: "nearest"});
+    widget.focus({preventScroll: true});
+  });
   function initDeskMore() {
     const button = $("desk-more"), controls = $("desk-more-controls");
     const close = () => button.setAttribute("aria-expanded", "false");

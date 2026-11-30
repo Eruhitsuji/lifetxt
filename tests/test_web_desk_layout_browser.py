@@ -367,6 +367,7 @@ class DeskLayoutBrowserTests(unittest.TestCase):
                             desktop.locator("#calendar-zone").bounding_box()["x"],
                         )
                         self.check_phone(browser, port, noon, title)
+                        self.check_preview_gestures(browser, port)
                     finally:
                         browser.close()
                 finally:
@@ -521,3 +522,115 @@ class DeskLayoutBrowserTests(unittest.TestCase):
             expect(shortcuts.get_by_role("link", name="Quick add")).to_be_hidden()
         finally:
             phone.close()
+
+    def check_preview_gestures(self, browser, port):
+        from playwright.sync_api import expect
+
+        context = browser.new_context(
+            viewport={"width": 1100, "height": 900},
+            has_touch=True,
+        )
+        try:
+            page = context.new_page()
+            touch = context.new_cdp_session(page)
+            page.goto(f"http://127.0.0.1:{port}/desk?lang=en")
+            page.locator("#layout-open").tap()
+            editor = page.locator("#layout-content")
+
+            def tile(name):
+                return editor.locator(f'[data-preview-widget="{name}"]')
+
+            def start(control):
+                control.scroll_into_view_if_needed()
+                bounds = control.bounding_box()
+                return bounds["x"] + bounds["width"] / 2, bounds["y"] + bounds[
+                    "height"
+                ] / 2
+
+            def gesture(points, *, cancel=False):
+                for i, (x, y) in enumerate(points):
+                    touch.send(
+                        "Input.dispatchTouchEvent",
+                        {
+                            "type": "touchStart" if i == 0 else "touchMove",
+                            "touchPoints": [{"x": x, "y": y, "id": 1}],
+                        },
+                    )
+                touch.send(
+                    "Input.dispatchTouchEvent",
+                    {
+                        "type": "touchCancel" if cancel else "touchEnd",
+                        "touchPoints": [],
+                    },
+                )
+
+            def stored():
+                return page.evaluate("JSON.parse(localStorage.getItem('desk-layout'))")
+
+            editor.locator('[data-key="placement"]').select_option("free")
+            original = stored()
+            grip = tile("clock").locator(".layout-grip")
+            grip.tap()
+            self.assertEqual(original, stored())
+            x, y = start(grip)
+            gesture([(x, y), (x + 4, y + 3)])
+            self.assertEqual(original, stored())
+            gesture([(x, y), (x + 30, y + 28)], cancel=True)
+            self.assertEqual(original, stored())
+            gesture([(x, y), (5, 5)])
+            self.assertEqual(original, stored())
+
+            x, y = start(grip)
+            track = editor.locator(".layout-display-grid").evaluate(
+                "el => parseFloat(el.style.getPropertyValue('--free-grid-track'))"
+            )
+            gesture([(x, y), (x + track, y)])
+            self.assertAlmostEqual(
+                stored()["free"]["clock"]["x"],
+                original["free"]["clock"]["x"] + 1,
+                delta=0.1,
+            )
+            self.assertEqual(
+                stored()["free"]["clock"]["y"], original["free"]["clock"]["y"]
+            )
+
+            editor.locator('[data-key="placement"]').select_option("stacked")
+            page.set_viewport_size({"width": 390, "height": 844})
+            handle = tile("clock").locator(".layout-tile-resize")
+            original = stored()
+            x, y = start(handle)
+            gesture([(x, y), (x, y + 24), (x, y)])
+            self.assertEqual(original, stored())
+            gesture([(x, y), (x, y + 24)], cancel=True)
+            self.assertEqual(original, stored())
+            expect(tile("clock")).not_to_have_attribute("data-resizing", "")
+            handle.evaluate(
+                """el => el.addEventListener('pointermove', event => {
+                    el.releasePointerCapture(event.pointerId);
+                }, {once: true})"""
+            )
+            gesture([(x, y), (x, y + 12), (x, y + 24)])
+            self.assertEqual(original, stored())
+            expect(tile("clock")).not_to_have_attribute("data-resizing", "")
+            gesture([(x, y), (x, y + 24)])
+            self.assertIn("clock", stored()["heights"])
+
+            grip = tile("status").locator(".layout-grip")
+            x, y = start(grip)
+            target = tile("clock").bounding_box()
+            gesture([(x, y), (target["x"] + target["width"] / 2, target["y"] + 10)])
+            self.assertEqual(stored()["cols"][0][:2], ["status", "clock"])
+
+            height = stored()["heights"]["clock"]
+            clock = tile("clock").locator(".layout-tile-title")
+            clock.press("Shift+ArrowDown")
+            self.assertAlmostEqual(stored()["heights"]["clock"], height + 16, delta=1)
+
+            x, y = start(handle)
+            page.mouse.move(x, y)
+            page.mouse.down()
+            page.mouse.move(x, y + 18)
+            page.mouse.up()
+            self.assertGreater(stored()["heights"]["clock"], height + 16)
+        finally:
+            context.close()

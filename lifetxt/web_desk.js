@@ -113,12 +113,12 @@
   Object.assign(t, lang === "ja" ? {
     widgetColumn: "配置する列", widgetSize: "ウィジェットのサイズ", widgetAuto: "自動", widgetFill: "下まで広げる",
     widgetInspector: "ウィジェット設定", selectWidget: "プレビューでウィジェットを選択してください。",
-    editorHint: "カードをドラッグして移動し、右下のハンドルでサイズを変更できます。",
+    editorHint: "カードのつまみをドラッグして移動し、右下のハンドルでサイズを変更できます。",
     resizeWidget: "{title}のサイズ変更（ドラッグまたは矢印キー）", dropAtEnd: "{column}の末尾"
   } : {
     widgetColumn: "Column", widgetSize: "Widget size", widgetAuto: "Automatic", widgetFill: "Fill remaining space",
     widgetInspector: "Widget settings", selectWidget: "Select a widget in the preview.",
-    editorHint: "Drag cards to move them. Drag the bottom-right handle to resize.",
+    editorHint: "Drag a tile by its grip to move it. Drag the bottom-right handle to resize.",
     resizeWidget: "Resize {title} (drag or use the arrow keys)", dropAtEnd: "End of {column}"
   });
   Object.assign(t, lang === "ja" ? {
@@ -4325,6 +4325,30 @@
         draggedWidget = null;
       };
     };
+    const touchSlop = 8;
+    let activePointer = null;
+    const trackPointer = (start, finish, update) => {
+      if (activePointer !== null || start.button !== 0 || !start.isPrimary) return false;
+      const handle = start.currentTarget, {pointerId} = start;
+      handle.setPointerCapture(pointerId);
+      activePointer = pointerId;
+      const listeners = new AbortController(), {signal} = listeners;
+      const end = event => {
+        if (event.pointerId !== pointerId) return;
+        listeners.abort();
+        activePointer = null;
+        const commit = event.type === "pointerup" && handle.hasPointerCapture(pointerId) &&
+          handle.isConnected && $("layout-dialog").open && !box.hidden;
+        finish(event, commit);
+      };
+      if (update) handle.addEventListener("pointermove", event => {
+        if (event.pointerId === pointerId) update(event);
+      }, {signal});
+      for (const type of ["pointerup", "pointercancel", "lostpointercapture"]) {
+        handle.addEventListener(type, end, {signal});
+      }
+      return true;
+    };
     const dragWidget = (grip, name) => {
       grip.draggable = true;
       grip.ondragstart = event => {
@@ -4340,18 +4364,25 @@
           node.removeAttribute("data-drop-after");
         });
       };
-      grip.onpointerdown = event => {
-        if (event.pointerType !== "mouse") grip.setPointerCapture(event.pointerId);
-      };
-      grip.onpointerup = event => {
-        if (event.pointerType === "mouse" || !grip.hasPointerCapture(event.pointerId)) return;
-        const hit = document.elementFromPoint(event.clientX, event.clientY);
-        const grid = hit?.closest(".layout-display-grid");
-        if (grid && freePlacementActive()) { placeFree(name, grid, event.clientX, event.clientY); return; }
-        const target = hit?.closest("[data-drop-column]");
-        if (!target) return;
-        const rect = target.getBoundingClientRect();
-        moveWidget(name, Number(target.dataset.dropColumn), target.dataset.widget, event.clientY > rect.top + rect.height / 2);
+      grip.onpointerdown = start => {
+        if (start.pointerType === "mouse") return;
+        const rect = grip.closest("[data-preview-widget]").getBoundingClientRect();
+        const offsetX = start.clientX - rect.left, offsetY = start.clientY - rect.top;
+        trackPointer(start, (end, commit) => {
+          if (!commit || Math.hypot(end.clientX - start.clientX, end.clientY - start.clientY) < touchSlop) return;
+          const hit = document.elementFromPoint(end.clientX, end.clientY);
+          if (!hit || !box.contains(hit)) return;
+          if (freePlacementActive()) {
+            const grid = hit.closest(".layout-display-grid");
+            if (grid) placeFree(name, grid, end.clientX - offsetX, end.clientY - offsetY);
+            return;
+          }
+          const target = hit.closest("[data-drop-column]");
+          if (!target) return;
+          const bounds = target.getBoundingClientRect();
+          moveWidget(name, Number(target.dataset.dropColumn), target.dataset.widget,
+            end.clientY > bounds.top + bounds.height / 2);
+        });
       };
     };
     const resizeWidget = (handle, tile, name, column, grid, tracks) => {
@@ -4375,32 +4406,34 @@
         event.preventDefault();
         save(vertical ? currentHeight() + vertical : null, currentSpan + (horizontal || 0));
       };
-      handle.onpointerdown = event => {
-        if (event.button || !event.isPrimary) return;
-        handle.setPointerCapture(event.pointerId);
-        const x = event.clientX, y = event.clientY, height = currentHeight();
-        const rect = tile.getBoundingClientRect(), columnWidth = free ? freeCanvas.track * previewScale : grid.clientWidth / tracks;
+      handle.onpointerdown = start => {
+        const height = currentHeight(), rect = tile.getBoundingClientRect();
+        const columnWidth = free ? freeCanvas.track * previewScale : grid.clientWidth / tracks;
         const scale = previewScale * sizeScale, originalWidth = tile.style.width, originalHeight = tile.style.height;
-        let span = currentSpan, adjusted = null, moved = false;
-        tile.toggleAttribute("data-resizing", true);
-        handle.onpointermove = move => {
-          const dx = move.clientX - x, dy = move.clientY - y;
-          moved ||= Math.abs(dx) > 4 || Math.abs(dy) > 4;
-          if (!moved) return;
-          if (Math.abs(dy) > 4) adjusted = clamp(height + dy / scale, minHeight(name), MAX_HEIGHT);
-          if (tracks > 1) {
-            span = clamp(currentSpan + Math.round(dx / columnWidth), 1, maximumSpan);
-            tile.style.width = clamp(rect.width + dx, 48, grid.clientWidth) + "px";
-          }
-          if (adjusted !== null) tile.style.height = adjusted * scale + "px";
+        const slop = start.pointerType === "mouse" ? 4 : touchSlop;
+        const sizeAt = event => {
+          const dx = event.clientX - start.clientX, dy = event.clientY - start.clientY;
+          const span = tracks > 1 && Math.abs(dx) >= slop ?
+            clamp(currentSpan + Math.round(dx / columnWidth), 1, maximumSpan) : currentSpan;
+          const bounded = clamp(height + dy / scale, minHeight(name), MAX_HEIGHT);
+          const adjusted = Math.abs(dy) >= slop && Math.sign(bounded - height) === Math.sign(dy) ? bounded : null;
+          return {dx, span, adjusted};
         };
-        handle.onpointerup = handle.onpointercancel = end => {
-          handle.onpointermove = handle.onpointerup = handle.onpointercancel = null;
+        const finish = (event, commit) => {
           tile.removeAttribute("data-resizing");
           tile.style.width = originalWidth;
           tile.style.height = originalHeight;
-          if (end.type === "pointerup" && (adjusted !== null || span !== currentSpan)) save(adjusted, span);
+          if (!commit) return;
+          const {span, adjusted} = sizeAt(event);
+          if (adjusted !== null || span !== currentSpan) save(adjusted, span);
         };
+        const update = event => {
+          const {dx, adjusted} = sizeAt(event);
+          tile.style.width = tracks > 1 && Math.abs(dx) >= slop ?
+            clamp(rect.width + dx, 48, grid.clientWidth) + "px" : originalWidth;
+          tile.style.height = adjusted === null ? originalHeight : adjusted * scale + "px";
+        };
+        if (trackPointer(start, finish, update)) tile.setAttribute("data-resizing", "");
       };
     };
     const previousPicker = box.querySelector("#layout-widget-catalog:not([hidden])");

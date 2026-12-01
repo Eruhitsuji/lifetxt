@@ -247,8 +247,8 @@ class DeskLayoutBrowserTests(unittest.TestCase):
                         )
                         page.set_viewport_size({"width": 390, "height": 690})
                         expect(canvas).not_to_have_attribute("data-free-layout", "")
-                        self.assertAlmostEqual(
-                            free_height, search.bounding_box()["height"], delta=1
+                        self.assertGreaterEqual(
+                            search.bounding_box()["height"], free_height - 1
                         )
 
                         page.locator("#layout-open").click()
@@ -604,8 +604,106 @@ class DeskLayoutBrowserTests(unittest.TestCase):
             expect(shortcuts.get_by_role("link", name="Calendar")).to_be_visible()
             expect(shortcuts.get_by_role("link", name="Quick add")).to_be_hidden()
             self.check_keyboard_viewport(page, port)
+            self.check_single_scroll(page, port)
         finally:
             phone.close()
+
+    def check_single_scroll(self, page, port):
+        from playwright.sync_api import expect
+
+        # A saved two-column layout with short fixed tiles used to require scrolling
+        # individual result lists, even when the dashboard itself was stacked.
+        page.evaluate(
+            """() => {
+                const saved = JSON.parse(localStorage.getItem('desk-layout'));
+                saved.autoHeight = false;
+                saved.heights = {calendar: 150, tasks: 160};
+                saved.densities = {status: 'summary'};
+                localStorage.setItem('desk-layout', JSON.stringify(saved));
+            }"""
+        )
+        raw = page.evaluate("localStorage.getItem('desk-layout')")
+        canvas = page.locator("#cols")
+        shortcuts = page.locator("#desk-jump")
+        tasks = page.locator("#tasks")
+        calendar = page.locator("#timeline")
+
+        for width, height in ((390, 844), (900, 640)):
+            with self.subTest(single_scroll=(width, height)):
+                page.set_viewport_size({"width": width, "height": height})
+                page.goto(f"http://127.0.0.1:{port}/desk?lang=en")
+                expect(page.locator("#desk-refresh")).to_be_enabled()
+                expect(canvas).to_have_attribute("data-fixed-heights", "")
+                expect(page.locator("#status-zone")).to_have_attribute(
+                    "data-widget-display", "summary"
+                )
+                expect(tasks.locator(".task").last).to_be_visible()
+                for result in (calendar, tasks):
+                    self.assertTrue(
+                        result.evaluate(
+                            """el => el.scrollHeight <= el.clientHeight + 1
+                              && getComputedStyle(el).overflowY === 'visible'"""
+                        )
+                    )
+                self.assertTrue(
+                    canvas.evaluate("el => el.scrollWidth === el.clientWidth")
+                )
+                self.assertAlmostEqual(
+                    page.locator("#calendar-zone").bounding_box()["x"],
+                    page.locator("#tasks-zone").bounding_box()["x"],
+                    delta=1,
+                )
+                self.assertEqual(
+                    raw, page.evaluate("localStorage.getItem('desk-layout')")
+                )
+
+                shortcuts.locator('a[href="#tasks-zone"]').tap()
+                expect(page.locator("#tasks-zone")).to_be_focused()
+                # Leave room to swipe down even if the shortcut could reach the
+                # end already. Start the gesture over a task, not empty canvas.
+                canvas.evaluate(
+                    """el => {
+                        const task = el.querySelector('#tasks .task').getBoundingClientRect();
+                        el.scrollTop += task.top - el.getBoundingClientRect().top - 180;
+                    }"""
+                )
+                start = tasks.locator(".tt").first.bounding_box()
+                begin = canvas.evaluate("el => el.scrollTop")
+                touch = page.context.new_cdp_session(page)
+                x = start["x"] + 20
+                y = start["y"] + start["height"] / 2
+                for step in range(7):
+                    touch.send(
+                        "Input.dispatchTouchEvent",
+                        {
+                            "type": "touchStart" if step == 0 else "touchMove",
+                            "touchPoints": [{"x": x, "y": y - 20 * step}],
+                        },
+                    )
+                touch.send(
+                    "Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []}
+                )
+                touch.detach()
+                page.wait_for_function(
+                    "top => document.getElementById('cols').scrollTop > top + 20",
+                    arg=begin,
+                    timeout=3000,
+                )
+                self.assertEqual(tasks.evaluate("el => el.scrollTop"), 0)
+                canvas.evaluate("el => { el.scrollTop = el.scrollHeight; }")
+                expect(page.locator("#capture-form")).to_be_in_viewport()
+
+        page.locator("#desk-more").tap()
+        page.locator("#desk-expand").select_option("tasks")
+        expanded = page.locator("#desk-expanded-content")
+        expect(expanded).to_be_visible()
+        self.assertTrue(
+            expanded.evaluate(
+                """el => el.scrollHeight > el.clientHeight
+                    && el.querySelector('#tasks').scrollHeight <= el.querySelector('#tasks').clientHeight + 1"""
+            )
+        )
+        page.locator("#desk-expanded-close").tap()
 
     def check_keyboard_viewport(self, page, port):
         from playwright.sync_api import expect

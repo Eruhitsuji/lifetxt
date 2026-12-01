@@ -157,6 +157,15 @@
     tileOpenCapture: "Open quick add", tileNoDraft: "No draft", tileOpenSearch: "Open item search"
   });
   Object.assign(t, lang === "ja" ? {
+    displayMode: "表示モード", modeAuto: "自動", modeDesktop: "PC", modeMobile: "スマホ",
+    currentDisplayMode: "現在の表示: {mode}", widgetsPanel: "ウィジェット",
+    foldedWidgets: "折りたたむウィジェット", expandFolded: "{title}を展開", noVisibleWidgets: "表示中のウィジェットはありません。"
+  } : {
+    displayMode: "Display mode", modeAuto: "Automatic", modeDesktop: "Desktop", modeMobile: "Mobile",
+    currentDisplayMode: "Current display: {mode}", widgetsPanel: "Widgets",
+    foldedWidgets: "Widgets to collapse", expandFolded: "Expand {title}", noVisibleWidgets: "No visible widgets."
+  });
+  Object.assign(t, lang === "ja" ? {
     gridLabel: "プレビューのガイド", gridVertical: "縦線", gridHorizontal: "横線",
     heightGrowth: "自動高さの伸び方", defaultGrowth: "ウィジェットの既定", growToFill: "空き領域まで伸ばす", keepAutoHeight: "伸ばさない",
     summaryRows: "要約の最大行数", resetWidgetHeight: "高さの指定を解除",
@@ -3161,7 +3170,7 @@
   function placeColumnSplitter() {
     const bar = $("col-splitter"), left = $("col-0");
     const cols = $("cols"), wide = cols.hasAttribute("data-flow");
-    bar.hidden = landscapeWidths[0].matches || freePlacementActive() || layout.cols.length !== 2 || (wide ? responsiveTracks(2) < 2 : cols.classList.contains("single"));
+    bar.hidden = deskMode() === "mobile" || freePlacementActive() || layout.cols.length !== 2 || (wide ? responsiveTracks(2) < 2 : cols.classList.contains("single"));
     if (bar.hidden) return;
     const gap = parseFloat(getComputedStyle(cols).columnGap);
     bar.style.left = (wide ? (cols.clientWidth - gap) * currentSplit() / 100 + gap / 2 :
@@ -3294,7 +3303,7 @@
           text.textContent = fields[index].value;
           field.replaceWith(text);
         });
-        snapshot.querySelectorAll("input, select, textarea, [hidden], .zh, .desk-date-controls, .desk-panel-refresh, .desk-widget-actions, .habit-actions, .desk-widget-summary")
+        snapshot.querySelectorAll("input, select, textarea, [hidden], .zh, .desk-date-controls, .desk-panel-refresh, .desk-widget-actions, .habit-actions, .desk-widget-summary, .desk-folded-widget")
           .forEach(node => node.remove());
         for (const control of snapshot.querySelectorAll("button, a")) {
           const text = document.createElement("span");
@@ -3376,7 +3385,40 @@
     "(max-width: 1059px)",
     "(max-width: 1319px)"
   ].map(query => matchMedia(query));
-  const responsiveTracks = count => Math.min(count, landscapeWidths[0].matches ? 1 :
+  const deskDisplayModes = ["auto", "desktop", "mobile"];
+  let displayPreference = "auto";
+  const deskMode = () => displayPreference === "auto" ? (landscapeWidths[0].matches ? "mobile" : "desktop") : displayPreference;
+  let foldedWidgets = {desktop: new Set(), mobile: new Set()};
+  const isWidgetFolded = name => foldedWidgets[deskMode()].has(name);
+  function setWidgetFolded(name, folded) {
+    const active = foldedWidgets[deskMode()];
+    if (folded) active.add(name);
+    else active.delete(name);
+    saveLocalJson("desk-folded-widgets", {
+      desktop: [...foldedWidgets.desktop], mobile: [...foldedWidgets.mobile]
+    });
+    applyLayout();
+  }
+  function renderFoldedWidget(zone, name) {
+    const folded = isWidgetFolded(name);
+    zone.toggleAttribute("data-folded", folded);
+    let opener = zone.querySelector(":scope > .desk-folded-widget");
+    if (!folded) { opener?.remove(); return; }
+    if (!opener) {
+      opener = workspaceButton("", () => {
+        setWidgetFolded(name, false);
+        zone.tabIndex = -1;
+        zone.focus({preventScroll: true});
+      });
+      opener.classList.add("desk-folded-widget");
+      opener.setAttribute("aria-expanded", "false");
+      zone.prepend(opener);
+    }
+    const title = widgetTitle(name);
+    opener.textContent = title;
+    opener.setAttribute("aria-label", fmt(t.expandFolded, {title}));
+  }
+  const responsiveTracks = count => Math.min(count, deskMode() === "mobile" ? 1 :
     landscapeWidths[1].matches || (count === 4 && landscapeWidths[2].matches) ? 2 : count);
   function layoutWidths() {
     if (layout.cols.length === 2) {
@@ -3386,7 +3428,7 @@
     return layout.widths ?? equalWidths(layout.cols.length);
   }
   const freePlacementActive = () => Boolean(layout.free && responsiveTracks(2) > 1);
-  const usesWidgetFlow = columns => !landscapeWidths[0].matches && (freePlacementActive() || columns.length > 2 ||
+  const usesWidgetFlow = columns => deskMode() !== "mobile" && (freePlacementActive() || columns.length > 2 ||
     (columns.every(col => col.length > 0) && columns.flat().some(name => layout.spans[name] > 1)));
   let dashboardFlow = null, previewFlow = null;
   function fillFlowHeights(columns, spans, tracks, gap, heights, available, fills) {
@@ -3471,8 +3513,12 @@
           heights[name] = Math.max(floor, Math.min(heights[name] * scale, frame.clientHeight)) / scale;
         }
       }
+      for (const name of order.filter(isWidgetFolded)) {
+        heights[name] = items.get(name).firstElementChild.getBoundingClientRect().height / heightScale;
+      }
       const placed = freeWidgetPositions(order, spots, heights, gap);
-      const growers = order.filter(name => settings.heightGrowth?.[name] === "fill" && fillsHeight(settings, name));
+      const growers = order.filter(name => !isWidgetFolded(name) &&
+        settings.heightGrowth?.[name] === "fill" && fillsHeight(settings, name));
       if (growers.length) fillFreeHeights(placed, growers, frame.clientHeight / heightScale, gap);
       freeCanvas = {...fit, heightScale};
       for (const [name, node] of items) {
@@ -3505,7 +3551,10 @@
     settings.free = {};
     settings.freeWidth = clamp($("cols").clientWidth || FREE_LEGACY_WIDTH, 720, 10000);
     for (const name of settings.cols.flat()) {
-      if (!settings.hidden.includes(name) && blockAvailable(name)) settings.free[name] = measureFreePosition(name);
+      if (settings.hidden.includes(name) || !blockAvailable(name)) continue;
+      const spot = measureFreePosition(name);
+      if (spot && isWidgetFolded(name)) spot.h = freeWidgetHeight(settings, name);
+      settings.free[name] = spot;
     }
   }
   function mountFlow(items, columns, spans, tracks, gap, initialWidths, {surface, fillTo, fills = () => []} = {}) {
@@ -3541,6 +3590,12 @@
     return {setWidths, disconnect() { observer.disconnect(); cancelAnimationFrame(frame); }};
   }
   function applyLayout() {
+    const mode = deskMode();
+    const changedMode = document.body.dataset.deskMode !== mode;
+    document.body.dataset.deskMode = mode;
+    const modeStatus = $("desk-display-current");
+    if (modeStatus) modeStatus.textContent = fmt(t.currentDisplayMode, {mode: mode === "mobile" ? t.modeMobile : t.modeDesktop});
+    if (changedMode && !$("desk-widgets-content").hidden) renderFoldSettings();
     dashboardFlow?.disconnect();
     dashboardFlow = null;
     document.querySelectorAll(".row-splitter").forEach(n => n.remove());
@@ -3556,7 +3611,7 @@
     for (let index = 0; index < 4; index++) {
       const names = layout.cols[index] || [], column = $("col-" + index);
       const shown = visibleColumns[index] || [];
-      const flexible = shown.some(n => (FLEXIBLE.includes(widgetType(n)) || fillsHeight(layout, n)) && !widgetHeight(layout, n));
+      const flexible = shown.some(n => !isWidgetFolded(n) && (FLEXIBLE.includes(widgetType(n)) || fillsHeight(layout, n)) && !widgetHeight(layout, n));
       for (const name of names) {
         if (isCopy(name) && !shown.includes(name)) continue;
         const zone = widgetView(name);
@@ -3567,7 +3622,8 @@
         }
         zone.hidden = name !== expanded && !shown.includes(name);
         if (name === expanded) continue;
-        const splitter = shown.includes(name) && name !== shown.at(-1) ? blockSplitter(name) : null;
+        renderFoldedWidget(zone, name);
+        const splitter = shown.includes(name) && !isWidgetFolded(name) && name !== shown.at(-1) ? blockSplitter(name) : null;
         if (flow && shown.includes(name)) {
           const cell = document.createElement("div");
           cell.className = "desk-flow-item";
@@ -3595,7 +3651,7 @@
       const gap = parseFloat(getComputedStyle(cols).columnGap);
       dashboardFlow = freePlacementActive() ? mountFreeLayout(items, visibleColumns.flat(), layout, gap) :
         mountFlow(items, visibleColumns.map(col => col.filter(name => items.has(name))), layout.spans, tracks, gap,
-          layoutWidths(), {fillTo: cols, fills: () => [...items.keys()].filter(name => fillsHeight(layout, name))});
+          layoutWidths(), {fillTo: cols, fills: () => [...items.keys()].filter(name => !isWidgetFolded(name) && fillsHeight(layout, name))});
     }
     cols.scrollTop = scrollTop;
     cols.dataset.ratio = layout.cols.length === 2 ? layout.ratio : "balanced";
@@ -3738,7 +3794,7 @@
       const face = zone.querySelector("#clock");
       const time = previewLines(zone, "#clock", 1)[0] || "";
       const seconds = face.querySelector(".sec-part");
-      const suffix = seconds && !small && !landscapeWidths[0].matches ? ":" + seconds.textContent : "";
+      const suffix = seconds && !small && deskMode() !== "mobile" ? ":" + seconds.textContent : "";
       const period = face.querySelector(".period")?.textContent || "";
       const display = [time + suffix, period].filter(Boolean).join(" ");
       lines = [small ? display : face.getAttribute("aria-label") || display,
@@ -3769,11 +3825,12 @@
     else if (content.textContent !== current.textContent) current.replaceWith(content);
   }
   function updateWidgetSummary(zone, name) {
+    if (isWidgetFolded(name)) return;
     let summary = zone.querySelector(":scope > .desk-widget-summary");
     const {width, height} = zone.getBoundingClientRect(), zoom = zoomOf(name);
     // A content-sized tile must grow with its controls, even if it initially has no data.
     const mode = widgetDisplayMode(layout.densities[name], widgetType(name), width / zoom,
-      landscapeWidths[0].matches ? 0 : height / zoom, layout.sizes?.[name]);
+      deskMode() === "mobile" ? 0 : height / zoom, layout.sizes?.[name]);
     zone.dataset.widgetDisplay = mode;
     zone.toggleAttribute("data-compact", mode === "compact");
     if (mode !== "summary") {
@@ -4588,7 +4645,8 @@
         height.max = String(MAX_HEIGHT);
         height.step = "1";
         const measured = $(name + "-zone").getBoundingClientRect().height;
-        const base = widgetHeight(layout, name) ?? (layout.free ? freeWidgetHeight(layout, name) : measured);
+        const base = widgetHeight(layout, name) ??
+          (layout.free || isWidgetFolded(name) ? freeWidgetHeight(layout, name) : measured);
         const heightBase = clamp(base, minHeight(name), MAX_HEIGHT);
         height.placeholder = String(heightBase);
         height.onchange = () => edit(heightKey, n => setWidgetHeight(n, name, height.valueAsNumber));
@@ -4795,6 +4853,10 @@
     next?.focus({preventScroll: true});
   }
   function initLayout() {
+    const folded = localJson("desk-folded-widgets", {});
+    for (const mode of ["desktop", "mobile"]) {
+      if (Array.isArray(folded?.[mode])) foldedWidgets[mode] = new Set(folded[mode].filter(name => typeof name === "string"));
+    }
     const wanted = params.get("preset");
     const shared = layoutUrl.read(params, 6144);
     const linked = shared ? readLayout(shareableLayout(shared)) : null;
@@ -4852,7 +4914,8 @@
       $(button.dataset.settings).hidden = !active;
     }
     const render = {"layout-content": renderLayoutDialog, "clock-content": clockView.renderSettings,
-      "desk-appearance-content": renderAppearanceSettings, "desk-alert-content": renderAlertSettings};
+      "desk-appearance-content": renderAppearanceSettings, "desk-alert-content": renderAlertSettings,
+      "desk-widgets-content": renderFoldSettings};
     render[id]();
   }
   const THEMES = ["auto", "dark", "light"];
@@ -4865,6 +4928,25 @@
   function initTheme() {
     try { applyTheme(localStorage.getItem("desk-theme")); } catch (_) { applyTheme("auto"); }
   }
+  function renderFoldSettings() {
+    const box = $("desk-widgets-content");
+    const names = layout.cols.flat().filter(name => !layout.hidden.includes(name) && blockAvailable(name));
+    const list = document.createElement("fieldset"), heading = document.createElement("legend");
+    list.className = "desk-fold-settings";
+    heading.textContent = t.foldedWidgets;
+    list.append(heading);
+    if (!names.length) list.append(t.noVisibleWidgets);
+    for (const name of names) {
+      const input = document.createElement("input");
+      input.type = "checkbox";
+      input.checked = isWidgetFolded(name);
+      input.onchange = () => setWidgetFolded(name, input.checked);
+      const label = document.createElement("label");
+      label.append(input, widgetTitle(name));
+      list.append(label);
+    }
+    box.replaceChildren(list);
+  }
   function renderAppearanceSettings() {
     const select = document.createElement("select");
     select.id = "desk-theme-setting";
@@ -4874,16 +4956,32 @@
       applyTheme(select.value);
       try { localStorage.setItem("desk-theme", theme); } catch (_) {}
     };
+    const mode = document.createElement("select");
+    mode.id = "desk-display-mode";
+    mode.append(new Option(t.modeAuto, "auto"), new Option(t.modeDesktop, "desktop"), new Option(t.modeMobile, "mobile"));
+    mode.value = displayPreference;
+    mode.onchange = () => {
+      if (!deskDisplayModes.includes(mode.value)) return;
+      displayPreference = mode.value;
+      saveLocalJson("desk-display-mode", displayPreference);
+      applyLayout();
+    };
+    const current = document.createElement("p");
+    current.id = "desk-display-current";
+    current.className = "muted";
+    current.textContent = fmt(t.currentDisplayMode, {mode: deskMode() === "mobile" ? t.modeMobile : t.modeDesktop});
     const note = document.createElement("p");
     note.className = "muted";
     note.textContent = t.settingsLocal;
-    $("desk-theme-content").replaceChildren(detailField(t.appearance, select), note);
+    $("desk-theme-content").replaceChildren(detailField(t.displayMode, mode), current, detailField(t.appearance, select), note);
   }
   $("desk-jump").addEventListener("click", event => {
     const link = event.target.closest("a");
     if (!link || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     const widget = $(link.hash.slice(1));
     event.preventDefault();
+    const name = widget.id.slice(0, -5);
+    if (isWidgetFolded(name)) setWidgetFolded(name, false);
     widget.scrollIntoView({block: "start", inline: "nearest"});
     widget.focus({preventScroll: true});
   });
@@ -4914,6 +5012,9 @@
     b.hidden = false;
   }
   async function boot() {
+    const preference = localJson("desk-display-mode", "auto");
+    if (deskDisplayModes.includes(preference)) displayPreference = preference;
+    document.body.dataset.deskMode = deskMode();
     translate();
     restoreShareView();
     say(t.loading);

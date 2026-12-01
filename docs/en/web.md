@@ -1864,6 +1864,8 @@ Personal Context next-step links and the Server backup guide link use underlined
 
 ## Desk (`/desk`)
 
+Use **Settings → Appearance → Display mode** to choose **Automatic**, **Desktop**, or **Mobile**. Automatic uses screen width and touch input. Desktop uses your saved columns. Mobile uses one column at any width. Under **Settings → Widgets**, select widgets to collapse. Select a collapsed card to expand it. This browser remembers the mode choice and separate collapsed widgets for desktop and mobile.
+
 Desk stacks widgets in one column at widths of up to 720px, or up to 1024px on touch screens. On short, wide touch screens, the shortcuts share the header row and secondary controls are available under **More**. Scroll the dashboard or jump to **Calendar**, **Tasks**, or **Quick add** from the dashboard shortcuts at the bottom of a portrait screen. In one column, the dashboard scrolls through the full widget contents. A fixed height becomes a minimum, so widgets can grow as their content changes. To open an explicitly summarized widget, tap its title. In **Settings → Layout**, tap a preview tile to reach its settings and use **Back to preview** to return to the same tile.
 
 In a narrow portrait window, tap an event or task to open its details from the bottom of the screen. Scroll within the details to read longer entries and use **Close** at the bottom to return to the dashboard.

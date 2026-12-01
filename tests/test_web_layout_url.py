@@ -92,6 +92,20 @@ assert.deepEqual(expanded.cols, [legacy.cols[0], [...legacy.cols[1], ...EXTRAS]]
 assert.deepEqual(expanded.hidden, EXTRAS);
 assert.ok(expanded.hidden.includes("commands"));
 assert.equal(expanded.deadlineHorizon, undefined);
+assert.equal(expanded.calendarView, undefined);
+assert.equal(expanded.summaryView, undefined);
+assert.equal(expanded.habitWeeks, undefined);
+assert.equal(expanded.moodDays, undefined);
+const cockpit = {calendarView: "clock", summaryView: "rings", habitWeeks: 52, moodDays: 90};
+for (const [key, value] of Object.entries(cockpit)) {
+  assert.equal(readLayout({...legacy, [key]: value})[key], value);
+  assert.equal(readLayout({...legacy, [key]: {"unexpected": value}})[key], undefined);
+}
+assert.ok(expanded.hidden.includes("mood"));
+assert.equal(PRESETS["life-dashboard"].calendarView, "clock");
+assert.equal(PRESETS["life-dashboard"].habitWeeks, 4);
+assert.equal(PRESETS.analytics.summaryView, "projects");
+
 for (const value of [7, 14, 30, 90]) {
   assert.equal(readLayout({...legacy, deadlineHorizon: value}).deadlineHorizon, value);
 }

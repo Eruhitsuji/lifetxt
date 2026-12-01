@@ -204,6 +204,30 @@ assert.equal(eventPhase(get("Timed"), "2030-06-01T11:59:59"), "upcoming");
 assert.equal(eventPhase(get("Timed"), "2030-06-01T12:00:00"), "ongoing");
 assert.equal(eventPhase(get("Timed"), "2030-06-01T13:00:00"), "past");
 assert.equal(eventPhase(get("Point"), "2030-06-01T15:00:00"), "past");
+const eastern = new Intl.DateTimeFormat("en-CA", {timeZone: "America/New_York",
+  year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit",
+  minute: "2-digit", second: "2-digit", hourCycle: "h23"});
+const transition = {
+  type: "S", status: "[N]", title: "Crosses the spring transition",
+  matches: [{key: "from/to", start: "2024-03-10T06:30Z", end: "2024-03-10T07:15Z"}],
+};
+const [status] = dayMatches([transition], "2024-03-10", -300, true, eastern);
+assert.equal(status.time, "01:30");
+assert.equal(status.endTime, "03:15");
+assert.equal(dayMatches([{...transition, details: {person: ["other"]}}], "2024-03-10", 0, true, eastern).length, 0);
+const night = dayGraphIntervals([{start: "2024-03-09T23:30:00", end: "2024-03-10T08:00:00"},
+  {start: "2024-03-10T06:00:00", end: "2024-03-10T12:00:00"},
+  {start: "2024-03-10T12:00:00", end: "2024-03-10T12:00:00"}], "2024-03-10");
+assert.deepEqual(night, {lanes: 2, intervals: [
+  {start: 0, end: 480, lane: 0}, {start: 360, end: 720, lane: 1}, {start: 720, end: 720, lane: 0},
+]});
+const leap = DeskClock.progress(new Date("2024-02-29T12:00:00Z"));
+assert.equal(leap.month, 28.5 / 29);
+assert.equal(leap.quarter, 59.5 / 91);
+assert.equal(DeskClock.progress(new Date("2024-10-01T00:00:00Z")).quarter, 0);
+assert.equal(DeskClock.progress(new Date("2024-12-31T12:00:00Z")).quarter, 91.5 / 92);
+assert.deepEqual(DeskClock.read({progress: ["quarter", "month", "bad"]}).progress, ["month", "quarter"]);
+
 
 const old = DeskClock.read({target: "2030-06-01T14:00", label: "Legacy"});
 assert.deepEqual(old.countdowns, [{target: "2030-06-01T14:00", label: "Legacy"}]);
@@ -216,6 +240,7 @@ assert.equal(DeskClock.read({countdowns: [], target: "2030-06-01T14:00"}).countd
             input=(
                 clock
                 + _between("  const clockPart", "  function nowLine")
+                + _between("  function dayGraphIntervals", "  function svgShape")
                 + _between("  function addDays", "  function load()")
                 + scenario
             ),

@@ -139,6 +139,50 @@
     statsTitle: "Statistics", openStatistics: "Open statistics", statsTotal: "Total items", statsByType: "By type",
     statsByStatus: "By status", statsEmpty: "No items to count.", statsStatuses: ["Open", "In progress", "Done", "Cancelled", "Deferred", "Tentative", "Note"]
   });
+  Object.assign(t, lang === "ja" ? {
+    calendarView: "一日の表示", calendarList: "一覧", dayClock: "24時間時計",
+    dayTimeline: "タイムライン", planned: "予定", recorded: "活動実績（自分）",
+    noRecorded: "この日の活動記録はありません。", noRecordedEnd: "終了時刻の記録なし",
+  } : {
+    calendarView: "Day view", calendarList: "List", dayClock: "24-hour clock",
+    dayTimeline: "Timeline", planned: "Scheduled", recorded: "Recorded activity (self)",
+    noRecorded: "No activity records for this day.", noRecordedEnd: "No end time recorded",
+  });
+  Object.assign(t, lang === "ja" ? {
+    summaryView: "集計の表示", summaryList: "一覧", dailyRings: "日次進捗（リング）",
+    dailyBars: "日次進捗（バー）", dailyNumbers: "日次進捗（数値）", projectProgress: "プロジェクト進捗",
+    dueTaskProgress: "今日が期限のタスク", habitProgress: "今日の習慣",
+    progressCount: "{done} / {total} 完了", noProgressTargets: "対象なし",
+    habitBreakdown: "通常 {done}・最小版 {minimum}・休息 {rest}・未記録 {missing}",
+    projectBreakdown: "未完了 {open} · 期限超過 {overdue}",
+    projectProgressNote: "完了したタスクの割合を表示します。",
+  } : {
+    summaryView: "Summary view", summaryList: "List", dailyRings: "Daily progress (rings)",
+    dailyBars: "Daily progress (bars)", dailyNumbers: "Daily progress (numbers)", projectProgress: "Project progress",
+    dueTaskProgress: "Tasks due today", habitProgress: "Habits today",
+    progressCount: "{done} / {total} completed", noProgressTargets: "No targets",
+    habitBreakdown: "{done} full · {minimum} minimum · {rest} rest · {missing} unrecorded",
+    projectBreakdown: "{open} open · {overdue} overdue",
+    projectProgressNote: "Shows the share of task records marked completed.",
+  });
+  Object.assign(t, lang === "ja" ? {
+    habitHeatmap: "習慣ヒートマップ", habitHistoryRange: "習慣の表示期間", habitWeeksLabel: "{n}週",
+    habitHistoryPick: "履歴を見る習慣", habitHistoryNone: "非表示",
+    habitDayLabels: {done: "通常完了", minimum: "最小版", rest: "休息", missing: "未記録"},
+  } : {
+    habitHeatmap: "Habit heatmap", habitHistoryRange: "Habit history range", habitWeeksLabel: "{n} weeks",
+    habitHistoryPick: "Habit history", habitHistoryNone: "Hidden",
+    habitDayLabels: {done: "Completed", minimum: "Minimum", rest: "Rest", missing: "Unrecorded"},
+  });
+  Object.assign(t, lang === "ja" ? {
+    moodTrend: "気分の推移", moodRange: "気分の表示期間", moodEmpty: "この期間の気分記録はありません。",
+    moodScale: "ワークスペース全体の日別平均（1〜4）。未記録の日は空白です。",
+    moodDates: "記録のある日を開く", moodRecordedDays: "{n}日分の記録",
+  } : {
+    moodTrend: "Mood trend", moodRange: "Mood date range", moodEmpty: "No mood entries in this period.",
+    moodScale: "Daily workspace averages (1–4). Gaps show days without a mood entry.",
+    moodDates: "Open recorded days", moodRecordedDays: "{n} recorded days",
+  });
   Object.assign(t.blockNames, {inbox: t.inboxTitle, review: t.reviewTitle, statistics: t.statsTitle});
   Object.assign(t, lang === "ja" ? {
     placement: "配置方式", stacked: "列に沿って配置", freePlacement: "自由配置",
@@ -313,7 +357,14 @@
     noSelectedDeadlines: "No deadlines on this day.",
   });
   Object.assign(t.blockNames, {focuswork: t.focusWork, bookmarks: t.bookmarks, commands: t.commands});
+  t.blockNames.mood = t.moodTrend;
   t.presetNames.focus = t.focusPreset;
+  Object.assign(t.presetNames, lang === "ja" ? {
+    daily: "日常", "life-dashboard": "生活ダッシュボード", balance: "生活バランス",
+    analytics: "活動分析", ambient: "常時表示",
+  } : {
+    daily: "Daily", "life-dashboard": "Life dashboard", balance: "Balance", analytics: "Analytics", ambient: "Ambient",
+  });
 
   const workspaceButton = (label, action) => {
     const button = document.createElement("button");
@@ -717,7 +768,7 @@
     });
   }
 
-  let chosenDate = "", linkTasks = false, linkDeadlines = false, displayedDay = [], displayedDate = "", calendarRevision = null;
+  let chosenDate = "", linkTasks = false, linkDeadlines = false, displayedDay = [], displayedActivity = [], displayedDate = "", calendarRevision = null;
   const selectedDate = () => chosenDate || today;
   const validDay = value => /^\d{4}-\d\d-\d\d$/.test(value) &&
     Number.isFinite(Date.parse(value + "T00:00:00Z")) && new Date(value + "T00:00:00Z").toISOString().startsWith(value);
@@ -845,11 +896,13 @@
     return loadPanel("calendar", paths, (calendar, elist, agendaToday = calendar) => {
       eventItems = elist.items || [];
       const offset = clock?.offset ?? -new Date().getTimezoneOffset();
-      events = dayMatches(agendaToday.records || [], today, offset);
-      displayedDay = dayMatches(calendar.records || [], day, offset);
+      events = dayMatches(agendaToday.records || [], today, offset, false, workspaceDayFormatter);
+      const records = calendar.records || [];
+      displayedDay = dayMatches(records, day, offset, false, workspaceDayFormatter);
+      displayedActivity = wanted === "day" ? dayMatches(records, day, offset, true, workspaceDayFormatter) : [];
       displayedDate = day;
       calendarRevision = recordRevisions.get(calendar) || null;
-      weekEvents = wanted !== "day" ? buildWeek(calendar.records || [], range.from, range.to, offset) : [];
+      weekEvents = wanted !== "day" ? buildWeek(calendar.records || [], range.from, range.to, offset, workspaceDayFormatter) : [];
       loaded = true;
       nextFailed = false;
       shownMode = wanted;
@@ -857,7 +910,7 @@
       updateNext(wallNow());
     }, () => {
       if (!loaded) { nextFailed = true; updateNext(wallNow()); }
-      if (shownMode !== wanted) note("timeline", t.loadFailed);
+      if (shownMode !== wanted || (layout.calendarView && wanted === "day" && displayedDate !== day)) note("timeline", t.loadFailed);
     });
   }
   function attachPanelRefresh(name, refresh, attachTo = null) {
@@ -1873,8 +1926,18 @@
   }
 
   // ---- Clock: workspace time from /api/config, advanced locally ----
+  let workspaceDayFormatter = null;
   function acceptClock(config, started) {
     clock = null;
+    workspaceDayFormatter = null;
+    const zone = config.web?.top_clock?.main_timezone;
+    if (zone && !["local", "host"].includes(zone.toLowerCase())) {
+      try {
+        workspaceDayFormatter = new Intl.DateTimeFormat("en-CA", {timeZone: zone,
+          year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit",
+          minute: "2-digit", second: "2-digit", hourCycle: "h23"});
+      } catch (_) {}
+    }
     const raw = config.current_datetime;
     if (typeof raw !== "string" || !/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d[+-]\d\d:\d\d$/.test(raw) || performance.now() - started > 10000) return;
     const offset = (Number(raw.slice(-5, -3)) * 60 + Number(raw.slice(-2))) * (raw.at(-6) === "-" ? -1 : 1);
@@ -1905,26 +1968,37 @@
     }
     updateNext(d);
     renderElapsed(d);
-    if (mode === "day") updateDayTimeline(d);
+    if (mode === "day") {
+      updateDayTimeline(d);
+      updateDayGraph(d);
+    }
   }
 
   // ---- Calendar ----
   const clockPart = s => String(s || "").includes("T") ? String(s).slice(11, 16) : "";
   const eventItem = r => eventItems.find(i => (i.id && r.details && (r.details.id || []).includes(i.id)) || (i.line === r.line && (i.source || null) === (r.source || null))) || null;
-  function dayMatches(records, day, offset = 0) {
+  function dayMatches(records, day, offset = 0, statusOnly = false, formatter = null) {
     const out = [], midnight = day + "T00:00:00", tomorrow = addDays(day, 1) + "T00:00:00";
     const wallStamp = value => {
       if (/(?:Z|[+-]\d{2}:\d{2})$/.test(value)) {
         const instant = Date.parse(value);
-        if (Number.isFinite(instant)) return new Date(instant + offset * 60000).toISOString().slice(0, 19);
+        if (Number.isFinite(instant)) {
+          if (!formatter) return new Date(instant + offset * 60000).toISOString().slice(0, 19);
+          const parts = Object.fromEntries(formatter.formatToParts(instant).map(({type, value}) => [type, value]));
+          return parts.year.padStart(4, "0") + "-" + parts.month + "-" + parts.day + "T" +
+            parts.hour + ":" + parts.minute + ":" + parts.second;
+        }
       }
       return value.slice(0, 16) + (/^:\d{2}$/.test(value.slice(16, 19)) ? value.slice(16, 19) : ":00");
     };
     for (const record of records) {
-      if (!["E", "R", "D"].includes(record.type)) continue;
+      if (statusOnly) {
+        const person = record.details?.person?.[0] || "self";
+        if (record.type !== "S" || person !== "self" || record.status === "[-]") continue;
+      } else if (!["E", "R", "D"].includes(record.type)) continue;
       const matches = Array.isArray(record.matches) ? record.matches : [];
       for (const match of matches) {
-        if (!match.start) continue;
+        if (!match.start || (statusOnly && (!["from", "from/to"].includes(match.key) || !clockPart(match.start)))) continue;
         if (match.key === "on" && matches.some(m => m.key === "at" && m.start?.slice(0, 10) === match.start.slice(0, 10))) continue;
         const allDay = match.key === "on" || !clockPart(match.start) ||
           (clockPart(match.start) === "00:00" && match.end?.slice(11, 19) === "23:59:59");
@@ -1950,9 +2024,9 @@
     n.className = "now"; n.id = "now-line"; s.textContent = nowIso.slice(11, 16); n.append(s, i);
     return n;
   }
-  function buildWeek(records, from, to, offset) {
+  function buildWeek(records, from, to, offset, formatter) {
     const out = [];
-    for (let day = from; day <= to; day = addDays(day, 1)) out.push(...dayMatches(records, day, offset));
+    for (let day = from; day <= to; day = addDays(day, 1)) out.push(...dayMatches(records, day, offset, false, formatter));
     return out;
   }
   function renderWeek() {
@@ -2041,14 +2115,130 @@
   function note(name, text) {
     const p = document.createElement("p"); p.className = "empty"; p.textContent = text; $(name).replaceChildren(p);
   }
+  function dayGraphIntervals(records, day) {
+    const midnight = Date.parse(day + "T00:00:00Z"), lanes = [];
+    const intervals = records.filter(event => !event.allDay).flatMap(event => {
+      const start = Math.max(0, (Date.parse(event.start + "Z") - midnight) / 60000);
+      const end = Math.min(1440, (Date.parse(event.end + "Z") - midnight) / 60000);
+      // A repeated wall hour can put the endpoint left of the start.
+      return end >= start ? [{start, end}] : [{start, end: start}, {start: end, end}];
+    }).filter(({start, end}) => Number.isFinite(start) && start >= 0 && end <= 1440)
+      .sort((a, b) => a.start - b.start || b.end - a.end);
+    for (const interval of intervals) {
+      let lane = lanes.findIndex(end => end <= interval.start);
+      if (lane === -1) lane = lanes.length;
+      lanes[lane] = Math.max(interval.start + 1, interval.end);
+      interval.lane = lane;
+    }
+    return {intervals, lanes: Math.max(1, lanes.length)};
+  }
+  function svgShape(tag, attrs) {
+    const el = document.createElementNS("http://www.w3.org/2000/svg", tag);
+    for (const [key, value] of Object.entries(attrs)) el.setAttribute(key, value);
+    return el;
+  }
+  function dayGraph(planned, actual, day, circular) {
+    const chart = document.createElement("div");
+    chart.className = "desk-day-graph";
+    chart.id = "desk-day-graph";
+    chart.dataset.date = day;
+    const svg = svgShape("svg", {viewBox: circular ? "0 0 200 200" : "0 0 300 106",
+      class: circular ? "day-graph-clock" : "day-graph-linear", "aria-hidden": "true"});
+    const layers = [dayGraphIntervals(planned, day), dayGraphIntervals(actual, day)];
+    const x = minute => 14 + 272 * minute / 1440;
+    for (const hour of circular ? [0, 6, 12, 18] : [0, 6, 12, 18, 24]) {
+      const angle = hour * Math.PI / 12;
+      const attrs = circular ? {x: 100 + Math.sin(angle) * 89, y: 100 - Math.cos(angle) * 89 + 3}
+        : {x: x(hour * 60), y: 12};
+      const label = svgShape("text", {...attrs, "text-anchor": "middle"});
+      label.textContent = pad(hour);
+      svg.append(label);
+      if (!circular) svg.append(svgShape("line", {x1: attrs.x, x2: attrs.x, y1: 18, y2: 98, class: "day-guide"}));
+    }
+    layers.forEach(({intervals, lanes}, index) => {
+      const group = svgShape("g", {class: index ? "day-recorded" : "day-planned"});
+      const band = circular ? 16 : 31, step = band / lanes;
+      for (let lane = 0; lane < lanes; lane++) {
+        const line = index * (band + 8) + step * (lane + .5);
+        if (circular) group.append(svgShape("circle", {cx: 100, cy: 100, r: 76 - line, class: "day-guide"}));
+        else group.append(svgShape("line", {x1: x(0), x2: x(1440), y1: 25 + line, y2: 25 + line, class: "day-guide"}));
+      }
+      for (const {start, end, lane} of intervals) {
+        const width = Math.max(.5, step * .68), line = index * (band + 8) + step * (lane + .5);
+        if (circular) {
+          const radius = 76 - line;
+          const attrs = start === end
+            ? {cx: 100 + radius * Math.sin(start * Math.PI / 720),
+               cy: 100 - radius * Math.cos(start * Math.PI / 720), r: Math.min(3, width / 2), class: "day-point"}
+            : {cx: 100, cy: 100, r: radius, pathLength: 1440, "stroke-width": width,
+               "stroke-dasharray": (end - start) + " " + (1440 - end + start),
+               transform: "rotate(" + (start / 4 - 90) + " 100 100)", class: "day-span"};
+          group.append(svgShape("circle", attrs));
+        } else {
+          const y = 25 + line;
+          group.append(start === end
+            ? svgShape("circle", {cx: x(start), cy: y, r: Math.min(3, width / 2), class: "day-point"})
+            : svgShape("line", {x1: x(start), x2: x(end), y1: y, y2: y, "stroke-width": width, class: "day-span"}));
+        }
+      }
+      svg.append(group);
+    });
+    const marker = svgShape("line", circular ? {x1: 100, x2: 100, y1: 100, y2: 18} : {x1: 0, x2: 0, y1: 18, y2: 98});
+    marker.classList.add("day-graph-now");
+    svg.append(marker);
+    chart.append(svg, heading(""));
+    return chart;
+  }
+  function updateDayGraph(now) {
+    const chart = $("desk-day-graph");
+    if (!chart) return;
+    const marker = chart.querySelector(".day-graph-now"), current = chart.dataset.date === isoDay(now);
+    const label = chart.querySelector(".sec"), time = current ? hhmm(now) : "";
+    if (label.textContent !== time) label.textContent = time;
+    marker.style.visibility = current ? "visible" : "hidden";
+    if (!current) return;
+    const minute = now.getUTCHours() * 60 + now.getUTCMinutes();
+    const transform = layout.calendarView === "clock" ? "rotate(" + minute / 4 + " 100 100)"
+      : "translate(" + (14 + 272 * minute / 1440) + " 0)";
+    if (marker.getAttribute("transform") !== transform) marker.setAttribute("transform", transform);
+  }
+  function renderGraphicalDay(box, day) {
+    const planned = displayedDay.filter(event => event.record.status !== "[-]");
+    const actual = displayedActivity;
+    const rows = (records, isActual) => records.map(event => {
+      const start = event.time || (event.allDay ? t.allDay : "00:00");
+      const end = event.endTime || (event.later ? "24:00" : "");
+      const when = end ? start + " – " + end : [start, isActual ? t.noRecordedEnd : ""].filter(Boolean).join(" · ");
+      return infoRow(event.title, when, null, event.record, when,
+        isActual ? null : eventItem(event.record), isActual ? "" : day);
+    });
+    const groups = [[t.planned, planned, false, day === today ? t.noEvents : t.noEventsOnDate],
+      [t.recorded, actual, true, t.noRecorded]];
+    box.append(dayGraph(planned, actual, day, layout.calendarView === "clock"));
+    for (const [label, records, isActual, empty] of groups) {
+      const group = resultGroup(label, rows(records, isActual), empty);
+      group.classList.add(isActual ? "day-recorded" : "day-planned", "desk-day-rows");
+      box.append(group);
+    }
+    updateDayGraph(wallNow());
+  }
   function renderTimeline() {
     // Never present an unfetched range as an empty one.
-    if (shownMode !== mode) { note("timeline", t.loading); return; }
+    if (shownMode !== mode || (mode === "day" && layout.calendarView && displayedDate !== selectedDate())) {
+      note("timeline", t.loading); return;
+    }
     if (mode === "week") { renderWeek(); return; }
     if (mode === "month") { renderMonth(); return; }
     const box = $("timeline"), showFree = box.querySelector("details:has(.desk-free-slots)")?.open;
     box.replaceChildren();
     dayRows = [];
+    if (layout.calendarView) {
+      renderGraphicalDay(box, displayedDate);
+      appendFreeSlots(box, displayedDate, displayedDay);
+      const free = box.querySelector("details:has(.desk-free-slots)");
+      if (free && showFree) free.open = true;
+      return;
+    }
     if (!displayedDay.length) { const p = document.createElement("p"); p.className = "empty"; p.textContent = displayedDate === today ? t.noEvents : t.noEventsOnDate; box.append(p); }
     for (const e of displayedDay) {
       const row = document.createElement("div"), tm = document.createElement("div"), ev = document.createElement("div");
@@ -2292,12 +2482,12 @@
 
   // ---- Optional information blocks: fetched only while shown ----
   const first = (record, key) => { const v = (record.details || {})[key]; return String((Array.isArray(v) ? v[0] : v) || ""); };
-  function infoRow(title, note, mark, record, when, item) {
+  function infoRow(title, note, mark, record, when, item, day = "") {
     const row = document.createElement("div"), text = document.createElement("div");
     row.className = "task"; text.className = "tt";
     text.append(document.createTextNode(title));
     if (note) { const s = document.createElement("small"); s.textContent = note; text.append(s); }
-    if (record) detailButton(text, title, record, when, item, "");
+    if (record) detailButton(text, title, record, when, item, day);
     row.append(text);
     if (mark) { const pill = document.createElement("span"); pill.className = "pill " + mark[0]; pill.textContent = mark[1]; row.append(pill); }
     return row;
@@ -2326,7 +2516,8 @@
     box.scrollTop = keep;
   }
   function renderHabits(list) {
-    const habits = (list.items || []).filter(i => ["[ ]", "[/]"].includes(i.status));
+    const records = list.items || [];
+    const habits = records.filter(activeDeskHabit);
     const done = habits.filter(i => habitState(i).done).length;
     $("count-habits").textContent = habits.length ? fmt(t.habitCount, {done, total: habits.length}) : "";
     const rows = habits.map(habitRow);
@@ -2338,14 +2529,100 @@
       progress.setAttribute("aria-label", t.habitsTitle);
       rows.unshift(progress);
     }
+    if (!habits.length && records.length && layout.habitWeeks) rows.push(emptyMessage(t.noHabits));
+    if (records.length && layout.habitWeeks) rows.push(habitHeatmap(records, layout.habitWeeks));
     fill("habits", rows, t.noHabits);
   }
   const habitDates = (item, key) => [].concat(item.details?.[key] ?? []).map(String);
   const onToday = value => value.slice(0, 10) === today;
+  function habitDayState(done, minimum, rest) {
+    return done ? minimum ? "minimum" : "done" : rest ? "rest" : "missing";
+  }
   function habitState(item) {
-    const done = habitDates(item, "done").some(onToday);
-    return {done, minimum: done && habitDates(item, "habit_minimum_done").some(onToday),
-      resting: !done && habitDates(item, "habit_rest").some(onToday)};
+    const state = habitDayState(...["done", "habit_minimum_done", "habit_rest"]
+      .map(key => habitDates(item, key).some(onToday)));
+    return {done: ["done", "minimum"].includes(state), minimum: state === "minimum", resting: state === "rest"};
+  }
+  let heatmapHabit = "", heatmapDate = "";
+  function habitHeatmap(records, weeks) {
+    const section = document.createElement("section"), selector = document.createElement("select");
+    section.className = "desk-habit-history";
+    records.forEach((item, index) => selector.append(new Option(item.title, String(index))));
+    const picked = records.findIndex(item => itemLocation(item) === heatmapHabit);
+    selector.value = String(Math.max(0, picked));
+    const frame = document.createElement("div"), legend = document.createElement("div");
+    frame.className = "desk-habit-months";
+    legend.className = "desk-habit-legend";
+    for (const [state, name] of Object.entries(t.habitDayLabels)) {
+      const key = document.createElement("span");
+      key.dataset.habitDay = state;
+      key.textContent = name;
+      legend.append(key);
+    }
+    const locale = lang === "ja" ? "ja-JP" : "en-US";
+    const monthName = new Intl.DateTimeFormat(locale, {year: "numeric", month: "short", timeZone: "UTC"});
+    const weekday = new Intl.DateTimeFormat(locale, {weekday: "narrow", timeZone: "UTC"});
+    const fullDate = new Intl.DateTimeFormat(locale, {dateStyle: "full", timeZone: "UTC"});
+    const start = addDays(today, 1 - weeks * 7);
+    const stamp = day => new Date(day + "T00:00:00Z");
+    const paint = () => {
+      const item = records[Number(selector.value)];
+      heatmapHabit = itemLocation(item);
+      frame.replaceChildren();
+      const [done, minimum, rest] = ["done", "habit_minimum_done", "habit_rest"]
+        .map(key => new Set(habitDates(item, key).map(value => value.slice(0, 10))));
+      let month, grid;
+      for (let day = start; day <= today; day = addDays(day, 1)) {
+        const date = stamp(day), key = day.slice(0, 7);
+        if (key !== month) {
+          month = key;
+          const group = document.createElement("div"), title = document.createElement("h3");
+          title.textContent = monthName.format(date);
+          grid = document.createElement("div");
+          grid.className = "desk-habit-days";
+          for (let i = 0; i < 7; i++) {
+            const label = document.createElement("span");
+            label.textContent = weekday.format(Date.UTC(2024, 0, i + 1));
+            label.setAttribute("aria-hidden", "true");
+            grid.append(label);
+          }
+          for (let i = 0; i < (date.getUTCDay() + 6) % 7; i++) grid.append(document.createElement("span"));
+          group.append(title, grid);
+          frame.append(group);
+        }
+        const state = habitDayState(done.has(day), minimum.has(day), rest.has(day));
+        const label = fullDate.format(date) + " · " + t.habitDayLabels[state];
+        const button = workspaceButton(String(date.getUTCDate()), () => showDetail(item, label, item, ""));
+        button.title = label;
+        button.setAttribute("aria-label", label);
+        button.dataset.habitDay = state;
+        button.dataset.date = day;
+        button.tabIndex = day === (heatmapDate >= start && heatmapDate <= today ? heatmapDate : today) ? 0 : -1;
+        grid.append(button);
+      }
+    };
+    frame.onfocusin = event => {
+      const day = event.target.dataset.date;
+      if (!day) return;
+      const previous = frame.querySelector('button[tabindex="0"]');
+      if (previous) previous.tabIndex = -1;
+      heatmapDate = day;
+      event.target.tabIndex = 0;
+    };
+    frame.onkeydown = event => {
+      const day = event.target.dataset.date;
+      const offset = {ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7}[event.key];
+      if (!day || !offset) return;
+      event.preventDefault();
+      const next = frame.querySelector('[data-date="' + addDays(day, offset) + '"]');
+      next?.focus();
+    };
+    selector.onchange = paint;
+    const title = document.createElement("h3");
+    title.textContent = t.habitHeatmap;
+    section.append(title, detailField(t.habitHistoryPick, selector), legend, frame);
+    paint();
+    return section;
   }
   // The same detail keys as the Planner: done, habit_minimum_done and habit_rest.
   function habitDetails(item, choice) {
@@ -2456,20 +2733,100 @@
       fill("deadlines", refs.map(deadlineRow), t.noDeadlines);
     }
   }
+  const openDeskTask = item => ["[ ]", "[/]", "[>]", "[?]"].includes(item.status);
+  const activeDeskHabit = item => ["[ ]", "[/]"].includes(item.status);
+  function progressCard(label, done, total, view, detail, records) {
+    const panel = document.createElement("details"), header = document.createElement("summary");
+    panel.className = "desk-progress-card";
+    panel.dataset.view = view;
+    const title = document.createElement("strong"), count = document.createElement("span");
+    title.textContent = label;
+    count.className = "desk-progress-count";
+    count.textContent = total ? fmt(t.progressCount, {done, total}) : t.noProgressTargets;
+    header.append(title, count);
+    if (total && view !== "numbers") {
+      const meter = document.createElement("span");
+      meter.className = "desk-progress-meter";
+      meter.setAttribute("aria-hidden", "true");
+      meter.style.setProperty("--progress", done / total * 100 + "%");
+      header.append(meter);
+    }
+    if (detail) {
+      const hint = document.createElement("small");
+      hint.textContent = detail;
+      header.append(hint);
+    }
+    panel.append(header);
+    if (records.length) {
+      for (const item of records) panel.append(widgetItem(item, first(item, "due")));
+    } else panel.append(emptyMessage(t.noProgressTargets));
+    return panel;
+  }
+  function fillProgress(nodes, cards, view) {
+    const opened = new Set([...$("summary").querySelectorAll("details[open][data-progress-key]")]
+      .filter(card => card.dataset.progressGroup === view).map(card => card.dataset.progressKey));
+    for (const [key, card] of cards) {
+      card.dataset.progressKey = key;
+      card.dataset.progressGroup = view;
+      card.open = opened.has(key);
+    }
+    fill("summary", nodes, t.noProgressTargets);
+  }
+  function renderDailyProgress(records, view) {
+    const due = records.filter(item => item.type === "T" && (openDeskTask(item) || item.status === "[x]") &&
+      first(item, "due").slice(0, 10) === today);
+    const habits = records.filter(item => item.type === "H" && activeDeskHabit(item));
+    const counts = {done: 0, minimum: 0, rest: 0, missing: 0};
+    for (const habit of habits) {
+      const state = habitState(habit);
+      counts[state.done ? state.minimum ? "minimum" : "done" : state.resting ? "rest" : "missing"]++;
+    }
+    const grid = document.createElement("div");
+    grid.className = "desk-daily-progress";
+    const cards = [
+      ["tasks", progressCard(t.dueTaskProgress, due.filter(item => item.status === "[x]").length, due.length, view, "", due)],
+      ["habits", progressCard(t.habitProgress, counts.done + counts.minimum, habits.length - counts.rest, view,
+        fmt(t.habitBreakdown, counts), habits)],
+    ];
+    grid.append(...cards.map(([, card]) => card));
+    fillProgress([grid], cards, "daily");
+  }
+  function renderProjectProgress(day, records) {
+    const overdue = new Set((day.overdue || []).filter(item => item.kind === "T").map(itemLocation));
+    const projects = new Map();
+    for (const item of records) {
+      for (const name of new Set(item.details?.project?.length ? item.details.project : [""])) {
+        if (!projects.has(name)) projects.set(name, []);
+        projects.get(name).push(item);
+      }
+    }
+    const groups = [...projects].sort((a, b) => b[1].length - a[1].length || a[0].localeCompare(b[0], lang));
+    const cards = groups.map(([name, tasks]) => [name, progressCard(name || t.noProject,
+      tasks.filter(item => item.status === "[x]").length, tasks.length, "bars", fmt(t.projectBreakdown, {
+        open: tasks.filter(openDeskTask).length,
+        overdue: tasks.filter(item => overdue.has(itemLocation(item))).length,
+      }), tasks)]);
+    fillProgress(cards.length ? [heading(t.projectProgressNote), ...cards.map(([, card]) => card)] : [], cards, "projects");
+  }
   function renderSummary(day, all) {
-    const done = (all.items || []).filter(i => i.status === "[x]" && first(i, "done").slice(0, 10) === today);
+    const records = all.items || [];
+    const view = layout.summaryView;
+    if (view === "projects") { renderProjectProgress(day, records); return; }
+    if (view) { renderDailyProgress(records, view); return; }
+    const open = records.filter(openDeskTask);
+    const done = records.filter(i => i.status === "[x]" && first(i, "done").slice(0, 10) === today);
     const overdue = (day.overdue || []).filter(r => r.kind === "T");
     const projects = new Map();
     const count = (name, key) => {
       const row = projects.get(name || "") || {open: 0, overdue: 0, done: 0};
       row[key]++; projects.set(name || "", row);
     };
-    items.forEach(i => count(first(i, "project"), "open"));
+    open.forEach(i => count(first(i, "project"), "open"));
     overdue.forEach(r => count(r.project, "overdue"));
     done.forEach(i => count(first(i, "project"), "done"));
     const totals = document.createElement("div");
     totals.className = "totals";
-    for (const [label, value, tone] of [[t.doneToday, done.length, "ok"], [t.overdue, overdue.length, "warn"], [t.openTasks, items.length, "info"]]) {
+    for (const [label, value, tone] of [[t.doneToday, done.length, "ok"], [t.overdue, overdue.length, "warn"], [t.openTasks, open.length, "info"]]) {
       const cell = document.createElement("div"), number = document.createElement("strong"), name = document.createElement("span");
       cell.dataset.tone = tone;
       number.textContent = String(value); name.textContent = label; cell.append(number, name); totals.append(cell);
@@ -2840,6 +3197,45 @@
     fill("statistics", [metricList([[t.statsTotal, data.total]]),
       breakdown(t.statsByType, data.by_type, types), breakdown(t.statsByStatus, data.by_status, statuses)], "");
   }
+  function renderMood(data) {
+    const dates = data.labels || [], values = data.datasets?.[0]?.data || [];
+    const recorded = dates.flatMap((date, i) => Number.isFinite(values[i]) ? [[date, values[i], i]] : []);
+    if (!recorded.length) { fill("mood", [], t.moodEmpty); return; }
+    const chart = document.createElement("div");
+    chart.className = "desk-mood-chart";
+    const svg = svgShape("svg", {viewBox: "0 0 320 118", "aria-hidden": "true"});
+    const x = i => 24 + 288 * i / Math.max(1, dates.length - 1);
+    const y = v => 104 - (v - 1) * 30;
+    for (const level of [1, 2, 3, 4]) {
+      const label = svgShape("text", {x: 2, y: y(level) + 4});
+      label.textContent = String(level);
+      svg.append(svgShape("line", {x1: 23, x2: 313, y1: y(level), y2: y(level), class: "mood-guide"}), label);
+    }
+    const links = document.createElement("details"), summary = document.createElement("summary");
+    summary.textContent = t.moodDates;
+    links.open = $("mood").querySelector("details")?.open ?? false;
+    links.append(summary);
+    const list = document.createElement("ul");
+    const formatter = new Intl.NumberFormat(lang, {maximumFractionDigits: 2});
+    let previous = -2;
+    for (const [date, value, index] of recorded) {
+      if (index === previous + 1) svg.append(svgShape("line", {x1: x(previous), x2: x(index),
+        y1: y(values[previous]), y2: y(value), class: "mood-line"}));
+      svg.append(svgShape("circle", {cx: x(index), cy: y(value), r: 3, class: "mood-point", "data-date": date}));
+      previous = index;
+      const item = document.createElement("li"), link = document.createElement("a");
+      link.href = "/planner?" + new URLSearchParams({date, lang});
+      link.textContent = date + " · " + formatter.format(value);
+      item.append(link);
+      list.append(item);
+    }
+    links.append(list);
+    const period = document.createElement("p");
+    period.className = "muted desk-mood-period";
+    period.textContent = dates[0] + " – " + dates.at(-1);
+    chart.append(heading(fmt(t.moodRecordedDays, {n: recorded.length})), svg, period, links);
+    fill("mood", [chart], "");
+  }
   function reviewQuery() {
     if ($("desk-review-period").value === "month") return "month=" + today.slice(0, 7);
     const weekday = new Date(today + "T00:00:00Z").getUTCDay();
@@ -2866,13 +3262,18 @@
       }, () => fill(name, [], t.loadFailed));
     }
     const onFirstFailure = () => fill(name, [], t.loadFailed);
+    if (name === "mood") {
+      const start = addDays(today, 1 - (layout.moodDays || 30));
+      return loadPanel(name, ["/api/chart/mood?from=" + start + "&to=" + today], renderMood, onFirstFailure);
+    }
     if (name === "review") return loadPanel(name, ["/api/review?" + reviewQuery()], renderReview, onFirstFailure);
     const date = "/api/command-center?date=" + today;
     const [paths, render] = {
       habits: [[scopedList("/api/items?type=H")], renderHabits],
       messages: [[scoped(date + "&person=self"), scoped("/api/notes?limit=5")], renderMessages],
       deadlines: [[scoped(date + "&horizon=" + (horizon || 14))], day => renderDeadlines(day, horizon)],
-      summary: [[scoped(date), scopedList("/api/items?type=T")], renderSummary],
+      summary: [[scoped(date), scopedList(layout.summaryView && layout.summaryView !== "projects"
+        ? "/api/items?type=T,H" : "/api/items?type=T")], renderSummary],
       inbox: [[scoped(date + "&person=self")], renderInbox],
       statistics: [["/api/stats/summary"], renderStatistics]
     }[name];
@@ -3022,7 +3423,7 @@
     scheduleRefresh();
   }
   // ---- Layout: per-browser arrangement of the screen blocks ----
-  const INFORMATION = ["habits", "messages", "deadlines", "summary", "inbox", "review", "statistics"];
+  const INFORMATION = ["habits", "messages", "deadlines", "summary", "inbox", "review", "statistics", "mood"];
   const SAVED_SEARCH_SLOTS = ["search1", "search2", "search3"];
   const WIDGETS = ["commands", "search", "attention", "scratch", "focuswork", "bookmarks", "timer", ...SAVED_SEARCH_SLOTS];
   const EXTRAS = [...INFORMATION, ...WIDGETS];
@@ -3032,6 +3433,7 @@
   const BLOCK_FONTS = ["s", "m", "l", "xl"], ZOOM = {s: .9, m: 1, l: 1.2, xl: 1.45};
   const FREE_TRACKS = 12, FREE_STEP = 16, FREE_TOP_LIMIT = 8000, FREE_LEGACY_WIDTH = 1200;
   const DEADLINE_HORIZONS = [7, 14, 30, 90];
+  const HABIT_WEEKS = [4, 12, 26, 52];
   const WIDGET_SIZES = {s: [1, 32], m: [1, 104], l: [2, 196], xl: [3, 308]};
   const MAX_HEIGHT = 2000, MIN_SPLIT = 25, MAX_SPLIT = 75, MIN_TRACK = 15;
   const MIN_HEIGHTS = {clock: 96, status: 48, next: 48, capture: 76, calendar: 168, tasks: 140,
@@ -3060,7 +3462,17 @@
     overview: workPreset([["clock", "status", "next"], ["calendar"], ["tasks", "attention"], ["deadlines", "summary"]]),
     triage: workPreset([["attention", "tasks"], ["search", "capture", "deadlines"]]),
     notes: workPreset([["search", "scratch"], ["messages", "calendar"]]),
-    focus: workPreset([["focuswork", "bookmarks"], ["tasks", "calendar", "scratch"]])
+    focus: workPreset([["focuswork", "bookmarks"], ["tasks", "calendar", "scratch"]]),
+    daily: {...workPreset([["clock", "next", "calendar"], ["capture", "tasks", "habits", "summary"], ["deadlines", "scratch"]]),
+      summaryView: "rings", deadlineHorizon: 14},
+    "life-dashboard": {...workPreset([["clock", "next", "calendar"], ["capture", "summary", "tasks"], ["habits", "deadlines", "mood"]]),
+      summaryView: "rings", calendarView: "clock", habitWeeks: 4, deadlineHorizon: 14},
+    balance: {...workPreset([["calendar", "capture"], ["habits", "mood", "summary"]]),
+      summaryView: "bars", calendarView: "timeline", habitWeeks: 12},
+    analytics: {...workPreset([["summary", "review"], ["habits", "mood", "statistics"]]),
+      moodDays: 90, habitWeeks: 12, summaryView: "projects"},
+    ambient: {...workPreset([["clock", "next"], ["calendar", "deadlines"]]),
+      calendarView: "clock", deadlineHorizon: 7, font: "l"}
   };
   function workPreset(cols) {
     const hidden = BLOCKS.filter(name => !cols.flat().includes(name));
@@ -3069,6 +3481,10 @@
   }
   const validColumns = columns => Array.isArray(columns) && columns.length >= 1 && columns.length <= 4 && columns.every(Array.isArray);
   const copyLayout = v => ({cols: v.cols.map(c => [...c]), hidden: [...v.hidden], ratio: v.ratio, font: v.font, split: v.split, heights: {...v.heights}, fonts: {...v.fonts}, densities: {...v.densities}, spans: {...v.spans},
+    ...(DEADLINE_HORIZONS.includes(v.moodDays) ? {moodDays: v.moodDays} : {}),
+    ...(HABIT_WEEKS.includes(v.habitWeeks) ? {habitWeeks: v.habitWeeks} : {}),
+    ...(["rings", "bars", "numbers", "projects"].includes(v.summaryView) ? {summaryView: v.summaryView} : {}),
+    ...(["clock", "timeline"].includes(v.calendarView) ? {calendarView: v.calendarView} : {}),
     ...(DEADLINE_HORIZONS.includes(v.deadlineHorizon) ? {deadlineHorizon: v.deadlineHorizon} : {}),
     ...(v.autoHeight === false ? {autoHeight: false} : {}),
     ...(validTrackWidths(v.widths, v.cols.length) ? {widths: [...v.widths]} : {}),
@@ -3743,7 +4159,10 @@
     saveLayout();
     applyLayout();
     INFORMATION.filter(name => revealed(name) ||
-      (name === "deadlines" && layout.deadlineHorizon !== previous.deadlineHorizon)).forEach(loadInfoPanel);
+      (name === "deadlines" && layout.deadlineHorizon !== previous.deadlineHorizon) ||
+      (name === "summary" && layout.summaryView !== previous.summaryView) ||
+      (name === "habits" && layout.habitWeeks !== previous.habitWeeks) ||
+      (name === "mood" && layout.moodDays !== previous.moodDays)).forEach(loadInfoPanel);
     if (revealed("focuswork")) loadFocus();
     if (revealed("bookmarks")) loadBookmarks();
     if (revealed("search")) loadSearch();
@@ -3812,8 +4231,16 @@
         return more([line("#count-messages"), result()]);
       case "deadlines":
         return more([result(), line("#count-deadlines")]);
-      case "summary":
+      case "mood":
+        return more([line(".desk-mood-chart .sec"), line(".desk-mood-period")]);
+      case "summary": {
+        const cards = [...zone.querySelectorAll(".desk-progress-card summary")];
+        if (cards.length) return cards.slice(0, count).map(card => ({
+          value: card.querySelector(".desk-progress-count").textContent,
+          label: card.querySelector("strong").textContent,
+        }));
         return previewLines(zone, ".sec, .tt, .empty", count);
+      }
       case "inbox": {
         const counts = line(".desk-result-group > .sec");
         return more([counts?.split(" · ")[0], result()], ".sec, .tt, .empty");
@@ -4218,7 +4645,7 @@
       const next = copyLayout(layout); change(next); changeLayout(next, key);
     };
     const same = JSON.stringify(shareableLayout(layout));
-    const current = Object.keys(PRESETS).find(n => JSON.stringify(PRESETS[n]) === same) || "";
+    const current = Object.keys(PRESETS).find(n => JSON.stringify(copyLayout(PRESETS[n])) === same) || "";
     const presets = Object.keys(PRESETS).map(n => [n, t.presetNames[n]]);
     if (!current) presets.unshift(["", t.layoutCustom]);
     const note = document.createElement("p");
@@ -4769,6 +5196,28 @@
             else if (next.heightGrowth) delete next.heightGrowth[name];
           }));
         sizing.append(heightControls, growth, density, summaryRows);
+        if (name === "mood") {
+          const key = name + "-range";
+          sizing.append(select(key, t.moodRange, DEADLINE_HORIZONS.map(days => [String(days), fmt(t.horizonDays, {n: days})]),
+            String(layout.moodDays || 30), value => edit(key, next => { next.moodDays = Number(value); })));
+        }
+        if (name === "habits") {
+          const key = name + "-history";
+          sizing.append(select(key, t.habitHistoryRange, [["", t.habitHistoryNone],
+            ...HABIT_WEEKS.map(weeks => [String(weeks), fmt(t.habitWeeksLabel, {n: weeks})])],
+            String(layout.habitWeeks || ""), value => edit(key, next => { next.habitWeeks = Number(value); })));
+        }
+        if (name === "summary") {
+          const key = name + "-view";
+          sizing.append(select(key, t.summaryView, [["list", t.summaryList], ["rings", t.dailyRings],
+            ["bars", t.dailyBars], ["numbers", t.dailyNumbers], ["projects", t.projectProgress]],
+            layout.summaryView || "list", value => edit(key, next => { next.summaryView = value; })));
+        }
+        if (name === "calendar") {
+          const key = name + "-view";
+          sizing.append(select(key, t.calendarView, [["list", t.calendarList], ["clock", t.dayClock], ["timeline", t.dayTimeline]],
+            layout.calendarView || "list", value => edit(key, next => { next.calendarView = value; })));
+        }
         if (name === "deadlines") {
           const viewKey = name + "-view", rangeKey = name + "-range";
           const horizon = layout.deadlineHorizon;

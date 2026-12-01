@@ -1351,3 +1351,49 @@ body[data-desk-keyboard] .desk-alerts { bottom: calc(var(--desk-visible-bottom) 
 .desk-deadline-track { margin-block: 6px; height: 4px; border-radius: 4px; background: var(--line); }
 .desk-deadline-track span { display: block; height: 100%; border-radius: inherit; background: var(--accent); }
 .desk-deadline-day[data-overdue] .desk-deadline-track span { background: var(--bad); }
+
+.desk-day-graph { display: grid; justify-items: center; color: var(--muted); }
+.desk-day-graph svg { display: block; width: 100%; max-width: 430px; }
+.desk-day-graph .day-graph-clock { max-width: 210px; }
+.desk-day-graph text { font-size: 10px; fill: currentColor; }
+.desk-day-graph .day-guide { fill: none; stroke: var(--line); }
+.day-planned { --day-series: var(--accent); }
+.day-recorded { --day-series: var(--ok); }
+.desk-day-graph .day-span { fill: none; stroke: var(--day-series); }
+.desk-day-graph .day-point { fill: var(--day-series); }
+.desk-day-graph .day-graph-now { stroke: var(--warn); stroke-width: 2; }
+.desk-day-graph .sec { margin: 0; font-variant-numeric: tabular-nums; }
+.desk-day-graph .sec:empty { display: none; }
+.desk-day-rows > .sec { border-inline-start: 3px solid var(--day-series); padding-inline-start: 6px; color: var(--ink); }
+
+.desk-daily-progress { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 10em), 1fr)); gap: 8px; align-items: start; }
+.desk-progress-card { min-width: 0; margin-block: 4px; padding: 6px 8px; border: 1px solid var(--line); border-radius: 8px; }
+.desk-progress-card summary { min-height: 36px; padding: 4px; cursor: pointer; }
+.desk-progress-card summary > :is(strong, small) { overflow-wrap: anywhere; }
+.desk-progress-card summary small, .desk-progress-count { display: block; margin-block: 3px; color: var(--muted); }
+.desk-progress-count { font-variant-numeric: tabular-nums; }
+.desk-progress-meter { display: block; inline-size: 100%; block-size: 7px; margin-block: 6px; border-radius: 999px; background: linear-gradient(to right, var(--accent) var(--progress), var(--line) 0); }
+.desk-progress-card[data-view="rings"] .desk-progress-meter { inline-size: min(4.5em, 100%); block-size: auto; aspect-ratio: 1; margin-inline: auto; background: radial-gradient(circle, var(--panel) 55%, transparent 57%), conic-gradient(var(--accent) var(--progress), var(--line) 0); }
+
+.desk-habit-history { display: grid; gap: 8px; margin-block-start: 12px; }
+.desk-habit-history h3 { margin: 0; font-size: .95em; }
+.desk-habit-months { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14em), 1fr)); }
+.desk-habit-days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 3px; padding-block: 4px; }
+.desk-habit-days > span { text-align: center; color: var(--muted); }
+.desk-habit-days .go { border-radius: 5px; padding: 0; min-inline-size: 0; min-block-size: 34px; }
+.desk-habit-legend { display: flex; flex-wrap: wrap; gap: 4px; }
+.desk-habit-legend span { padding: 2px 6px; border: 1px solid var(--line); border-radius: 5px; font-size: .85em; }
+.desk-habit-history [data-habit-day="done"] { background: var(--ok-bg); color: var(--ok); border-color: var(--ok); }
+.desk-habit-history [data-habit-day="minimum"] { background: var(--info-bg); color: var(--accent); border-style: dashed; }
+.desk-habit-history [data-habit-day="rest"] { background: var(--warn-bg); color: var(--warn); border-style: dotted; }
+.desk-habit-history [data-habit-day="missing"] { background: var(--raise); color: var(--muted); }
+
+.desk-mood-chart svg { display: block; width: 100%; max-width: 480px; color: var(--muted); }
+.desk-mood-chart svg text { font-size: 11px; fill: currentColor; }
+.desk-mood-chart .mood-guide { stroke: var(--line); }
+.desk-mood-chart .mood-line { stroke: var(--accent); stroke-width: 2; }
+.desk-mood-chart .mood-point { fill: var(--accent); }
+.desk-mood-period { margin-block: 0 6px; font-variant-numeric: tabular-nums; }
+.desk-mood-chart details summary { min-height: 32px; cursor: pointer; }
+.desk-mood-chart ul { margin-block: 4px; padding-inline-start: 24px; }
+.desk-mood-chart li a { display: inline-block; min-height: 28px; color: var(--accent); }

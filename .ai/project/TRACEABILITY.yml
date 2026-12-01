@@ -5,6 +5,17 @@ traceability:
     - requirement_id: req-web-desk-v1
       capability_id: cap-web-desk
       epic: https://github.com/Eruhitsuji/lifetxt/issues/1829
+      task_issue: https://github.com/Eruhitsuji/lifetxt/issues/1896
+      pull_request: https://github.com/Eruhitsuji/lifetxt/pull/1897
+      changed_files_or_scope: ["Mobile widget navigation, collapse controls, and display mode switching from the same panel."]
+      tests_or_evidence:
+        - tests/test_web_desk_layout_browser.py
+        - tests/test_web_layout_url.py
+      status: in_review
+
+    - requirement_id: req-web-desk-v1
+      capability_id: cap-web-desk
+      epic: https://github.com/Eruhitsuji/lifetxt/issues/1829
       task_issue: https://github.com/Eruhitsuji/lifetxt/issues/1894
       pull_request: https://github.com/Eruhitsuji/lifetxt/pull/1895
       changed_files_or_scope: ["Selectable Desk display modes, independent collapsed widget state, and usable viewport checks."]

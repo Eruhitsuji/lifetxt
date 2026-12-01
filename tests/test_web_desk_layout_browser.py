@@ -605,8 +605,93 @@ class DeskLayoutBrowserTests(unittest.TestCase):
             expect(shortcuts.get_by_role("link", name="Quick add")).to_be_hidden()
             self.check_keyboard_viewport(page, port)
             self.check_single_scroll(page, port)
+            self.check_display_modes(page, port)
         finally:
             phone.close()
+
+    def check_display_modes(self, page, port):
+        from playwright.sync_api import expect
+
+        page.set_viewport_size({"width": 390, "height": 844})
+        page.goto(f"http://127.0.0.1:{port}/desk?lang=en")
+        expect(page.locator("#desk-refresh")).to_be_enabled()
+        body = page.locator("body")
+        expect(body).to_have_attribute("data-desk-mode", "mobile")
+        raw = page.evaluate("localStorage.getItem('desk-layout')")
+        shortcuts = page.locator("#desk-jump")
+        calendar = page.locator("#calendar-zone")
+        tasks = page.locator("#tasks-zone")
+        mode = page.locator("#desk-display-mode")
+        widgets = page.locator("#desk-widgets-content")
+
+        def appearance():
+            page.locator("#layout-open").tap()
+            page.locator("#theme-toggle").tap()
+
+        def close_settings():
+            page.locator("#layout-close").tap()
+
+        appearance()
+        expect(mode).to_have_value("auto")
+        mode.select_option("desktop")
+        expect(body).to_have_attribute("data-desk-mode", "desktop")
+        expect(shortcuts).to_be_hidden()
+        self.assertGreater(tasks.bounding_box()["x"], calendar.bounding_box()["x"])
+        self.assertTrue(
+            page.evaluate("document.documentElement.scrollWidth === innerWidth")
+        )
+        close_settings()
+        page.reload()
+        expect(page.locator("#desk-refresh")).to_be_enabled()
+        expect(body).to_have_attribute("data-desk-mode", "desktop")
+
+        appearance()
+        page.locator("#desk-widgets-open").tap()
+        expanded_height = tasks.bounding_box()["height"]
+        widgets.get_by_label("Tasks", exact=True).check()
+        expect(tasks).to_have_attribute("data-folded", "")
+        self.assertLess(tasks.bounding_box()["height"], expanded_height)
+        expect(tasks.locator("#tasks")).to_be_hidden()
+
+        page.locator("#theme-toggle").tap()
+        mode.select_option("mobile")
+        expect(body).to_have_attribute("data-desk-mode", "mobile")
+        expect(tasks).not_to_have_attribute("data-folded", "")
+        page.locator("#desk-widgets-open").tap()
+        widgets.get_by_label("Calendar", exact=True).check()
+        close_settings()
+        page.set_viewport_size({"width": 1280, "height": 840})
+        page.reload()
+        expect(page.locator("#desk-refresh")).to_be_enabled()
+        expect(body).to_have_attribute("data-desk-mode", "mobile")
+        expect(shortcuts).to_be_visible()
+        expect(calendar).to_have_attribute("data-folded", "")
+        self.assertAlmostEqual(
+            tasks.bounding_box()["x"], calendar.bounding_box()["x"], delta=1
+        )
+        self.assertTrue(
+            page.locator("#cols").evaluate("el => el.scrollWidth === el.clientWidth")
+        )
+        calendar.get_by_role("button", name="Expand Calendar").tap()
+        expect(calendar).not_to_have_attribute("data-folded", "")
+        expect(calendar).to_be_focused()
+        expect(calendar.locator("#timeline")).to_be_visible()
+
+        appearance()
+        mode.select_option("auto")
+        close_settings()
+        expect(body).to_have_attribute("data-desk-mode", "desktop")
+        expect(tasks).to_have_attribute("data-folded", "")
+        expect(calendar).not_to_have_attribute("data-folded", "")
+        page.set_viewport_size({"width": 320, "height": 640})
+        expect(body).to_have_attribute("data-desk-mode", "mobile")
+        expect(tasks).not_to_have_attribute("data-folded", "")
+        self.assertEqual(raw, page.evaluate("localStorage.getItem('desk-layout')"))
+        viewport = page.locator("#cols").bounding_box()
+        self.assertGreater(viewport["height"], 480)
+        self.assertLessEqual(
+            viewport["y"] + viewport["height"], shortcuts.bounding_box()["y"]
+        )
 
     def check_single_scroll(self, page, port):
         from playwright.sync_api import expect

@@ -159,11 +159,11 @@
   Object.assign(t, lang === "ja" ? {
     displayMode: "表示モード", modeAuto: "自動", modeDesktop: "PC", modeMobile: "スマホ",
     currentDisplayMode: "現在の表示: {mode}", widgetsPanel: "ウィジェット",
-    foldedWidgets: "折りたたむウィジェット", expandFolded: "{title}を展開", noVisibleWidgets: "表示中のウィジェットはありません。"
+    foldedWidgets: "折りたたむウィジェット", moveToWidget: "移動", goToWidget: "{title}へ移動", expandFolded: "{title}を展開", noVisibleWidgets: "表示中のウィジェットはありません。"
   } : {
     displayMode: "Display mode", modeAuto: "Automatic", modeDesktop: "Desktop", modeMobile: "Mobile",
     currentDisplayMode: "Current display: {mode}", widgetsPanel: "Widgets",
-    foldedWidgets: "Widgets to collapse", expandFolded: "Expand {title}", noVisibleWidgets: "No visible widgets."
+    foldedWidgets: "Widgets to collapse", moveToWidget: "Go to", goToWidget: "Go to {title}", expandFolded: "Expand {title}", noVisibleWidgets: "No visible widgets."
   });
   Object.assign(t, lang === "ja" ? {
     gridLabel: "プレビューのガイド", gridVertical: "縦線", gridHorizontal: "横線",
@@ -3593,8 +3593,10 @@
     const mode = deskMode();
     const changedMode = document.body.dataset.deskMode !== mode;
     document.body.dataset.deskMode = mode;
-    const modeStatus = $("desk-display-current");
-    if (modeStatus) modeStatus.textContent = fmt(t.currentDisplayMode, {mode: mode === "mobile" ? t.modeMobile : t.modeDesktop});
+    for (const select of document.querySelectorAll("[data-desk-mode-select]")) select.value = displayPreference;
+    for (const status of document.querySelectorAll("[data-desk-display-current]")) {
+      status.textContent = fmt(t.currentDisplayMode, {mode: mode === "mobile" ? t.modeMobile : t.modeDesktop});
+    }
     if (changedMode && !$("desk-widgets-content").hidden) renderFoldSettings();
     dashboardFlow?.disconnect();
     dashboardFlow = null;
@@ -3658,8 +3660,8 @@
     $("desk").dataset.font = layout.font;
     document.querySelector(".skip").hidden = layout.hidden.includes("tasks");
     const shortcuts = $("desk-jump");
-    for (const link of shortcuts.children) link.hidden = $(link.hash.slice(1)).hidden;
-    shortcuts.hidden = [...shortcuts.children].every(link => link.hidden);
+    for (const link of shortcuts.querySelectorAll("a")) link.hidden = $(link.hash.slice(1)).hidden;
+    shortcuts.hidden = !visibleColumns.some(column => column.length);
     sizeColumns();
     for (const name of visibleColumns.flat()) {
       if (name !== expanded) updateWidgetSummary($(name + "-zone"), name);
@@ -4869,11 +4871,24 @@
     selectedLayout = namedLayouts.find(entry => JSON.stringify(entry.layout) === JSON.stringify(layout))?.name || "";
     initColumnSplitter();
     applyLayout();
-    $("layout-open").onclick = () => {
-      $("layout-dialog").showModal();
-      openSettingsPanel("layout-content");
+    const dialog = $("layout-dialog");
+    const openSettings = panel => {
+      dialog.returnValue = "";
+      dialog.showModal();
+      openSettingsPanel(panel);
       $("layout-close").focus();
     };
+    $("layout-open").onclick = () => openSettings("layout-content");
+    const widgetsShortcut = $("desk-jump-widgets");
+    widgetsShortcut.onclick = () => {
+      openSettings("desk-widgets-content");
+      dialog.addEventListener("close", () => {
+        if (dialog.returnValue === "widget-jump") return;
+        const target = deskMode() === "desktop" ? $("layout-open") : widgetsShortcut;
+        target.focus({preventScroll: true});
+      }, {once: true});
+    };
+    widgetsShortcut.disabled = false;
     $("layout-close").onclick = () => $("layout-dialog").close();
     const editor = $("layout-content");
     editor.addEventListener("focusin", event => {
@@ -4929,7 +4944,8 @@
     try { applyTheme(localStorage.getItem("desk-theme")); } catch (_) { applyTheme("auto"); }
   }
   function renderFoldSettings() {
-    const box = $("desk-widgets-content");
+    const mode = $("desk-widgets-mode"), box = $("desk-widget-list");
+    if (!mode.childElementCount) mode.append(...displayModeControls("desk-widgets-display-mode"));
     const names = layout.cols.flat().filter(name => !layout.hidden.includes(name) && blockAvailable(name));
     const list = document.createElement("fieldset"), heading = document.createElement("legend");
     list.className = "desk-fold-settings";
@@ -4941,11 +4957,37 @@
       input.type = "checkbox";
       input.checked = isWidgetFolded(name);
       input.onchange = () => setWidgetFolded(name, input.checked);
-      const label = document.createElement("label");
-      label.append(input, widgetTitle(name));
-      list.append(label);
+      const title = widgetTitle(name), label = document.createElement("label");
+      label.append(input, title);
+      const go = workspaceButton(t.moveToWidget, () => {
+        $("layout-dialog").close("widget-jump");
+        jumpToDeskWidget(name);
+      });
+      go.setAttribute("aria-label", fmt(t.goToWidget, {title}));
+      const row = document.createElement("div");
+      row.className = "desk-widget-setting";
+      row.append(label, go);
+      list.append(row);
     }
     box.replaceChildren(list);
+  }
+  function displayModeControls(id) {
+    const mode = document.createElement("select");
+    mode.id = id;
+    mode.dataset.deskModeSelect = "";
+    mode.append(new Option(t.modeAuto, "auto"), new Option(t.modeDesktop, "desktop"), new Option(t.modeMobile, "mobile"));
+    mode.value = displayPreference;
+    mode.onchange = () => {
+      if (!deskDisplayModes.includes(mode.value)) return;
+      displayPreference = mode.value;
+      saveLocalJson("desk-display-mode", displayPreference);
+      applyLayout();
+    };
+    const current = document.createElement("p");
+    current.dataset.deskDisplayCurrent = "";
+    current.className = "muted";
+    current.textContent = fmt(t.currentDisplayMode, {mode: deskMode() === "mobile" ? t.modeMobile : t.modeDesktop});
+    return [detailField(t.displayMode, mode), current];
   }
   function renderAppearanceSettings() {
     const select = document.createElement("select");
@@ -4956,34 +4998,24 @@
       applyTheme(select.value);
       try { localStorage.setItem("desk-theme", theme); } catch (_) {}
     };
-    const mode = document.createElement("select");
-    mode.id = "desk-display-mode";
-    mode.append(new Option(t.modeAuto, "auto"), new Option(t.modeDesktop, "desktop"), new Option(t.modeMobile, "mobile"));
-    mode.value = displayPreference;
-    mode.onchange = () => {
-      if (!deskDisplayModes.includes(mode.value)) return;
-      displayPreference = mode.value;
-      saveLocalJson("desk-display-mode", displayPreference);
-      applyLayout();
-    };
-    const current = document.createElement("p");
-    current.id = "desk-display-current";
-    current.className = "muted";
-    current.textContent = fmt(t.currentDisplayMode, {mode: deskMode() === "mobile" ? t.modeMobile : t.modeDesktop});
     const note = document.createElement("p");
     note.className = "muted";
     note.textContent = t.settingsLocal;
-    $("desk-theme-content").replaceChildren(detailField(t.displayMode, mode), current, detailField(t.appearance, select), note);
+    $("desk-theme-content").replaceChildren(...displayModeControls("desk-display-mode"), detailField(t.appearance, select), note);
+  }
+  function jumpToDeskWidget(name) {
+    const widget = $(name + "-zone");
+    if (!widget || widget.hidden) return;
+    if (isWidgetFolded(name)) setWidgetFolded(name, false);
+    widget.tabIndex = -1;
+    widget.scrollIntoView({block: "start", inline: "nearest"});
+    widget.focus({preventScroll: true});
   }
   $("desk-jump").addEventListener("click", event => {
     const link = event.target.closest("a");
     if (!link || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-    const widget = $(link.hash.slice(1));
     event.preventDefault();
-    const name = widget.id.slice(0, -5);
-    if (isWidgetFolded(name)) setWidgetFolded(name, false);
-    widget.scrollIntoView({block: "start", inline: "nearest"});
-    widget.focus({preventScroll: true});
+    jumpToDeskWidget(link.hash.slice(1, -5));
   });
   function initDeskMore() {
     const button = $("desk-more"), controls = $("desk-more-controls");

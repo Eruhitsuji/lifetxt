@@ -230,6 +230,7 @@
 <a class="go" href="#calendar-zone" data-i18n="calendar">Calendar</a>
 <a class="go" href="#tasks-zone" data-i18n="tasks">Tasks</a>
 <a class="go" href="#capture-zone" data-i18n="captureLabel">Quick add</a>
+<button type="button" class="go" id="desk-jump-widgets" data-i18n="widgetsPanel" aria-haspopup="dialog" disabled>Widgets</button>
 </nav>
 </div>
 <dialog id="detail-dialog" aria-labelledby="detail-heading">
@@ -270,7 +271,10 @@
 <option value="300000" data-i18n="refresh300">Every 5 minutes</option>
 </select></label>
     </div>
-    <div id="desk-widgets-content" class="detail-body desk-settings-panel" hidden></div>
+    <div id="desk-widgets-content" class="detail-body desk-settings-panel" hidden>
+      <div id="desk-widgets-mode"></div>
+      <div id="desk-widget-list"></div>
+    </div>
     <div id="desk-alert-content" class="detail-body desk-settings-panel" hidden></div>
   </div>
 </dialog>

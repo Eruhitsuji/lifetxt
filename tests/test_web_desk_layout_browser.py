@@ -440,7 +440,7 @@ class DeskLayoutBrowserTests(unittest.TestCase):
                                 const canvas = document.querySelector('#cols').getBoundingClientRect();
                                 return dock.top >= canvas.bottom && dock.bottom > innerHeight - 32
                                     && dock.bottom <= innerHeight
-                                    && [...nav.querySelectorAll('a:not([hidden])')].every(link => {
+                                    && [...nav.querySelectorAll(':is(a, button):not([hidden])')].every(link => {
                                         const rect = link.getBoundingClientRect();
                                         return rect.width >= 44 && rect.height >= 44
                                             && rect.top >= dock.top && rect.bottom <= dock.bottom;
@@ -606,8 +606,51 @@ class DeskLayoutBrowserTests(unittest.TestCase):
             self.check_keyboard_viewport(page, port)
             self.check_single_scroll(page, port)
             self.check_display_modes(page, port)
+            self.check_widget_navigation(page, port)
         finally:
             phone.close()
+
+    def check_widget_navigation(self, page, port):
+        from playwright.sync_api import expect
+
+        page.set_viewport_size({"width": 320, "height": 640})
+        page.goto(f"http://127.0.0.1:{port}/desk?lang=en&preset=workday")
+        expect(page.locator("#desk-refresh")).to_be_enabled()
+        shortcut = page.locator("#desk-jump-widgets")
+        expect(shortcut).to_be_in_viewport()
+        panel = page.locator("#desk-widgets-content")
+        mode = page.locator("#desk-widgets-display-mode")
+        search = page.locator("#search-zone")
+        shortcut.tap()
+        expect(panel).to_be_visible()
+        expect(panel.get_by_role("button", name="Go to Commands")).to_have_count(0)
+        panel.get_by_label("Item search", exact=True).check()
+        expect(search).to_have_attribute("data-folded", "")
+        panel.get_by_role("button", name="Go to Item search", exact=True).tap()
+        expect(page.locator("#layout-dialog")).to_be_hidden()
+        expect(search).not_to_have_attribute("data-folded", "")
+        expect(search).to_be_focused()
+        expect(search.locator('input[name="q"]')).to_be_in_viewport()
+
+        shortcut.tap()
+        expect(mode).to_have_value("auto")
+        mode.focus()
+        mode.select_option("desktop")
+        expect(mode).to_be_focused()
+        expect(panel.locator("[data-desk-display-current]")).to_have_text(
+            "Current display: Desktop"
+        )
+        page.locator("#layout-close").tap()
+        expect(shortcut).to_be_hidden()
+        expect(page.locator("#layout-open")).to_be_focused()
+        page.locator("#layout-open").tap()
+        page.locator("#theme-toggle").tap()
+        expect(page.locator("#desk-display-mode")).to_have_value("desktop")
+        page.locator("#desk-display-mode").select_option("auto")
+        page.locator("#desk-widgets-open").tap()
+        expect(mode).to_have_value("auto")
+        page.keyboard.press("Escape")
+        expect(shortcut).to_be_visible()
 
     def check_display_modes(self, page, port):
         from playwright.sync_api import expect

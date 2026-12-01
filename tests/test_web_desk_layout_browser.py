@@ -6,7 +6,7 @@ import tempfile
 import threading
 import time
 import unittest
-from datetime import date
+from datetime import date, timedelta
 from pathlib import Path
 
 from tests.test_web_planner_browser import browser_path
@@ -35,9 +35,21 @@ class DeskLayoutBrowserTests(unittest.TestCase):
             day = date.today().isoformat()
             title = "Quarterly planning " + "LongUnbrokenTitle" * 12
             description = "Agenda with context and follow-up notes. " * 90
+            due_dates = {
+                "Earlier milestone": -1,
+                "Today milestone": 0,
+                "First <b>launch</b>": 7,
+                "Second milestone": 7,
+                "Next month milestone": 30,
+                "Beyond timeline": 91,
+            }
             source.write_text(
                 f'[ ] E "{title}" at:{day}T18:00 description:"{description.strip()}"\n'
-                + "".join(f'[ ] T "Desk sample {index}"\n' for index in range(30)),
+                + "".join(f'[ ] T "Desk sample {index}"\n' for index in range(30))
+                + "".join(
+                    f'[ ] D "{label}" due:{date.fromisoformat(day) + timedelta(days=offset)}\n'
+                    for label, offset in due_dates.items()
+                ),
                 encoding="utf-8",
             )
             app = create_app(paths=[str(source)], read_only=True)
@@ -70,6 +82,7 @@ class DeskLayoutBrowserTests(unittest.TestCase):
                             )
                             route.fulfill(response=response, json=config)
 
+                        self.check_deadline_horizon(browser, port, noon, day)
                         page.route("**/api/config", noon)
                         page.goto(f"http://127.0.0.1:{port}/desk?lang=en")
                         expect(page.locator("#desk-refresh")).to_be_enabled()
@@ -380,6 +393,113 @@ class DeskLayoutBrowserTests(unittest.TestCase):
                 finally:
                     server.should_exit = True
                     thread.join(timeout=5)
+
+    def check_deadline_horizon(self, browser, port, noon, day):
+        from playwright.sync_api import expect
+
+        url = f"http://127.0.0.1:{port}/desk?lang=en&preset=triage"
+        page = browser.new_page(viewport={"width": 1440, "height": 900})
+        try:
+            page.route("**/api/config", noon)
+            page.goto(url)
+            widget = page.locator("#deadlines-zone")
+            list_body = widget.locator("#deadlines")
+            timeline = list_body.locator(".desk-deadline-timeline")
+            expect(list_body).to_contain_text("Today milestone")
+            expect(timeline).to_have_count(0)
+            expect(list_body).not_to_contain_text("Earlier milestone")
+
+            page.locator("#layout-open").click()
+            page.locator('[data-preview-widget="deadlines"] .layout-tile-title').click()
+            inspector = page.locator("#desk-widget-inspector")
+            view = inspector.get_by_label("Deadline view")
+            horizon = inspector.get_by_label("Time horizon")
+            view.select_option("timeline")
+            expect(horizon).to_have_value("14")
+            horizon.select_option("7")
+            page.locator("#layout-close").click()
+
+            groups = timeline.locator("section")
+            date_at_seven = (date.fromisoformat(day) + timedelta(days=7)).isoformat()
+            expect(groups).to_have_count(3)
+            expect(groups.nth(0).locator("h3")).to_contain_text(day)
+            expect(groups.nth(1).locator("h3")).to_have_text(f"{date_at_seven} · 2 due")
+            expect(
+                groups.nth(1).locator(".desk-deadline-track span")
+            ).to_have_attribute("style", "inline-size: 100%;")
+            expect(groups.nth(2)).to_have_attribute("data-overdue", "")
+            expect(list_body).not_to_contain_text("Next month milestone")
+            expect(list_body.locator("b")).to_have_count(0)
+            list_body.get_by_role("button", name="First <b>launch</b>").press("Enter")
+            expect(page.locator("#detail-heading")).to_have_text("First <b>launch</b>")
+            expect(page.locator("#detail-due")).to_have_count(0)
+            page.locator("#detail-close").click()
+
+            refresh = widget.locator(".desk-panel-refresh button")
+            route = "**/api/command-center?*horizon=7"
+            page.route(route, lambda request: request.abort())
+            refresh.click()
+            expect(widget.locator("[data-panel-feedback]")).to_have_attribute(
+                "data-failed", ""
+            )
+            expect(timeline).to_contain_text("Today milestone")
+            page.unroute(route)
+            refresh.click()
+            expect(widget.locator("[data-panel-feedback]")).not_to_have_attribute(
+                "data-failed", ""
+            )
+
+            page.locator("#layout-open").click()
+            page.locator('[data-key="jump-save"]').click()
+            page.locator("#layout-name").fill("Deadline review")
+            page.locator('[data-key="save-profile"]').click()
+            horizon.select_option("30")
+            page.locator('[data-key="saved"]').select_option("Deadline review")
+            expect(horizon).to_have_value("7")
+            horizon.select_option("30")
+            page.locator('[data-key="share"]').click()
+            shared = page.url.replace("lang=en", "lang=ja")
+            page.locator("#layout-close").click()
+            expect(timeline).to_contain_text("Next month milestone")
+        finally:
+            page.close()
+
+        phone = browser.new_page(
+            viewport={"width": 320, "height": 844},
+            is_mobile=True,
+            has_touch=True,
+            color_scheme="dark",
+        )
+        try:
+            phone.route("**/api/config", noon)
+            phone.goto(shared)
+            timeline = phone.locator("#deadlines .desk-deadline-timeline")
+            expect(timeline).to_contain_text("今日から30日先まで")
+            expect(timeline).to_contain_text("Next month milestone")
+            expect(timeline).not_to_contain_text("Beyond timeline")
+            self.assertTrue(timeline.evaluate("el => el.scrollWidth <= el.clientWidth"))
+            phone.locator("#desk-more").tap()
+            phone.locator("#desk-privacy").tap()
+            expect(timeline).to_be_hidden()
+            phone.locator("#desk-privacy").tap()
+            expect(timeline).to_be_visible()
+
+            phone.locator("#layout-open").tap()
+            phone.locator('[data-key="add-widget"]').tap()
+            phone.locator('[data-key="widget-query"]').fill("カレンダー")
+            phone.locator('[data-key="pick-calendar"]').tap()
+            phone.locator("#layout-close").tap()
+            phone.locator(".calendar-links summary").tap()
+            phone.locator("#desk-link-deadlines").check()
+            day_input = phone.locator("#desk-date")
+            day_input.fill(date_at_seven)
+            expect(timeline.locator("section")).to_have_count(1)
+            expect(timeline).to_contain_text("First <b>launch</b>")
+            missing = (date.fromisoformat(day) + timedelta(days=8)).isoformat()
+            day_input.fill(missing)
+            expect(timeline).to_contain_text("この日に締切はありません。")
+        finally:
+            phone.close()
 
     def check_phone(self, browser, port, noon, title):
         from playwright.sync_api import expect

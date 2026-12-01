@@ -1343,3 +1343,11 @@ body[data-desk-keyboard] dialog :is(.detail-body, #desk-expanded-content) { scro
 body[data-desk-keyboard] .feedback { bottom: calc(var(--desk-visible-bottom) + 8px); pointer-events: none; }
 body[data-desk-keyboard] .desk-undo { bottom: calc(var(--desk-visible-bottom) + 44px); }
 body[data-desk-keyboard] .desk-alerts { bottom: calc(var(--desk-visible-bottom) + 92px); }
+
+.desk-deadline-timeline { display: grid; gap: 8px; }
+.desk-deadline-timeline > .sec { margin: 4px 0 0; }
+.desk-deadline-day { min-width: 0; padding: 8px; border: 1px solid var(--line); border-radius: 8px; }
+.desk-deadline-day h3 { margin: 0; font-size: .875em; color: var(--sub); }
+.desk-deadline-track { margin-block: 6px; height: 4px; border-radius: 4px; background: var(--line); }
+.desk-deadline-track span { display: block; height: 100%; border-radius: inherit; background: var(--accent); }
+.desk-deadline-day[data-overdue] .desk-deadline-track span { background: var(--bad); }

@@ -301,6 +301,17 @@
     freeSlots: "Add event in free time", noFreeSlots: "There are no free slots of at least 30 minutes on this day.", createEvent: "Add event",
     widgetSpan: "Column span", addWidget: "Add widget", focusPreset: "Focus work",
   }));
+  Object.assign(t, lang === "ja" ? {
+    deadlineView: "締切の表示", deadlineList: "一覧", deadlineTimeline: "タイムライン",
+    deadlineRange: "表示期間", horizonDays: "{n}日", deadlineCount: "{n}件",
+    deadlineWindow: "今日から{n}日先まで", noHorizonDeadlines: "表示期間内の締切はありません。",
+    noSelectedDeadlines: "この日に締切はありません。",
+  } : {
+    deadlineView: "Deadline view", deadlineList: "List", deadlineTimeline: "Timeline",
+    deadlineRange: "Time horizon", horizonDays: "{n} days", deadlineCount: "{n} due",
+    deadlineWindow: "Today through {n} days ahead", noHorizonDeadlines: "No deadlines in this period.",
+    noSelectedDeadlines: "No deadlines on this day.",
+  });
   Object.assign(t.blockNames, {focuswork: t.focusWork, bookmarks: t.bookmarks, commands: t.commands});
   t.presetNames.focus = t.focusPreset;
 
@@ -2386,18 +2397,64 @@
     if (recent.length) nodes.push(resultGroup(t.notesHeading, recent.map(i => infoRow(i.title, first(i, "project"), null, i, "", i))));
     fill("messages", nodes, t.noMessages);
   }
-  function renderDeadlines(day) {
+  function deadlineDate(record) { return String(record.due || "").slice(0, 10); }
+  function deadlineRow(record) {
+    const date = deadlineDate(record);
+    const left = Math.round((Date.parse(date) - Date.parse(today)) / 86400000);
+    const item = record.kind === "T" ? findItem(record) : null;
+    const mark = left < 0 ? ["pill-bad", t.overdue] : left === 0 ? ["pill-warn", t.daysToday]
+      : ["pill-info", fmt(t.daysLeft, {n: left})];
+    return infoRow(record.title, [date, record.project].filter(Boolean).join(" · "),
+      Number.isFinite(left) ? mark : null, item ? Object.assign({}, record, item) : record, date, item);
+  }
+  function renderDeadlineTimeline(refs, row, label, empty) {
+    const groups = new Map();
+    for (const record of refs) {
+      const date = deadlineDate(record);
+      if (!groups.has(date)) groups.set(date, []);
+      groups.get(date).push(record);
+    }
+    let maxCount = 1;
+    for (const records of groups.values()) maxCount = Math.max(maxCount, records.length);
+    const timeline = document.createElement("div");
+    timeline.className = "desk-deadline-timeline";
+    timeline.append(heading(label));
+    if (!groups.size) timeline.append(emptyMessage(empty));
+    let overdueHeader = false;
+    for (const [date, records] of groups) {
+      const overdue = date < today;
+      if (overdue && !overdueHeader) {
+        timeline.append(heading(t.overdue));
+        overdueHeader = true;
+      }
+      const group = document.createElement("section"), title = document.createElement("h3");
+      group.className = "desk-deadline-day";
+      group.toggleAttribute("data-overdue", overdue);
+      title.textContent = date + " · " + fmt(t.deadlineCount, {n: records.length});
+      if (date === today) title.append(" · " + t.daysToday);
+      const track = document.createElement("div"), bar = document.createElement("span");
+      track.className = "desk-deadline-track";
+      track.setAttribute("aria-hidden", "true");
+      bar.style.inlineSize = records.length / maxCount * 100 + "%";
+      track.append(bar);
+      group.append(title, track);
+      for (const record of records) group.append(row(record));
+      timeline.append(group);
+    }
+    $("count-deadlines").textContent = refs.length ? String(refs.length) : "";
+    fill("deadlines", [timeline], empty);
+  }
+  function renderDeadlines(day, horizon) {
     const refs = [...(day.due_today || []), ...(day.upcoming || [])]
       .sort((a, b) => String(a.due || "").localeCompare(String(b.due || "")));
-    $("count-deadlines").textContent = refs.length ? String(refs.length) : "";
-    fill("deadlines", refs.map(r => {
-      const date = String(r.due || "").slice(0, 10);
-      const left = Math.round((Date.parse(date) - Date.parse(today)) / 86400000);
-      const item = r.kind === "T" ? findItem(r) : null;
-      return infoRow(r.title, [date, r.project].filter(Boolean).join(" · "),
-        Number.isFinite(left) ? [left <= 0 ? "pill-warn" : "pill-info", left <= 0 ? t.daysToday : fmt(t.daysLeft, {n: left})] : null,
-        item ? Object.assign({}, r, item) : r, date, item);
-    }), t.noDeadlines);
+    if (horizon) {
+      const overdue = [...(day.overdue || [])].sort((a, b) => String(a.due || "").localeCompare(String(b.due || "")));
+      renderDeadlineTimeline([...refs, ...overdue], deadlineRow,
+        fmt(t.deadlineWindow, {n: horizon}), t.noHorizonDeadlines);
+    } else {
+      $("count-deadlines").textContent = refs.length ? String(refs.length) : "";
+      fill("deadlines", refs.map(deadlineRow), t.noDeadlines);
+    }
   }
   function renderSummary(day, all) {
     const done = (all.items || []).filter(i => i.status === "[x]" && first(i, "done").slice(0, 10) === today);
@@ -2793,13 +2850,19 @@
   // Each block loads on its own, so one failing request leaves the others usable.
   function loadInfoPanel(name) {
     if (!widgetVisible(name)) return;
-    const selected = selectedDate();
+    const selected = selectedDate(), horizon = layout.deadlineHorizon;
     if (name === "deadlines" && linkDeadlines && selected !== today) {
       return loadPanel(name, [scopedList("/api/items?type=T,D&open_only=true")], list => {
         const due = (list.items || []).filter(item => [item.details?.due || []].flat()
           .some(value => String(value).slice(0, 10) === selected));
-        fill(name, [heading(selected), ...(due.length ? due.map(item => widgetItem(item, first(item, "due")))
-          : [heading(t.noDueOnDate)])], "");
+        if (horizon) {
+          renderDeadlineTimeline(due.map(item => ({item, due: selected})),
+            ({item}) => widgetItem(item, selected), selected, t.noSelectedDeadlines);
+        } else {
+          $("count-deadlines").textContent = due.length ? String(due.length) : "";
+          fill(name, [heading(selected), ...(due.length ? due.map(item => widgetItem(item, first(item, "due")))
+            : [heading(t.noDueOnDate)])], "");
+        }
       }, () => fill(name, [], t.loadFailed));
     }
     const onFirstFailure = () => fill(name, [], t.loadFailed);
@@ -2808,7 +2871,7 @@
     const [paths, render] = {
       habits: [[scopedList("/api/items?type=H")], renderHabits],
       messages: [[scoped(date + "&person=self"), scoped("/api/notes?limit=5")], renderMessages],
-      deadlines: [[scoped(date + "&horizon=14")], renderDeadlines],
+      deadlines: [[scoped(date + "&horizon=" + (horizon || 14))], day => renderDeadlines(day, horizon)],
       summary: [[scoped(date), scopedList("/api/items?type=T")], renderSummary],
       inbox: [[scoped(date + "&person=self")], renderInbox],
       statistics: [["/api/stats/summary"], renderStatistics]
@@ -2968,6 +3031,7 @@
   const RATIOS = ["balanced", "left", "right"], FONTS = ["s", "m", "l"];
   const BLOCK_FONTS = ["s", "m", "l", "xl"], ZOOM = {s: .9, m: 1, l: 1.2, xl: 1.45};
   const FREE_TRACKS = 12, FREE_STEP = 16, FREE_TOP_LIMIT = 8000, FREE_LEGACY_WIDTH = 1200;
+  const DEADLINE_HORIZONS = [7, 14, 30, 90];
   const WIDGET_SIZES = {s: [1, 32], m: [1, 104], l: [2, 196], xl: [3, 308]};
   const MAX_HEIGHT = 2000, MIN_SPLIT = 25, MAX_SPLIT = 75, MIN_TRACK = 15;
   const MIN_HEIGHTS = {clock: 96, status: 48, next: 48, capture: 76, calendar: 168, tasks: 140,
@@ -3005,6 +3069,7 @@
   }
   const validColumns = columns => Array.isArray(columns) && columns.length >= 1 && columns.length <= 4 && columns.every(Array.isArray);
   const copyLayout = v => ({cols: v.cols.map(c => [...c]), hidden: [...v.hidden], ratio: v.ratio, font: v.font, split: v.split, heights: {...v.heights}, fonts: {...v.fonts}, densities: {...v.densities}, spans: {...v.spans},
+    ...(DEADLINE_HORIZONS.includes(v.deadlineHorizon) ? {deadlineHorizon: v.deadlineHorizon} : {}),
     ...(v.autoHeight === false ? {autoHeight: false} : {}),
     ...(validTrackWidths(v.widths, v.cols.length) ? {widths: [...v.widths]} : {}),
     ...(Object.keys(v.sizes || {}).length ? {sizes: {...v.sizes}} : {}),
@@ -3677,7 +3742,8 @@
     if (layout.clock) clockView?.applySettings(layout.clock);
     saveLayout();
     applyLayout();
-    INFORMATION.filter(revealed).forEach(loadInfoPanel);
+    INFORMATION.filter(name => revealed(name) ||
+      (name === "deadlines" && layout.deadlineHorizon !== previous.deadlineHorizon)).forEach(loadInfoPanel);
     if (revealed("focuswork")) loadFocus();
     if (revealed("bookmarks")) loadBookmarks();
     if (revealed("search")) loadSearch();
@@ -4703,6 +4769,18 @@
             else if (next.heightGrowth) delete next.heightGrowth[name];
           }));
         sizing.append(heightControls, growth, density, summaryRows);
+        if (name === "deadlines") {
+          const viewKey = name + "-view", rangeKey = name + "-range";
+          const horizon = layout.deadlineHorizon;
+          sizing.append(select(viewKey, t.deadlineView, [["list", t.deadlineList], ["timeline", t.deadlineTimeline]],
+            horizon ? "timeline" : "list", value => edit(viewKey, next => {
+              if (value === "timeline") next.deadlineHorizon = 14;
+              else delete next.deadlineHorizon;
+            })));
+          if (horizon) sizing.append(select(rangeKey, t.deadlineRange,
+            DEADLINE_HORIZONS.map(days => [String(days), fmt(t.horizonDays, {n: days})]),
+            String(horizon), value => edit(rangeKey, next => { next.deadlineHorizon = Number(value); })));
+        }
         if (visualLayout && freePlacementActive()) {
           const spot = layout.free[name] || measureFreePosition(name);
           for (const [field, text, offset, max, step] of [

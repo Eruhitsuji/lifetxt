@@ -17,9 +17,10 @@ class DeskCockpitBrowserTests(unittest.TestCase):
             self.skipTest("Optional Web/Playwright dependencies unavailable")
 
         from lifetxt import bootstrap_legacy_surfaces
-        from lifetxt.webapp import create_app
 
         bootstrap_legacy_surfaces()
+        from lifetxt.webapp import create_app
+
         day = "2024-02-29"
         with (
             tempfile.TemporaryDirectory() as directory,

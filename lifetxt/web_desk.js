@@ -3372,7 +3372,7 @@
     };
   }
   const landscapeWidths = [
-    "(max-width: 720px), (min-width: 600px) and (max-width: 1024px) and (max-height: 500px) and (pointer: coarse)",
+    "(max-width: 720px), (max-width: 1024px) and (any-pointer: coarse)",
     "(max-width: 1059px)",
     "(max-width: 1319px)"
   ].map(query => matchMedia(query));
@@ -3772,9 +3772,8 @@
     let summary = zone.querySelector(":scope > .desk-widget-summary");
     const {width, height} = zone.getBoundingClientRect(), zoom = zoomOf(name);
     // A content-sized tile must grow with its controls, even if it initially has no data.
-    const naturalHeight = landscapeWidths[0].matches && layout.autoHeight !== false && !widgetHeight(layout, name);
     const mode = widgetDisplayMode(layout.densities[name], widgetType(name), width / zoom,
-      naturalHeight ? 0 : height / zoom, layout.sizes?.[name]);
+      landscapeWidths[0].matches ? 0 : height / zoom, layout.sizes?.[name]);
     zone.dataset.widgetDisplay = mode;
     zone.toggleAttribute("data-compact", mode === "compact");
     if (mode !== "summary") {

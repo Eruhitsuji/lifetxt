@@ -1003,7 +1003,7 @@ button,input{font:inherit;color:var(--ink)}button:focus-visible,a:focus-visible,
 #desk[data-private] .toolbar > #desk-more-controls { display: contents !important; }
 #desk[data-private] #desk-more-controls > :not(#desk-privacy) { display: none !important; }
 @media (max-width: 479px),
-       (min-width: 600px) and (max-width: 1024px) and (max-height: 500px) and (pointer: coarse) {
+       (max-width: 1024px) and (any-pointer: coarse) {
   #desk-more { display: inline-flex; }
   #desk-more-controls { display: none; flex: 1 0 100%; flex-wrap: wrap; gap: 6px; }
   #desk-more[aria-expanded="true"] + #desk-more-controls { display: flex; }
@@ -1106,7 +1106,7 @@ button,input{font:inherit;color:var(--ink)}button:focus-visible,a:focus-visible,
 
 #desk-jump, #desk[data-private] #desk-jump { display: none; }
 @media (max-width: 720px),
-       (min-width: 600px) and (max-width: 1024px) and (max-height: 500px) and (pointer: coarse) {
+       (max-width: 1024px) and (any-pointer: coarse) {
   .desk {
     gap: 8px;
     padding: max(8px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right))
@@ -1125,17 +1125,20 @@ button,input{font:inherit;color:var(--ink)}button:focus-visible,a:focus-visible,
   }
   #cols > .col { display: contents; }
   #cols .splitter { display: none; }
-  #cols .col > .zone:is(.sized, [data-auto-height]) {
+  /* On a single track, the dashboard scrolls and widget heights are minimums. */
+  #cols .col > .zone {
     flex: none !important;
-    height: var(--display-height);
-  }
-  #cols .clock-time .sec-part { display: none; }
-  #cols .zb { overscroll-behavior-y: auto; }
-  #cols:not([data-fixed-heights]) .col > .zone:not(.sized, [data-summary-height]) {
     height: auto;
-    flex: none !important;
   }
-  #cols:not([data-fixed-heights]) .zone:not(.sized, [data-summary-height]) > :is(.zb, .clock-main) {
+  #cols .col > .zone.sized,
+  #cols[data-fixed-heights] .col > .zone:not([data-summary-height]) {
+    min-height: var(--block-height, var(--widget-default-height)) !important;
+  }
+  #cols .col > .zone, #cols #next-zone { overflow: clip; }
+  #cols .clock-time .sec-part { display: none; }
+  #desk-expanded-content > .zone { max-height: none; }
+  #cols .col > .zone > :is(.zb, .clock-main),
+  #desk-expanded-content > .zone > .zb {
     flex: none;
     overflow: visible;
   }
@@ -1176,7 +1179,7 @@ button,input{font:inherit;color:var(--ink)}button:focus-visible,a:focus-visible,
 }
 
 /* Keep the dashboard controls in one row on a short, wide touch screen. */
-@media (min-width: 600px) and (max-width: 1024px) and (max-height: 500px) and (pointer: coarse) {
+@media (min-width: 600px) and (max-width: 1024px) and (max-height: 500px) and (any-pointer: coarse) {
   .desk:has(#desk-more[aria-expanded="false"]) {
     display: grid;
     grid-template-columns: auto minmax(0, 1fr);
@@ -1186,7 +1189,8 @@ button,input{font:inherit;color:var(--ink)}button:focus-visible,a:focus-visible,
   #desk-jump { grid-column: 2; grid-row: 1; justify-self: end; align-self: center; }
 }
 
-@media (max-width: 720px) and (orientation: portrait) {
+@media (max-width: 720px) and (orientation: portrait),
+       (max-width: 1024px) and (min-height: 501px) and (any-pointer: coarse) {
   #desk-jump {
     border-block-start: 1px solid var(--line);
     padding-block-start: 8px;

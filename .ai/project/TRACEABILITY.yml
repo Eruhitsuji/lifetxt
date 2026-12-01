@@ -5,6 +5,17 @@ traceability:
     - requirement_id: req-web-desk-v1
       capability_id: cap-web-desk
       epic: https://github.com/Eruhitsuji/lifetxt/issues/1829
+      task_issue: https://github.com/Eruhitsuji/lifetxt/issues/1892
+      pull_request: https://github.com/Eruhitsuji/lifetxt/pull/1893
+      changed_files_or_scope: ["Single vertical Desk scroll on touch screens, including fixed-height and expanded widgets."]
+      tests_or_evidence:
+        - tests/test_web_desk_layout_browser.py
+        - tests/test_web_desk.py
+      status: in_review
+
+    - requirement_id: req-web-desk-v1
+      capability_id: cap-web-desk
+      epic: https://github.com/Eruhitsuji/lifetxt/issues/1829
       task_issue: https://github.com/Eruhitsuji/lifetxt/issues/1890
       pull_request: https://github.com/Eruhitsuji/lifetxt/pull/1891
       changed_files_or_scope: ["Visual viewport aware input and dialogs when a touch keyboard is present."]

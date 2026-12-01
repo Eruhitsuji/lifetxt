@@ -59,7 +59,7 @@
 <div id="capture-zone" class="zone" tabindex="-1" role="region" data-i18n-label="captureLabel" aria-label="Quick add">
 <form id="capture-form" class="capture"><label class="sr" for="capture-text" data-i18n="captureLabel">Quick add</label>
 <select id="capture-syntax" aria-label="Syntax"><option value="quick">Quick</option><option value="todo">todo.txt</option></select>
-<input id="capture-text" autocomplete="off" data-i18n-placeholder="capturePlaceholder" placeholder="Quick add: title @project !high ^tomorrow">
+<input id="capture-text" autocomplete="off" enterkeyhint="done" data-i18n-placeholder="capturePlaceholder" placeholder="Quick add: title @project !high ^tomorrow">
 <button class="go go-primary" type="submit" data-i18n="add">Add</button></form>
 <p id="capture-preview" class="muted cap-prev" aria-live="polite"></p>
 <p id="scope-note" class="muted scope-note" hidden></p>
@@ -128,7 +128,7 @@
   <div class="zh"><h2 id="desk-command-widget-heading" data-i18n="commands">Commands</h2></div>
   <div class="zb widget-body">
     <form class="widget-controls desk-command-widget-form">
-      <label class="fld"><span data-i18n="commandLabel">Command</span><input name="command" list="desk-command-list" autocomplete="off" required></label>
+      <label class="fld"><span data-i18n="commandLabel">Command</span><input name="command" list="desk-command-list" autocomplete="off" autocapitalize="none" spellcheck="false" enterkeyhint="go" required></label>
       <div class="desk-widget-actions">
         <button type="submit" class="go go-primary" data-i18n="runCommand">Run</button>
         <button type="button" class="go" data-command-list aria-haspopup="dialog" data-i18n="browseCommands">Browse commands</button>
@@ -140,7 +140,7 @@
   <div class="zh"><h2 id="search-heading" data-i18n="searchTitle">Item search</h2></div>
   <div class="zb widget-body">
     <form id="search-form" class="widget-controls">
-      <label class="fld"><span data-i18n="searchText">Keyword</span><input name="q" type="search"></label>
+      <label class="fld"><span data-i18n="searchText">Keyword</span><input name="q" type="search" enterkeyhint="search"></label>
       <details class="widget-disclosure search-filters" id="desk-search-filters">
         <summary><span data-i18n="searchFilters">Filters</span> <span class="pill pill-info" id="search-filter-count"></span></summary>
         <div class="widget-fields">
@@ -310,7 +310,7 @@
       <button id="desk-command-close" class="go" type="button" data-i18n="close">Close</button></header>
     <div class="detail-body">
       <form id="desk-command-form">
-        <label class="fld"><span data-i18n="commandLabel">Command</span><input id="desk-command-input" list="desk-command-list" autocomplete="off" required></label>
+        <label class="fld"><span data-i18n="commandLabel">Command</span><input id="desk-command-input" list="desk-command-list" autocomplete="off" autocapitalize="none" spellcheck="false" enterkeyhint="go" required></label>
         <datalist id="desk-command-list"></datalist>
         <p id="desk-command-target" class="muted"></p>
         <button class="go go-primary" type="submit" data-i18n="runCommand">Run</button>

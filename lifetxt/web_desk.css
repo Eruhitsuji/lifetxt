@@ -1198,17 +1198,17 @@ button,input{font:inherit;color:var(--ink)}button:focus-visible,a:focus-visible,
     overflow-wrap: anywhere;
   }
   /* Keep status messages and their controls clear of the shortcuts. */
-  body:has(#desk:not([data-private]) > #desk-jump:not([hidden])) {
+  body:not([data-desk-keyboard]):has(#desk:not([data-private]) > #desk-jump:not([hidden])) {
     --desk-shortcuts-inset: max(12px, env(safe-area-inset-bottom));
   }
-  body:has(#desk:not([data-private]) > #desk-jump:not([hidden])) .feedback {
+  body:not([data-desk-keyboard]):has(#desk:not([data-private]) > #desk-jump:not([hidden])) .feedback {
     bottom: calc(var(--desk-shortcuts-inset) + 60px);
     pointer-events: none;
   }
-  body:has(#desk:not([data-private]) > #desk-jump:not([hidden])) .desk-undo {
+  body:not([data-desk-keyboard]):has(#desk:not([data-private]) > #desk-jump:not([hidden])) .desk-undo {
     bottom: calc(var(--desk-shortcuts-inset) + 56px);
   }
-  body:has(#desk:not([data-private]) > #desk-jump:not([hidden])) .desk-alerts {
+  body:not([data-desk-keyboard]):has(#desk:not([data-private]) > #desk-jump:not([hidden])) .desk-alerts {
     bottom: calc(var(--desk-shortcuts-inset) + 104px);
   }
 }
@@ -1216,9 +1216,9 @@ button,input{font:inherit;color:var(--ink)}button:focus-visible,a:focus-visible,
 /* Keep the title and the close button outside the scrolling detail content. */
 @media (max-width: 600px) and (orientation: portrait) {
   #detail-dialog {
-    --detail-sheet-height: calc(var(--detail-visible-height, 100dvh) * .92);
+    --detail-sheet-height: calc(var(--desk-visible-height, 100dvh) * .92);
     position: fixed;
-    inset: auto 0 var(--detail-visible-bottom, 0px);
+    inset: auto 0 var(--desk-visible-bottom, 0px);
     margin: 0;
     width: 100%;
     max-width: none;
@@ -1241,7 +1241,7 @@ button,input{font:inherit;color:var(--ink)}button:focus-visible,a:focus-visible,
   #detail-heading {
     align-self: start;
     font-size: 20px;
-    max-height: min(8rem, calc(var(--detail-visible-height, 100dvh) * .27));
+    max-height: min(8rem, calc(var(--desk-visible-height, 100dvh) * .27));
   }
   #detail-close {
     position: absolute;
@@ -1263,3 +1263,27 @@ button,input{font:inherit;color:var(--ink)}button:focus-visible,a:focus-visible,
   #detail-dialog :is(.detail-summary, .detail-properties) dd { font-size: 15px; }
   #detail-actions > .go { flex: 1 1 auto; min-width: 0; max-width: 100%; text-align: center; }
 }
+
+/* Follow the visible viewport while the software keyboard overlays the page. */
+body[data-desk-keyboard] #desk {
+  position: fixed;
+  inset: var(--desk-visible-top) 0 auto;
+  height: var(--desk-visible-height);
+  display: flex;
+}
+body[data-desk-keyboard] #desk :is(.toolbar, #desk-jump) { display: none; }
+body[data-desk-keyboard] #cols { scroll-padding-block: 8px 34px; }
+body[data-desk-keyboard] :is(#detail-dialog, #layout-dialog, #saved-search-dialog, #desk-command-dialog, #desk-expanded-dialog) {
+  --detail-sheet-height: calc(var(--desk-visible-height) - 8px);
+  position: fixed;
+  inset-block: var(--desk-visible-top) var(--desk-visible-bottom);
+  margin-block: auto;
+  max-height: var(--detail-sheet-height);
+}
+body[data-desk-keyboard] #detail-dialog { inset-block-start: auto; margin-block: 0; }
+body[data-desk-keyboard] dialog > .detail-sheet { max-height: calc(var(--detail-sheet-height) - 2px); }
+body[data-desk-keyboard] dialog .detail-header { padding-block: 8px; }
+body[data-desk-keyboard] dialog :is(.detail-body, #desk-expanded-content) { scroll-padding-block: 8px; }
+body[data-desk-keyboard] .feedback { bottom: calc(var(--desk-visible-bottom) + 8px); pointer-events: none; }
+body[data-desk-keyboard] .desk-undo { bottom: calc(var(--desk-visible-bottom) + 44px); }
+body[data-desk-keyboard] .desk-alerts { bottom: calc(var(--desk-visible-bottom) + 92px); }

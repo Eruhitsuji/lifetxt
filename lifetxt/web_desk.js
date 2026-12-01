@@ -203,11 +203,11 @@
   Object.assign(t, lang === "ja" ? {
     displayMode: "表示モード", modeAuto: "自動", modeDesktop: "PC", modeMobile: "スマホ",
     currentDisplayMode: "現在の表示: {mode}", widgetsPanel: "ウィジェット",
-    foldedWidgets: "折りたたむウィジェット", moveToWidget: "移動", goToWidget: "{title}へ移動", expandFolded: "{title}を展開", noVisibleWidgets: "表示中のウィジェットはありません。"
+    collapseWidget: "{title}を折りたたむ", foldedWidgets: "折りたたむウィジェット", moveToWidget: "移動", goToWidget: "{title}へ移動", expandFolded: "{title}を展開", noVisibleWidgets: "表示中のウィジェットはありません。"
   } : {
     displayMode: "Display mode", modeAuto: "Automatic", modeDesktop: "Desktop", modeMobile: "Mobile",
     currentDisplayMode: "Current display: {mode}", widgetsPanel: "Widgets",
-    foldedWidgets: "Widgets to collapse", moveToWidget: "Go to", goToWidget: "Go to {title}", expandFolded: "Expand {title}", noVisibleWidgets: "No visible widgets."
+    collapseWidget: "Collapse {title}", foldedWidgets: "Widgets to collapse", moveToWidget: "Go to", goToWidget: "Go to {title}", expandFolded: "Expand {title}", noVisibleWidgets: "No visible widgets."
   });
   Object.assign(t, lang === "ja" ? {
     gridLabel: "プレビューのガイド", gridVertical: "縦線", gridHorizontal: "横線",
@@ -3607,6 +3607,7 @@
     zone.toggleAttribute("data-fill-height", fillsHeight(layout, name));
     zone.toggleAttribute("data-explicit-fill", layout.heightGrowth?.[name] === "fill" && fillsHeight(layout, name));
     zone.toggleAttribute("data-auto-height", !height && !fillsHeight(layout, name));
+    zone.toggleAttribute("data-capture-content", name === "capture" && !height && layout.densities[name] !== "summary");
     zone.style.setProperty("--widget-default-height", Math.max(minHeight(name), AUTO_HEIGHTS[widgetType(name)] ?? 352) / zoom + "px");
     zone.toggleAttribute("data-summary-height", !height && layout.densities[name] === "summary");
     if (!zone.hidden) widgetWidthObserver.observe(zone);
@@ -3629,6 +3630,7 @@
   function widgetDisplayMode(density, type, width, height, size) {
     if (density === "summary") return "summary";
     if (density === "full" || width <= 0) return "full";
+    if (type === "capture" && size === "auto") return density === "compact" || width < 380 ? "compact" : "full";
     const simple = ["clock", "status", "next"].includes(type);
     const narrow = type === "clock" ? 185 : simple ? 91 : 126;
     if (width < narrow || height > 0 && height < (simple ? 48 : 112) ||
@@ -3784,7 +3786,7 @@
           text.textContent = fields[index].value;
           field.replaceWith(text);
         });
-        snapshot.querySelectorAll("input, select, textarea, [hidden], .zh, .desk-date-controls, .desk-panel-refresh, .desk-widget-actions, .habit-actions, .desk-widget-summary, .desk-folded-widget")
+        snapshot.querySelectorAll("input, select, textarea, [hidden], .zh, .desk-date-controls, .desk-panel-refresh, .desk-widget-actions, .habit-actions, .desk-widget-summary, .desk-folded-widget, .desk-collapse-widget")
           .forEach(node => node.remove());
         for (const control of snapshot.querySelectorAll("button, a")) {
           const text = document.createElement("span");
@@ -3862,7 +3864,8 @@
     };
   }
   const landscapeWidths = [
-    "(max-width: 720px), (max-width: 1024px) and (any-pointer: coarse)",
+    "(max-width: 720px), (max-width: 1024px) and (any-pointer: coarse) and (orientation: portrait), " +
+      "(max-width: 959px) and (any-pointer: coarse), (max-height: 539px) and (max-width: 1024px) and (any-pointer: coarse)",
     "(max-width: 1059px)",
     "(max-width: 1319px)"
   ].map(query => matchMedia(query));
@@ -3884,6 +3887,20 @@
     const folded = isWidgetFolded(name);
     zone.toggleAttribute("data-folded", folded);
     let opener = zone.querySelector(":scope > .desk-folded-widget");
+    let collapse = zone.querySelector(".desk-collapse-widget");
+    const title = widgetTitle(name);
+    if (!collapse) {
+      collapse = workspaceButton("−", () => {
+        setWidgetFolded(name, true);
+        zone.querySelector(".desk-folded-widget").focus({preventScroll: true});
+      });
+      collapse.classList.add("desk-collapse-widget");
+      collapse.setAttribute("aria-expanded", "true");
+      zone.append(collapse);
+    }
+    const collapseLabel = fmt(t.collapseWidget, {title});
+    collapse.title = collapseLabel;
+    collapse.setAttribute("aria-label", collapseLabel);
     if (!folded) { opener?.remove(); return; }
     if (!opener) {
       opener = workspaceButton("", () => {
@@ -3895,7 +3912,6 @@
       opener.setAttribute("aria-expanded", "false");
       zone.prepend(opener);
     }
-    const title = widgetTitle(name);
     opener.textContent = title;
     opener.setAttribute("aria-label", fmt(t.expandFolded, {title}));
   }
@@ -3909,8 +3925,8 @@
     return layout.widths ?? equalWidths(layout.cols.length);
   }
   const freePlacementActive = () => Boolean(layout.free && responsiveTracks(2) > 1);
-  const usesWidgetFlow = columns => deskMode() !== "mobile" && (freePlacementActive() || columns.length > 2 ||
-    (columns.every(col => col.length > 0) && columns.flat().some(name => layout.spans[name] > 1)));
+  const usesWidgetFlow = columns => deskMode() !== "mobile" && (freePlacementActive() ||
+    columns.filter(col => col.length).length > 1 && columns.flat().some(name => layout.spans[name] > 1));
   let dashboardFlow = null, previewFlow = null;
   function fillFlowHeights(columns, spans, tracks, gap, heights, available, fills) {
     const filled = {...heights};
@@ -4091,9 +4107,19 @@
     cols.toggleAttribute("data-flow", flow);
     cols.toggleAttribute("data-fixed-heights", layout.autoHeight === false);
     cols.toggleAttribute("data-free-layout", freePlacementActive());
-    for (let index = 0; index < 4; index++) {
-      const names = layout.cols[index] || [], column = $("col-" + index);
-      const shown = visibleColumns[index] || [];
+    const independent = !flow && mode === "desktop";
+    const visibleTracks = [];
+    const trackScroll = Array.from({length: 4}, (_, i) => $("col-" + i).scrollTop);
+    const mountedColumns = Array.from({length: 4}, (_, i) => independent && i >= tracks ? [] :
+      layout.cols[i] || []);
+    if (independent && tracks < layout.cols.length) {
+      for (let index = tracks; index < layout.cols.length; index++) {
+        mountedColumns[index % tracks] = [...mountedColumns[index % tracks], ...layout.cols[index]];
+      }
+    }
+    for (const [index, names] of mountedColumns.entries()) {
+      const column = $("col-" + index);
+      const shown = names.filter(name => blockAvailable(name) && !layout.hidden.includes(name));
       const flexible = shown.some(n => !isWidgetFolded(n) && (FLEXIBLE.includes(widgetType(n)) || fillsHeight(layout, n)) && !widgetHeight(layout, n));
       for (const name of names) {
         if (isCopy(name) && !shown.includes(name)) continue;
@@ -4124,18 +4150,32 @@
       if (names.includes("clock")) $("clock-zone").classList.toggle("grow",
         layout.autoHeight !== false && !layout.heightGrowth?.clock && !flexible);
       column.hidden = !shown.length;
+      column.tabIndex = independent && shown.length ? 0 : -1;
+      if (independent && shown.length) {
+        column.setAttribute("role", "region");
+        column.setAttribute("aria-label", fmt(t.columnNumber, {n: visibleTracks.length + 1}));
+      } else {
+        column.removeAttribute("role");
+        column.removeAttribute("aria-label");
+      }
+      if (shown.length) visibleTracks.push(index);
     }
     for (const cell of cols.querySelectorAll(".desk-flow-item")) {
       if (!items.has(cell.dataset.flowWidget) || items.get(cell.dataset.flowWidget) !== cell) cell.remove();
     }
-    const visible = cols.querySelectorAll(".col:not([hidden])").length;
-    cols.classList.toggle("single", visible < 2);
+    cols.classList.toggle("single", visibleTracks.length < 2);
+    if (independent && layout.cols.length > 2) {
+      const widths = layoutWidths();
+      const trackWidths = visibleTracks.map(track => widths[track]);
+      cols.style.setProperty("--desk-tracks", trackWidths.map(width => "minmax(0, " + width + "fr)").join(" "));
+    } else cols.style.removeProperty("--desk-tracks");
     if (flow) {
       const gap = parseFloat(getComputedStyle(cols).columnGap);
       dashboardFlow = freePlacementActive() ? mountFreeLayout(items, visibleColumns.flat(), layout, gap) :
         mountFlow(items, visibleColumns.map(col => col.filter(name => items.has(name))), layout.spans, tracks, gap,
           layoutWidths(), {fillTo: cols, fills: () => [...items.keys()].filter(name => !isWidgetFolded(name) && fillsHeight(layout, name))});
     }
+    for (const track of visibleTracks) $("col-" + track).scrollTop = trackScroll[track];
     cols.scrollTop = scrollTop;
     cols.dataset.ratio = layout.cols.length === 2 ? layout.ratio : "balanced";
     $("desk").dataset.font = layout.font;
@@ -4325,7 +4365,7 @@
     const {width, height} = zone.getBoundingClientRect(), zoom = zoomOf(name);
     // A content-sized tile must grow with its controls, even if it initially has no data.
     const mode = widgetDisplayMode(layout.densities[name], widgetType(name), width / zoom,
-      deskMode() === "mobile" ? 0 : height / zoom, layout.sizes?.[name]);
+      deskMode() === "mobile" ? 0 : height / zoom, zone.hasAttribute("data-capture-content") ? "auto" : zone.dataset.widgetSize);
     zone.dataset.widgetDisplay = mode;
     zone.toggleAttribute("data-compact", mode === "compact");
     if (mode !== "summary") {

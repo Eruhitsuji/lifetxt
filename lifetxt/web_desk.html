@@ -58,8 +58,8 @@
 </section>
 <div id="capture-zone" class="zone" tabindex="-1" role="region" data-i18n-label="captureLabel" aria-label="Quick add">
 <form id="capture-form" class="capture"><label class="sr" for="capture-text" data-i18n="captureLabel">Quick add</label>
-<select id="capture-syntax" aria-label="Syntax"><option value="quick">Quick</option><option value="todo">todo.txt</option></select>
 <input id="capture-text" autocomplete="off" enterkeyhint="done" data-i18n-placeholder="capturePlaceholder" placeholder="Quick add: title @project !high ^tomorrow">
+<select id="capture-syntax" aria-label="Syntax"><option value="quick">Quick</option><option value="todo">todo.txt</option></select>
 <button class="go go-primary" type="submit" data-i18n="add">Add</button></form>
 <p id="capture-preview" class="muted cap-prev" aria-live="polite"></p>
 <p id="scope-note" class="muted scope-note" hidden></p>
@@ -234,10 +234,10 @@
 </section>
 </div>
 <nav id="desk-jump" data-i18n-label="jumpToWidget" aria-label="Jump to widget" hidden>
-<a class="go" href="#calendar-zone" data-i18n="calendar">Calendar</a>
-<a class="go" href="#tasks-zone" data-i18n="tasks">Tasks</a>
-<a class="go" href="#capture-zone" data-i18n="captureLabel">Quick add</a>
-<button type="button" class="go" id="desk-jump-widgets" data-i18n="widgetsPanel" aria-haspopup="dialog" disabled>Widgets</button>
+<a class="go" href="#calendar-zone"><span class="desk-shortcut-symbol" aria-hidden="true">▦</span><span data-i18n="calendar">Calendar</span></a>
+<a class="go" href="#tasks-zone"><span class="desk-shortcut-symbol" aria-hidden="true">✓</span><span data-i18n="tasks">Tasks</span></a>
+<a class="go" href="#capture-zone"><span class="desk-shortcut-symbol" aria-hidden="true">+</span><span data-i18n="captureLabel">Quick add</span></a>
+<button type="button" class="go" id="desk-jump-widgets" aria-haspopup="dialog" disabled><span class="desk-shortcut-symbol" aria-hidden="true">▤</span><span data-i18n="widgetsPanel">Widgets</span></button>
 </nav>
 </div>
 <dialog id="detail-dialog" aria-labelledby="detail-heading">

@@ -5,9 +5,9 @@ button,input{font:inherit;color:var(--ink)}button:focus-visible,a:focus-visible,
 .skip{position:absolute;left:8px;top:-60px;z-index:10;padding:10px 14px;background:var(--panel);border:1px solid var(--accent);border-radius:8px;color:var(--ink)}.skip:focus{top:8px}
 .desk{height:100dvh;padding:12px 16px 16px;display:flex;flex-direction:column;gap:12px}
 .toolbar{display:flex;flex:none;flex-wrap:wrap;align-items:center;gap:8px}.toolbar h1{margin:0;font-size:15px;font-weight:700}
-.cols{position:relative;flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);grid-template-rows:minmax(0,1fr);gap:16px}
+.cols{position:relative;flex:1;min-height:0;display:grid;grid-template-columns:var(--desk-tracks,minmax(0,1.05fr) minmax(0,1fr));grid-template-rows:minmax(0,1fr);gap:16px}
 .cols[data-ratio=left]{grid-template-columns:minmax(0,1.7fr) minmax(0,1fr)}.cols[data-ratio=right]{grid-template-columns:minmax(0,1fr) minmax(0,1.7fr)}.cols.single{grid-template-columns:minmax(0,1fr)}
-.col{display:flex;flex-direction:column;min-height:0;min-width:0;overflow-y:auto;padding:0 3px 4px;margin:0 -3px -4px}.col>.zone{flex:none}
+.col{display:flex;flex-direction:column;min-height:0;min-width:0;overflow:auto;overscroll-behavior-y:contain;scrollbar-width:thin;padding:0 3px 4px}.col>.zone{flex:none}
 .col>#calendar-zone,.col>#tasks-zone{flex:1 1 0;min-height:160px}.col>#clock-zone.grow{flex:1 0 auto}
 .zone{background:var(--panel);border:1px solid var(--line);border-radius:14px;display:flex;flex-direction:column;min-height:0;min-width:0;overflow:hidden}
 .zh{display:flex;align-items:center;gap:8px;padding:12px 16px 8px}.zh h2{margin:0;font-size:12px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}.spacer{flex:1}
@@ -814,7 +814,7 @@ button,input{font:inherit;color:var(--ink)}button:focus-visible,a:focus-visible,
 
 
 .desk-widget-summary { display: none; }
-.cols .zone:has(> .desk-widget-summary) > :not(.desk-widget-summary) { display: none; }
+.cols .zone:has(> .desk-widget-summary) > :not(.desk-widget-summary, .desk-collapse-widget) { display: none; }
 .cols .zone > .desk-widget-summary { display: grid; min-width: 0; }
 .cols .zone:not(.sized, [data-auto-height], [data-explicit-fill]):has(> .desk-widget-summary) { flex: none !important; min-height: 0 !important; }
 .desk-widget-summary .go::after { content: "↗"; color: var(--accent); }
@@ -1016,12 +1016,6 @@ button,input{font:inherit;color:var(--ink)}button:focus-visible,a:focus-visible,
     max-height: none;
   }
 }
-@media (min-width: 721px) and (max-height: 599px) {
-  .cols:not([data-flow]) { overflow-y: auto; grid-template-rows: auto; align-items: start; }
-  .cols:not([data-flow]) > .col { overflow: visible; }
-  .cols:not([data-flow]):has(.col > [data-explicit-fill]) { grid-template-rows: 100%; }
-  .cols:not([data-flow]) > .col:has(> [data-explicit-fill]) { align-self: stretch; }
-}
 .cols[data-free-layout] .desk-flow-item > .zone { overflow: auto; }
 .cols[data-free-layout] :is(#calendar-zone, #tasks-zone) > :is(#timeline, #tasks) { min-block-size: 180px; }
 .cols[data-free-layout] :is(.clock-main, .status-card, .next-row, .capture) { flex-shrink: 0; }
@@ -1079,9 +1073,11 @@ button,input{font:inherit;color:var(--ink)}button:focus-visible,a:focus-visible,
 
 .next-row {
   width: 100%;
-  flex-shrink: 0;
+  flex: 1 0 auto;
   align-items: baseline;
+  align-content: center;
   border: 0;
+  background: transparent;
   font: inherit;
   font-size: .875rem;
   text-align: start;
@@ -1089,6 +1085,15 @@ button,input{font:inherit;color:var(--ink)}button:focus-visible,a:focus-visible,
 .next-row:not(:disabled) { cursor: pointer; }
 .next-row:focus-visible { outline-offset: -3px; }
 .next-title { white-space: normal; overflow-wrap: anywhere; }
+#next-zone {
+  background: linear-gradient(110deg, var(--warn-bg), var(--panel) 84%);
+  border-inline-start: 3px solid var(--warn);
+}
+#next-zone .next-eta:not(:empty) {
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: var(--warn-bg);
+}
 #cols #next-zone { overflow: auto; }
 #next-zone .desk-widget-summary .layout-card-content > span:first-child {
   white-space: normal;
@@ -1098,12 +1103,6 @@ button,input{font:inherit;color:var(--ink)}button:focus-visible,a:focus-visible,
   -webkit-line-clamp: 2;
 }
 #cols .col > .zone[data-explicit-fill] { flex-basis: var(--widget-min-height); }
-@media (max-width: 720px), (max-height: 599px) {
-  #cols:not([data-flow]) .col > .zone[data-explicit-fill] {
-    flex: 1 0 var(--auto-height);
-  }
-}
-
 #desk-jump, #desk[data-private] #desk-jump { display: none; }
 body[data-desk-mode="mobile"] .desk {
   gap: 8px;
@@ -1173,7 +1172,7 @@ body[data-desk-mode="mobile"] dialog .detail-body :is(input:not([type="checkbox"
   min-block-size: 44px;
 }
 body[data-desk-mode="mobile"] #cols .desk-widget-summary[data-short-summary] .go { min-block-size: 32px; }
-body[data-desk-mode="mobile"] #cols #capture-text { flex: 1 0 100%; min-width: 0; order: -1; }
+body[data-desk-mode="mobile"] #cols #capture-text { flex: 1 0 100%; min-width: 0; }
 body[data-desk-mode="mobile"] #cols .capture select { background-position-y: center; }
 body[data-desk-mode="mobile"] .layout-tile-title { min-height: min(40px, 50cqh); }
 body[data-desk-mode="mobile"] .layout-display-widget { container-type: size; }
@@ -1397,3 +1396,85 @@ body[data-desk-keyboard] .desk-alerts { bottom: calc(var(--desk-visible-bottom) 
 .desk-mood-chart details summary { min-height: 32px; cursor: pointer; }
 .desk-mood-chart ul { margin-block: 4px; padding-inline-start: 24px; }
 .desk-mood-chart li a { display: inline-block; min-height: 28px; color: var(--accent); }
+
+/* The column owns overflow on desktop; automatic tiles can share its height. */
+body[data-desk-mode="desktop"] #cols:not([data-flow], [data-fixed-heights]) .col > .zone[data-auto-height]:not([data-summary-height]) {
+  flex: 0 1 var(--display-height) !important;
+  min-height: var(--widget-min-height) !important;
+}
+body[data-desk-mode="desktop"] #cols:not([data-flow]) .col > .zone[data-fill-height] {
+  flex: 1 1 var(--widget-min-height);
+  min-height: var(--widget-min-height);
+}
+body[data-desk-mode="desktop"] #cols:not([data-flow], [data-fixed-heights]) .col > #clock-zone.grow[data-auto-height] {
+  flex-grow: 1 !important;
+}
+body[data-desk-mode="desktop"] #cols:not([data-flow]) .col .zb { overscroll-behavior-y: auto; }
+.col:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+body[data-desk-mode="desktop"] #cols:not([data-flow]) .row-splitter { height: 8px; }
+@media (max-height: 799px) {
+  body[data-desk-mode="desktop"] .desk { padding-block: 8px; gap: 8px; }
+}
+
+#cols .col > #capture-zone[data-capture-content][data-auto-height] {
+  flex: none !important;
+}
+#cols .desk-flow-item > #capture-zone[data-capture-content][data-auto-height] {
+  height: auto;
+}
+#capture-zone[data-capture-content] > :is(.capture, .cap-prev, .scope-note) {
+  flex: none;
+}
+@container (max-width: 380px) {
+  #capture-zone .capture input { flex-basis: 100%; }
+  #capture-zone .capture select { flex: 1; min-width: 0; }
+}
+
+#cols .zone { position: relative; }
+.desk-collapse-widget.go { display: none; }
+#desk:not([data-private]) #cols .zone:not([data-folded]) > .desk-collapse-widget {
+  position: absolute;
+  z-index: 1;
+  inset-block-start: 4px;
+  inset-inline-end: 4px;
+  display: inline-flex;
+  min-width: 32px;
+  min-height: 32px;
+  padding: 0;
+  background: var(--panel);
+  font-size: 16px;
+}
+#desk:not([data-private]) #cols .zone:has(> .desk-collapse-widget) >
+  :is(.zh, .clock-main, .status-card, .next-row, .capture, .desk-widget-summary) {
+  padding-inline-end: max(var(--widget-inset), 41px);
+}
+@media (any-pointer: coarse) {
+  #cols :is(.desk-collapse-widget.go, .capture input, .capture select, .capture .go,
+    .calendar-modes .go, .mday, .task .go, .task .cb) { min-block-size: 44px; }
+  #cols .task .cb { min-inline-size: 44px; }
+  #cols .capture input { font-size: 1rem; }
+  #desk:not([data-private]) #cols .zone:not([data-folded]) > .desk-collapse-widget { min-width: 44px; min-height: 44px; }
+  #desk:not([data-private]) #cols .zone:has(> .desk-collapse-widget) >
+    :is(.zh, .clock-main, .status-card, .next-row, .capture, .desk-widget-summary) {
+    padding-inline-end: max(var(--widget-inset), 53px);
+  }
+}
+
+body[data-desk-mode="desktop"] #cols:not([data-flow]) .col > #capture-zone[data-fill-height][data-capture-content] {
+  min-height: min-content;
+}
+#desk-jump .desk-shortcut-symbol {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 1.2em;
+  margin-inline-end: 3px;
+  color: var(--accent);
+  font-size: 1.15em;
+  line-height: 1;
+}
+
+@media (max-width: 420px) and (min-height: 600px) {
+  #desk-jump > :is(a, button) { flex-direction: column; gap: 2px; }
+  #desk-jump .desk-shortcut-symbol { margin-inline-end: 0; }
+}

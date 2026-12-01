@@ -121,7 +121,7 @@ class DeskPageTests(unittest.TestCase):
         for part in (
             "/api/items?type=H",
             "/api/notes?limit=5",
-            "&horizon=14",
+            "&horizon=",
             "&person=self",
         ):
             self.assertIn(part, text)

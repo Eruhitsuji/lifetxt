@@ -91,6 +91,13 @@ const expanded = readLayout(legacy);
 assert.deepEqual(expanded.cols, [legacy.cols[0], [...legacy.cols[1], ...EXTRAS]]);
 assert.deepEqual(expanded.hidden, EXTRAS);
 assert.ok(expanded.hidden.includes("commands"));
+assert.equal(expanded.deadlineHorizon, undefined);
+for (const value of [7, 14, 30, 90]) {
+  assert.equal(readLayout({...legacy, deadlineHorizon: value}).deadlineHorizon, value);
+}
+for (const value of [0, -7, 13, "14", 91, {days: 14}]) {
+  assert.equal(readLayout({...legacy, deadlineHorizon: value}).deadlineHorizon, undefined);
+}
 assert.equal(expanded.split, 62);
 assert.deepEqual(expanded.heights, {tasks: 240});
 assert.deepEqual(expanded.fonts, {clock: "l"});

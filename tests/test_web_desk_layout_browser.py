@@ -82,6 +82,7 @@ class DeskLayoutBrowserTests(unittest.TestCase):
                             )
                             route.fulfill(response=response, json=config)
 
+                        self.check_responsive_presets(browser, port, noon)
                         self.check_deadline_horizon(browser, port, noon, day)
                         page.route("**/api/config", noon)
                         page.goto(f"http://127.0.0.1:{port}/desk?lang=en")
@@ -393,6 +394,115 @@ class DeskLayoutBrowserTests(unittest.TestCase):
                 finally:
                     server.should_exit = True
                     thread.join(timeout=5)
+
+    def check_responsive_presets(self, browser, port, configure_time):
+        from playwright.sync_api import expect
+
+        url = f"http://127.0.0.1:{port}/desk?lang=en"
+        page = browser.new_page(viewport={"width": 1440, "height": 900})
+        try:
+            page.route("**/api/config", configure_time)
+            for width, height in ((1440, 900), (1366, 768)):
+                page.set_viewport_size({"width": width, "height": height})
+                for preset in (
+                    "standard",
+                    "clock",
+                    "tasks",
+                    "calendar",
+                    "workday",
+                    "overview",
+                    "triage",
+                    "notes",
+                    "focus",
+                    "daily",
+                    "life-dashboard",
+                    "balance",
+                    "analytics",
+                    "ambient",
+                ):
+                    with self.subTest(preset=preset, viewport=(width, height)):
+                        page.goto(f"{url}&preset={preset}")
+                        expect(page.locator("#desk-refresh")).to_be_enabled()
+                        page.wait_for_function(
+                            """() => {
+                                const board = document.getElementById('cols');
+                                return board.scrollWidth <= board.clientWidth + 1
+                                  && board.scrollHeight <= board.clientHeight + 1
+                                  && [...board.querySelectorAll('.col:not([hidden])')].every(
+                                      column => column.scrollHeight <= column.clientHeight + 1);
+                            }""",
+                            timeout=3000,
+                        )
+                        capture = page.locator("#capture-zone")
+                        if capture.is_visible():
+                            expect(capture.locator("#capture-text")).to_be_in_viewport()
+
+            page.set_viewport_size({"width": 1280, "height": 600})
+            page.evaluate(
+                """() => localStorage.setItem('desk-layout', JSON.stringify({
+                  cols: [['calendar', 'clock', 'status'], ['tasks', 'next', 'capture']],
+                  ratio: 'balanced', font: 'm',
+                  heights: {calendar: 800, tasks: 800, next: 180},
+                  autoHeight: false,
+                  hidden: ['status', 'capture']
+                }))"""
+            )
+            page.goto(url)
+            expect(page.locator("#desk-refresh")).to_be_enabled()
+            left, right = (page.locator(f"#col-{i}") for i in range(2))
+            left.focus()
+            left.press("End")
+            page.wait_for_function("document.querySelector('#col-0').scrollTop > 0")
+            self.assertEqual(right.evaluate("el => el.scrollTop"), 0)
+            right.evaluate("el => { el.scrollTop = el.scrollHeight; }")
+            next_event = page.locator("#next-zone")
+            expect(next_event).to_be_in_viewport()
+            self.assertTrue(
+                next_event.evaluate(
+                    """el => getComputedStyle(el).backgroundImage.includes('gradient')
+                       && el.querySelector('#next-event').offsetHeight >= el.clientHeight"""
+                )
+            )
+            collapse = next_event.get_by_role("button", name="Collapse Next event")
+            collapse.press("Enter")
+            opener = next_event.get_by_role("button", name="Expand Next event")
+            expect(opener).to_be_focused()
+            opener.press("Enter")
+            expect(next_event).to_be_focused()
+            expect(collapse).to_be_visible()
+        finally:
+            page.close()
+
+        for width, height, mode in (
+            (390, 844, "mobile"),
+            (834, 1194, "mobile"),
+            (1024, 768, "desktop"),
+        ):
+            with self.subTest(touch=(width, height)):
+                touch = browser.new_page(
+                    viewport={"width": width, "height": height},
+                    has_touch=True,
+                    color_scheme="dark",
+                )
+                try:
+                    touch.goto(f"{url}&preset=standard")
+                    expect(touch.locator("body")).to_have_attribute(
+                        "data-desk-mode", mode
+                    )
+                    expect(touch.locator("#desk-refresh")).to_be_enabled()
+                    capture = touch.locator("#capture-zone")
+                    expect(capture.locator("#capture-text")).to_be_visible()
+                    self.assertGreaterEqual(
+                        capture.locator("#capture-text").bounding_box()["height"], 44
+                    )
+                    self.assertEqual(
+                        touch.locator("#col-0").evaluate(
+                            "el => getComputedStyle(el).display"
+                        ),
+                        "contents" if mode == "mobile" else "flex",
+                    )
+                finally:
+                    touch.close()
 
     def check_deadline_horizon(self, browser, port, noon, day):
         from playwright.sync_api import expect

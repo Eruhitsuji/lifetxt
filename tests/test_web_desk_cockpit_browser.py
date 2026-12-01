@@ -47,12 +47,21 @@ class DeskCockpitBrowserTests(unittest.TestCase):
 """,
                 encoding="utf-8",
             )
-            with TestClient(create_app(paths=[str(source)], read_only=True)) as client:
+            with TestClient(create_app(paths=[str(source)])) as client:
 
                 def serve(route):
                     url = urlsplit(route.request.url)
                     path = url.path + ("?" + url.query if url.query else "")
-                    response = client.get(path)
+                    response = client.request(
+                        route.request.method,
+                        path,
+                        content=route.request.post_data_buffer,
+                        headers={
+                            key: value
+                            for key, value in route.request.headers.items()
+                            if key in {"content-type", "if-match"}
+                        },
+                    )
                     if url.path == "/api/config":
                         data = response.json()
                         data.update(today=day, current_datetime=day + "T12:00:00+00:00")
@@ -60,7 +69,7 @@ class DeskCockpitBrowserTests(unittest.TestCase):
                     else:
                         route.fulfill(
                             status=response.status_code,
-                            content_type=response.headers.get("content-type"),
+                            headers=dict(response.headers),
                             body=response.content,
                         )
 
@@ -185,5 +194,16 @@ class DeskCockpitBrowserTests(unittest.TestCase):
                     expect(phone.locator(".day-graph-linear")).to_be_hidden()
                     phone.locator("#desk-privacy").tap()
                     expect(phone.locator(".day-graph-linear")).to_be_visible()
+
+                    phone.locator('#desk-jump a[href="#capture-zone"]').tap()
+                    input_field = phone.locator("#capture-text")
+                    expect(input_field).to_be_in_viewport()
+                    input_field.fill("Test quick add from the phone")
+                    input_field.press("Enter")
+                    expect(input_field).to_have_value("")
+                    self.assertIn(
+                        "Test quick add from the phone",
+                        source.read_text(encoding="utf-8"),
+                    )
                 finally:
                     browser.close()

@@ -10,7 +10,7 @@ const DeskClock = (() => {
       formatHelp: "Tokens: YYYY MM M DD D dddd ddd HH H hh h mm ss A GGGG WW z Z; put plain text in [brackets].", badFormat: "That format is not valid.",
       weekday: "Show weekday", week: "Show week number", dayOfYear: "Show day of year", weekText: "Week {n}", dayText: "Day {n}",
       zones: "Other time zones", zone: "Time zone (e.g. Europe/London)", addZone: "Add time zone", removeZone: "Remove {zone}", badZone: "Unknown time zone.", dupZone: "That time zone is already shown.", manyZones: "Up to {n} time zones.",
-      progress: "Progress bars", progressNames: {day: "Today", week: "This week", year: "This year"},
+      progress: "Progress bars", progressNames: {day: "Today", week: "This week", month: "This month", quarter: "This quarter", year: "This year"},
       countdown: "Countdown to", countdownLabel: "Countdown name", dateGroup: "Date", countdownGroup: "Countdown", addCountdown: "Add countdown", removeCountdown: "Remove countdown {n}", countdownSeconds: "Show countdown seconds", spanSeconds: "{s} s", nextEvent: "Show time until today's next event", untilNext: "Until {name}", noNext: "No more events today",
       target: "Target", left: "{span} left", passed: "{span} ago", spanDays: "{d} d {h} h {m} min", spanHours: "{h} h {m} min", spanMin: "{m} min", reset: "Reset clock"},
     ja: {button: "時計", title: "時計の表示", close: "閉じる", note: "設定はこのブラウザに保存されます。時刻はワークスペースの時計が基準です。",
@@ -20,13 +20,13 @@ const DeskClock = (() => {
       formatHelp: "使える記号: YYYY MM M DD D dddd ddd HH H hh h mm ss A GGGG WW z Z。そのまま表示する文字は [ ] で囲みます。", badFormat: "書式が正しくありません。",
       weekday: "曜日を表示する", week: "週番号を表示する", dayOfYear: "通日を表示する", weekText: "第{n}週", dayText: "年内 {n}日目",
       zones: "他のタイムゾーン", zone: "タイムゾーン（例: Europe/London）", addZone: "タイムゾーンを追加", removeZone: "{zone} を削除", badZone: "不明なタイムゾーンです。", dupZone: "すでに表示しています。", manyZones: "タイムゾーンは{n}件までです。",
-      progress: "経過バー", progressNames: {day: "今日", week: "今週", year: "今年"},
+      progress: "経過バー", progressNames: {day: "今日", week: "今週", month: "今月", quarter: "今四半期", year: "今年"},
       countdown: "カウントダウン先", countdownLabel: "カウントダウンの名前", dateGroup: "日付", countdownGroup: "カウントダウン", addCountdown: "カウントダウンを追加", removeCountdown: "カウントダウン {n} を削除", countdownSeconds: "カウントダウンの秒を表示する", spanSeconds: "{s}秒", nextEvent: "今日の次の予定までの時間を表示する", untilNext: "{name} まで", noNext: "今日の予定はもうありません",
       target: "目標", left: "あと {span}", passed: "{span} 経過", spanDays: "{d}日 {h}時間 {m}分", spanHours: "{h}時間 {m}分", spanMin: "{m}分", reset: "時計を標準に戻す"}
   };
   const TOKENS = ["YYYY", "YY", "MMMM", "MMM", "MM", "M", "DD", "D", "dddd", "ddd", "dd", "d", "E", "HH", "H", "hh", "h", "mm", "m", "ss", "s", "A", "a", "GGGG", "WW", "W", "ZZ", "Z", "z"].sort((a, b) => b.length - a.length);
   const STYLES = ["digital", "large", "analog"], SIZES = ["s", "m", "l", "xl"], SCALE = {s: .75, m: 1, l: 1.3, xl: 1.65};
-  const DATES = ["standard", "long", "iso", "none", "custom"], BARS = ["day", "week", "year"], MAX_ZONES = 6, MAX_COUNTDOWNS = 6;
+  const DATES = ["standard", "long", "iso", "none", "custom"], BARS = ["day", "week", "month", "quarter", "year"], MAX_ZONES = 6, MAX_COUNTDOWNS = 6;
   const DEFAULTS = () => ({style: "digital", size: "m", hour: "24", seconds: true, date: "standard", format: "YYYY-MM-DD ddd",
     weekday: true, week: true, dayOfYear: true, zones: [], progress: [], countdowns: [], countdownSeconds: false, nextEvent: false});
   const fmt = (s, v) => s.replace(/\{(\w+)\}/g, (_, k) => v[k]);
@@ -85,7 +85,13 @@ const DeskClock = (() => {
   function progress(d) {
     const day = (d.getUTCHours() * 3600 + d.getUTCMinutes() * 60 + d.getUTCSeconds()) / 86400;
     const year = d.getUTCFullYear(), days = (Date.UTC(year + 1, 0, 1) - Date.UTC(year, 0, 1)) / 86400000;
-    return {day, week: ((d.getUTCDay() + 6) % 7 + day) / 7, year: (dayOfYear(d) - 1 + day) / days};
+    const month = d.getUTCMonth(), quarter = Math.floor(month / 3) * 3;
+    const fraction = (start, end) => {
+      const from = Date.UTC(year, start, 1), to = Date.UTC(year, end, 1);
+      return (d.getTime() - from) / (to - from);
+    };
+    return {day, week: ((d.getUTCDay() + 6) % 7 + day) / 7, month: fraction(month, month + 1),
+      quarter: fraction(quarter, quarter + 3), year: (dayOfYear(d) - 1 + day) / days};
   }
 
   function create({lang, field, nextEvent, onChange}) {

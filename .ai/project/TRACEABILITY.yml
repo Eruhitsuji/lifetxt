@@ -2,6 +2,62 @@ schema_version: 1
 
 traceability:
   chains:
+    - requirement_id: req-web-desk-day-views
+      capability_id: cap-web-desk
+      epic: https://github.com/Eruhitsuji/lifetxt/issues/1829
+      task_issue: https://github.com/Eruhitsuji/lifetxt/issues/1904
+      pull_request: https://github.com/Eruhitsuji/lifetxt/pull/1905
+      changed_files_or_scope: ["Desk day clock and linear schedule/activity view."]
+      tests_or_evidence:
+        - tests/test_web_desk_pending.py
+        - tests/test_web_desk_cockpit_browser.py
+      status: in_review
+
+    - requirement_id: req-web-desk-progress
+      capability_id: cap-web-desk
+      epic: https://github.com/Eruhitsuji/lifetxt/issues/1829
+      task_issue: https://github.com/Eruhitsuji/lifetxt/issues/1901
+      pull_request: https://github.com/Eruhitsuji/lifetxt/pull/1905
+      changed_files_or_scope: ["Daily and project progress in the Desk Summary widget."]
+      tests_or_evidence:
+        - tests/test_web_desk_cockpit_browser.py
+        - tests/test_web_layout_url.py
+      status: in_review
+
+    - requirement_id: req-web-desk-habit-heatmap
+      capability_id: cap-web-desk
+      epic: https://github.com/Eruhitsuji/lifetxt/issues/1829
+      task_issue: https://github.com/Eruhitsuji/lifetxt/issues/1903
+      pull_request: https://github.com/Eruhitsuji/lifetxt/pull/1905
+      changed_files_or_scope: ["Habit history heatmap with four record states and detail links."]
+      tests_or_evidence:
+        - tests/test_web_desk_cockpit_browser.py
+        - tests/test_web_layout_url.py
+      status: in_review
+
+    - requirement_id: req-web-desk-mood
+      capability_id: cap-web-desk
+      epic: https://github.com/Eruhitsuji/lifetxt/issues/1829
+      task_issue: https://github.com/Eruhitsuji/lifetxt/issues/1902
+      pull_request: https://github.com/Eruhitsuji/lifetxt/pull/1905
+      changed_files_or_scope: ["Desk mood trend from the Statistics API with gaps and Planner links."]
+      tests_or_evidence:
+        - tests/test_web_routes_analytics.py
+        - tests/test_web_desk_cockpit_browser.py
+      status: in_review
+
+    - requirement_id: req-web-desk-presets
+      capability_id: cap-web-desk
+      epic: https://github.com/Eruhitsuji/lifetxt/issues/1829
+      task_issue: https://github.com/Eruhitsuji/lifetxt/issues/1900
+      pull_request: https://github.com/Eruhitsuji/lifetxt/pull/1905
+      changed_files_or_scope: ["Five Desk presets, month and quarter clock bars, and bilingual guides."]
+      tests_or_evidence:
+        - tests/test_web_desk_pending.py
+        - tests/test_web_layout_url.py
+        - tests/test_web_desk_cockpit_browser.py
+      status: in_review
+
     - requirement_id: req-web-desk-deadline-horizon
       capability_id: cap-web-desk
       epic: https://github.com/Eruhitsuji/lifetxt/issues/1829

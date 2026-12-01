@@ -1,0 +1,189 @@
+"""Exercise the Desk cockpit with data from the registered Web routes."""
+
+import tempfile
+import unittest
+from pathlib import Path
+from urllib.parse import urlsplit
+
+from tests.test_web_planner_browser import browser_path
+
+
+class DeskCockpitBrowserTests(unittest.TestCase):
+    def test_preset_visualizations_and_saved_layout(self):
+        try:
+            from fastapi.testclient import TestClient
+            from playwright.sync_api import expect, sync_playwright
+        except ImportError:
+            self.skipTest("Optional Web/Playwright dependencies unavailable")
+
+        from lifetxt import bootstrap_legacy_surfaces
+        from lifetxt.webapp import create_app
+
+        bootstrap_legacy_surfaces()
+        day = "2024-02-29"
+        with (
+            tempfile.TemporaryDirectory() as directory,
+            sync_playwright() as playwright,
+        ):
+            executable = browser_path() or playwright.chromium.executable_path
+            if not Path(executable).is_file():
+                self.skipTest("Optional Chromium unavailable")
+            source = Path(directory, "life.txt")
+            source.write_text(
+                f"""[N] E "Overnight plan" from:2024-02-28T23:40 to:{day}T06:40
+[N] E "Overlapping plan" from:{day}T06:00 to:{day}T07:30
+[N] E "All day <b>event</b>" on:{day}
+[N] S "Recorded activity" from:{day}T08:00 to:{day}T09:00 person:self state:working
+[/] S "Open activity" from:{day}T10:00 person:self state:working
+[N] S "Another person's activity" from:{day}T08:00 to:{day}T09:00 person:other state:working
+[ ] T "Open task" due:{day} project:Study
+[x] T "Completed task" due:{day} done:{day} project:Study
+[ ] T "Overdue task" due:2024-02-28 project:Study
+[ ] H "Reading" done:{day} done:2024-02-28 habit_minimum_done:2024-02-28 habit_rest:2024-02-27
+[ ] H "Stretching" habit_rest:{day}
+[N] J "First diary" on:2024-02-26 mood:good
+[N] J "Second diary" on:2024-02-27 mood:bad
+[N] J "Third diary" on:{day} mood:great
+""",
+                encoding="utf-8",
+            )
+            with TestClient(create_app(paths=[str(source)], read_only=True)) as client:
+
+                def serve(route):
+                    url = urlsplit(route.request.url)
+                    path = url.path + ("?" + url.query if url.query else "")
+                    response = client.get(path)
+                    if url.path == "/api/config":
+                        data = response.json()
+                        data.update(today=day, current_datetime=day + "T12:00:00+00:00")
+                        route.fulfill(status=200, json=data)
+                    else:
+                        route.fulfill(
+                            status=response.status_code,
+                            content_type=response.headers.get("content-type"),
+                            body=response.content,
+                        )
+
+                browser = playwright.chromium.launch(
+                    executable_path=executable, headless=True, args=["--no-sandbox"]
+                )
+                try:
+                    page = browser.new_page(viewport={"width": 1440, "height": 950})
+                    page.route("http://desk.test/**", serve)
+                    page.goto("http://desk.test/desk?lang=en&preset=life-dashboard")
+                    expect(page.locator("#desk-refresh")).to_be_enabled()
+
+                    calendar = page.locator("#timeline")
+                    expect(calendar.locator(".day-graph-clock")).to_be_visible()
+                    expect(calendar.locator(".day-planned .day-span")).to_have_count(2)
+                    expect(calendar.locator(".day-recorded .day-span")).to_have_count(1)
+                    expect(calendar.locator(".day-recorded .day-point")).to_have_count(
+                        1
+                    )
+                    expect(calendar).to_contain_text("No end time recorded")
+                    expect(calendar).not_to_contain_text("Another person's activity")
+                    expect(calendar.locator("b")).to_have_count(0)
+                    calendar.get_by_role("button", name="All day <b>event</b>").press(
+                        "Enter"
+                    )
+                    expect(page.locator("#detail-heading")).to_have_text(
+                        "All day <b>event</b>"
+                    )
+                    page.locator("#detail-close").click()
+
+                    progress = page.locator("#summary")
+                    expect(progress).to_contain_text("1 / 2 completed")
+                    expect(progress).to_contain_text("1 / 1 completed")
+                    expect(progress).to_contain_text("1 rest")
+                    expect(
+                        progress.locator('.desk-progress-card[data-view="rings"]')
+                    ).to_have_count(2)
+
+                    history = page.locator(".desk-habit-history")
+                    for recorded, state in (
+                        (day, "done"),
+                        ("2024-02-28", "minimum"),
+                        ("2024-02-27", "rest"),
+                        ("2024-02-26", "missing"),
+                    ):
+                        expect(
+                            history.locator(f'button[data-date="{recorded}"]')
+                        ).to_have_attribute("data-habit-day", state)
+                    today = history.locator(f'button[data-date="{day}"]')
+                    today.focus()
+                    today.press("ArrowLeft")
+                    previous = history.locator('button[data-date="2024-02-28"]')
+                    expect(previous).to_be_focused()
+                    previous.press("Enter")
+                    expect(page.locator("#detail-heading")).to_have_text("Reading")
+                    expect(page.locator("#detail-content")).to_contain_text("Minimum")
+                    page.locator("#detail-close").click()
+
+                    mood = page.locator("#mood")
+                    expect(mood.locator(".mood-point")).to_have_count(3)
+                    expect(mood.locator(".mood-line")).to_have_count(1)
+                    mood.locator("summary").click()
+                    expect(
+                        mood.get_by_role("link", name=f"{day} · 4")
+                    ).to_have_attribute("href", f"/planner?date={day}&lang=en")
+
+                    page.locator("#layout-open").click()
+                    page.locator(
+                        '[data-preview-widget="calendar"] .layout-tile-title'
+                    ).click()
+                    day_view = page.locator('[data-key="calendar-view"]')
+                    day_view.select_option("timeline")
+                    page.locator(
+                        '[data-preview-widget="summary"] .layout-tile-title'
+                    ).click()
+                    page.locator('[data-key="summary-view"]').select_option("projects")
+                    page.locator('[data-key="share"]').click()
+                    shared = page.url.replace("lang=en", "lang=ja")
+                    page.locator("#clock-open").click()
+                    page.locator('[data-key="bar-month"]').check()
+                    page.locator('[data-key="bar-quarter"]').check()
+                    page.locator("#layout-close").click()
+                    expect(
+                        page.locator('#clock-bars [data-bar="month"] .bar-value')
+                    ).to_have_text("98%")
+                    expect(
+                        page.locator('#clock-bars [data-bar="quarter"] .bar-value')
+                    ).to_have_text("65%")
+                    expect(calendar.locator(".day-graph-linear")).to_be_visible()
+                    project = progress.locator(".desk-progress-card").filter(
+                        has_text="Study"
+                    )
+                    expect(project).to_contain_text("1 / 3 completed")
+                    expect(project).to_contain_text("1 overdue")
+                    project.locator("summary").click()
+                    expect(
+                        project.get_by_role("button", name="Open task")
+                    ).to_be_visible()
+
+                    phone = browser.new_page(
+                        viewport={"width": 320, "height": 844},
+                        is_mobile=True,
+                        has_touch=True,
+                        color_scheme="dark",
+                    )
+                    phone.route("http://desk.test/**", serve)
+                    phone.goto(shared)
+                    expect(phone.locator(".day-graph-linear")).to_be_visible()
+                    expect(phone.locator("#summary")).to_contain_text("1 / 3 完了")
+                    expect(phone.locator(".desk-habit-history")).to_contain_text(
+                        "未記録"
+                    )
+                    expect(phone.locator("#mood")).to_contain_text("3日分の記録")
+                    self.assertTrue(
+                        phone.locator("#cols").evaluate(
+                            "el => el.scrollWidth <= el.clientWidth"
+                        )
+                    )
+                    phone.locator("#desk-more").tap()
+                    phone.locator("#desk-privacy").tap()
+                    expect(phone.locator("#mood-zone")).to_be_hidden()
+                    expect(phone.locator(".day-graph-linear")).to_be_hidden()
+                    phone.locator("#desk-privacy").tap()
+                    expect(phone.locator(".day-graph-linear")).to_be_visible()
+                finally:
+                    browser.close()

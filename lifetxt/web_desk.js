@@ -1633,22 +1633,47 @@
     setInterval(checkAlerts, 5000);
   }
 
-  // ---- Details dialog ----
-  function syncDetailViewport() {
-    const dialog = $("detail-dialog"), viewport = window.visualViewport;
-    // Follow the visible area when a mobile keyboard opens without resizing the layout viewport.
-    if (!viewport || viewport.scale !== 1) {
-      dialog.style.removeProperty("--detail-visible-height");
-      dialog.style.removeProperty("--detail-visible-bottom");
-      return;
-    }
-    dialog.style.setProperty("--detail-visible-height", viewport.height + "px");
-    const bottom = Math.max(0, window.innerHeight - viewport.height - viewport.offsetTop);
-    dialog.style.setProperty("--detail-visible-bottom", bottom + "px");
+  function initDeskViewport() {
+    const viewport = window.visualViewport;
+    if (!viewport) return;
+    const touch = matchMedia("(any-pointer: coarse)"), body = document.body;
+    let frame = null, revealFocus = false;
+    const update = () => {
+      frame = null;
+      const reveal = revealFocus;
+      revealFocus = false;
+      const {height, offsetTop, scale} = viewport;
+      // Pinch zoom also shrinks the visual viewport, but should retain the normal layout.
+      const unzoomed = scale === 1 && height > 0;
+      const keyboard = unzoomed && touch.matches && window.innerHeight - height >= 100;
+      body.toggleAttribute("data-desk-keyboard", keyboard);
+      if (!unzoomed) {
+        for (const edge of ["height", "top", "bottom"]) body.style.removeProperty("--desk-visible-" + edge);
+        return;
+      }
+      body.style.setProperty("--desk-visible-height", height + "px");
+      body.style.setProperty("--desk-visible-top", Math.max(0, offsetTop) + "px");
+      body.style.setProperty("--desk-visible-bottom", Math.max(0, window.innerHeight - height - offsetTop) + "px");
+      const active = document.activeElement;
+      if (keyboard && reveal && active?.matches("textarea, input:not([type=button], [type=checkbox], [type=radio], [type=range], [type=submit])")) {
+        active.scrollIntoView({block: "nearest", inline: "nearest", behavior: "instant"});
+      }
+    };
+    const schedule = reveal => {
+      revealFocus ||= reveal;
+      if (frame === null) frame = requestAnimationFrame(update);
+    };
+    viewport.addEventListener("resize", () => schedule(true), {passive: true});
+    viewport.addEventListener("scroll", () => schedule(false), {passive: true});
+    window.addEventListener("resize", () => schedule(true), {passive: true});
+    document.addEventListener("focusin", () => {
+      if (body.hasAttribute("data-desk-keyboard")) schedule(true);
+    });
+    update();
   }
+  // ---- Details dialog ----
   function openDetailDialog(focus = $("detail-close")) {
     const dialog = $("detail-dialog");
-    syncDetailViewport();
     dialog.showModal();
     dialog.querySelector(".detail-body").scrollTop = 0;
     $("detail-heading").scrollTop = 0;
@@ -4900,10 +4925,7 @@
     writePath = health.writable_path || "";
     $("capture-text").disabled = !writable; $("capture-form").querySelector("button").disabled = !writable;
     $("detail-close").onclick = () => $("detail-dialog").close();
-    const updateOpenDetail = () => { if ($("detail-dialog").open) syncDetailViewport(); };
-    window.visualViewport?.addEventListener("resize", updateOpenDetail, {passive: true});
-    window.visualViewport?.addEventListener("scroll", updateOpenDetail, {passive: true});
-    window.addEventListener("resize", updateOpenDetail, {passive: true});
+    initDeskViewport();
     $("capture-form").onsubmit = capture;
     $("capture-text").oninput = livePreview; $("capture-syntax").onchange = livePreview;
     initTheme();

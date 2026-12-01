@@ -395,16 +395,17 @@ class DeskLayoutBrowserTests(unittest.TestCase):
             page.add_init_script(
                 """(() => {
                     const viewport = new EventTarget();
-                    let height, offset = 0;
+                    let height, offset = 0, scale = 1;
                     Object.defineProperties(viewport, {
                         height: {get: () => height ?? innerHeight},
                         offsetTop: {get: () => offset},
-                        scale: {value: 1},
+                        scale: {get: () => scale},
                     });
                     Object.defineProperty(window, 'visualViewport', {value: viewport});
-                    window.setTestVisibleViewport = (nextHeight, nextOffset = 0) => {
+                    window.setTestVisibleViewport = (nextHeight, nextOffset = 0, nextScale = 1) => {
                         height = nextHeight;
                         offset = nextOffset;
+                        scale = nextScale;
                         viewport.dispatchEvent(new Event('resize'));
                     };
                 })()"""
@@ -602,8 +603,63 @@ class DeskLayoutBrowserTests(unittest.TestCase):
             expect(page.locator("#desk-refresh")).to_be_enabled()
             expect(shortcuts.get_by_role("link", name="Calendar")).to_be_visible()
             expect(shortcuts.get_by_role("link", name="Quick add")).to_be_hidden()
+            self.check_keyboard_viewport(page, port)
         finally:
             phone.close()
+
+    def check_keyboard_viewport(self, page, port):
+        from playwright.sync_api import expect
+
+        page.goto(f"http://127.0.0.1:{port}/desk?lang=en&preset=workday")
+        expect(page.locator("#desk-refresh")).to_be_enabled()
+        field = page.locator('#search-form input[name="q"]')
+        shortcuts = page.locator("#desk-jump")
+        body = page.locator("body")
+        expect(field).to_have_attribute("enterkeyhint", "search")
+        expect(page.locator("#capture-text")).to_have_attribute("enterkeyhint", "done")
+        field.tap()
+
+        page.evaluate("setTestVisibleViewport(290, 23, 1.5)")
+        expect(shortcuts).to_be_visible()
+        page.evaluate("setTestVisibleViewport(290, 23)")
+        expect(shortcuts).to_be_hidden()
+        expect(page.locator("#desk-refresh")).to_be_hidden()
+        desk = page.locator("#desk").bounding_box()
+        self.assertAlmostEqual(desk["y"], 23, delta=1)
+        self.assertAlmostEqual(desk["height"], 290, delta=1)
+        expect(field).to_be_focused()
+        bounds = field.bounding_box()
+        self.assertGreaterEqual(bounds["y"], 23)
+        self.assertLessEqual(bounds["y"] + bounds["height"], 313)
+        field.fill("Desk sample 29")
+        field.press("Enter")
+        expect(page.locator("#search")).to_contain_text("Desk sample 29")
+        page.evaluate("setTestVisibleViewport(undefined)")
+        expect(shortcuts).to_be_visible()
+        expect(field).to_have_value("Desk sample 29")
+
+        for width, height, visible in ((390, 844, 245), (844, 390, 175)):
+            with self.subTest(keyboard=(width, height)):
+                page.set_viewport_size({"width": width, "height": height})
+                page.locator("#desk-more").tap()
+                page.locator("#desk-commands").tap()
+                command = page.locator("#desk-command-input")
+                expect(command).to_be_focused()
+                expect(command).to_have_attribute("enterkeyhint", "go")
+                expect(command).to_have_attribute("autocapitalize", "none")
+                command.fill("/search Desk sample")
+                page.evaluate("(h) => setTestVisibleViewport(h, 12)", visible)
+                expect(body).to_have_attribute("data-desk-keyboard", "")
+                dialog = page.locator("#desk-command-dialog").bounding_box()
+                self.assertGreaterEqual(dialog["y"], 11)
+                self.assertLessEqual(dialog["y"] + dialog["height"], 13 + visible)
+                bounds = command.bounding_box()
+                self.assertGreaterEqual(bounds["y"], 12)
+                self.assertLessEqual(bounds["y"] + bounds["height"], 12 + visible)
+                expect(command).to_have_value("/search Desk sample")
+                page.locator("#desk-command-close").tap()
+                page.evaluate("setTestVisibleViewport(undefined)")
+                expect(shortcuts).to_be_visible()
 
     def check_preview_gestures(self, browser, port):
         from playwright.sync_api import expect

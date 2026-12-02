@@ -294,8 +294,7 @@
   const fmt = (s, v) => s.replace(/\{(\w+)\}/g, (_, k) => v[k]);
   let eventItems = [], mode = "day", pickedDay = "",  weekEvents = [], today = "", clock = null, writable = false, pending = false, generation = 0, revision = null, items = [], nowIso = "", events = [];
   const recordRevisions = new WeakMap();
-  // loaded: calendar data arrived; shownMode: the range the calendar holds.
-  let loaded = false, shownMode = "", nextFailed = false, latestLoad = null;
+  let loaded = false, shownCalendar = "", failedCalendar = "", nextFailed = false, latestLoad = null;
   const DEFAULT_REFRESH_MS = 60000;
   let refreshMs = DEFAULT_REFRESH_MS, presence = {};
   let tickTimer = null, refreshTimer = null, refreshing = null, nextDateCheck = 0;
@@ -838,7 +837,18 @@
     openDetailDialog(title);
   }
 
-  const panelUpdates = new Map(), panelRequests = new Map();
+  const panelUpdates = new Map(), panelRequests = new Map(), panelViews = new Map();
+  function preparePanelView(name, view, reset) {
+    if (panelViews.get(name) === view) return;
+    panelViews.set(name, view);
+    panelUpdates.delete(name);
+    const feedback = panelFeedback(name);
+    if (feedback) {
+      feedback.textContent = "";
+      feedback.removeAttribute("data-failed");
+    }
+    reset?.();
+  }
   function panelFeedback(name) { return $(name + "-zone")?.querySelector("[data-panel-feedback]"); }
   function panelSuccess(name, message = "") {
     const node = panelFeedback(name);
@@ -877,6 +887,10 @@
   }
   function loadTasksPanel() {
     const day = selectedDate(), sync = linkTasks && day !== today;
+    preparePanelView("tasks", sync ? "date:" + day : "today:" + today, () => {
+      note("tasks", t.loading);
+      $("count-overdue").textContent = $("count-today").textContent = $("count-next").textContent = "";
+    });
     if (sync) return loadPanel("tasks", [scopedList("/api/items?type=T&open_only=true")], list => {
       items = list.items || [];
       const due = items.filter(item => [item.details?.due || []].flat().some(value => String(value).slice(0, 10) === day));
@@ -891,9 +905,15 @@
       renderTasks(model);
     }, () => note("tasks", t.loadFailed));
   }
+  const calendarRange = (view = mode, day = selectedDate()) => view === "month" ? monthRange() :
+    {from: day, to: view === "week" ? addDays(day, 6) : day};
+  const calendarKey = (view, {from, to}) => view + ":" + from + ":" + to;
   function loadCalendarPanel() {
-    const wanted = mode, day = selectedDate();
-    const range = wanted === "month" ? monthRange() : {from: day, to: wanted === "week" ? addDays(day, 6) : day};
+    const wanted = mode, day = selectedDate(), range = calendarRange(wanted, day);
+    const key = calendarKey(wanted, range);
+    preparePanelView("calendar", key);
+    failedCalendar = "";
+    if (shownCalendar !== key) renderTimeline();
     const agenda = (from, to) => scoped("/api/agenda?from=" + from + "&to=" + to);
     const paths = [agenda(range.from, range.to), "/api/items?type=E"];
     if (today < range.from || today > range.to) paths.push(agenda(today, today));
@@ -909,12 +929,15 @@
       weekEvents = wanted !== "day" ? buildWeek(calendar.records || [], range.from, range.to, offset, workspaceDayFormatter) : [];
       loaded = true;
       nextFailed = false;
-      shownMode = wanted;
+      shownCalendar = key;
       renderTimeline();
       updateNext(wallNow());
     }, () => {
       if (!loaded) { nextFailed = true; updateNext(wallNow()); }
-      if (shownMode !== wanted || (layout.calendarView && wanted === "day" && displayedDate !== day)) note("timeline", t.loadFailed);
+      if (shownCalendar !== key) {
+        failedCalendar = key;
+        renderTimeline();
+      }
     });
   }
   function attachPanelRefresh(name, refresh, attachTo = null) {
@@ -989,7 +1012,8 @@
     if (!box.childElementCount) box.textContent = t.commandInvalid;
   }
   function openDeskCommands(prefix = "") {
-    if ($("desk").hasAttribute("data-private") || document.querySelector("dialog[open]") || commandRunning || busy()) return false;
+    if ($("desk").hasAttribute("data-private") || document.querySelector("dialog[open]:not(#desk-expanded-dialog)") ||
+        commandRunning || busy()) return false;
     commandTarget = commandItem || focusItem;
     $("desk-command-target").textContent = commandMarks.length ? fmt(t.commandMarked, {n: commandMarks.length}) :
       commandTarget ? fmt(t.commandTarget, {title: commandTarget.title}) : t.commandHint;
@@ -1262,17 +1286,20 @@
     $("desk-privacy").setAttribute("aria-pressed", String(on));
     try { sessionStorage.setItem("desk-share-view", on ? "1" : "0"); } catch (_) {}
   }
+  let expandedTrigger = null;
   function showExpandedWidget(name, fromCopy = false) {
     const zone = $(name + "-zone"), dialog = $("desk-expanded-dialog");
-    if (!zone || (zone.hidden && !fromCopy)) return;
-    const trigger = document.activeElement;
-    zone.hidden = false;
+    if (!zone || expanded === name || (zone.hidden && !fromCopy)) return;
+    const switching = dialog.open;
+    if (!switching) expandedTrigger = document.activeElement;
     expanded = name;
+    if (switching) applyLayout();
+    zone.hidden = false;
     zone.removeAttribute("data-compact");
     $("desk-expanded-title").textContent = widgetTitle(name);
     $("desk-expanded-content").append(zone);
-    dialog.showModal();
-    dialog.addEventListener("close", () => { if (fromCopy) trigger?.focus(); }, {once: true});
+    if (switching) $("desk-expanded-close").focus();
+    else dialog.showModal();
   }
   function renderHeaderTools() {
     const profiles = $("desk-profiles"), expand = $("desk-expand");
@@ -1360,7 +1387,12 @@
       if (!expanded) return;
       expanded = null;
       applyLayout();
-      if (!$("desk").hasAttribute("data-private")) $("desk-expand").focus();
+      if (!$("desk").hasAttribute("data-private")) {
+        const target = [expandedTrigger, $("desk-expand"), $("desk-more"), $("layout-open")]
+          .find(node => node?.getClientRects().length);
+        target?.focus({preventScroll: true});
+      }
+      expandedTrigger = null;
     };
     attachPanelRefresh("calendar", loadCalendarPanel, $("desk-date-controls"));
     attachPanelRefresh("tasks", loadTasksPanel);
@@ -1487,7 +1519,8 @@
     clearUndo();
     // Nothing read for the previous scope may stay on screen under the new one.
     panelUpdates.clear();
-    items = []; events = []; loaded = false; shownMode = ""; nextFailed = false; attentionData = null;
+    panelViews.clear();
+    items = []; events = []; loaded = false; shownCalendar = ""; failedCalendar = ""; nextFailed = false; attentionData = null;
     delete $("attention-feedback").dataset.lastUpdated;
     for (const name of ["tasks", "attention", ...INFORMATION]) note(name, t.loading);
     for (const name of ["overdue", "today", "next", "habits", "messages", "deadlines"]) $("count-" + name).textContent = "";
@@ -2228,8 +2261,10 @@
   }
   function renderTimeline() {
     // Never present an unfetched range as an empty one.
-    if (shownMode !== mode || (mode === "day" && layout.calendarView && displayedDate !== selectedDate())) {
-      note("timeline", t.loading); return;
+    const key = calendarKey(mode, calendarRange());
+    if (shownCalendar !== key) {
+      note("timeline", failedCalendar === key ? t.loadFailed : t.loading);
+      return;
     }
     if (mode === "week") { renderWeek(); return; }
     if (mode === "month") { renderMonth(); return; }
@@ -3251,7 +3286,12 @@
   function loadInfoPanel(name) {
     if (!widgetVisible(name)) return;
     const selected = selectedDate(), horizon = layout.deadlineHorizon;
-    if (name === "deadlines" && linkDeadlines && selected !== today) {
+    const linkedDate = linkDeadlines && selected !== today;
+    if (name === "deadlines") preparePanelView(name, linkedDate ? "date:" + selected : "today:" + today, () => {
+      note(name, t.loading);
+      $("count-deadlines").textContent = "";
+    });
+    if (name === "deadlines" && linkedDate) {
       return loadPanel(name, [scopedList("/api/items?type=T,D&open_only=true")], list => {
         const due = (list.items || []).filter(item => [item.details?.due || []].flat()
           .some(value => String(value).slice(0, 10) === selected));
@@ -3682,7 +3722,7 @@
     const finish = () => {
       editorUndo = null;
       saveLayout();
-      if (loaded) renderTimeline();
+      reconcileViewportFolds();
     };
     bar.onpointerdown = e => {
       if (e.button) return;
@@ -3741,15 +3781,7 @@
         expandedToFit.clear();
         applyLayout();
         if ($("layout-dialog").open && !$("layout-content").hidden) restoreEditorViewport();
-      } else if (layout.collapseToFit) {
-        const next = viewportFolds();
-        if (next.size !== automaticFolds.size || [...next].some(name => !automaticFolds.has(name))) {
-          const active = document.activeElement;
-          applyLayout();
-          if (active?.isConnected) active.focus({preventScroll: true});
-          if ($("layout-dialog").open && !$("layout-content").hidden) restoreEditorViewport();
-        }
-      }
+      } else reconcileViewportFolds();
       placeColumnSplitter();
       previewFlow?.refresh();
     }
@@ -3994,6 +4026,13 @@
     }
     return folded;
   }
+  function reconcileViewportFolds() {
+    if (!layout.collapseToFit) return;
+    const next = viewportFolds();
+    if (next.size === automaticFolds.size && [...next].every(name => automaticFolds.has(name))) return;
+    applyLayout();
+    if ($("layout-dialog").open && !$("layout-content").hidden) restoreEditorViewport();
+  }
   function stackScroll(zone) {
     const col = zone.closest(".col"), middle = col?.querySelector(".desk-stack-middle");
     const offset = zone.closest(".desk-stack-middle") ? middle.scrollTop :
@@ -4160,6 +4199,8 @@
     return {setWidths, disconnect() { observer.disconnect(); cancelAnimationFrame(frame); }};
   }
   function applyLayout() {
+    const active = document.activeElement.closest("#cols") ? document.activeElement : null;
+    const block = active?.dataset.block;
     const mode = deskMode();
     const changedMode = document.body.dataset.deskMode !== mode;
     document.body.dataset.deskMode = mode;
@@ -4282,8 +4323,16 @@
     for (const name of visibleColumns.flat()) {
       if (name !== expanded) updateWidgetSummary($(name + "-zone"), name);
     }
-    if (loaded) renderTimeline();
     renderHeaderTools();
+    if (active) {
+      const restored = block ? [...cols.querySelectorAll(".row-splitter")].find(bar => bar.dataset.block === block) : active;
+      const target = restored?.getClientRects().length ? restored :
+        block && $(block + "-zone")?.querySelector(".desk-folded-widget");
+      if (target) {
+        target.focus({preventScroll: true});
+        if (changedMode) target.scrollIntoView({block: "nearest", inline: "nearest"});
+      }
+    }
   }
   function changeLayout(next, focus, undo = null) {
     editorUndo = undo;
@@ -4294,6 +4343,7 @@
     if (layout.clock) clockView?.applySettings(layout.clock);
     saveLayout();
     applyLayout();
+    if (layout.calendarView !== previous.calendarView) renderTimeline();
     INFORMATION.filter(name => revealed(name) ||
       (name === "deadlines" && layout.deadlineHorizon !== previous.deadlineHorizon) ||
       (name === "summary" && layout.summaryView !== previous.summaryView) ||

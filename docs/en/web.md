@@ -1931,7 +1931,7 @@ After switching a preset or resetting to standard, use **Undo layout change** to
 
 - Pick a date on Calendar and opt to link Tasks or Upcoming deadlines independently. Use **Add event in free time** to open the event form with a start and end already filled in.
 - Expand a card in **Settings → Layout** and set the column span of a widget with room to its right, or use **Add widget** in an empty column. Narrow layouts adapt the display to their width. Expand a widget or select a saved layout from the header.
-- Data widgets refresh independently. When a refresh fails, the previous contents and last successful update time remain visible alongside the error.
+- Data widgets refresh independently. When a refresh fails for the same view, the previous contents and last successful update time remain visible alongside the error. Changing the calendar date or range shows the loading or error state for the selected range. Linked tasks and deadlines follow the selected date.
 - **Share view** temporarily hides work content and shows only the time if the clock is visible in the layout. The mode persists when reloading the same tab and can be turned off from the header.
 
 ### Habit records and undo

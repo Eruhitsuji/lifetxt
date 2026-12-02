@@ -211,6 +211,8 @@
   });
   Object.assign(t, lang === "ja" ? {
     gridLabel: "プレビューのガイド", gridVertical: "縦線", gridHorizontal: "横線",
+    stackPosition: "列の上下固定", stackTop: "上に固定", stackMiddle: "通常（中央）", stackBottom: "下に固定",
+    collapseToFit: "高さ不足時に自動で折りたたむ", collapsedToFit: "高さ不足のため折りたたみ中",
     heightGrowth: "自動高さの伸び方", defaultGrowth: "ウィジェットの既定", growToFill: "空き領域まで伸ばす", keepAutoHeight: "伸ばさない",
     summaryRows: "要約の最大行数", resetWidgetHeight: "高さの指定を解除",
     decreaseWidgetHeight: "高さを8 px減らす", increaseWidgetHeight: "高さを8 px増やす",
@@ -219,6 +221,8 @@
     unusedWidgets: "未表示のウィジェット", duplicateWidgets: "表示中のウィジェットを複製", noWidgetChoices: "該当するウィジェットはありません。"
   } : {
     gridLabel: "Preview guides", gridVertical: "Vertical", gridHorizontal: "Horizontal",
+    stackPosition: "Pin within column", stackTop: "Pin to top", stackMiddle: "In the scrolling stack", stackBottom: "Pin to bottom",
+    collapseToFit: "Collapse when space is limited", collapsedToFit: "Collapsed to fit the column",
     heightGrowth: "Automatic height growth", defaultGrowth: "Widget default", growToFill: "Fill available space", keepAutoHeight: "Keep default height",
     summaryRows: "Maximum summary lines", resetWidgetHeight: "Reset custom height",
     decreaseWidgetHeight: "Decrease height by 8 px", increaseWidgetHeight: "Increase height by 8 px",
@@ -3490,6 +3494,8 @@
     ...(validTrackWidths(v.widths, v.cols.length) ? {widths: [...v.widths]} : {}),
     ...(Object.keys(v.sizes || {}).length ? {sizes: {...v.sizes}} : {}),
     ...(Object.keys(v.summaryRows || {}).length ? {summaryRows: {...v.summaryRows}} : {}),
+    ...(Object.keys(v.stackPosition || {}).length ? {stackPosition: {...v.stackPosition}} : {}),
+    ...(Object.keys(v.collapseToFit || {}).length ? {collapseToFit: {...v.collapseToFit}} : {}),
     ...(Object.keys(v.heightGrowth || {}).length ? {heightGrowth: {...v.heightGrowth}} : {}),
     ...(v.free && typeof v.free === "object" ? {
       free: Object.fromEntries(Object.entries(v.free).map(([name, pos]) => [name, {...pos}])),
@@ -3551,6 +3557,8 @@
       densities: entries(v.densities, d => ["compact", "summary", "full"].includes(d) ? d : null),
       sizes: entries(v.sizes, size => typeof size === "string" &&
         (Object.hasOwn(WIDGET_SIZES, size) || size === "fill") ? size : null),
+      stackPosition: entries(v.stackPosition, value => value === "top" || value === "bottom" ? value : null),
+      collapseToFit: entries(v.collapseToFit, value => value === true ? true : null),
       heightGrowth: entries(v.heightGrowth, value => value === "fill" || value === "none" ? value : null),
       summaryRows: entries(v.summaryRows, n => Number.isInteger(n) && n >= 1 && n <= 5 ? n : null),
       spans: entries(v.spans, (n, name) => {
@@ -3730,8 +3738,17 @@
       const nextMode = landscapeWidths.map(query => query.matches).join();
       if (nextMode !== mode) {
         mode = nextMode;
+        expandedToFit.clear();
         applyLayout();
         if ($("layout-dialog").open && !$("layout-content").hidden) restoreEditorViewport();
+      } else if (layout.collapseToFit) {
+        const next = viewportFolds();
+        if (next.size !== automaticFolds.size || [...next].some(name => !automaticFolds.has(name))) {
+          const active = document.activeElement;
+          applyLayout();
+          if (active?.isConnected) active.focus({preventScroll: true});
+          if ($("layout-dialog").open && !$("layout-content").hidden) restoreEditorViewport();
+        }
       }
       placeColumnSplitter();
       previewFlow?.refresh();
@@ -3873,12 +3890,17 @@
   let displayPreference = "auto";
   const deskMode = () => displayPreference === "auto" ? (landscapeWidths[0].matches ? "mobile" : "desktop") : displayPreference;
   let foldedWidgets = {desktop: new Set(), mobile: new Set()};
-  const isWidgetFolded = name => foldedWidgets[deskMode()].has(name);
+  let automaticFolds = new Set();
+  const expandedToFit = new Set();
+  const isWidgetFolded = name => foldedWidgets[deskMode()].has(name) || automaticFolds.has(name);
   function setWidgetFolded(name, folded) {
     const active = foldedWidgets[deskMode()];
+    if (folded) expandedToFit.delete(name);
+    if (!folded && automaticFolds.has(name)) expandedToFit.add(name);
+    const changed = active.has(name) !== folded;
     if (folded) active.add(name);
     else active.delete(name);
-    saveLocalJson("desk-folded-widgets", {
+    if (changed) saveLocalJson("desk-folded-widgets", {
       desktop: [...foldedWidgets.desktop], mobile: [...foldedWidgets.mobile]
     });
     applyLayout();
@@ -3886,6 +3908,7 @@
   function renderFoldedWidget(zone, name) {
     const folded = isWidgetFolded(name);
     zone.toggleAttribute("data-folded", folded);
+    zone.toggleAttribute("data-auto-folded", automaticFolds.has(name));
     let opener = zone.querySelector(":scope > .desk-folded-widget");
     let collapse = zone.querySelector(".desk-collapse-widget");
     const title = widgetTitle(name);
@@ -3913,6 +3936,7 @@
       zone.prepend(opener);
     }
     opener.textContent = title;
+    opener.title = automaticFolds.has(name) ? t.collapsedToFit : "";
     opener.setAttribute("aria-label", fmt(t.expandFolded, {title}));
   }
   const responsiveTracks = count => Math.min(count, deskMode() === "mobile" ? 1 :
@@ -3927,6 +3951,55 @@
   const freePlacementActive = () => Boolean(layout.free && responsiveTracks(2) > 1);
   const usesWidgetFlow = columns => deskMode() !== "mobile" && (freePlacementActive() ||
     columns.filter(col => col.length).length > 1 && columns.flat().some(name => layout.spans[name] > 1));
+  const visibleInColumn = name => blockAvailable(name) && !layout.hidden.includes(name);
+  const stackPosition = name => layout.stackPosition?.[name] || "middle";
+  function desktopColumns() {
+    const tracks = responsiveTracks(layout.cols.length);
+    const columns = Array.from({length: tracks}, () => []);
+    layout.cols.forEach((names, index) => columns[index % tracks].push(...names));
+    return columns;
+  }
+  function viewportFolds() {
+    const folded = new Set();
+    if (!layout.collapseToFit || layout.autoHeight === false || deskMode() !== "desktop" ||
+        usesWidgetFlow(layout.cols.map(col => col.filter(visibleInColumn)))) return folded;
+    const height = $("cols").clientHeight - 4;
+    if (height <= 0) return folded;
+    const manual = foldedWidgets.desktop;
+    for (const col of desktopColumns()) {
+      const names = col.filter(name => visibleInColumn(name) && name !== expanded);
+      const groups = new Set(names.map(stackPosition));
+      const minimum = name => {
+        const floor = minHeight(name), fixed = widgetHeight(layout, name);
+        if (fixed) return Math.min(fixed, Math.max(height, floor));
+        if (layout.densities[name] === "summary") return 72;
+        if (stackPosition(name) === "middle") return floor;
+        const preferred = AUTO_HEIGHTS[widgetType(name)] ?? 352;
+        return Math.max(floor, Math.min(height * .48, preferred));
+      };
+      let required = names.reduce((sum, name) =>
+        sum + (manual.has(name) ? 46 * zoomOf(name) : minimum(name) + 8), Math.max(0, groups.size - 1) * 6);
+      if (required <= height) for (const name of names) expandedToFit.delete(name);
+      const candidates = names.filter(name => layout.collapseToFit[name] && !manual.has(name) &&
+        !expandedToFit.has(name) && !$(name + "-zone")?.contains(document.activeElement));
+      // Give pinned cards priority, then fold the last member of the scrolling stack first.
+      candidates.reverse().sort((a, b) => Number(stackPosition(a) !== "middle") - Number(stackPosition(b) !== "middle"));
+      for (const name of candidates) {
+        if (required <= height) break;
+        const saving = minimum(name) + 8 - 46 * zoomOf(name);
+        if (saving <= 0) continue;
+        folded.add(name);
+        required -= saving;
+      }
+    }
+    return folded;
+  }
+  function stackScroll(zone) {
+    const col = zone.closest(".col"), middle = col?.querySelector(".desk-stack-middle");
+    const offset = zone.closest(".desk-stack-middle") ? middle.scrollTop :
+      middle && zone.closest(".desk-stack-bottom") ? middle.scrollHeight - middle.clientHeight : 0;
+    return (col?.scrollTop || 0) + offset;
+  }
   let dashboardFlow = null, previewFlow = null;
   function fillFlowHeights(columns, spans, tracks, gap, heights, available, fills) {
     const filled = {...heights};
@@ -4039,7 +4112,7 @@
     const track = freePlacementActive() ? freeCanvas.track : canvas.clientWidth / FREE_TRACKS;
     return readFreePosition({
       x: (box.left - origin.left - left) / track,
-      y: (box.top - origin.top + canvas.scrollTop + (zone.closest(".col")?.scrollTop || 0)) / scale,
+      y: (box.top - origin.top + canvas.scrollTop + stackScroll(zone)) / scale,
       w: box.width / track,
       h: box.height / scale
     });
@@ -4099,7 +4172,8 @@
     dashboardFlow = null;
     document.querySelectorAll(".row-splitter").forEach(n => n.remove());
     pruneWidgetCopies();
-    const visibleColumns = layout.cols.map(col => col.filter(name => blockAvailable(name) && !layout.hidden.includes(name)));
+    automaticFolds = viewportFolds();
+    const visibleColumns = layout.cols.map(col => col.filter(visibleInColumn));
     const flow = usesWidgetFlow(visibleColumns);
     const tracks = responsiveTracks(layout.cols.length);
     const items = new Map();
@@ -4109,17 +4183,30 @@
     cols.toggleAttribute("data-free-layout", freePlacementActive());
     const independent = !flow && mode === "desktop";
     const visibleTracks = [];
-    const trackScroll = Array.from({length: 4}, (_, i) => $("col-" + i).scrollTop);
-    const mountedColumns = Array.from({length: 4}, (_, i) => independent && i >= tracks ? [] :
-      layout.cols[i] || []);
-    if (independent && tracks < layout.cols.length) {
-      for (let index = tracks; index < layout.cols.length; index++) {
-        mountedColumns[index % tracks] = [...mountedColumns[index % tracks], ...layout.cols[index]];
+    const trackScroll = Array.from({length: 4}, (_, i) => {
+      const col = $("col-" + i);
+      return [col.scrollTop, col.querySelector(".desk-stack-middle")?.scrollTop || 0];
+    });
+    const oldStacks = [...cols.querySelectorAll(".desk-stack")];
+    const mountedColumns = independent ? desktopColumns() : layout.cols;
+    for (let index = 0; index < 4; index++) {
+      const column = $("col-" + index), names = mountedColumns[index] || [];
+      const shown = names.filter(visibleInColumn);
+      const anchored = independent && shown.some(name => stackPosition(name) !== "middle");
+      const stacks = {};
+      if (anchored) for (const position of ["top", "middle", "bottom"]) {
+        if (!shown.some(name => stackPosition(name) === position)) continue;
+        const stack = document.createElement("div");
+        stack.className = "desk-stack desk-stack-" + position;
+        if (position === "middle") {
+          stack.tabIndex = 0;
+          stack.setAttribute("role", "group");
+          stack.setAttribute("aria-label", t.stackMiddle);
+        }
+        column.append(stack);
+        stacks[position] = stack;
       }
-    }
-    for (const [index, names] of mountedColumns.entries()) {
-      const column = $("col-" + index);
-      const shown = names.filter(name => blockAvailable(name) && !layout.hidden.includes(name));
+      column.toggleAttribute("data-anchored", anchored);
       const flexible = shown.some(n => !isWidgetFolded(n) && (FLEXIBLE.includes(widgetType(n)) || fillsHeight(layout, n)) && !widgetHeight(layout, n));
       for (const name of names) {
         if (isCopy(name) && !shown.includes(name)) continue;
@@ -4132,7 +4219,10 @@
         zone.hidden = name !== expanded && !shown.includes(name);
         if (name === expanded) continue;
         renderFoldedWidget(zone, name);
-        const splitter = shown.includes(name) && !isWidgetFolded(name) && name !== shown.at(-1) ? blockSplitter(name) : null;
+        const stack = stacks[stackPosition(name)];
+        const last = stack ? shown.filter(item => stackPosition(item) === stackPosition(name)).at(-1) : shown.at(-1);
+        const separator = name !== last && shown.includes(name) && !isWidgetFolded(name);
+        const splitter = separator ? blockSplitter(name) : null;
         if (flow && shown.includes(name)) {
           const cell = document.createElement("div");
           cell.className = "desk-flow-item";
@@ -4142,13 +4232,13 @@
           column.append(cell);
           items.set(name, cell);
         } else {
-          column.append(zone);
-          if (splitter) column.append(splitter);
+          (stack || column).append(zone);
+          if (splitter) (stack || column).append(splitter);
         }
         sizeZone(name);
       }
       if (names.includes("clock")) $("clock-zone").classList.toggle("grow",
-        layout.autoHeight !== false && !layout.heightGrowth?.clock && !flexible);
+        !anchored && layout.autoHeight !== false && !layout.heightGrowth?.clock && !flexible);
       column.hidden = !shown.length;
       column.tabIndex = independent && shown.length ? 0 : -1;
       if (independent && shown.length) {
@@ -4160,6 +4250,7 @@
       }
       if (shown.length) visibleTracks.push(index);
     }
+    for (const stack of oldStacks) stack.remove();
     for (const cell of cols.querySelectorAll(".desk-flow-item")) {
       if (!items.has(cell.dataset.flowWidget) || items.get(cell.dataset.flowWidget) !== cell) cell.remove();
     }
@@ -4175,7 +4266,12 @@
         mountFlow(items, visibleColumns.map(col => col.filter(name => items.has(name))), layout.spans, tracks, gap,
           layoutWidths(), {fillTo: cols, fills: () => [...items.keys()].filter(name => !isWidgetFolded(name) && fillsHeight(layout, name))});
     }
-    for (const track of visibleTracks) $("col-" + track).scrollTop = trackScroll[track];
+    for (const track of visibleTracks) {
+      const col = $("col-" + track), [outer, middle] = trackScroll[track];
+      col.scrollTop = outer;
+      const stack = col.querySelector(".desk-stack-middle");
+      if (stack) stack.scrollTop = middle;
+    }
     cols.scrollTop = scrollTop;
     cols.dataset.ratio = layout.cols.length === 2 ? layout.ratio : "balanced";
     $("desk").dataset.font = layout.font;
@@ -4193,6 +4289,7 @@
   function changeLayout(next, focus, undo = null) {
     editorUndo = undo;
     const previous = layout;
+    expandedToFit.clear();
     const revealed = name => !widgetVisible(name, previous) && widgetVisible(name, layout);
     layout = readLayout(next) || layout;
     if (layout.clock) clockView?.applySettings(layout.clock);
@@ -4578,7 +4675,7 @@
     }
     for (const name of columns.flat()) {
       const tile = renderWidget(name), zone = $(name + "-zone");
-      items.set(name, {tile, zone, column: zone.closest(".col")});
+      items.set(name, {tile, zone});
       grid.append(tile);
     }
     const scroller = document.createElement("div");
@@ -4600,9 +4697,9 @@
         const origin = surface.getBoundingClientRect();
         let bottom = surface.clientHeight * previewScale;
         const edges = new Set();
-        for (const {tile, zone, column} of items.values()) {
+        for (const {tile, zone} of items.values()) {
           const bounds = projectWidget(zone.getBoundingClientRect(), origin, previewScale,
-            surface.scrollTop + (column?.scrollTop || 0));
+            surface.scrollTop + stackScroll(zone));
           bottom = Math.max(bottom, bounds.top + bounds.height);
           edges.add(Math.round(bounds.left));
           edges.add(Math.round(bounds.left + bounds.width));
@@ -4639,13 +4736,12 @@
       observer.observe(scroller);
       observer.observe(surface);
       for (const {zone} of items.values()) observer.observe(zone);
-      const columns = new Set([surface, ...[...items.values()].map(item => item.column)].filter(Boolean));
-      for (const column of columns) column.addEventListener("scroll", draw, {passive: true});
+      surface.addEventListener("scroll", refresh, {capture: true, passive: true});
       draw();
       previewFlow = {refresh, disconnect() {
         observer.disconnect();
         cancelAnimationFrame(frame);
-        for (const column of columns) column.removeEventListener("scroll", draw);
+        surface.removeEventListener("scroll", refresh, true);
       }};
     }};
   }
@@ -4844,7 +4940,7 @@
       const next = copyLayout(layout), sourceName = name;
       if (copy) {
         name = addWidgetCopy(next, column, widgetType(sourceName));
-        for (const key of ["heights", "fonts", "densities", "sizes", "summaryRows", "heightGrowth"]) {
+        for (const key of ["heights", "fonts", "densities", "sizes", "summaryRows", "heightGrowth", "stackPosition", "collapseToFit"]) {
           if (Object.hasOwn(next[key] || {}, sourceName)) next[key][name] = next[key][sourceName];
         }
         setWidgetSpan(next, name, Math.min(next.spans[sourceName] || 1, next.cols.length - column));
@@ -5234,8 +5330,27 @@
           value => edit(name + "-height-growth", next => {
             if (value) (next.heightGrowth ??= {})[name] = value;
             else if (next.heightGrowth) delete next.heightGrowth[name];
+            if (value === "fill") {
+              setWidgetHeight(next, name, null);
+              if (WIDGET_SIZES[next.sizes?.[name]]) delete next.sizes[name];
+            }
           }));
-        sizing.append(heightControls, growth, density, summaryRows);
+        const pinPosition = select(name + "-stack-position", t.stackPosition,
+          [["middle", t.stackMiddle], ["top", t.stackTop], ["bottom", t.stackBottom]], stackPosition(name),
+          value => edit(name + "-stack-position", next => {
+            if (value !== "middle") (next.stackPosition ??= {})[name] = value;
+            else if (next.stackPosition) delete next.stackPosition[name];
+          }));
+        const autoFold = detailInput("desk-" + name + "-collapse-to-fit", "checkbox", "on");
+        autoFold.dataset.key = name + "-collapse-to-fit";
+        autoFold.checked = layout.collapseToFit?.[name] === true;
+        autoFold.onchange = () => edit(autoFold.dataset.key, next => {
+          if (autoFold.checked) (next.collapseToFit ??= {})[name] = true;
+          else if (next.collapseToFit) delete next.collapseToFit[name];
+        });
+        const autoFoldField = detailField(t.collapseToFit, autoFold);
+        autoFoldField.classList.add("check");
+        sizing.append(heightControls, growth, pinPosition, autoFoldField, density, summaryRows);
         if (name === "mood") {
           const key = name + "-range";
           sizing.append(select(key, t.moodRange, DEADLINE_HORIZONS.map(days => [String(days), fmt(t.horizonDays, {n: days})]),
@@ -5522,7 +5637,7 @@
     for (const name of names) {
       const input = document.createElement("input");
       input.type = "checkbox";
-      input.checked = isWidgetFolded(name);
+      input.checked = foldedWidgets[deskMode()].has(name);
       input.onchange = () => setWidgetFolded(name, input.checked);
       const title = widgetTitle(name), label = document.createElement("label");
       label.append(input, title);
@@ -5547,6 +5662,7 @@
     mode.onchange = () => {
       if (!deskDisplayModes.includes(mode.value)) return;
       displayPreference = mode.value;
+      expandedToFit.clear();
       saveLocalJson("desk-display-mode", displayPreference);
       applyLayout();
     };

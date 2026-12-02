@@ -1870,6 +1870,10 @@ Automatic uses one column on phones and smaller portrait tablets, and multiple c
 
 Built-in presets in Desktop mode fit automatically sized cards to the screen. If fixed sizes or other constraints cause overflow, scroll the affected column independently in a stacked layout. Keyboard users can focus a column and use the arrow keys to scroll. Free placement and layouts with spanning cards scroll on the board. Quick add keeps its input form directly available at automatic height, including in narrow columns.
 
+In a stacked Desktop layout, select a card in the preview under **Settings → Layout**, then choose **Pin within column**. **Pin to top** and **Pin to bottom** keep cards at the ends of their column while the middle stack scrolls. If the pinned cards need more height, the full column can scroll too. Mobile, free placement, and layouts with spanning cards keep their usual reading order.
+
+For a middle card, choose **Automatic height growth → Fill available space** to clear its fixed height and use the space between the pinned groups. Multiple filling cards share the remaining height after their minimum sizes are accounted for. Enable **Collapse when space is limited** on cards that can fold when Desktop is set to fit heights to the window. Later cards in the scrolling stack fold first and reopen when space is available. You can also open an automatically collapsed card directly. Pinning and automatic collapse preferences can be saved and shared with the layout.
+
 In a narrow portrait window, tap an event or task to open its details from the bottom of the screen. Scroll within the details to read longer entries and use **Close** at the bottom to return to the dashboard.
 
 On supported touch browsers, Desk fits the dashboard and dialogs above the software keyboard and temporarily hides dashboard navigation to make more room. Navigation returns when the keyboard closes. Search and command fields request keyboard actions for searching and running commands.

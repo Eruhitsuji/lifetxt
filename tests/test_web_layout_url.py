@@ -434,6 +434,13 @@ assert.equal(fillsHeight(source, "calendar"), true);
 assert.equal(fillsHeight(source, "tasks"), true);
 const growth = readLayout({...source, heightGrowth: {tasks: "none", search: "fill", next: false}});
 assert.deepEqual(growth.heightGrowth, {tasks: "none", search: "fill"});
+const anchored = readLayout({...source,
+  stackPosition: {clock: "top", capture: "bottom", next: "middle", unknown: "top"},
+  collapseToFit: {tasks: true, calendar: false, capture: "true", unknown: true}});
+assert.deepEqual(anchored.stackPosition, {clock: "top", capture: "bottom"});
+assert.deepEqual(anchored.collapseToFit, {tasks: true});
+assert.deepEqual(copyLayout(anchored).stackPosition, anchored.stackPosition);
+assert.deepEqual(copyLayout(anchored).collapseToFit, anchored.collapseToFit);
 assert.equal(fillsHeight(growth, "tasks"), false);
 assert.equal(fillsHeight(growth, "search"), true);
 assert.equal(fillsHeight({...growth, heights: {search: 300}}, "search"), false);

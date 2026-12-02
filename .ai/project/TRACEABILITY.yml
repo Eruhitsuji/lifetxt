@@ -6,6 +6,7 @@ traceability:
       capability_id: cap-web-desk
       epic: https://github.com/Eruhitsuji/lifetxt/issues/1829
       task_issue: https://github.com/Eruhitsuji/lifetxt/issues/1911
+      pull_request: https://github.com/Eruhitsuji/lifetxt/pull/1912
       changed_files_or_scope: ["Desk calendar range and linked panels, resize focus, and automatic folding after manual resizing."]
       tests_or_evidence:
         - tests/test_web_desk_layout_browser.py

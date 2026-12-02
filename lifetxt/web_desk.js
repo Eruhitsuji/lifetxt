@@ -4206,7 +4206,6 @@
         column.append(stack);
         stacks[position] = stack;
       }
-      column.toggleAttribute("data-anchored", anchored);
       const flexible = shown.some(n => !isWidgetFolded(n) && (FLEXIBLE.includes(widgetType(n)) || fillsHeight(layout, n)) && !widgetHeight(layout, n));
       for (const name of names) {
         if (isCopy(name) && !shown.includes(name)) continue;

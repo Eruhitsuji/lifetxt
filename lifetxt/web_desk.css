@@ -7,7 +7,7 @@ button,input{font:inherit;color:var(--ink)}button:focus-visible,a:focus-visible,
 .toolbar{display:flex;flex:none;flex-wrap:wrap;align-items:center;gap:8px}.toolbar h1{margin:0;font-size:15px;font-weight:700}
 .cols{position:relative;flex:1;min-height:0;display:grid;grid-template-columns:var(--desk-tracks,minmax(0,1.05fr) minmax(0,1fr));grid-template-rows:minmax(0,1fr);gap:16px}
 .cols[data-ratio=left]{grid-template-columns:minmax(0,1.7fr) minmax(0,1fr)}.cols[data-ratio=right]{grid-template-columns:minmax(0,1fr) minmax(0,1.7fr)}.cols.single{grid-template-columns:minmax(0,1fr)}
-.col{display:flex;flex-direction:column;min-height:0;min-width:0;overflow:auto;overscroll-behavior-y:contain;scrollbar-width:thin;padding:0 3px 4px}.col>.zone{flex:none}
+.col{display:flex;flex-direction:column;min-height:0;min-width:0;overflow:auto;overscroll-behavior-y:contain;scrollbar-width:thin;padding:0 3px 4px}:is(.col,.desk-stack)>.zone{flex:none}
 .col>#calendar-zone,.col>#tasks-zone{flex:1 1 0;min-height:160px}.col>#clock-zone.grow{flex:1 0 auto}
 .zone{background:var(--panel);border:1px solid var(--line);border-radius:14px;display:flex;flex-direction:column;min-height:0;min-width:0;overflow:hidden}
 .zh{display:flex;align-items:center;gap:8px;padding:12px 16px 8px}.zh h2{margin:0;font-size:12px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}.spacer{flex:1}
@@ -246,7 +246,7 @@ button,input{font:inherit;color:var(--ink)}button:focus-visible,a:focus-visible,
 }
 .cols .zone[data-summary-height] { --auto-height: calc(72px / var(--widget-zoom)); }
 .cols .zone:is(.sized, [data-auto-height]) { overflow: auto; }
-.col > .zone:is(.sized, [data-auto-height]) { flex: 0 0 var(--display-height) !important; min-height: 0 !important; }
+:is(.col, .desk-stack) > .zone:is(.sized, [data-auto-height]) { flex: 0 0 var(--display-height) !important; min-height: 0 !important; }
 @media (min-width:721px) and (min-height:600px) {
   .col > #clock-zone.grow[data-auto-height] { flex-grow: 1 !important; }
 }
@@ -350,7 +350,7 @@ button,input{font:inherit;color:var(--ink)}button:focus-visible,a:focus-visible,
   height: var(--flow-fill-height, var(--auto-height));
   max-height: none;
 }
-.col > .zone[data-fill-height] { flex: 1 1 0; }
+:is(.col, .desk-stack) > .zone[data-fill-height] { flex: 1 1 0; }
 .desk-flow-item > .zone:is(.sized, [data-auto-height]) { height: var(--display-height); min-height: 0; max-height: none; }
 .desk-flow-item > .zone > :is(.zb, .clock-main) { flex-basis: auto; }
 .desk-flow-item > .row-splitter { position: absolute; top: 100%; width: 100%; }
@@ -1102,7 +1102,7 @@ button,input{font:inherit;color:var(--ink)}button:focus-visible,a:focus-visible,
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
 }
-#cols .col > .zone[data-explicit-fill] { flex-basis: var(--widget-min-height); }
+#cols :is(.col, .desk-stack) > .zone[data-explicit-fill] { flex-basis: var(--widget-min-height); }
 #desk-jump, #desk[data-private] #desk-jump { display: none; }
 body[data-desk-mode="mobile"] .desk {
   gap: 8px;
@@ -1398,11 +1398,11 @@ body[data-desk-keyboard] .desk-alerts { bottom: calc(var(--desk-visible-bottom) 
 .desk-mood-chart li a { display: inline-block; min-height: 28px; color: var(--accent); }
 
 /* The column owns overflow on desktop; automatic tiles can share its height. */
-body[data-desk-mode="desktop"] #cols:not([data-flow], [data-fixed-heights]) .col > .zone[data-auto-height]:not([data-summary-height]) {
+body[data-desk-mode="desktop"] #cols:not([data-flow], [data-fixed-heights]) :is(.col, .desk-stack) > .zone[data-auto-height]:not([data-summary-height]) {
   flex: 0 1 var(--display-height) !important;
   min-height: var(--widget-min-height) !important;
 }
-body[data-desk-mode="desktop"] #cols:not([data-flow]) .col > .zone[data-fill-height] {
+body[data-desk-mode="desktop"] #cols:not([data-flow]) :is(.col, .desk-stack) > .zone[data-fill-height] {
   flex: 1 1 var(--widget-min-height);
   min-height: var(--widget-min-height);
 }
@@ -1416,7 +1416,7 @@ body[data-desk-mode="desktop"] #cols:not([data-flow]) .row-splitter { height: 8p
   body[data-desk-mode="desktop"] .desk { padding-block: 8px; gap: 8px; }
 }
 
-#cols .col > #capture-zone[data-capture-content][data-auto-height] {
+#cols :is(.col, .desk-stack) > #capture-zone[data-capture-content][data-auto-height] {
   flex: none !important;
 }
 #cols .desk-flow-item > #capture-zone[data-capture-content][data-auto-height] {
@@ -1460,7 +1460,7 @@ body[data-desk-mode="desktop"] #cols:not([data-flow]) .row-splitter { height: 8p
   }
 }
 
-body[data-desk-mode="desktop"] #cols:not([data-flow]) .col > #capture-zone[data-fill-height][data-capture-content] {
+body[data-desk-mode="desktop"] #cols:not([data-flow]) :is(.col, .desk-stack) > #capture-zone[data-fill-height][data-capture-content] {
   min-height: min-content;
 }
 #desk-jump .desk-shortcut-symbol {
@@ -1478,3 +1478,29 @@ body[data-desk-mode="desktop"] #cols:not([data-flow]) .col > #capture-zone[data-
   #desk-jump > :is(a, button) { flex-direction: column; gap: 2px; }
   #desk-jump .desk-shortcut-symbol { margin-inline-end: 0; }
 }
+
+/* The middle stack scrolls within the column. The outer column still scrolls
+   when the pinned groups and minimum middle height exceed the viewport. */
+.desk-stack {
+  display: flex;
+  flex-direction: column;
+  flex: none;
+  min-inline-size: 0;
+}
+.desk-stack-middle {
+  flex: 1 1 0;
+  min-block-size: min(112px, var(--desk-available-height, 100dvh));
+  overflow: auto;
+  scrollbar-width: thin;
+  scroll-padding-block: 4px;
+}
+.desk-stack-middle:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.desk-stack-bottom { margin-block-start: auto; }
+.desk-stack-top + .desk-stack, .desk-stack-middle + .desk-stack-bottom { margin-block-start: 6px; }
+.desk-stack-top + .desk-stack-bottom { margin-block-start: auto; }
+body[data-desk-mode="desktop"] #cols:not([data-flow])
+  :is(.desk-stack-top, .desk-stack-bottom) > .zone[data-fill-height] {
+  flex: 0 0 var(--auto-height);
+}
+#desk[data-private] .desk-stack { display: contents; }
+#desk:not([data-private]) #cols .zone[data-auto-folded] { border-inline-start: 3px solid var(--accent); }

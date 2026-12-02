@@ -82,6 +82,7 @@ class DeskLayoutBrowserTests(unittest.TestCase):
                             )
                             route.fulfill(response=response, json=config)
 
+                        self.check_anchored_stacks(browser, port)
                         self.check_responsive_presets(browser, port, noon)
                         self.check_deadline_horizon(browser, port, noon, day)
                         page.route("**/api/config", noon)
@@ -394,6 +395,100 @@ class DeskLayoutBrowserTests(unittest.TestCase):
                 finally:
                     server.should_exit = True
                     thread.join(timeout=5)
+
+    def check_anchored_stacks(self, browser, port):
+        from playwright.sync_api import expect
+
+        url = f"http://127.0.0.1:{port}/desk?lang=en"
+        page = browser.new_page(viewport={"width": 1366, "height": 960})
+        try:
+            page.add_init_script(
+                """if (!localStorage.getItem('desk-layout')) localStorage.setItem('desk-layout', JSON.stringify({
+                  cols: [['clock', 'status', 'next', 'calendar', 'search'], ['tasks', 'capture']],
+                  ratio: 'balanced', font: 'm', hidden: [], heights: {search: 350, calendar: 280},
+                  heightGrowth: {next: 'fill'}
+                }))"""
+            )
+            page.goto(url)
+            expect(page.locator("#desk-refresh")).to_be_enabled()
+            page.locator("#layout-open").click()
+            for name, position in (("clock", "top"), ("status", "bottom")):
+                page.locator(
+                    f'[data-preview-widget="{name}"] .layout-tile-title'
+                ).click()
+                page.locator(f'[data-key="{name}-stack-position"]').select_option(
+                    position
+                )
+            page.locator('[data-preview-widget="calendar"] .layout-tile-title').click()
+            page.locator('[data-key="calendar-height-growth"]').select_option("fill")
+            expect(page.locator('[data-key="calendar-height"]')).to_have_value("")
+            page.locator('[data-preview-widget="search"] .layout-tile-title').click()
+            page.locator('[data-key="search-collapse-to-fit"]').check()
+            page.locator("#layout-close").click()
+            top = page.locator("#col-0 .desk-stack-top")
+            bottom = page.locator("#col-0 .desk-stack-bottom")
+            middle = page.locator("#col-0 .desk-stack-middle")
+            expect(top.locator("#clock-zone")).to_be_visible()
+            expect(bottom.locator("#status-zone")).to_be_visible()
+            self.assertTrue(
+                middle.evaluate(
+                    """el => {
+                        const first = el.querySelector('#calendar-zone');
+                        const second = el.querySelector('#next-zone');
+                        return first.clientHeight > 168 && second.clientHeight > 48;
+                    }"""
+                )
+            )
+            page.set_viewport_size({"width": 1366, "height": 570})
+            search = page.locator("#search-zone")
+            expect(search).to_have_attribute("data-auto-folded", "")
+            self.assertIsNone(
+                page.evaluate("localStorage.getItem('desk-folded-widgets')")
+            )
+            search.get_by_role("button", name="Expand Item search").click()
+            expect(search).not_to_have_attribute("data-folded", "")
+            anchors = [node.bounding_box()["y"] for node in (top, bottom)]
+            middle.evaluate("el => { el.scrollTop = el.scrollHeight; }")
+            self.assertGreater(middle.evaluate("el => el.scrollTop"), 0)
+            self.assertEqual(
+                anchors, [node.bounding_box()["y"] for node in (top, bottom)]
+            )
+            page.set_viewport_size({"width": 1366, "height": 270})
+            left = page.locator("#col-0")
+            left.evaluate("el => { el.scrollTop = el.scrollHeight; }")
+            self.assertGreater(left.evaluate("el => el.scrollTop"), 0)
+            expect(bottom).to_be_in_viewport()
+            page.reload()
+            expect(search).to_have_attribute("data-auto-folded", "")
+            page.set_viewport_size({"width": 1024, "height": 960})
+            expect(search).not_to_have_attribute("data-folded", "")
+            self.assertAlmostEqual(
+                bottom.bounding_box()["y"] + bottom.bounding_box()["height"],
+                page.locator("#cols").bounding_box()["y"]
+                + page.locator("#cols").bounding_box()["height"],
+                delta=5,
+            )
+            page.locator("#layout-open").click()
+            page.locator('[data-key="share"]').click()
+            link = page.url
+            phone = browser.new_page(
+                viewport={"width": 390, "height": 844}, has_touch=True
+            )
+            try:
+                phone.goto(link)
+                expect(phone.locator("#desk-refresh")).to_be_enabled()
+                expect(phone.locator("#cols .desk-stack")).to_have_count(0)
+                expect(phone.locator("#search-zone")).not_to_have_attribute(
+                    "data-folded", ""
+                )
+                phone.set_viewport_size({"width": 1100, "height": 960})
+                expect(
+                    phone.locator("#col-0 .desk-stack-bottom #status-zone")
+                ).to_be_visible()
+            finally:
+                phone.close()
+        finally:
+            page.close()
 
     def check_responsive_presets(self, browser, port, configure_time):
         from playwright.sync_api import expect

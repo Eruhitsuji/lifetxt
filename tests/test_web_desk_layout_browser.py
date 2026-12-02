@@ -46,6 +46,7 @@ class DeskLayoutBrowserTests(unittest.TestCase):
             source.write_text(
                 f'[ ] E "{title}" at:{day}T18:00 description:"{description.strip()}"\n'
                 + "".join(f'[ ] T "Desk sample {index}"\n' for index in range(30))
+                + f'[ ] T "Linked task" due:{date.fromisoformat(day) + timedelta(days=91)}\n'
                 + "".join(
                     f'[ ] D "{label}" due:{date.fromisoformat(day) + timedelta(days=offset)}\n'
                     for label, offset in due_dates.items()
@@ -82,6 +83,10 @@ class DeskLayoutBrowserTests(unittest.TestCase):
                             )
                             route.fulfill(response=response, json=config)
 
+                        self.check_calendar_view_recovery(
+                            browser, port, noon, day, title
+                        )
+                        self.check_resize_focus(browser, port)
                         self.check_anchored_stacks(browser, port)
                         self.check_responsive_presets(browser, port, noon)
                         self.check_deadline_horizon(browser, port, noon, day)
@@ -395,6 +400,123 @@ class DeskLayoutBrowserTests(unittest.TestCase):
                 finally:
                     server.should_exit = True
                     thread.join(timeout=5)
+
+    def check_calendar_view_recovery(self, browser, port, noon, day, event_title):
+        from playwright.sync_api import expect
+
+        page = browser.new_page(viewport={"width": 1440, "height": 900})
+        failing = False
+
+        def request(route):
+            url = route.request.url
+            if failing and ("/api/agenda?" in url or "/api/items?type=T" in url):
+                route.fulfill(status=503, json={"detail": "Temporarily unavailable"})
+            else:
+                route.continue_()
+
+        try:
+            page.route("**/api/**", request)
+            page.route("**/api/config", noon)
+            page.goto(f"http://127.0.0.1:{port}/desk?lang=en&preset=overview")
+            refresh = page.locator("#desk-refresh")
+            expect(refresh).to_be_enabled()
+            calendar = page.locator("#calendar-zone")
+            timeline = page.locator("#timeline")
+            expect(timeline).to_contain_text(event_title)
+            day_input = page.locator("#desk-date")
+            failing = True
+            refresh.click()
+            expect(calendar.locator("[data-failed]")).to_be_visible()
+            expect(timeline).to_contain_text(event_title)
+            first_date = (date.fromisoformat(day) + timedelta(days=91)).isoformat()
+            old_view = day_input.evaluate(
+                """(el, wanted) => {
+                    el.value = wanted;
+                    el.dispatchEvent(new Event('change', {bubbles: true}));
+                    return document.getElementById('timeline').textContent;
+                }""",
+                first_date,
+            )
+            self.assertNotIn(event_title, old_view)
+            expect(timeline).to_contain_text("Could not load")
+            failing = False
+            calendar.locator(".desk-panel-refresh button").click()
+            expect(timeline).to_contain_text("Beyond timeline")
+
+            calendar.locator(".calendar-links summary").click()
+            page.locator("#desk-link-tasks").check()
+            page.locator("#desk-link-deadlines").check()
+            tasks, deadlines = page.locator("#tasks"), page.locator("#deadlines")
+            expect(tasks).to_contain_text("Linked task")
+            expect(deadlines).to_contain_text("Beyond timeline")
+            failing = True
+            day_input.fill((date.fromisoformat(day) + timedelta(days=92)).isoformat())
+            day_input.dispatch_event("change")
+            expect(tasks).to_contain_text("Could not load")
+            expect(deadlines).to_contain_text("Could not load")
+            failing = False
+            refresh.click()
+            expect(tasks).not_to_contain_text("Could not load")
+            expect(deadlines).not_to_contain_text("Could not load")
+        finally:
+            page.close()
+
+    def check_resize_focus(self, browser, port):
+        from playwright.sync_api import expect
+
+        page = browser.new_page(viewport={"width": 1440, "height": 900})
+        try:
+            page.goto(f"http://127.0.0.1:{port}/desk?lang=en&preset=workday")
+            expect(page.locator("#desk-refresh")).to_be_enabled()
+            search = page.locator('#search-form input[name="q"]')
+            search.fill("an unfinished search")
+            page.set_viewport_size({"width": 390, "height": 844})
+            expect(page.locator("body")).to_have_attribute("data-desk-mode", "mobile")
+            expect(search).to_be_focused()
+            expect(search).to_be_in_viewport()
+            expect(search).to_have_value("an unfinished search")
+            page.locator("#desk-more").click()
+            expand = page.locator("#desk-expand")
+            expand.focus()
+            expand.select_option("search")
+            expect(page.locator("#desk-expanded-dialog")).to_be_visible()
+            page.keyboard.press("Escape")
+            expect(expand).to_be_focused()
+
+            page.set_viewport_size({"width": 1366, "height": 570})
+            page.evaluate(
+                """localStorage.setItem('desk-layout', JSON.stringify({
+                  cols: [['clock', 'search', 'status', 'next', 'calendar'], ['tasks', 'capture', 'commands']],
+                  ratio: 'balanced', font: 'm', hidden: ['status', 'next', 'calendar'],
+                  heights: {clock: 200, search: 250}, collapseToFit: {search: true}
+                }))"""
+            )
+            page.goto(f"http://127.0.0.1:{port}/desk?lang=en")
+            expect(page.locator("#desk-refresh")).to_be_enabled()
+            tile = page.locator("#search-zone")
+            splitter = page.locator('.row-splitter[data-block="clock"]')
+            expect(tile).not_to_have_attribute("data-folded", "")
+            for _ in range(6):
+                splitter.press("ArrowDown")
+            expect(tile).to_have_attribute("data-auto-folded", "")
+            expect(splitter).to_be_focused()
+            for _ in range(6):
+                splitter.press("ArrowUp")
+            expect(tile).not_to_have_attribute("data-folded", "")
+
+            expand.focus()
+            expand.select_option("commands")
+            expanded = page.locator("#desk-expanded-content")
+            command = expanded.locator('input[name="command"]')
+            command.fill("/search Desk sample 29")
+            command.press("Enter")
+            expect(expanded.locator("#search")).to_contain_text("Desk sample 29")
+            expect(expanded.locator("#commands-zone")).to_have_count(0)
+            expect(page.locator("#cols #commands-zone")).to_be_visible()
+            page.keyboard.press("Escape")
+            expect(expand).to_be_focused()
+        finally:
+            page.close()
 
     def check_anchored_stacks(self, browser, port):
         from playwright.sync_api import expect

@@ -856,7 +856,7 @@
   function freeSlots(events, day, earliest = 0) {
     const minute = stamp => Number(stamp.slice(11, 13)) * 60 + Number(stamp.slice(14, 16));
     const endMinute = stamp => minute(stamp) + (Number(stamp.slice(17, 19)) > 0 ? 1 : 0);
-    const ranges = events.filter(event => event.kind === "E").map(event => [
+    const ranges = events.filter(event => event.kind === "E" && event.record.status !== "[-]" && calendarBusyKeys.has(event.key)).map(event => [
       event.start.slice(0, 10) < day ? 0 : minute(event.start),
       event.end.slice(0, 10) > day || event.allDay ? 1440 : endMinute(event.end),
     ]).sort((a, b) => a[0] - b[0]);
@@ -983,7 +983,7 @@
     failedCalendar = "";
     if (shownCalendar !== key) renderTimeline();
     const agenda = (from, to) => scoped("/api/agenda?from=" + from + "&to=" + to);
-    const paths = [agenda(range.from, range.to), "/api/items?type=E"];
+    const paths = [agenda(range.from, range.to), scopedList("/api/items?type=E,T")];
     if (today < range.from || today > range.to) paths.push(agenda(today, today));
     return loadPanel("calendar", paths, (calendar, elist, agendaToday = calendar) => {
       eventItems = elist.items || [];
@@ -2079,7 +2079,7 @@
           const to = addDays(from, 30);
           const agenda = await api(scoped("/api/agenda?from=" + from + "&to=" + to));
           targets = buildWeek(agenda.records || [], from, to, clock?.offset ?? -new Date().getTimezoneOffset(), workspaceDayFormatter)
-            .filter(event => event.kind === "E" && event.time && event.record.status !== "[-]")
+            .filter(event => event.kind === "E" && event.time && calendarBusyKeys.has(event.key) && event.record.status !== "[-]")
             .map(event => ({end: Date.parse(event.start + "Z"), title: event.title, date: event.start.slice(0, 16)}));
         } else {
           const list = await readPath(scopedList("/api/items?type=T,D&open_only=true"));
@@ -2180,7 +2180,13 @@
 
   // ---- Calendar ----
   const clockPart = s => String(s || "").includes("T") ? String(s).slice(11, 16) : "";
-  const eventItem = r => eventItems.find(i => (i.id && r.details && (r.details.id || []).includes(i.id)) || (i.line === r.line && (i.source || null) === (r.source || null))) || null;
+  function eventItem(record) {
+    if (record.line != null) {
+      return eventItems.find(item => item.type === record.type && item.line === record.line &&
+        (item.source || null) === (record.source || null)) || null;
+    }
+    return eventItems.find(item => item.type === record.type && item.id && item.id === record.source_id) || null;
+  }
   function deskWallStamp(value, offset, formatter) {
     if (/(?:Z|[+-]\d{2}:\d{2})$/.test(value)) {
       const instant = Date.parse(value);
@@ -2193,24 +2199,42 @@
     }
     return value.slice(0, 16) + (/^:\d{2}$/.test(value.slice(16, 19)) ? value.slice(16, 19) : ":00");
   }
+  const calendarScheduleKeys = new Set(["at", "on", "from", "from/to", "do", "moved_to"]);
+  const calendarBusyKeys = new Set(["at", "on", "from", "from/to"]);
+  const calendarMatchLabels = {
+    en: {due: "Deadline", do: "Planned work", moved_to: "Rescheduled", task: "Task"},
+    ja: {due: "締切", do: "実行予定", moved_to: "延期先", task: "タスク"},
+  };
+  function calendarEntryLabel(event) {
+    const labels = calendarMatchLabels[lang];
+    return labels[event.key] || (event.kind === "T" ? labels.task : "");
+  }
+  function nextDeskEvent(events, nowTime) {
+    return events.find(event => event.time > nowTime && calendarScheduleKeys.has(event.key) &&
+      event.record.status !== "[-]" && (event.kind !== "T" || event.record.status !== "[x]"));
+  }
   function dayMatches(records, day, offset = 0, statusOnly = false, formatter = null) {
     const out = [], midnight = day + "T00:00:00", tomorrow = addDays(day, 1) + "T00:00:00";
     for (const record of records) {
       if (statusOnly) {
         const person = record.details?.person?.[0] || "self";
         if (record.type !== "S" || person !== "self" || record.status === "[-]") continue;
-      } else if (!["E", "R", "D"].includes(record.type)) continue;
+      } else if (!["E", "R", "D", "T"].includes(record.type)) continue;
       const matches = Array.isArray(record.matches) ? record.matches : [];
       for (const match of matches) {
-        if (!match.start || (statusOnly && (!["from", "from/to"].includes(match.key) || !clockPart(match.start)))) continue;
-        if (match.key === "on" && matches.some(m => m.key === "at" && m.start?.slice(0, 10) === match.start.slice(0, 10))) continue;
+        if (!match.start) continue;
+        if (statusOnly) {
+          if (!["from", "from/to"].includes(match.key) || !clockPart(match.start)) continue;
+        } else if (!calendarScheduleKeys.has(match.key) && match.key !== "due") continue;
+        if (match.key === "on" && matches.some(m => m.key === "at" && m.start &&
+          deskWallStamp(m.start, offset, formatter).slice(0, 10) === match.start.slice(0, 10))) continue;
         const allDay = match.key === "on" || !clockPart(match.start) ||
           (clockPart(match.start) === "00:00" && match.end?.slice(11, 19) === "23:59:59");
         const start = clockPart(match.start) ? deskWallStamp(match.start, offset, formatter) : match.start.slice(0, 10) + "T00:00:00";
         const end = match.end ? (clockPart(match.end) ? deskWallStamp(match.end, offset, formatter) : addDays(match.end.slice(0, 10), 1) + "T00:00:00")
           : allDay ? addDays(start.slice(0, 10), 1) + "T00:00:00" : start;
         if (start >= tomorrow || (end === start ? start < midnight : end <= midnight)) continue;
-        out.push({record, title: record.title, kind: record.type, day, allDay, start, end,
+        out.push({record, title: record.title, kind: record.type, key: match.key, day, allDay, start, end,
           time: !allDay && start >= midnight ? clockPart(start) : "",
           endTime: !allDay && end <= tomorrow && end > start ? (end === tomorrow ? "24:00" : clockPart(end)) : "",
           later: !allDay && end > tomorrow});
@@ -2223,6 +2247,14 @@
     return now < event.end ? "ongoing" : "past";
   }
   function eventTimeLabel(event) { return event.time || (event.allDay ? t.allDay : t.eventContinues); }
+  function appendCalendarTitle(node, event) {
+    node.append(document.createTextNode(event.title));
+    const label = calendarEntryLabel(event);
+    if (!label) return;
+    const kind = document.createElement("small");
+    kind.textContent = label;
+    node.append(kind);
+  }
   function nowLine() {
     const n = document.createElement("div"), s = document.createElement("span"), i = document.createElement("i");
     n.className = "now"; n.id = "now-line"; s.textContent = nowIso.slice(11, 16); n.append(s, i);
@@ -2242,7 +2274,7 @@
       if (e.day !== last) { last = e.day; const h = document.createElement("div"); h.className = "sec info"; h.textContent = e.day; box.append(h); }
       const row = document.createElement("div"), tm = document.createElement("div"), ev = document.createElement("div");
       row.className = "row"; tm.className = "tm"; tm.textContent = eventTimeLabel(e);
-      ev.className = "ev"; ev.append(document.createTextNode(e.title));
+      ev.className = "ev"; appendCalendarTitle(ev, e);
       detailButton(ev, e.title, e.record, e.day + " " + eventTimeLabel(e), eventItem(e.record), e.day);
       row.append(tm, ev); box.append(row);
     }
@@ -2300,7 +2332,7 @@
     for (const e of day) {
       const row = document.createElement("div"), tm = document.createElement("div"), ev = document.createElement("div");
       row.className = "row"; tm.className = "tm"; tm.textContent = eventTimeLabel(e);
-      ev.className = "ev"; ev.append(document.createTextNode(e.title));
+      ev.className = "ev"; appendCalendarTitle(ev, e);
       detailButton(ev, e.title, e.record, e.day + " " + eventTimeLabel(e), eventItem(e.record), e.day);
       row.append(tm, ev); box.append(row);
     }
@@ -2351,7 +2383,8 @@
   function dayEventTime(event, isActual) {
     const start = event.time || (event.allDay ? t.allDay : "00:00");
     const end = event.endTime || (event.later ? "24:00" : "");
-    return end ? start + " – " + end : [start, isActual ? t.noRecordedEnd : ""].filter(Boolean).join(" · ");
+    const time = end ? start + " – " + end : start;
+    return [time, isActual ? (end ? "" : t.noRecordedEnd) : calendarEntryLabel(event)].filter(Boolean).join(" · ");
   }
   function dayGraph(groups, day, circular, window) {
     const chart = document.createElement("div");
@@ -2522,7 +2555,7 @@
       const row = document.createElement("div"), tm = document.createElement("div"), ev = document.createElement("div");
       row.className = "row"; tm.className = "tm"; tm.textContent = eventTimeLabel(e);
       ev.className = "ev" + (e.kind === "R" ? " g" : "");
-      ev.append(document.createTextNode(e.title));
+      appendCalendarTitle(ev, e);
       const range = e.endTime ? (e.time ? e.time + " – " + e.endTime : fmt(t.eventUntil, {time: e.endTime}))
         : e.later ? t.eventNextDay : "";
       if (range) { const label = document.createElement("small"); label.textContent = range; ev.append(label); }
@@ -2560,7 +2593,7 @@
   function updateNext(d) {
     const button = $("next-event"), title = $("next-title"), eta = $("next-eta");
     const nowTime = hhmm(d);
-    const next = loaded && events.find(event => event.time && event.time > nowTime);
+    const next = loaded && nextDeskEvent(events, nowTime);
     const unavailable = nextFailed ? t.loadFailed : t.loading;
     const text = !loaded ? unavailable : next ? next.time + " " + next.title : t.noNext;
     if (title.textContent !== text) title.textContent = text;

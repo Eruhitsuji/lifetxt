@@ -37,8 +37,8 @@ class DeskCockpitBrowserTests(unittest.TestCase):
 [N] S "Recorded activity" from:{day}T08:00 to:{day}T09:00 person:self state:working
 [/] S "Open activity" from:{day}T10:00 person:self state:working
 [N] S "Another person's activity" from:{day}T08:00 to:{day}T09:00 person:other state:working
-[ ] T "Open task" id:study-task due:{day} project:Study
-[x] T "Completed task" due:{day} done:{day} project:Study
+[ ] T "Open task" id:study-task at:{day}T13:30 due:{day} project:Study
+[x] T "Completed task" due:{day} at:{day}T12:30 done:{day} project:Study
 [ ] T "Overdue task" due:2024-02-28 project:Study
 [ ] H "Reading" done:{day} done:2024-02-28 habit_minimum_done:2024-02-28 habit_rest:2024-02-27
 [ ] H "Stretching" habit_rest:{day}
@@ -93,6 +93,28 @@ class DeskCockpitBrowserTests(unittest.TestCase):
                     expect(calendar).to_contain_text("No end time recorded")
                     expect(calendar).not_to_contain_text("Another person's activity")
                     expect(calendar.locator("b")).to_have_count(0)
+                    scheduled = calendar.locator("svg .day-planned .day-point").filter(
+                        has_text="Open task"
+                    )
+                    scheduled.press("Enter")
+                    expect(page.locator("#detail-heading")).to_have_text("Open task")
+                    expect(page.locator("#detail-content")).to_contain_text("13:30")
+                    expect(
+                        page.get_by_role("button", name="Edit", exact=True)
+                    ).to_be_visible()
+                    page.locator("#detail-close").click()
+                    expect(page.locator("#next-title")).to_have_text("13:30 Open task")
+                    page.locator("#mode-week").click()
+                    task_row = calendar.locator(".row").filter(
+                        has_text="Open task", has=page.locator(".tm", has_text="13:30")
+                    )
+                    expect(task_row.locator(".tm")).to_have_text("13:30")
+                    expect(task_row.locator("small")).to_have_text("Task")
+                    page.locator("#mode-month").click()
+                    expect(task_row.locator(".tm")).to_have_text("13:30")
+                    expect(task_row.locator("small")).to_have_text("Task")
+                    page.locator("#mode-day").click()
+                    expect(calendar.locator(".day-graph-clock")).to_be_visible()
                     calendar.get_by_role("button", name="All day <b>event</b>").press(
                         "Enter"
                     )
@@ -190,7 +212,12 @@ class DeskCockpitBrowserTests(unittest.TestCase):
                     hours.select_option("afternoon")
                     expect(
                         calendar.locator("svg .day-planned .day-segment")
-                    ).to_have_count(0)
+                    ).to_have_count(2)
+                    expect(
+                        calendar.locator("svg .day-planned .day-point").filter(
+                            has_text="Open task"
+                        )
+                    ).to_have_count(1)
                     expect(calendar.locator(".day-graph-now")).to_have_css(
                         "visibility", "visible"
                     )

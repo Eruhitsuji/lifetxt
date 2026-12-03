@@ -464,6 +464,12 @@ class DeskLayoutBrowserTests(unittest.TestCase):
             page.locator('[data-key="startup-mobile"]').select_option("Deadline review")
             page.evaluate("""() => {
                 localStorage.setItem('desk-theme', 'dark');
+                localStorage.setItem('desk-clock', JSON.stringify({
+                  zones: ['Asia/Tokyo'], countdowns: [{target: '2030-01-01T12:00', label: 'Private reminder'}]
+                }));
+                localStorage.setItem('desk-saved-searches', JSON.stringify({
+                  search1: {title: 'Private filter', values: {q: 'Desk sample'}}
+                }));
                 localStorage.setItem('desk-folded-widgets', JSON.stringify({desktop: ['tasks']}));
             }""")
             page.reload()
@@ -478,6 +484,23 @@ class DeskLayoutBrowserTests(unittest.TestCase):
             self.assertEqual(design["v"], 2)
             self.assertEqual(design["theme"], "dark")
             self.assertNotIn("countdowns", design["layout"]["clock"])
+            backup_button = page.locator('[data-key="export-backup"]')
+            with page.expect_download() as default_download:
+                backup_button.click()
+            defaults = json.loads(
+                default_download.value.path().read_text(encoding="utf-8")
+            )
+            self.assertNotIn("clock", defaults)
+            self.assertNotIn("searches", defaults)
+            page.locator("#desk-backup-clock").check()
+            page.locator("#desk-backup-search").check()
+            with page.expect_download() as backup_download:
+                backup_button.click()
+            backup = json.loads(
+                backup_download.value.path().read_text(encoding="utf-8")
+            )
+            self.assertEqual(backup["clock"]["zones"], ["Asia/Tokyo"])
+            self.assertEqual(backup["searches"]["search1"]["title"], "Private filter")
             clean = browser.new_page(viewport={"width": 1440, "height": 900})
             try:
                 clean.goto(url)
@@ -500,6 +523,33 @@ class DeskLayoutBrowserTests(unittest.TestCase):
                 clean.set_viewport_size({"width": 390, "height": 844})
                 clean.goto(url)
                 expect(clean.locator(f'[id="{key}"]')).to_be_visible()
+                clean.set_viewport_size({"width": 1440, "height": 900})
+                clean.goto(url)
+                expect(clean.locator("#desk-refresh")).to_be_enabled()
+                clean.locator("#layout-open").click()
+                clean.locator('[data-key="jump-save"]').click()
+                clean.locator("#desk-layout-file").set_input_files(
+                    {
+                        "name": "backup.json",
+                        "mimeType": "application/json",
+                        "buffer": json.dumps(backup).encode(),
+                    }
+                )
+                expect(
+                    clean.locator("p[role=status]").filter(has_text="Private filter")
+                ).to_be_visible()
+                clean.locator('[data-key="apply-json"]').click()
+                settings = clean.evaluate(
+                    "JSON.parse(localStorage.getItem('desk-layout')).clock"
+                )
+                self.assertEqual(settings["countdowns"][0]["label"], "Private reminder")
+                self.assertEqual(
+                    clean.evaluate(
+                        "JSON.parse(localStorage.getItem('desk-saved-searches')).search1.title"
+                    ),
+                    "Private filter",
+                )
+
             finally:
                 clean.close()
             page.evaluate("localStorage.removeItem('desk-layout')")

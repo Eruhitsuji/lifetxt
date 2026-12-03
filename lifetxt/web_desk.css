@@ -1535,3 +1535,13 @@ body[data-desk-mode="desktop"] #cols:not([data-flow])
   background: radial-gradient(circle, var(--panel) 46%, transparent 49%),
     conic-gradient(var(--accent) var(--mini-value), var(--line) 0);
 }
+.desk-mini-chart[data-chart="trend"],
+.desk-mini-chart[data-chart="meter"] { inline-size: min(27cqi, 4.5rem); }
+.desk-mini-chart[data-chart="trend"] svg { display: block; inline-size: 100%; }
+.desk-mini-chart[data-chart="trend"] line { stroke: var(--accent); stroke-width: 1.4; }
+.desk-mini-chart[data-chart="trend"] circle { fill: var(--accent); }
+.desk-mini-chart[data-chart="meter"] {
+  block-size: 7px;
+  border-radius: 999px;
+  background: linear-gradient(to right, var(--accent) var(--mini-value), var(--line) 0);
+}

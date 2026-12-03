@@ -259,6 +259,7 @@ class DeskCockpitBrowserTests(unittest.TestCase):
                         ("deadlines", "bars"),
                         ("summary", "ring"),
                         ("habits", "bars"),
+                        ("mood", "trend"),
                     ):
                         page.locator(
                             f'[data-preview-widget="{name}"] .layout-tile-title'
@@ -271,6 +272,28 @@ class DeskCockpitBrowserTests(unittest.TestCase):
                                 f'#{name}-zone .desk-mini-chart[data-chart="{chart}"]'
                             )
                         ).to_be_visible()
+                    page.locator("#layout-close").click()
+                    mini_mood = page.locator(
+                        '#mood-zone .desk-mini-chart[data-chart="trend"]'
+                    )
+                    expect(mini_mood.locator("circle")).to_have_count(3)
+                    expect(mini_mood.locator("line")).to_have_count(1)
+                    page.locator("#layout-open").click()
+                    page.locator(
+                        '[data-preview-widget="summary"] .layout-tile-title'
+                    ).click()
+                    page.locator('[data-key="summary-view"]').select_option("projects")
+                    page.locator('[data-key="summary-project"]').select_option(
+                        '"Study"'
+                    )
+                    expect(
+                        page.locator(
+                            '#summary-zone .desk-mini-chart[data-chart="meter"]'
+                        )
+                    ).to_be_visible()
+                    expect(
+                        page.locator("#summary-zone .desk-mini-label")
+                    ).to_contain_text("Study")
                     page.locator("#layout-close").click()
                     page.locator("#calendar-zone .desk-widget-summary button").press(
                         "Enter"

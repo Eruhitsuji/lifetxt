@@ -327,6 +327,26 @@
     miniProjectCount: "{name} · {done}/{total} complete", miniProjectMissing: "No tasks for the selected project",
     miniMood: "{date} · Mood {value}/4"
   });
+  Object.assign(t, lang === "ja" ? {
+    periodCard: "期間の経過", countdownCard: "予定・締切カウントダウン",
+    dateSource: "カウントダウンの対象", dateFixed: "指定日時", dateEvent: "次の予定（30日先まで）",
+    dateDeadline: "次の締切", dateStart: "開始日時", dateEnd: "終了・対象日時",
+    dateNotSet: "画面構成で日時を設定してください。", dateInvalidRange: "終了日時は開始日時より後にしてください。",
+    dateWaiting: "開始まで {duration}", dateRemaining: "残り {duration}",
+    datePassed: "終了から {duration}", dateElapsed: "{percent}%経過",
+    dateNoTarget: "対象がありません。", dateRange: "{start} ～ {end}", dateDays: "{n}日",
+    backupDateCards: "期間・カウントダウンの指定日時も置き換えます。"
+  } : {
+    periodCard: "Period progress", countdownCard: "Date countdown",
+    dateSource: "Countdown target", dateFixed: "Fixed date and time", dateEvent: "Next event (up to 30 days ahead)",
+    dateDeadline: "Next deadline", dateStart: "Start date and time", dateEnd: "End or target date and time",
+    dateNotSet: "Set the dates in Layout.", dateInvalidRange: "End must be later than start.",
+    dateWaiting: "Starts in {duration}", dateRemaining: "{duration} remaining",
+    datePassed: "Ended {duration} ago", dateElapsed: "{percent}% elapsed",
+    dateNoTarget: "No matching target.", dateRange: "{start} to {end}", dateDays: "{n} d",
+    backupDateCards: "Also replaces the date widgets’ configured dates."
+  });
+  Object.assign(t.blockNames, {period: t.periodCard, datecountdown: t.countdownCard});
   const layoutCopy = lang === "ja"
     ? {share: "画面構成をURLに反映", linked: "画面構成をアドレスバーのURLに反映しました。", scoped: "このリンクの画面構成を編集中です。"}
     : {share: "Put layout in URL", linked: "The address bar now includes this layout.", scoped: "You are editing the layout for this link."};
@@ -1559,6 +1579,8 @@
     // Nothing read for the previous scope may stay on screen under the new one.
     panelUpdates.clear();
     panelViews.clear();
+    dateTargetResults.clear();
+    dateTargetRequests.clear();
     items = []; events = []; loaded = false; shownCalendar = ""; failedCalendar = ""; nextFailed = false; attentionData = null;
     delete $("attention-feedback").dataset.lastUpdated;
     for (const name of new Set(["tasks", "attention", ...INFORMATION, ...deadlineWidgets()])) note(name, t.loading);
@@ -2030,6 +2052,102 @@
   const hhmm = d => pad(d.getUTCHours()) + ":" + pad(d.getUTCMinutes());
   const isoDay = d => d.getUTCFullYear() + "-" + pad(d.getUTCMonth() + 1) + "-" + pad(d.getUTCDate());
   let clockView = null;
+  const dateTargetResults = new Map(), dateTargetRequests = new Map();
+  const dateCardSource = name => layout.dateCards?.[name]?.source;
+  function visibleDateCards() {
+    return layout.cols.flat().filter(name => DATE_CARD_TYPES.includes(widgetType(name)) &&
+      (!layout.hidden.includes(name) || name === expanded));
+  }
+  async function loadDateTargets(onlyMissing = false) {
+    const sources = new Set(visibleDateCards().map(dateCardSource).filter(Boolean));
+    const results = await Promise.all([...sources].map(async source => {
+      if (onlyMissing && (dateTargetResults.has(source) || dateTargetRequests.has(source))) return true;
+      const token = Symbol(), from = today;
+      dateTargetRequests.set(source, token);
+      try {
+        let targets;
+        if (source === "event") {
+          const to = addDays(from, 30);
+          const agenda = await api(scoped("/api/agenda?from=" + from + "&to=" + to));
+          targets = buildWeek(agenda.records || [], from, to, clock?.offset ?? -new Date().getTimezoneOffset(), workspaceDayFormatter)
+            .filter(event => event.kind === "E" && event.time && event.record.status !== "[-]")
+            .map(event => ({end: Date.parse(event.start + "Z"), title: event.title, date: event.start.slice(0, 16)}));
+        } else {
+          const list = await readPath(scopedList("/api/items?type=T,D&open_only=true"));
+          targets = (list.items || []).flatMap(item => [item.details?.due || []].flat().flatMap(due => {
+            if (typeof due !== "string") return [];
+            const dateOnly = /^\d{4}-\d\d-\d\d$/.test(due);
+            if (!dateOnly && !/^\d{4}-\d\d-\d\dT\d\d:\d\d(?::\d\d)?(?:Z|[+-]\d\d:\d\d)?$/.test(due)) return [];
+            const stamp = dateOnly ? due + "T23:59:59" : deskWallStamp(due, clock?.offset ?? -new Date().getTimezoneOffset(), workspaceDayFormatter);
+            return [{end: Date.parse(stamp + "Z"), title: item.title, date: dateOnly ? due : stamp.slice(0, 16)}];
+          }));
+        }
+        if (dateTargetRequests.get(source) !== token) return true;
+        dateTargetResults.set(source, {targets: targets.filter(target => Number.isFinite(target.end))
+          .sort((a, b) => a.end - b.end)});
+        return true;
+      } catch (_) {
+        if (dateTargetRequests.get(source) !== token) return true;
+        dateTargetResults.set(source, {failed: true});
+        return false;
+      } finally {
+        if (dateTargetRequests.get(source) === token) {
+          dateTargetRequests.delete(source);
+          renderDateCards(wallNow());
+        }
+      }
+    }));
+    return !results.includes(false);
+  }
+  function dateCardDuration(ms) {
+    const minutes = Math.ceil(Math.abs(ms) / 60000);
+    const days = Math.floor(minutes / 1440);
+    const time = pad(Math.floor(minutes / 60) % 24) + ":" + pad(minutes % 60);
+    return days ? fmt(t.dateDays, {n: days}) + " " + time : time;
+  }
+  function dateCardModel(name, now) {
+    const settings = layout.dateCards?.[name] || {};
+    if (settings.source) {
+      const result = dateTargetResults.get(settings.source);
+      if (!result) return {value: t.loading};
+      if (result.failed) return {value: t.loadFailed};
+      const target = result.targets.find(item => item.end > now);
+      if (!target) return {value: t.dateNoTarget};
+      const duration = dateCardDuration(target.end - now);
+      return {value: fmt(t.dateRemaining, {duration}), detail: target.title + " · " + target.date.replace("T", " "), timer: duration, label: target.title + " · " + fmt(t.dateRemaining, {duration})};
+    }
+    const end = Date.parse(settings.end + "Z");
+    const period = widgetType(name) === "period", start = Date.parse(settings.start + "Z");
+    if (!Number.isFinite(end) || period && !Number.isFinite(start)) return {value: t.dateNotSet};
+    if (period && start >= end) return {value: t.dateInvalidRange};
+    const duration = dateCardDuration(end - now);
+    if (!period) return {value: fmt(now < end ? t.dateRemaining : t.datePassed, {duration}),
+      detail: settings.end.replace("T", " "), timer: duration};
+    const meter = Math.max(0, Math.min(1, (now - start) / (end - start)));
+    const percent = Math.floor(meter * 100);
+    return {value: [now < start ? fmt(t.dateWaiting, {duration: dateCardDuration(start - now)}) :
+      fmt(now < end ? t.dateRemaining : t.datePassed, {duration}), fmt(t.dateElapsed, {percent})].join(" · "),
+      detail: fmt(t.dateRange, {start: settings.start.replace("T", " "), end: settings.end.replace("T", " ")}), meter: percent / 100};
+  }
+  function renderDateCards(now) {
+    for (const name of visibleDateCards()) {
+      const zone = $(name + "-zone");
+      if (!zone) continue;
+      const model = dateCardModel(name, now.getTime());
+      const value = zone.querySelector(".desk-date-card-value"), detail = zone.querySelector(".desk-date-card-detail");
+      const progress = zone.querySelector("progress");
+      const description = model.detail || "";
+      if (value.textContent !== model.value) value.textContent = model.value;
+      if (detail.textContent !== description) detail.textContent = description;
+      progress.hidden = model.meter === undefined;
+      if (!progress.hidden && progress.value !== model.meter * 100) progress.value = model.meter * 100;
+      const graph = model.meter !== undefined ? {label: model.value, meter: model.meter} :
+        model.timer ? {label: model.label || model.value, timer: model.timer} : null;
+      if (graph) miniGraphs.set(name, graph);
+      else miniGraphs.delete(name);
+      refreshWidgetSummary(zone);
+    }
+  }
   function tick() {
     const d = wallNow();
     // The true instant (for other time zones) and the workspace UTC offset.
@@ -2037,6 +2155,7 @@
     clockView?.render(d, instant, clock ? clock.offset : -new Date().getTimezoneOffset());
     renderPomodoro();
     renderElapsedWidget();
+    renderDateCards(d);
     nowIso = isoDay(d) + "T" + hhmm(d);
     if (refreshMs && today && isoDay(d) !== today && Date.now() >= nextDateCheck) {
       nextDateCheck = Date.now() + refreshMs;
@@ -2053,20 +2172,20 @@
   // ---- Calendar ----
   const clockPart = s => String(s || "").includes("T") ? String(s).slice(11, 16) : "";
   const eventItem = r => eventItems.find(i => (i.id && r.details && (r.details.id || []).includes(i.id)) || (i.line === r.line && (i.source || null) === (r.source || null))) || null;
+  function deskWallStamp(value, offset, formatter) {
+    if (/(?:Z|[+-]\d{2}:\d{2})$/.test(value)) {
+      const instant = Date.parse(value);
+      if (Number.isFinite(instant)) {
+        if (!formatter) return new Date(instant + offset * 60000).toISOString().slice(0, 19);
+        const parts = Object.fromEntries(formatter.formatToParts(instant).map(({type, value}) => [type, value]));
+        return parts.year.padStart(4, "0") + "-" + parts.month + "-" + parts.day + "T" +
+          parts.hour + ":" + parts.minute + ":" + parts.second;
+      }
+    }
+    return value.slice(0, 16) + (/^:\d{2}$/.test(value.slice(16, 19)) ? value.slice(16, 19) : ":00");
+  }
   function dayMatches(records, day, offset = 0, statusOnly = false, formatter = null) {
     const out = [], midnight = day + "T00:00:00", tomorrow = addDays(day, 1) + "T00:00:00";
-    const wallStamp = value => {
-      if (/(?:Z|[+-]\d{2}:\d{2})$/.test(value)) {
-        const instant = Date.parse(value);
-        if (Number.isFinite(instant)) {
-          if (!formatter) return new Date(instant + offset * 60000).toISOString().slice(0, 19);
-          const parts = Object.fromEntries(formatter.formatToParts(instant).map(({type, value}) => [type, value]));
-          return parts.year.padStart(4, "0") + "-" + parts.month + "-" + parts.day + "T" +
-            parts.hour + ":" + parts.minute + ":" + parts.second;
-        }
-      }
-      return value.slice(0, 16) + (/^:\d{2}$/.test(value.slice(16, 19)) ? value.slice(16, 19) : ":00");
-    };
     for (const record of records) {
       if (statusOnly) {
         const person = record.details?.person?.[0] || "self";
@@ -2078,8 +2197,8 @@
         if (match.key === "on" && matches.some(m => m.key === "at" && m.start?.slice(0, 10) === match.start.slice(0, 10))) continue;
         const allDay = match.key === "on" || !clockPart(match.start) ||
           (clockPart(match.start) === "00:00" && match.end?.slice(11, 19) === "23:59:59");
-        const start = clockPart(match.start) ? wallStamp(match.start) : match.start.slice(0, 10) + "T00:00:00";
-        const end = match.end ? (clockPart(match.end) ? wallStamp(match.end) : addDays(match.end.slice(0, 10), 1) + "T00:00:00")
+        const start = clockPart(match.start) ? deskWallStamp(match.start, offset, formatter) : match.start.slice(0, 10) + "T00:00:00";
+        const end = match.end ? (clockPart(match.end) ? deskWallStamp(match.end, offset, formatter) : addDays(match.end.slice(0, 10), 1) + "T00:00:00")
           : allDay ? addDays(start.slice(0, 10), 1) + "T00:00:00" : start;
         if (start >= tomorrow || (end === start ? start < midnight : end <= midnight)) continue;
         out.push({record, title: record.title, kind: record.type, day, allDay, start, end,
@@ -3449,7 +3568,7 @@
     const results = await Promise.all([
       loadSearch(), ...SAVED_SEARCH_SLOTS.map(loadSavedSearch), loadAttention(),
       loadFocus(), loadBookmarks(), loadStatusPanel(), loadTasksPanel(), loadCalendarPanel(),
-      ...INFORMATION.map(loadInfoPanel)
+      ...INFORMATION.map(loadInfoPanel), loadDateTargets()
     ]);
     return mine === generation ? !results.includes(false) : latestLoad;
   }
@@ -3578,7 +3697,8 @@
   // ---- Layout: per-browser arrangement of the screen blocks ----
   const INFORMATION = ["habits", "messages", "deadlines", "summary", "inbox", "review", "statistics", "mood"];
   const SAVED_SEARCH_SLOTS = ["search1", "search2", "search3"];
-  const WIDGETS = ["commands", "search", "attention", "scratch", "focuswork", "bookmarks", "timer", ...SAVED_SEARCH_SLOTS];
+  const DATE_CARD_TYPES = ["period", "datecountdown"];
+  const WIDGETS = [...DATE_CARD_TYPES, "commands", "search", "attention", "scratch", "focuswork", "bookmarks", "timer", ...SAVED_SEARCH_SLOTS];
   const EXTRAS = [...INFORMATION, ...WIDGETS];
   const BLOCKS = ["clock", "status", "next", "calendar", "tasks", "capture", ...EXTRAS];
   const FLEXIBLE = ["calendar", "tasks", ...EXTRAS];
@@ -3590,9 +3710,9 @@
   const WIDGET_SIZES = {s: [1, 32], m: [1, 104], l: [2, 196], xl: [3, 308]};
   const MAX_HEIGHT = 2000, MIN_SPLIT = 25, MAX_SPLIT = 75, MIN_TRACK = 15;
   const MIN_HEIGHTS = {clock: 96, status: 48, next: 48, capture: 76, calendar: 168, tasks: 140,
-    search: 200, attention: 168, scratch: 180};
+    search: 200, attention: 168, scratch: 180, period: 98, datecountdown: 98};
   const AUTO_HEIGHTS = {clock: 124, status: 92, next: 56, capture: 88, calendar: 420, tasks: 400,
-    commands: 200, search: 400, focuswork: 420, timer: 400, statistics: 400};
+    commands: 200, search: 400, focuswork: 420, timer: 400, statistics: 400, period: 144, datecountdown: 144};
   const widgetType = name => name.split("~")[0];
   const isCopy = name => name.includes("~");
   const copyLimit = 32;
@@ -3640,6 +3760,8 @@
     ...(typeof v.summaryProject === "string" && v.summaryProject.length <= 512 ? {summaryProject: v.summaryProject} : {}),
     ...(["clock", "timeline"].includes(v.calendarView) ? {calendarView: v.calendarView} : {}),
     ...(DEADLINE_HORIZONS.includes(v.deadlineHorizon) ? {deadlineHorizon: v.deadlineHorizon} : {}),
+    ...(Object.keys(v.dateCards || {}).length ? {dateCards: Object.fromEntries(
+      Object.entries(v.dateCards).map(([name, value]) => [name, {...value}]))} : {}),
     ...(Object.keys(v.deadlineCopies || {}).length ? {deadlineCopies: {...v.deadlineCopies}} : {}),
     ...(v.autoHeight === false ? {autoHeight: false} : {}),
     ...(validTrackWidths(v.widths, v.cols.length) ? {widths: [...v.widths]} : {}),
@@ -3697,6 +3819,17 @@
       w: clamp(value.w, 1, FREE_TRACKS - x),
       ...(Number.isFinite(value.h) ? {h: clamp(value.h, 44, MAX_HEIGHT)} : {})};
   }
+  function readDateCard(value, name) {
+    const type = widgetType(name);
+    if (!DATE_CARD_TYPES.includes(type) || !value || typeof value !== "object") return null;
+    const valid = raw => typeof raw === "string" && /^\d{4}-\d\d-\d\dT\d\d:\d\d$/.test(raw) &&
+      Number.isFinite(Date.parse(raw + "Z")) && new Date(raw + "Z").toISOString().slice(0, 16) === raw;
+    const setting = {};
+    if (type === "datecountdown" && ["event", "deadline"].includes(value.source)) setting.source = value.source;
+    if (type === "period" && valid(value.start)) setting.start = value.start;
+    if (valid(value.end)) setting.end = value.end;
+    return Object.keys(setting).length ? setting : null;
+  }
   function readLayout(saved) {
     const v = addMissing(saved);
     if (!validLayout(v)) return null;
@@ -3708,6 +3841,7 @@
       densities: entries(v.densities, d => ["compact", "summary", "full", "graph"].includes(d) ? d : null),
       sizes: entries(v.sizes, size => typeof size === "string" &&
         (Object.hasOwn(WIDGET_SIZES, size) || size === "fill") ? size : null),
+      dateCards: entries(v.dateCards, readDateCard),
       deadlineCopies: entries(v.deadlineCopies, (days, name) =>
         isCopy(name) && widgetType(name) === "deadlines" && (days === 0 || DEADLINE_HORIZONS.includes(days)) ? days : null),
       stackPosition: entries(v.stackPosition, value => value === "top" || value === "bottom" ? value : null),
@@ -3722,7 +3856,12 @@
   }
   let layout = copyLayout(PRESETS.standard), layoutInUrl = false;
   const zoomOf = name => ZOOM[layout.fonts[name] || layout.font];
-  function shareableLayout({clock, summaryProject, ...placement}) { return placement; }
+  function shareableLayout({clock, summaryProject, dateCards, ...placement}) {
+    const sources = Object.entries(dateCards || {}).filter(([, card]) => card.source)
+      .map(([name, card]) => [name, {source: card.source}]);
+    if (sources.length) placement.dateCards = Object.fromEntries(sources);
+    return placement;
+  }
   const DESK_LAYOUT_URL_LIMIT = 6144;
   const writeDeskLayoutUrl = () => layoutUrl.write(shareableLayout(layout), DESK_LAYOUT_URL_LIMIT, 8000);
   function saveLayout() {
@@ -3935,6 +4074,9 @@
         else node.id = elapsedId(name, node.id);
       }
       initElapsedWidget(name, zone);
+    } else if (DATE_CARD_TYPES.includes(type)) {
+      body.classList.add("desk-date-card-body");
+      body.append(...source.querySelector(".desk-date-card-body").cloneNode(true).childNodes);
     } else if (type === "deadlines") {
       body.id = name;
       body.tabIndex = 0;
@@ -4475,6 +4617,8 @@
     if (layout.clock) clockView?.applySettings(layout.clock);
     saveLayout();
     applyLayout();
+    renderDateCards(wallNow());
+    loadDateTargets(true);
     if (layout.calendarView !== previous.calendarView) renderTimeline();
     deadlineWidgets().filter(name => previous.hidden.includes(name) || !previous.cols.flat().includes(name) ||
       deadlineHorizonOf(layout, name) !== deadlineHorizonOf(previous, name)).forEach(loadDeadlineWidget);
@@ -4525,10 +4669,13 @@
     if (includeClock) {
       const {zones, countdowns} = clockView.getSettings();
       backup.clock = {zones, countdowns};
+      backup.dateCards = layout.dateCards || {};
       for (const mode of DESIGN_MODES) {
         const entry = design.startup[mode];
         if (!entry) continue;
         const original = namedLayouts.find(profile => profile.name === entry.name)?.layout.clock;
+        const dates = namedLayouts.find(profile => profile.name === entry.name)?.layout.dateCards;
+        if (dates) entry.privateDateCards = dates;
         if (original) {
           const {zones, countdowns} = DeskClock.read(original);
           entry.privateClock = {zones, countdowns};
@@ -4574,11 +4721,16 @@
     if (Object.hasOwn(data, "clock")) {
       design.privateClock = readClock(data.clock);
       if (!design.privateClock) return null;
+      if (data.dateCards) design.layout = readLayout({...design.layout, dateCards: data.dateCards});
       for (const mode of DESIGN_MODES) {
         const entry = design.startup[mode], raw = data.design.startup?.[mode]?.privateClock;
-        if (!entry || raw === undefined) continue;
-        entry.privateClock = readClock(raw);
-        if (!entry.privateClock) return null;
+        if (!entry) continue;
+        const dates = data.design.startup?.[mode]?.privateDateCards;
+        if (dates) entry.layout = readLayout({...entry.layout, dateCards: dates});
+        if (raw !== undefined) {
+          entry.privateClock = readClock(raw);
+          if (!entry.privateClock) return null;
+        }
       }
     }
     if (Object.hasOwn(data, "searches")) {
@@ -4743,7 +4895,7 @@
         return previewLines(zone, samples[type] || ".tt, .ev, .empty", count);
     }
   }
-  const MINI_GRAPH_TYPES = ["calendar", "deadlines", "summary", "habits", "mood"];
+  const MINI_GRAPH_TYPES = ["calendar", "deadlines", "summary", "habits", "mood", ...DATE_CARD_TYPES];
   const miniGraphs = new Map();
   function miniGraphPreview(content, model) {
     content.dataset.miniGraph = JSON.stringify(model);
@@ -4754,7 +4906,10 @@
     const chart = document.createElement("span");
     chart.className = "desk-mini-chart";
     chart.setAttribute("aria-hidden", "true");
-    if (model.bars) {
+    if (Object.hasOwn(model, "timer")) {
+      chart.dataset.chart = "target";
+      chart.textContent = model.timer;
+    } else if (model.bars) {
       const max = model.max || Math.max(1, ...model.bars);
       chart.dataset.chart = "bars";
       for (const value of model.bars) {
@@ -4785,16 +4940,17 @@
     content.append(label, chart);
   }
   function widgetPreview(name, summary = false) {
-    const type = widgetType(name), zone = $((["timer", "deadlines"].includes(type) ? name : type) + "-zone");
+    const type = widgetType(name), zone = $((["timer", "deadlines", ...DATE_CARD_TYPES].includes(type) ? name : type) + "-zone");
     const content = document.createElement("div");
     content.className = "layout-card-content";
     content.inert = !summary;
     if (!zone) return content;
     const samples = {status: "#status-state, #status-title", next: "#next-title", focuswork: "#desk-pomodoro",
-      timer: "[role=timer]", capture: "#capture-text", scratch: "textarea"};
+      timer: "[role=timer]", capture: "#capture-text", scratch: "textarea",
+      period: ".desk-date-card-value", datecountdown: ".desk-date-card-value"};
     const tile = $(name + "-zone"), mode = tile?.dataset.widgetDisplay;
     const small = summary || mode === "summary";
-    const density = layout.densities[name], model = miniGraphs.get(type === "deadlines" ? name : type);
+    const density = layout.densities[name], model = miniGraphs.get(type === "deadlines" || DATE_CARD_TYPES.includes(type) ? name : type);
     if (small && model && density !== "summary") {
       miniGraphPreview(content, model);
       return content;
@@ -5323,6 +5479,7 @@
         for (const key of ["heights", "fonts", "densities", "sizes", "summaryRows", "heightGrowth", "stackPosition", "collapseToFit"]) {
           if (Object.hasOwn(next[key] || {}, sourceName)) next[key][name] = next[key][sourceName];
         }
+        if (next.dateCards?.[sourceName]) (next.dateCards ??= {})[name] = {...next.dateCards[sourceName]};
         if (widgetType(sourceName) === "deadlines") {
           (next.deadlineCopies ??= {})[name] = deadlineHorizonOf(next, sourceName) || 0;
         }
@@ -5735,6 +5892,24 @@
         const autoFoldField = detailField(t.collapseToFit, autoFold);
         autoFoldField.classList.add("check");
         sizing.append(heightControls, growth, pinPosition, autoFoldField, density, summaryRows);
+        if (DATE_CARD_TYPES.includes(widgetType(name))) {
+          const value = layout.dateCards?.[name] || {};
+          const editDate = (field, nextValue) => edit(name + "-date-" + field, next => {
+            const cards = (next.dateCards ??= {});
+            cards[name] = {...cards[name], [field]: nextValue};
+          });
+          if (widgetType(name) === "datecountdown") sizing.append(select(name + "-date-source", t.dateSource,
+            [["", t.dateFixed], ["event", t.dateEvent], ["deadline", t.dateDeadline]], value.source || "",
+            source => editDate("source", source)));
+          if (!value.source) for (const [field, label] of (widgetType(name) === "period"
+            ? [["start", t.dateStart], ["end", t.dateEnd]] : [["end", t.dateEnd]])) {
+            const key = name + "-date-" + field;
+            const input = detailInput("desk-" + key, "datetime-local", value[field] || "");
+            input.dataset.key = key;
+            input.onchange = () => editDate(field, input.value);
+            sizing.append(detailField(label, input));
+          }
+        }
         if (name === "mood") {
           const key = name + "-range";
           sizing.append(select(key, t.moodRange, DEADLINE_HORIZONS.map(days => [String(days), fmt(t.horizonDays, {n: days})]),
@@ -5945,7 +6120,8 @@
       }
       if (imported?.layout.summaryProject !== undefined) importStatus.append(document.createElement("br"),
         t.miniProject + " · " + (imported.layout.summaryProject || t.noProject));
-      if (imported?.privateClock) importStatus.append(document.createElement("br"), t.backupImportClock);
+      if (imported?.privateClock) importStatus.append(document.createElement("br"), t.backupImportClock,
+        document.createElement("br"), t.backupDateCards);
       if (Object.keys(imported?.searches || {}).length) importStatus.append(document.createElement("br"),
         fmt(t.backupImportSearch, {names: Object.entries(imported.searches).map(([slot, entry]) => slot + " · " + entry.title).join(", ")}));
     };

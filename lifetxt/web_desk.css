@@ -1545,3 +1545,7 @@ body[data-desk-mode="desktop"] #cols:not([data-flow])
   border-radius: 999px;
   background: linear-gradient(to right, var(--accent) var(--mini-value), var(--line) 0);
 }
+.desk-date-card-value { margin: 0 0 6px; font-weight: 650; font-variant-numeric: tabular-nums; }
+.desk-date-card-progress { display: block; inline-size: 100%; accent-color: var(--accent); }
+.desk-date-card-detail { margin: 5px 0 0; overflow-wrap: anywhere; }
+.desk-mini-chart[data-chart="target"] { font-weight: 700; font-variant-numeric: tabular-nums; }

@@ -312,6 +312,21 @@
     miniEvents: "{date} · {n} events", miniDeadlines: "{date} · {n} due", miniNoDeadlines: "No deadlines in range",
     miniHabits: "Last 7 days · {done}/{total} today", miniProgress: "Tasks due today · {done}/{total}"
   });
+  Object.assign(t, lang === "ja" ? {
+    backupExport: "自分用バックアップを書き出す", backupClock: "追加タイムゾーン・カウントダウンを含める",
+    backupSearch: "保存検索の条件・小型グラフの対象プロジェクトを含める", backupImportClock: "この端末の追加タイムゾーン・カウントダウンを置き換えます。",
+    backupImportSearch: "次の保存検索枠を置き換えます · {names}",
+    miniProject: "小型グラフのプロジェクト", miniProjectAuto: "件数が最も多いプロジェクト",
+    miniProjectCount: "{name} · 完了 {done}/{total}", miniProjectMissing: "対象プロジェクトのタスクなし",
+    miniMood: "{date} · 気分 {value}/4"
+  } : {
+    backupExport: "Export personal backup", backupClock: "Include extra time zones and countdowns",
+    backupSearch: "Include saved-search criteria and small-chart project", backupImportClock: "Replaces extra time zones and countdowns on this device.",
+    backupImportSearch: "Replaces these saved-search slots · {names}",
+    miniProject: "Project for small chart", miniProjectAuto: "Project with the most tasks",
+    miniProjectCount: "{name} · {done}/{total} complete", miniProjectMissing: "No tasks for the selected project",
+    miniMood: "{date} · Mood {value}/4"
+  });
   const layoutCopy = lang === "ja"
     ? {share: "画面構成をURLに反映", linked: "画面構成をアドレスバーのURLに反映しました。", scoped: "このリンクの画面構成を編集中です。"}
     : {share: "Put layout in URL", linked: "The address bar now includes this layout.", scoped: "You are editing the layout for this link."};
@@ -2880,6 +2895,12 @@
     grid.append(...cards.map(([, card]) => card));
     fillProgress([grid], cards, "daily");
   }
+  let projectMiniNames = [];
+  function miniProjectOptions() {
+    const names = new Set(projectMiniNames);
+    if (layout.summaryProject !== undefined) names.add(layout.summaryProject);
+    return [["", t.miniProjectAuto], ...[...names].map(name => [JSON.stringify(name), name || t.noProject])];
+  }
   function renderProjectProgress(day, records) {
     const overdue = new Set((day.overdue || []).filter(item => item.kind === "T").map(itemLocation));
     const projects = new Map();
@@ -2890,8 +2911,21 @@
       }
     }
     const groups = [...projects].sort((a, b) => b[1].length - a[1].length || a[0].localeCompare(b[0], lang));
-    const cards = groups.map(([name, tasks]) => [name, progressCard(name || t.noProject,
-      tasks.filter(item => item.status === "[x]").length, tasks.length, "bars", fmt(t.projectBreakdown, {
+    const metrics = groups.map(([name, tasks]) => ({name, tasks, done: tasks.filter(item => item.status === "[x]").length}));
+    projectMiniNames = metrics.map(project => project.name);
+    const control = $("layout-content").querySelector('[data-key="summary-project"]');
+    if (control) {
+      const keep = control.value;
+      control.replaceChildren(...miniProjectOptions().map(([value, label]) => new Option(label, value)));
+      control.value = keep;
+    }
+    const pinned = layout.summaryProject;
+    const chosen = pinned === undefined ? metrics[0] : metrics.find(project => project.name === pinned);
+    miniGraphs.set("summary", chosen ? {meter: chosen.done / chosen.tasks.length,
+      label: fmt(t.miniProjectCount, {name: chosen.name || t.noProject, done: chosen.done, total: chosen.tasks.length})} :
+      {meter: 0, label: t.miniProjectMissing});
+    const cards = metrics.map(({name, tasks, done}) => [name, progressCard(name || t.noProject,
+      done, tasks.length, "bars", fmt(t.projectBreakdown, {
         open: tasks.filter(openDeskTask).length,
         overdue: tasks.filter(item => overdue.has(itemLocation(item))).length,
       }), tasks)]);
@@ -3052,6 +3086,13 @@
     dialog.showModal();
     form.elements.widgetName.focus();
   }
+  function clearSavedSearchResults(name) {
+    searchRequests.delete(name);
+    $(name).replaceChildren();
+    $(name + "-feedback").textContent = "";
+    delete $(name + "-feedback").dataset.lastUpdated;
+    refreshSearchHeading(name);
+  }
   function storeSavedSearch(name, entry) {
     const next = new Map(savedSearches);
     if (entry) next.set(name, entry);
@@ -3062,11 +3103,7 @@
     }
     if (entry) savedSearches.set(name, entry);
     else savedSearches.delete(name);
-    searchRequests.delete(name);
-    $(name).replaceChildren();
-    $(name + "-feedback").textContent = "";
-    delete $(name + "-feedback").dataset.lastUpdated;
-    refreshSearchHeading(name);
+    clearSavedSearchResults(name);
     const nextLayout = copyLayout(layout);
     if (!entry && !nextLayout.hidden.includes(name)) nextLayout.hidden.push(name);
     if (entry) nextLayout.hidden = nextLayout.hidden.filter(id => id !== name);
@@ -3294,7 +3331,15 @@
   function renderMood(data) {
     const dates = data.labels || [], values = data.datasets?.[0]?.data || [];
     const recorded = dates.flatMap((date, i) => Number.isFinite(values[i]) ? [[date, values[i], i]] : []);
+    miniGraphs.delete("mood");
     if (!recorded.length) { fill("mood", [], t.moodEmpty); return; }
+    const [latestDate, latest] = recorded.at(-1);
+    const recent = Array.from({length: Math.min(dates.length, 14)}, (_, index) => {
+      const value = values[Math.max(0, dates.length - 14) + index];
+      return Number.isFinite(value) ? value : null;
+    });
+    miniGraphs.set("mood", {series: recent, label: fmt(t.miniMood, {date: latestDate,
+      value: new Intl.NumberFormat(lang, {maximumFractionDigits: 2}).format(latest)})});
     const chart = document.createElement("div");
     chart.className = "desk-mood-chart";
     const svg = svgShape("svg", {viewBox: "0 0 320 118", "aria-hidden": "true"});
@@ -3592,6 +3637,7 @@
     ...(DEADLINE_HORIZONS.includes(v.moodDays) ? {moodDays: v.moodDays} : {}),
     ...(HABIT_WEEKS.includes(v.habitWeeks) ? {habitWeeks: v.habitWeeks} : {}),
     ...(["rings", "bars", "numbers", "projects"].includes(v.summaryView) ? {summaryView: v.summaryView} : {}),
+    ...(typeof v.summaryProject === "string" && v.summaryProject.length <= 512 ? {summaryProject: v.summaryProject} : {}),
     ...(["clock", "timeline"].includes(v.calendarView) ? {calendarView: v.calendarView} : {}),
     ...(DEADLINE_HORIZONS.includes(v.deadlineHorizon) ? {deadlineHorizon: v.deadlineHorizon} : {}),
     ...(Object.keys(v.deadlineCopies || {}).length ? {deadlineCopies: {...v.deadlineCopies}} : {}),
@@ -3676,7 +3722,7 @@
   }
   let layout = copyLayout(PRESETS.standard), layoutInUrl = false;
   const zoomOf = name => ZOOM[layout.fonts[name] || layout.font];
-  function shareableLayout({clock, ...placement}) { return placement; }
+  function shareableLayout({clock, summaryProject, ...placement}) { return placement; }
   const DESK_LAYOUT_URL_LIMIT = 6144;
   const writeDeskLayoutUrl = () => layoutUrl.write(shareableLayout(layout), DESK_LAYOUT_URL_LIMIT, 8000);
   function saveLayout() {
@@ -4433,7 +4479,7 @@
     deadlineWidgets().filter(name => previous.hidden.includes(name) || !previous.cols.flat().includes(name) ||
       deadlineHorizonOf(layout, name) !== deadlineHorizonOf(previous, name)).forEach(loadDeadlineWidget);
     INFORMATION.filter(name => name !== "deadlines" && (revealed(name) ||
-      (name === "summary" && layout.summaryView !== previous.summaryView) ||
+      (name === "summary" && (layout.summaryView !== previous.summaryView || layout.summaryProject !== previous.summaryProject)) ||
       (name === "habits" && layout.habitWeeks !== previous.habitWeeks) ||
       (name === "mood" && layout.moodDays !== previous.moodDays))).forEach(loadInfoPanel);
     if (revealed("focuswork")) loadFocus();
@@ -4474,6 +4520,32 @@
       theme, display: displayPreference, startup,
       folded: Object.fromEntries(DESIGN_MODES.map(mode => [mode, [...foldedWidgets[mode]]]))};
   }
+  function backupSnapshot(includeClock, includeSearch) {
+    const design = designSnapshot(), backup = {v: 1, kind: "desk-backup", design};
+    if (includeClock) {
+      const {zones, countdowns} = clockView.getSettings();
+      backup.clock = {zones, countdowns};
+      for (const mode of DESIGN_MODES) {
+        const entry = design.startup[mode];
+        if (!entry) continue;
+        const original = namedLayouts.find(profile => profile.name === entry.name)?.layout.clock;
+        if (original) {
+          const {zones, countdowns} = DeskClock.read(original);
+          entry.privateClock = {zones, countdowns};
+        }
+      }
+    }
+    if (includeSearch) {
+      backup.searches = Object.fromEntries(savedSearches);
+      if (layout.summaryProject !== undefined) backup.summaryProject = layout.summaryProject;
+      for (const mode of DESIGN_MODES) {
+        const entry = design.startup[mode];
+        const project = namedLayouts.find(profile => profile.name === entry?.name)?.layout.summaryProject;
+        if (project !== undefined) entry.summaryProject = project;
+      }
+    }
+    return backup;
+  }
   function readDesign(data) {
     if (data?.v !== 2 || data.kind !== "desk-design" || !data.layout ||
         !THEMES.includes(data.theme) || !deskDisplayModes.includes(data.display)) return null;
@@ -4493,16 +4565,51 @@
     }
     return {layout: current, startup, folded, theme: data.theme, display: data.display};
   }
+  function readBackup(data) {
+    if (data.v !== 1) return null;
+    const design = readDesign(data.design);
+    if (!design) return null;
+    const readClock = value => value && Array.isArray(value.zones) && Array.isArray(value.countdowns)
+      ? DeskClock.read(value) : null;
+    if (Object.hasOwn(data, "clock")) {
+      design.privateClock = readClock(data.clock);
+      if (!design.privateClock) return null;
+      for (const mode of DESIGN_MODES) {
+        const entry = design.startup[mode], raw = data.design.startup?.[mode]?.privateClock;
+        if (!entry || raw === undefined) continue;
+        entry.privateClock = readClock(raw);
+        if (!entry.privateClock) return null;
+      }
+    }
+    if (Object.hasOwn(data, "searches")) {
+      if (!data.searches || typeof data.searches !== "object" || Array.isArray(data.searches)) return null;
+      design.searches = {};
+      const restoreProject = (settings, value) => {
+        if (typeof value === "string" && value.length <= 512) settings.summaryProject = value;
+      };
+      restoreProject(design.layout, data.summaryProject);
+      for (const mode of DESIGN_MODES) {
+        if (design.startup[mode]) restoreProject(design.startup[mode].layout, data.design.startup[mode].summaryProject);
+      }
+      for (const [name, raw] of Object.entries(data.searches)) {
+        if (!SAVED_SEARCH_SLOTS.includes(name)) return null;
+        const entry = readSavedSearch(raw);
+        if (!entry) return null;
+        design.searches[name] = entry;
+      }
+    }
+    return design;
+  }
   function applyDesign(design) {
     const profiles = [...namedLayouts], defaults = {};
-    const clock = clockView.getSettings();
-    const preserveClock = settings => settings.clock ? {...settings, clock: {
-      ...settings.clock, zones: clock.zones, countdowns: clock.countdowns
+    const clock = design.privateClock || clockView.getSettings();
+    const preserveClock = (settings, privateClock = clock) => settings.clock || design.privateClock ? {...settings, clock: {
+      ...(settings.clock || clockView.getSettings()), zones: privateClock.zones, countdowns: privateClock.countdowns
     }} : settings;
     for (const mode of DESIGN_MODES) {
       const entry = design.startup[mode];
       if (!entry) continue;
-      const settings = preserveClock(entry.layout);
+      const settings = preserveClock(entry.layout, entry.privateClock);
       let name = entry.name, suffix = 1;
       let existing = profiles.find(candidate => candidate.name === name);
       while (existing && JSON.stringify(existing.layout) !== JSON.stringify(settings)) {
@@ -4521,6 +4628,7 @@
       "desk-startup-layouts": JSON.stringify(defaults),
       "desk-layout": JSON.stringify(preserveClock(design.layout))
     };
+    if (design.searches) values[savedSearchKey] = JSON.stringify({...Object.fromEntries(savedSearches), ...design.searches});
     const before = new Map();
     try {
       for (const [key, value] of Object.entries(values)) {
@@ -4538,6 +4646,10 @@
     displayPreference = design.display;
     foldedWidgets = Object.fromEntries(DESIGN_MODES.map(mode => [mode, new Set(design.folded[mode])]));
     applyTheme(design.theme);
+    for (const [name, entry] of Object.entries(design.searches || {})) {
+      savedSearches.set(name, entry);
+      clearSavedSearchResults(name);
+    }
     return preserveClock(design.layout);
   }
   function columnLabel(index) {
@@ -4631,7 +4743,7 @@
         return previewLines(zone, samples[type] || ".tt, .ev, .empty", count);
     }
   }
-  const MINI_GRAPH_TYPES = ["calendar", "deadlines", "summary", "habits"];
+  const MINI_GRAPH_TYPES = ["calendar", "deadlines", "summary", "habits", "mood"];
   const miniGraphs = new Map();
   function miniGraphPreview(content, model) {
     content.dataset.miniGraph = JSON.stringify(model);
@@ -4651,6 +4763,21 @@
         bar.style.setProperty("--mini-value", (value / max) * 100 + "%");
         chart.append(bar);
       }
+    } else if (model.series) {
+      chart.dataset.chart = "trend";
+      const svg = svgShape("svg", {viewBox: "0 0 68 20", "aria-hidden": "true"});
+      const x = index => 2 + 64 * index / Math.max(1, model.series.length - 1);
+      const y = value => 18 - (value - 1) * 16 / 3;
+      for (const [i, value] of model.series.entries()) {
+        if (value === null) continue;
+        const previous = model.series[i - 1];
+        if (Number.isFinite(previous)) svg.append(svgShape("line", {x1: x(i - 1), y1: y(previous), x2: x(i), y2: y(value)}));
+        svg.append(svgShape("circle", {cx: x(i), cy: y(value), r: 1.5}));
+      }
+      chart.append(svg);
+    } else if (Object.hasOwn(model, "meter")) {
+      chart.dataset.chart = "meter";
+      chart.style.setProperty("--mini-value", model.meter * 100 + "%");
     } else {
       chart.dataset.chart = "ring";
       chart.style.setProperty("--mini-value", model.ratio * 100 + "%");
@@ -5624,6 +5751,14 @@
           sizing.append(select(key, t.summaryView, [["list", t.summaryList], ["rings", t.dailyRings],
             ["bars", t.dailyBars], ["numbers", t.dailyNumbers], ["projects", t.projectProgress]],
             layout.summaryView || "list", value => edit(key, next => { next.summaryView = value; })));
+          if (layout.summaryView === "projects") {
+            sizing.append(select("summary-project", t.miniProject, miniProjectOptions(),
+              layout.summaryProject === undefined ? "" : JSON.stringify(layout.summaryProject),
+              value => edit("summary-project", next => {
+                if (value) next.summaryProject = JSON.parse(value);
+                else delete next.summaryProject;
+              })));
+          }
         }
         if (name === "calendar") {
           const key = name + "-view";
@@ -5777,6 +5912,7 @@
         selectedLayout = "";
         viewportDrafts.clear();
         changeLayout(next, "export-design");
+        Object.keys(imported.searches || {}).forEach(loadSavedSearch);
       } else replaceEditorLayout(next, "export-json");
     }, true);
     file.onchange = async () => {
@@ -5788,7 +5924,8 @@
       try {
         if (chosen.size <= 256 * 1024) {
           const data = JSON.parse(await chosen.text());
-          if (data?.v === 1) {
+          if (data?.kind === "desk-backup") validated = readBackup(data);
+          else if (data?.v === 1) {
             const current = readLayout(shareableLayout(data));
             if (current) validated = {layout: current};
           } else validated = readDesign(data);
@@ -5806,6 +5943,9 @@
         importStatus.append(document.createElement("br"), title + " · " +
           (entry ? entry.name + " · " + describe(entry.layout) : t.layoutLast));
       }
+      if (imported?.privateClock) importStatus.append(document.createElement("br"), t.backupImportClock);
+      if (Object.keys(imported?.searches || {}).length) importStatus.append(document.createElement("br"),
+        fmt(t.backupImportSearch, {names: Object.entries(imported.searches).map(([slot, entry]) => slot + " · " + entry.title).join(", ")}));
     };
     const portability = document.createElement("div");
     portability.className = "layout-actions layout-profiles";
@@ -5816,6 +5956,16 @@
       const body = JSON.stringify(designSnapshot(), null, 2) + "\n";
       WebItemsExport.download(new Blob([body], {type: "application/json"}), "lifetxt-desk-design.json");
     }), detailField(t.layoutImport, file), applyImport, importStatus);
+    const includeClock = detailInput("desk-backup-clock", "checkbox", "on");
+    const includeSearch = detailInput("desk-backup-search", "checkbox", "on");
+    const clockChoice = detailField(t.backupClock, includeClock), searchChoice = detailField(t.backupSearch, includeSearch);
+    clockChoice.classList.add("check");
+    searchChoice.classList.add("check");
+    portability.append(clockChoice, searchChoice, button("export-backup", t.backupExport, t.backupExport, () => {
+      const backup = backupSnapshot(includeClock.checked, includeSearch.checked);
+      const body = JSON.stringify(backup, null, 2) + "\n";
+      WebItemsExport.download(new Blob([body], {type: "application/json"}), "lifetxt-desk-backup.json");
+    }));
     const defaults = localJson("desk-startup-layouts", {});
     for (const [mode, label] of [["desktop", t.desktopDefault], ["mobile", t.mobileDefault]]) {
       portability.append(select("startup-" + mode, label,

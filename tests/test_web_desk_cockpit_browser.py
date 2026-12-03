@@ -99,12 +99,20 @@ class DeskCockpitBrowserTests(unittest.TestCase):
                     scheduled.press("Enter")
                     expect(page.locator("#detail-heading")).to_have_text("Open task")
                     expect(page.locator("#detail-content")).to_contain_text("13:30")
+                    expect(
+                        page.get_by_role("button", name="Edit", exact=True)
+                    ).to_be_visible()
                     page.locator("#detail-close").click()
                     expect(page.locator("#next-title")).to_have_text("13:30 Open task")
                     page.locator("#mode-week").click()
-                    expect(calendar).to_contain_text("13:30 · Task")
+                    task_row = calendar.locator(".row").filter(
+                        has_text="Open task", has=page.locator(".tm", has_text="13:30")
+                    )
+                    expect(task_row.locator(".tm")).to_have_text("13:30")
+                    expect(task_row.locator("small")).to_have_text("Task")
                     page.locator("#mode-month").click()
-                    expect(calendar).to_contain_text("13:30 · Task")
+                    expect(task_row.locator(".tm")).to_have_text("13:30")
+                    expect(task_row.locator("small")).to_have_text("Task")
                     page.locator("#mode-day").click()
                     expect(calendar.locator(".day-graph-clock")).to_be_visible()
                     calendar.get_by_role("button", name="All day <b>event</b>").press(

@@ -2180,7 +2180,13 @@
 
   // ---- Calendar ----
   const clockPart = s => String(s || "").includes("T") ? String(s).slice(11, 16) : "";
-  const eventItem = r => eventItems.find(i => (i.id && r.details && (r.details.id || []).includes(i.id)) || (r.line != null && i.line === r.line && (i.source || null) === (r.source || null))) || null;
+  function eventItem(record) {
+    if (record.line != null) {
+      return eventItems.find(item => item.type === record.type && item.line === record.line &&
+        (item.source || null) === (record.source || null)) || null;
+    }
+    return eventItems.find(item => item.type === record.type && item.id && item.id === record.source_id) || null;
+  }
   function deskWallStamp(value, offset, formatter) {
     if (/(?:Z|[+-]\d{2}:\d{2})$/.test(value)) {
       const instant = Date.parse(value);
@@ -2240,8 +2246,14 @@
     if (now < event.start) return "upcoming";
     return now < event.end ? "ongoing" : "past";
   }
-  function eventTimeLabel(event) {
-    return [event.time || (event.allDay ? t.allDay : t.eventContinues), calendarEntryLabel(event)].filter(Boolean).join(" · ");
+  function eventTimeLabel(event) { return event.time || (event.allDay ? t.allDay : t.eventContinues); }
+  function appendCalendarTitle(node, event) {
+    node.append(document.createTextNode(event.title));
+    const label = calendarEntryLabel(event);
+    if (!label) return;
+    const kind = document.createElement("small");
+    kind.textContent = label;
+    node.append(kind);
   }
   function nowLine() {
     const n = document.createElement("div"), s = document.createElement("span"), i = document.createElement("i");
@@ -2262,7 +2274,7 @@
       if (e.day !== last) { last = e.day; const h = document.createElement("div"); h.className = "sec info"; h.textContent = e.day; box.append(h); }
       const row = document.createElement("div"), tm = document.createElement("div"), ev = document.createElement("div");
       row.className = "row"; tm.className = "tm"; tm.textContent = eventTimeLabel(e);
-      ev.className = "ev"; ev.append(document.createTextNode(e.title));
+      ev.className = "ev"; appendCalendarTitle(ev, e);
       detailButton(ev, e.title, e.record, e.day + " " + eventTimeLabel(e), eventItem(e.record), e.day);
       row.append(tm, ev); box.append(row);
     }
@@ -2320,7 +2332,7 @@
     for (const e of day) {
       const row = document.createElement("div"), tm = document.createElement("div"), ev = document.createElement("div");
       row.className = "row"; tm.className = "tm"; tm.textContent = eventTimeLabel(e);
-      ev.className = "ev"; ev.append(document.createTextNode(e.title));
+      ev.className = "ev"; appendCalendarTitle(ev, e);
       detailButton(ev, e.title, e.record, e.day + " " + eventTimeLabel(e), eventItem(e.record), e.day);
       row.append(tm, ev); box.append(row);
     }
@@ -2543,7 +2555,7 @@
       const row = document.createElement("div"), tm = document.createElement("div"), ev = document.createElement("div");
       row.className = "row"; tm.className = "tm"; tm.textContent = eventTimeLabel(e);
       ev.className = "ev" + (e.kind === "R" ? " g" : "");
-      ev.append(document.createTextNode(e.title));
+      appendCalendarTitle(ev, e);
       const range = e.endTime ? (e.time ? e.time + " – " + e.endTime : fmt(t.eventUntil, {time: e.endTime}))
         : e.later ? t.eventNextDay : "";
       if (range) { const label = document.createElement("small"); label.textContent = range; ev.append(label); }

@@ -37,7 +37,7 @@ class DeskCockpitBrowserTests(unittest.TestCase):
 [N] S "Recorded activity" from:{day}T08:00 to:{day}T09:00 person:self state:working
 [/] S "Open activity" from:{day}T10:00 person:self state:working
 [N] S "Another person's activity" from:{day}T08:00 to:{day}T09:00 person:other state:working
-[ ] T "Open task" due:{day} project:Study
+[ ] T "Open task" id:study-task due:{day} project:Study
 [x] T "Completed task" due:{day} done:{day} project:Study
 [ ] T "Overdue task" due:2024-02-28 project:Study
 [ ] H "Reading" done:{day} done:2024-02-28 habit_minimum_done:2024-02-28 habit_rest:2024-02-27
@@ -206,5 +206,50 @@ class DeskCockpitBrowserTests(unittest.TestCase):
                         "Test quick add from the phone",
                         source.read_text(encoding="utf-8"),
                     )
+
+                    page.goto("http://desk.test/desk?lang=en&preset=focus")
+                    expect(page.locator("#desk-refresh")).to_be_enabled()
+                    page.keyboard.press("Control+k")
+                    page.locator("#desk-command-input").fill("/search Open task")
+                    page.locator("#desk-command-input").press("Enter")
+                    search = page.locator("#search")
+                    search.get_by_role("button", name="Show details: Open task").click()
+                    page.get_by_role("button", name="Set as focus task").click()
+                    page.locator("#desk-expanded-close").click()
+                    expect(page.locator("#desk-focus-target")).to_contain_text(
+                        "Open task"
+                    )
+                    page.locator("#scratch-title").fill("Desk acceptance note")
+                    page.locator("#scratch-body").fill(
+                        "Recorded while working on Study"
+                    )
+                    page.locator("#scratch-save").click()
+                    expect(page.locator("#scratch-title")).to_have_value("")
+                    page.locator("#desk-subtask-title").fill("Desk acceptance child")
+                    page.locator("#desk-subtask-form button").click()
+                    subtasks = page.locator("#desk-subtasks")
+                    expect(subtasks).to_contain_text("Desk acceptance child")
+                    mark_done = subtasks.get_by_role("button", name="Mark as done")
+                    mark_done.click()
+                    phone.locator('#desk-jump a[href="#capture-zone"]').tap()
+                    phone.locator("#desk-refresh").tap()
+                    expect(phone.locator("#desk-refresh")).not_to_have_attribute(
+                        "aria-busy", "true"
+                    )
+                    input_field.fill("Update from another tab")
+                    input_field.press("Enter")
+                    expect(input_field).to_have_value("")
+                    page.get_by_role("button", name="Complete now").click()
+                    expect(page.locator("#feedback")).to_contain_text("Data changed")
+                    self.assertIn(
+                        '[ ] T "Desk acceptance child"',
+                        source.read_text(encoding="utf-8"),
+                    )
+                    mark_done.click()
+                    page.get_by_role("button", name="Complete now").click()
+                    expect(page.locator("#desk-subtasks")).to_contain_text("[x]")
+                    text = source.read_text(encoding="utf-8")
+                    self.assertIn('N "Desk acceptance note"', text)
+                    self.assertIn('[x] T "Desk acceptance child"', text)
                 finally:
                     browser.close()

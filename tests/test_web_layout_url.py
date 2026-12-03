@@ -31,7 +31,7 @@ const history = {
   },
 };
 const layout = {cols: [["clock"], ["tasks"]], hidden: [], split: 65};
-layoutUrl.write(layout);
+assert.equal(layoutUrl.write(layout), true);
 const url = new URL(location.href);
 assert.equal(url.pathname, "/desk");
 assert.equal(url.hash, "#calendar");
@@ -50,6 +50,10 @@ for (const values of [
   const params = new URLSearchParams(values.map(value => ["layout", value]));
   assert.equal(layoutUrl.read(params), null);
 }
+const before = location.href;
+assert.equal(layoutUrl.write({...layout, ignored: "x".repeat(9530)}, 6144, 8000), false);
+assert.equal(layoutUrl.write({...layout, ignored: "お".repeat(1100)}, 6144, 8000), false);
+assert.equal(location.href, before);
 const longer = new URLSearchParams({layout: JSON.stringify({v: 1, ignored: "x".repeat(2200)})});
 assert.equal(layoutUrl.read(longer), null);
 assert.equal(layoutUrl.read(longer, 6144).ignored.length, 2200);

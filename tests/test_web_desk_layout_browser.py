@@ -87,6 +87,7 @@ class DeskLayoutBrowserTests(unittest.TestCase):
                             browser, port, noon, day, title
                         )
                         self.check_resize_focus(browser, port)
+                        self.check_layout_portability(browser, port, noon)
                         self.check_anchored_stacks(browser, port)
                         self.check_responsive_presets(browser, port, noon)
                         self.check_deadline_horizon(browser, port, noon, day)
@@ -400,6 +401,76 @@ class DeskLayoutBrowserTests(unittest.TestCase):
                 finally:
                     server.should_exit = True
                     thread.join(timeout=5)
+
+    def check_layout_portability(self, browser, port, noon):
+        from playwright.sync_api import expect
+
+        url = f"http://127.0.0.1:{port}/desk?lang=en"
+        page = browser.new_page(viewport={"width": 1440, "height": 900})
+        try:
+            page.route("**/api/config", noon)
+            page.goto(url + "&preset=triage")
+            expect(page.locator("#desk-refresh")).to_be_enabled()
+            page.locator("#layout-open").click()
+            page.locator('[data-preview-widget="deadlines"] .layout-tile-title').click()
+            page.locator('[data-key="deadlines-view"]').select_option("timeline")
+            page.locator('[data-key="deadlines-range"]').select_option("7")
+            page.locator('[data-key="deadlines-copy"]').click()
+            copied = page.locator('[data-preview-widget^="deadlines~"]')
+            key = copied.get_attribute("data-preview-widget")
+            page.locator(f'[data-key="{key}-range"]').select_option("90")
+            page.locator('[data-key="share"]').click()
+            shared = page.url
+            original = page.locator("#deadlines")
+            duplicate = page.locator(f'[id="{key}"]')
+            expect(original).not_to_contain_text("Next month milestone")
+            expect(duplicate).to_contain_text("Next month milestone")
+            page.goto(shared)
+            expect(duplicate).to_contain_text("Next month milestone")
+            expect(original).not_to_contain_text("Next month milestone")
+
+            page.locator("#layout-open").click()
+            page.locator('[data-key="jump-save"]').click()
+            with page.expect_download() as download:
+                page.locator('[data-key="export-json"]').click()
+            payload = json.loads(download.value.path().read_text(encoding="utf-8"))
+            self.assertEqual(payload["v"], 1)
+            self.assertEqual(payload["deadlineCopies"][key], 90)
+            self.assertNotIn("clock", payload)
+            file = page.locator("#desk-layout-file")
+            apply = page.locator('[data-key="apply-json"]')
+            file.set_input_files(
+                {
+                    "name": "invalid.json",
+                    "mimeType": "application/json",
+                    "buffer": b'{"v":2}',
+                }
+            )
+            expect(apply).to_be_disabled()
+            file.set_input_files(
+                {
+                    "name": "desk.json",
+                    "mimeType": "application/json",
+                    "buffer": json.dumps(payload).encode(),
+                }
+            )
+            expect(apply).to_be_enabled()
+            apply.click()
+            self.assertNotIn("layout=", page.url)
+            self.assertNotIn("preset=", page.url)
+            page.locator('[data-key="jump-save"]').click()
+            page.locator("#layout-name").fill("Deadline review")
+            page.locator('[data-key="save-profile"]').click()
+            page.locator('[data-key="startup-mobile"]').select_option("Deadline review")
+            page.evaluate("localStorage.removeItem('desk-layout')")
+            page.set_viewport_size({"width": 390, "height": 844})
+            page.goto(url)
+            expect(page.locator("body")).to_have_attribute("data-desk-mode", "mobile")
+            expect(duplicate).to_contain_text("Next month milestone")
+            page.goto(url + "&preset=standard")
+            expect(duplicate).to_have_count(0)
+        finally:
+            page.close()
 
     def check_calendar_view_recovery(self, browser, port, noon, day, event_title):
         from playwright.sync_api import expect

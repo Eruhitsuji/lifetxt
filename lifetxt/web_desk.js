@@ -288,6 +288,19 @@
   Object.assign(t.presetNames, {triage: t.presetTriage, notes: t.presetNotes});
   Object.assign(t.blockNames, {search: t.searchTitle, attention: t.attentionTitle, scratch: t.scratchTitle});
   Object.assign(t.presetNames, {workday: t.workday, overview: t.overview});
+  Object.assign(t, lang === "ja" ? {
+    layoutTooLarge: "この構成は共有URLに収まりません。JSONを書き出してください。",
+    layoutExport: "JSONを書き出す", layoutImport: "JSONを読み込む", layoutApply: "読み込んだ構成を適用",
+    layoutInvalidFile: "DeskのレイアウトJSONを読み込めませんでした。",
+    layoutImportReady: "{cols}列、表示ウィジェット{widgets}件",
+    desktopDefault: "PC起動時のレイアウト", mobileDefault: "スマホ起動時のレイアウト", layoutLast: "直前の構成"
+  } : {
+    layoutTooLarge: "This layout does not fit in a share URL. Export it as JSON.",
+    layoutExport: "Export JSON", layoutImport: "Read JSON file", layoutApply: "Apply imported layout",
+    layoutInvalidFile: "Could not read the Desk layout JSON.",
+    layoutImportReady: "{cols} columns, {widgets} visible widgets",
+    desktopDefault: "Desktop startup layout", mobileDefault: "Mobile startup layout", layoutLast: "Last layout"
+  });
   const layoutCopy = lang === "ja"
     ? {share: "画面構成をURLに反映", linked: "画面構成をアドレスバーのURLに反映しました。", scoped: "このリンクの画面構成を編集中です。"}
     : {share: "Put layout in URL", linked: "The address bar now includes this layout.", scoped: "You are editing the layout for this link."};
@@ -1522,7 +1535,7 @@
     panelViews.clear();
     items = []; events = []; loaded = false; shownCalendar = ""; failedCalendar = ""; nextFailed = false; attentionData = null;
     delete $("attention-feedback").dataset.lastUpdated;
-    for (const name of ["tasks", "attention", ...INFORMATION]) note(name, t.loading);
+    for (const name of new Set(["tasks", "attention", ...INFORMATION, ...deadlineWidgets()])) note(name, t.loading);
     for (const name of ["overdue", "today", "next", "habits", "messages", "deadlines"]) $("count-" + name).textContent = "";
     renderTimeline();
     updateNext(wallNow());
@@ -2723,7 +2736,7 @@
     return infoRow(record.title, [date, record.project].filter(Boolean).join(" · "),
       Number.isFinite(left) ? mark : null, item ? Object.assign({}, record, item) : record, date, item);
   }
-  function renderDeadlineTimeline(refs, row, label, empty) {
+  function renderDeadlineTimeline(refs, row, label, empty, name = "deadlines") {
     const groups = new Map();
     for (const record of refs) {
       const date = deadlineDate(record);
@@ -2757,19 +2770,19 @@
       for (const record of records) group.append(row(record));
       timeline.append(group);
     }
-    $("count-deadlines").textContent = refs.length ? String(refs.length) : "";
-    fill("deadlines", [timeline], empty);
+    $("count-" + name).textContent = refs.length ? String(refs.length) : "";
+    fill(name, [timeline], empty);
   }
-  function renderDeadlines(day, horizon) {
+  function renderDeadlines(day, horizon, name) {
     const refs = [...(day.due_today || []), ...(day.upcoming || [])]
       .sort((a, b) => String(a.due || "").localeCompare(String(b.due || "")));
     if (horizon) {
       const overdue = [...(day.overdue || [])].sort((a, b) => String(a.due || "").localeCompare(String(b.due || "")));
       renderDeadlineTimeline([...refs, ...overdue], deadlineRow,
-        fmt(t.deadlineWindow, {n: horizon}), t.noHorizonDeadlines);
+        fmt(t.deadlineWindow, {n: horizon}), t.noHorizonDeadlines, name);
     } else {
-      $("count-deadlines").textContent = refs.length ? String(refs.length) : "";
-      fill("deadlines", refs.map(deadlineRow), t.noDeadlines);
+      $("count-" + name).textContent = refs.length ? String(refs.length) : "";
+      fill(name, refs.map(deadlineRow), t.noDeadlines);
     }
   }
   const openDeskTask = item => ["[ ]", "[/]", "[>]", "[?]"].includes(item.status);
@@ -3283,28 +3296,37 @@
   }
 
   // Each block loads on its own, so one failing request leaves the others usable.
+  const deadlineHorizonOf = (settings, name) => settings.deadlineCopies?.[name] ?? settings.deadlineHorizon;
+  const deadlineWidgets = () => layout.cols.flat().filter(name => widgetType(name) === "deadlines" && visibleInColumn(name));
+  const loadDeadlineWidgets = () => Promise.all(deadlineWidgets().map(loadDeadlineWidget));
+  function loadDeadlineWidget(name) {
+    const day = selectedDate(), horizon = deadlineHorizonOf(layout, name);
+    const linked = linkDeadlines && day !== today;
+    preparePanelView(name, (linked ? "date:" + day : "today:" + today) + ":" + (horizon || 0), () => {
+      note(name, t.loading);
+      $("count-" + name).textContent = "";
+    });
+    const fail = () => fill(name, [], t.loadFailed);
+    if (!linked) {
+      const path = scoped("/api/command-center?date=" + today + "&horizon=" + (horizon || 14));
+      return loadPanel(name, [path], data => renderDeadlines(data, horizon, name), fail);
+    }
+    return loadPanel(name, [scopedList("/api/items?type=T,D&open_only=true")], list => {
+      const due = (list.items || []).filter(item => [item.details?.due || []].flat()
+        .some(value => String(value).slice(0, 10) === day));
+      if (horizon) {
+        renderDeadlineTimeline(due.map(item => ({item, due: day})),
+          ({item}) => widgetItem(item, day), day, t.noSelectedDeadlines, name);
+      } else {
+        $("count-" + name).textContent = due.length ? String(due.length) : "";
+        fill(name, [heading(day), ...(due.length ? due.map(item => widgetItem(item, first(item, "due")))
+          : [heading(t.noDueOnDate)])], "");
+      }
+    }, fail);
+  }
   function loadInfoPanel(name) {
     if (!widgetVisible(name)) return;
-    const selected = selectedDate(), horizon = layout.deadlineHorizon;
-    const linkedDate = linkDeadlines && selected !== today;
-    if (name === "deadlines") preparePanelView(name, linkedDate ? "date:" + selected : "today:" + today, () => {
-      note(name, t.loading);
-      $("count-deadlines").textContent = "";
-    });
-    if (name === "deadlines" && linkedDate) {
-      return loadPanel(name, [scopedList("/api/items?type=T,D&open_only=true")], list => {
-        const due = (list.items || []).filter(item => [item.details?.due || []].flat()
-          .some(value => String(value).slice(0, 10) === selected));
-        if (horizon) {
-          renderDeadlineTimeline(due.map(item => ({item, due: selected})),
-            ({item}) => widgetItem(item, selected), selected, t.noSelectedDeadlines);
-        } else {
-          $("count-deadlines").textContent = due.length ? String(due.length) : "";
-          fill(name, [heading(selected), ...(due.length ? due.map(item => widgetItem(item, first(item, "due")))
-            : [heading(t.noDueOnDate)])], "");
-        }
-      }, () => fill(name, [], t.loadFailed));
-    }
+    if (name === "deadlines") return loadDeadlineWidgets().then(results => !results.includes(false));
     const onFirstFailure = () => fill(name, [], t.loadFailed);
     if (name === "mood") {
       const start = addDays(today, 1 - (layout.moodDays || 30));
@@ -3315,7 +3337,6 @@
     const [paths, render] = {
       habits: [[scopedList("/api/items?type=H")], renderHabits],
       messages: [[scoped(date + "&person=self"), scoped("/api/notes?limit=5")], renderMessages],
-      deadlines: [[scoped(date + "&horizon=" + (horizon || 14))], day => renderDeadlines(day, horizon)],
       summary: [[scoped(date), scopedList(layout.summaryView && layout.summaryView !== "projects"
         ? "/api/items?type=T,H" : "/api/items?type=T")], renderSummary],
       inbox: [[scoped(date + "&person=self")], renderInbox],
@@ -3530,6 +3551,7 @@
     ...(["rings", "bars", "numbers", "projects"].includes(v.summaryView) ? {summaryView: v.summaryView} : {}),
     ...(["clock", "timeline"].includes(v.calendarView) ? {calendarView: v.calendarView} : {}),
     ...(DEADLINE_HORIZONS.includes(v.deadlineHorizon) ? {deadlineHorizon: v.deadlineHorizon} : {}),
+    ...(Object.keys(v.deadlineCopies || {}).length ? {deadlineCopies: {...v.deadlineCopies}} : {}),
     ...(v.autoHeight === false ? {autoHeight: false} : {}),
     ...(validTrackWidths(v.widths, v.cols.length) ? {widths: [...v.widths]} : {}),
     ...(Object.keys(v.sizes || {}).length ? {sizes: {...v.sizes}} : {}),
@@ -3597,6 +3619,8 @@
       densities: entries(v.densities, d => ["compact", "summary", "full"].includes(d) ? d : null),
       sizes: entries(v.sizes, size => typeof size === "string" &&
         (Object.hasOwn(WIDGET_SIZES, size) || size === "fill") ? size : null),
+      deadlineCopies: entries(v.deadlineCopies, (days, name) =>
+        isCopy(name) && widgetType(name) === "deadlines" && (days === 0 || DEADLINE_HORIZONS.includes(days)) ? days : null),
       stackPosition: entries(v.stackPosition, value => value === "top" || value === "bottom" ? value : null),
       collapseToFit: entries(v.collapseToFit, value => value === true ? true : null),
       heightGrowth: entries(v.heightGrowth, value => value === "fill" || value === "none" ? value : null),
@@ -3610,8 +3634,12 @@
   let layout = copyLayout(PRESETS.standard), layoutInUrl = false;
   const zoomOf = name => ZOOM[layout.fonts[name] || layout.font];
   function shareableLayout({clock, ...placement}) { return placement; }
+  const DESK_LAYOUT_URL_LIMIT = 6144;
+  const writeDeskLayoutUrl = () => layoutUrl.write(shareableLayout(layout), DESK_LAYOUT_URL_LIMIT, 8000);
   function saveLayout() {
-    if (layoutInUrl) layoutUrl.write(shareableLayout(layout));
+    if (layoutInUrl) {
+      if (!writeDeskLayoutUrl()) say(t.layoutTooLarge, true);
+    }
     else {
       try { localStorage.setItem("desk-layout", JSON.stringify(layout)); } catch (_) {}
     }
@@ -3818,6 +3846,17 @@
         else node.id = elapsedId(name, node.id);
       }
       initElapsedWidget(name, zone);
+    } else if (type === "deadlines") {
+      body.id = name;
+      body.tabIndex = 0;
+      const count = document.createElement("span");
+      count.id = "count-" + name;
+      count.className = "pill pill-info";
+      head.append(count);
+      zone.dataset.widgetCopy = name;
+      // Refresh controls need a mounted widget so they can share the normal panel handlers.
+      $("cols").append(zone);
+      attachPanelRefresh(name, () => loadDeadlineWidget(name));
     } else if (type === "commands") {
       body.replaceWith(source.querySelector(".widget-body").cloneNode(true));
       initCommandWidget(zone);
@@ -3877,6 +3916,9 @@
       copyObservers.get(name)?.();
       copyObservers.delete(name);
       elapsedWidgets.delete(name);
+      panelRequests.delete(name);
+      panelViews.delete(name);
+      panelUpdates.delete(name);
       widgetWidthObserver.unobserve(zone);
       zone.remove();
     }
@@ -4344,11 +4386,12 @@
     saveLayout();
     applyLayout();
     if (layout.calendarView !== previous.calendarView) renderTimeline();
-    INFORMATION.filter(name => revealed(name) ||
-      (name === "deadlines" && layout.deadlineHorizon !== previous.deadlineHorizon) ||
+    deadlineWidgets().filter(name => previous.hidden.includes(name) || !previous.cols.flat().includes(name) ||
+      deadlineHorizonOf(layout, name) !== deadlineHorizonOf(previous, name)).forEach(loadDeadlineWidget);
+    INFORMATION.filter(name => name !== "deadlines" && (revealed(name) ||
       (name === "summary" && layout.summaryView !== previous.summaryView) ||
       (name === "habits" && layout.habitWeeks !== previous.habitWeeks) ||
-      (name === "mood" && layout.moodDays !== previous.moodDays)).forEach(loadInfoPanel);
+      (name === "mood" && layout.moodDays !== previous.moodDays))).forEach(loadInfoPanel);
     if (revealed("focuswork")) loadFocus();
     if (revealed("bookmarks")) loadBookmarks();
     if (revealed("search")) loadSearch();
@@ -4992,6 +5035,9 @@
         for (const key of ["heights", "fonts", "densities", "sizes", "summaryRows", "heightGrowth", "stackPosition", "collapseToFit"]) {
           if (Object.hasOwn(next[key] || {}, sourceName)) next[key][name] = next[key][sourceName];
         }
+        if (widgetType(sourceName) === "deadlines") {
+          (next.deadlineCopies ??= {})[name] = deadlineHorizonOf(next, sourceName) || 0;
+        }
         setWidgetSpan(next, name, Math.min(next.spans[sourceName] || 1, next.cols.length - column));
       } else {
         const source = next.cols.find(col => col.includes(name));
@@ -5422,17 +5468,20 @@
           sizing.append(select(key, t.calendarView, [["list", t.calendarList], ["clock", t.dayClock], ["timeline", t.dayTimeline]],
             layout.calendarView || "list", value => edit(key, next => { next.calendarView = value; })));
         }
-        if (name === "deadlines") {
+        if (widgetType(name) === "deadlines") {
           const viewKey = name + "-view", rangeKey = name + "-range";
-          const horizon = layout.deadlineHorizon;
+          const horizon = deadlineHorizonOf(layout, name);
+          const setRange = (next, days) => {
+            if (name === "deadlines") next.deadlineHorizon = days;
+            else (next.deadlineCopies ??= {})[name] = days || 0;
+          };
           sizing.append(select(viewKey, t.deadlineView, [["list", t.deadlineList], ["timeline", t.deadlineTimeline]],
             horizon ? "timeline" : "list", value => edit(viewKey, next => {
-              if (value === "timeline") next.deadlineHorizon = 14;
-              else delete next.deadlineHorizon;
+              setRange(next, value === "timeline" ? 14 : undefined);
             })));
           if (horizon) sizing.append(select(rangeKey, t.deadlineRange,
             DEADLINE_HORIZONS.map(days => [String(days), fmt(t.horizonDays, {n: days})]),
-            String(horizon), value => edit(rangeKey, next => { next.deadlineHorizon = Number(value); })));
+            String(horizon), value => edit(rangeKey, next => setRange(next, Number(value)))));
         }
         if (visualLayout && freePlacementActive()) {
           const spot = layout.free[name] || measureFreePosition(name);
@@ -5504,11 +5553,11 @@
       field.closest("details").open = true;
       field.focus();
     }), button("share", layoutCopy.share, layoutCopy.share, () => {
-      layoutInUrl = true;
-      saveLayout();
+      const shared = writeDeskLayoutUrl();
+      if (shared) layoutInUrl = true;
       const feedback = $("layout-feedback");
       feedback.hidden = false;
-      feedback.textContent = layoutCopy.linked;
+      feedback.textContent = shared ? layoutCopy.linked : t.layoutTooLarge;
     }));
     const profiles = document.createElement("div");
     profiles.className = "layout-actions layout-profiles";
@@ -5547,6 +5596,53 @@
         saveProfiles(next, label, "saved", t.layoutSaved);
       })
     );
+    const file = detailInput("desk-layout-file", "file", "");
+    file.accept = ".json,application/json";
+    const importStatus = document.createElement("p");
+    importStatus.className = "muted";
+    importStatus.setAttribute("role", "status");
+    let imported = null;
+    const applyImport = button("apply-json", t.layoutApply, t.layoutApply, () => {
+      if (!imported) return;
+      const previousUrl = new URL(location.href);
+      previousUrl.searchParams.delete("layout");
+      previousUrl.searchParams.delete("preset");
+      history.replaceState(history.state, "", previousUrl);
+      layoutInUrl = false;
+      replaceEditorLayout(imported, "export-json");
+    }, true);
+    file.onchange = async () => {
+      const chosen = file.files[0];
+      imported = null;
+      applyImport.disabled = true;
+      if (!chosen) { importStatus.textContent = ""; return; }
+      let validated = null;
+      try {
+        if (chosen.size <= 256 * 1024) {
+          const data = JSON.parse(await chosen.text());
+          if (data?.v === 1) validated = readLayout(shareableLayout(data));
+        }
+      } catch (_) {}
+      if (!file.isConnected || file.files[0] !== chosen) return;
+      imported = validated;
+      applyImport.disabled = !imported;
+      importStatus.textContent = imported ? fmt(t.layoutImportReady, {
+        cols: imported.cols.length, widgets: imported.cols.flat().length - imported.hidden.length
+      }) : t.layoutInvalidFile;
+    };
+    const portability = document.createElement("div");
+    portability.className = "layout-actions layout-profiles";
+    portability.append(button("export-json", t.layoutExport, t.layoutExport, () => {
+      const body = JSON.stringify({v: 1, ...shareableLayout(layout)}, null, 2) + "\n";
+      WebItemsExport.download(new Blob([body], {type: "application/json"}), "lifetxt-desk-layout.json");
+    }), detailField(t.layoutImport, file), applyImport, importStatus);
+    const defaults = localJson("desk-startup-layouts", {});
+    for (const [mode, label] of [["desktop", t.desktopDefault], ["mobile", t.mobileDefault]]) {
+      portability.append(select("startup-" + mode, label,
+        [["", t.layoutLast], ...namedLayouts.map(entry => [entry.name, entry.name])],
+        namedLayouts.some(entry => entry.name === defaults?.[mode]) ? defaults[mode] : "",
+        value => saveLocalJson("desk-startup-layouts", {...localJson("desk-startup-layouts", {}), [mode]: value})));
+    }
     const removeProfile = button("remove-profile", t.removeLayout, t.removeLayout, () => {
       if (window.confirm(fmt(t.removeSavedConfirm, {name: selectedLayout}))) {
         saveProfiles(namedLayouts.filter(entry => entry.name !== selectedLayout), "", "saved", t.layoutRemoved);
@@ -5562,7 +5658,7 @@
     feedback.setAttribute("role", "status");
     feedback.hidden = true;
     nodes.push(feedback, sections("setup", t.layoutOptions, setup),
-      sections("profiles", t.layoutProfiles, actions, profiles, removeProfile, profileHint));
+      sections("profiles", t.layoutProfiles, actions, profiles, removeProfile, profileHint, portability));
     box.replaceChildren(...nodes);
     for (const field of box.querySelectorAll("input[data-key]")) {
       const key = field.dataset.key;
@@ -5591,14 +5687,16 @@
       if (Array.isArray(folded?.[mode])) foldedWidgets[mode] = new Set(folded[mode].filter(name => typeof name === "string"));
     }
     const wanted = params.get("preset");
-    const shared = layoutUrl.read(params, 6144);
+    const shared = layoutUrl.read(params, DESK_LAYOUT_URL_LIMIT);
     const linked = shared ? readLayout(shareableLayout(shared)) : null;
     const saved = localJson("desk-layout", null);
+    namedLayouts = storedLayouts();
+    const defaultName = localJson("desk-startup-layouts", {})?.[deskMode()];
+    const deviceLayout = namedLayouts.find(entry => entry.name === defaultName);
     const presetLayout = Object.hasOwn(PRESETS, wanted || "") ? copyLayout(PRESETS[wanted]) : null;
     layoutInUrl = Boolean(linked || presetLayout);
-    layout = linked || presetLayout || readLayout(saved) || layout;
+    layout = linked || presetLayout || (deviceLayout && copyLayout(deviceLayout.layout)) || readLayout(saved) || layout;
     if (layout.clock) clockView.applySettings(layout.clock);
-    namedLayouts = storedLayouts();
     selectedLayout = namedLayouts.find(entry => JSON.stringify(entry.layout) === JSON.stringify(layout))?.name || "";
     initColumnSplitter();
     applyLayout();

@@ -462,6 +462,46 @@ class DeskLayoutBrowserTests(unittest.TestCase):
             page.locator("#layout-name").fill("Deadline review")
             page.locator('[data-key="save-profile"]').click()
             page.locator('[data-key="startup-mobile"]').select_option("Deadline review")
+            page.evaluate("""() => {
+                localStorage.setItem('desk-theme', 'dark');
+                localStorage.setItem('desk-folded-widgets', JSON.stringify({desktop: ['tasks']}));
+            }""")
+            page.reload()
+            expect(page.locator("#desk-refresh")).to_be_enabled()
+            page.locator("#layout-open").click()
+            page.locator('[data-key="jump-save"]').click()
+            with page.expect_download() as design_download:
+                page.locator('[data-key="export-design"]').click()
+            design = json.loads(
+                design_download.value.path().read_text(encoding="utf-8")
+            )
+            self.assertEqual(design["v"], 2)
+            self.assertEqual(design["theme"], "dark")
+            self.assertNotIn("countdowns", design["layout"]["clock"])
+            clean = browser.new_page(viewport={"width": 1440, "height": 900})
+            try:
+                clean.goto(url)
+                expect(clean.locator("#desk-refresh")).to_be_enabled()
+                clean.locator("#layout-open").click()
+                clean.locator('[data-key="jump-save"]').click()
+                clean.locator("#desk-layout-file").set_input_files(
+                    {
+                        "name": "design.json",
+                        "mimeType": "application/json",
+                        "buffer": json.dumps(design).encode(),
+                    }
+                )
+                expect(clean.locator('[data-key="apply-json"]')).to_be_enabled()
+                clean.locator('[data-key="apply-json"]').click()
+                expect(clean.locator("html")).to_have_attribute("data-theme", "dark")
+                expect(clean.locator("#tasks-zone")).to_have_attribute(
+                    "data-folded", ""
+                )
+                clean.set_viewport_size({"width": 390, "height": 844})
+                clean.goto(url)
+                expect(clean.locator(f'[id="{key}"]')).to_be_visible()
+            finally:
+                clean.close()
             page.evaluate("localStorage.removeItem('desk-layout')")
             page.set_viewport_size({"width": 390, "height": 844})
             page.goto(url)

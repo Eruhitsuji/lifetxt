@@ -251,5 +251,33 @@ class DeskCockpitBrowserTests(unittest.TestCase):
                     text = source.read_text(encoding="utf-8")
                     self.assertIn('N "Desk acceptance note"', text)
                     self.assertIn('[x] T "Desk acceptance child"', text)
+                    page.goto("http://desk.test/desk?lang=en&preset=life-dashboard")
+                    expect(page.locator("#desk-refresh")).to_be_enabled()
+                    page.locator("#layout-open").click()
+                    for name, chart in (
+                        ("calendar", "bars"),
+                        ("deadlines", "bars"),
+                        ("summary", "ring"),
+                        ("habits", "bars"),
+                    ):
+                        page.locator(
+                            f'[data-preview-widget="{name}"] .layout-tile-title'
+                        ).click()
+                        page.locator(f'[data-key="{name}-density"]').select_option(
+                            "graph"
+                        )
+                        expect(
+                            page.locator(
+                                f'#{name}-zone .desk-mini-chart[data-chart="{chart}"]'
+                            )
+                        ).to_be_visible()
+                    page.locator("#layout-close").click()
+                    page.locator("#calendar-zone .desk-widget-summary button").press(
+                        "Enter"
+                    )
+                    expect(
+                        page.locator("#desk-expanded-content .day-graph-clock")
+                    ).to_be_visible()
+                    page.locator("#desk-expanded-close").click()
                 finally:
                     browser.close()

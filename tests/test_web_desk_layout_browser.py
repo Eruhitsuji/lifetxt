@@ -525,6 +525,7 @@ class DeskLayoutBrowserTests(unittest.TestCase):
                 expect(clean.locator(f'[id="{key}"]')).to_be_visible()
                 clean.set_viewport_size({"width": 1440, "height": 900})
                 clean.goto(url)
+                expect(clean.locator("#desk-refresh")).to_be_enabled()
                 clean.locator("#layout-open").click()
                 clean.locator('[data-key="jump-save"]').click()
                 clean.locator("#desk-layout-file").set_input_files(

@@ -188,10 +188,10 @@ const lang = "en";
 const isoDay = d => d.toISOString().slice(0, 10);
 const rows = [
   ["All day", {key: "on", start: "2030-06-01T00:00", end: "2030-06-01T23:59:59"}],
-  ["Continues", {start: "2030-05-31T23:00", end: "2030-06-02T06:00"}],
-  ["Ends at midnight", {start: "2030-05-31T21:00", end: "2030-06-01T00:00"}],
-  ["Timed", {start: "2030-06-01T14:00+02:00", end: "2030-06-01T15:00+02:00"}],
-  ["Point", {start: "2030-06-01T15:00"}],
+  ["Continues", {key: "from/to", start: "2030-05-31T23:00", end: "2030-06-02T06:00"}],
+  ["Ends at midnight", {key: "from/to", start: "2030-05-31T21:00", end: "2030-06-01T00:00"}],
+  ["Timed", {key: "from/to", start: "2030-06-01T14:00+02:00", end: "2030-06-01T15:00+02:00"}],
+  ["Point", {key: "from/to", start: "2030-06-01T15:00"}],
 ].map(([title, match]) => ({type: "E", title, matches: [match]}));
 const items = dayMatches(rows, "2030-06-01", 0);
 const get = title => items.find(row => row.title === title);
@@ -204,6 +204,30 @@ assert.equal(eventPhase(get("Timed"), "2030-06-01T11:59:59"), "upcoming");
 assert.equal(eventPhase(get("Timed"), "2030-06-01T12:00:00"), "ongoing");
 assert.equal(eventPhase(get("Timed"), "2030-06-01T13:00:00"), "past");
 assert.equal(eventPhase(get("Point"), "2030-06-01T15:00:00"), "past");
+const task = (title, key, time, status = "[ ]") => ({
+  type: "T", title, status, matches: [{key, start: "2030-06-01T" + time}]
+});
+const planned = dayMatches([
+  task("Finished", "at", "09:00", "[x]"),
+  task("Canceled", "at", "09:01", "[-]"),
+  task("Deadline", "due", "09:02"),
+  task("Reminder metadata", "notify_at", "09:03"),
+  task("Completion history", "done", "09:04"),
+  {type: "H", title: "Habit", matches: [{key: "at", start: "2030-06-01T09:05"}]},
+  task("Scheduled", "at", "09:06"),
+  task("Work", "do", "10:00"),
+  task("Deferred", "moved_to", "11:00", "[>]"),
+  {type: "T", title: "Anchored", matches: [
+    {key: "on", start: "2030-06-01T00:00", end: "2030-06-01T23:59:59"},
+    {key: "at", start: "2030-06-01T19:00+09:00"}
+  ]}
+], "2030-06-01");
+assert.deepEqual(planned.map(row => row.title),
+  ["Finished", "Canceled", "Deadline", "Scheduled", "Anchored", "Work", "Deferred"]);
+assert.equal(nextDeskEvent(planned, "08:50").title, "Scheduled");
+assert.equal(nextDeskEvent(planned, "10:59").title, "Deferred");
+assert.equal(calendarEntryLabel(planned[2]), "Deadline");
+assert.equal(dayGraphIntervals(planned, "2030-06-01").intervals.length, 7);
 const eastern = new Intl.DateTimeFormat("en-CA", {timeZone: "America/New_York",
   year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit",
   minute: "2-digit", second: "2-digit", hourCycle: "h23"});
@@ -262,20 +286,26 @@ class DeskWorkspaceTests(unittest.TestCase):
 const assert = require("node:assert/strict");
 const day = "2030-06-01";
 assert.deepEqual(freeSlots([
-  {kind: "E", start: "2030-05-31T23:30:00", end: day + "T09:00:30"},
-  {kind: "E", start: day + "T11:00:00", end: day + "T12:00:00"},
+  {kind: "E", key: "from/to", record: {status: "[N]"}, start: "2030-05-31T23:30:00", end: day + "T09:00:30"},
+  {kind: "E", key: "from/to", record: {status: "[N]"}, start: day + "T11:00:00", end: day + "T12:00:00"},
+  {kind: "E", key: "due", record: {status: "[N]"}, start: day + "T09:00:00", end: day + "T10:00:00"},
+  {kind: "E", key: "from/to", record: {status: "[-]"}, start: day + "T09:00:00", end: day + "T10:00:00"},
+  {kind: "T", key: "from/to", record: {status: "[ ]"}, start: day + "T09:00:00", end: day + "T10:00:00"},
   {kind: "R", start: day + "T10:00:00", end: day + "T20:00:00"},
 ], day, 500), [[541, 571], [720, 750]]);
 assert.deepEqual(freeSlots([
-  {kind: "E", allDay: true, start: day + "T00:00:00", end: day + "T23:59:59"},
+  {kind: "E", key: "from/to", record: {status: "[N]"}, allDay: true, start: day + "T00:00:00", end: day + "T23:59:59"},
 ], day), []);
 assert.deepEqual(freeSlots([], day, 1430), []);
 assert.deepEqual(freeSlots([], day, 1398), [[1410, 1440]]);
 """
         result = subprocess.run(
             ["node", "-"],
-            input=_between("  function freeSlots(", "  function appendFreeSlots(")
-            + scenario,
+            input=(
+                _between("  const calendarBusyKeys ", "  const calendarMatchLabels ")
+                + _between("  function freeSlots(", "  function appendFreeSlots(")
+                + scenario
+            ),
             capture_output=True,
             text=True,
             encoding="utf-8",

@@ -283,6 +283,9 @@ class DeskCockpitBrowserTests(unittest.TestCase):
                         '[data-preview-widget="summary"] .layout-tile-title'
                     ).click()
                     page.locator('[data-key="summary-view"]').select_option("projects")
+                    page.locator('[data-key="summary-project"]').select_option(
+                        '"Study"'
+                    )
                     expect(
                         page.locator(
                             '#summary-zone .desk-mini-chart[data-chart="meter"]'

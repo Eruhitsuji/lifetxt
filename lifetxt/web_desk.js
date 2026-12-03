@@ -5943,6 +5943,8 @@
         importStatus.append(document.createElement("br"), title + " · " +
           (entry ? entry.name + " · " + describe(entry.layout) : t.layoutLast));
       }
+      if (imported?.layout.summaryProject !== undefined) importStatus.append(document.createElement("br"),
+        t.miniProject + " · " + (imported.layout.summaryProject || t.noProject));
       if (imported?.privateClock) importStatus.append(document.createElement("br"), t.backupImportClock);
       if (Object.keys(imported?.searches || {}).length) importStatus.append(document.createElement("br"),
         fmt(t.backupImportSearch, {names: Object.entries(imported.searches).map(([slot, entry]) => slot + " · " + entry.title).join(", ")}));

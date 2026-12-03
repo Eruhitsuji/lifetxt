@@ -88,6 +88,7 @@ class DeskLayoutBrowserTests(unittest.TestCase):
                         )
                         self.check_resize_focus(browser, port)
                         self.check_layout_portability(browser, port, noon)
+                        self.check_date_cards(browser, port, noon, day, title)
                         self.check_anchored_stacks(browser, port)
                         self.check_responsive_presets(browser, port, noon)
                         self.check_deadline_horizon(browser, port, noon, day)
@@ -401,6 +402,122 @@ class DeskLayoutBrowserTests(unittest.TestCase):
                 finally:
                     server.should_exit = True
                     thread.join(timeout=5)
+
+    def check_date_cards(self, browser, port, noon, day, event_title):
+        from playwright.sync_api import expect
+
+        url = f"http://127.0.0.1:{port}/desk?lang=en"
+        page = browser.new_page(viewport={"width": 1440, "height": 960})
+        copy = "datecountdown~000000000001"
+        deadline = "datecountdown~000000000002"
+        saved = {
+            "cols": [
+                ["clock", "status", "next", "calendar", "period"],
+                ["tasks", "capture", "datecountdown", copy, deadline],
+            ],
+            "hidden": [],
+            "ratio": "balanced",
+            "font": "m",
+            "densities": {copy: "graph"},
+            "dateCards": {
+                "period": {"start": day + "T08:00", "end": day + "T16:00"},
+                "datecountdown": {"end": day + "T17:00"},
+                copy: {"source": "event"},
+                deadline: {"source": "deadline"},
+            },
+        }
+        failed = False
+
+        def route_agenda(route):
+            if (
+                failed
+                and day
+                + "&to="
+                + (date.fromisoformat(day) + timedelta(days=30)).isoformat()
+                in route.request.url
+            ):
+                route.fulfill(status=503, json={"detail": "Temporary failure"})
+            else:
+                route.continue_()
+
+        try:
+            page.route("**/api/config", noon)
+            page.route("**/api/agenda?*", route_agenda)
+            page.add_init_script(
+                f"if (!localStorage.getItem('desk-layout')) localStorage.setItem('desk-layout', {json.dumps(json.dumps(saved))})"
+            )
+            page.goto(url)
+            expect(page.locator("#desk-refresh")).to_be_enabled()
+            expect(page.locator("#period-zone progress")).to_have_js_property(
+                "value", 50
+            )
+            expect(page.locator("#datecountdown-zone")).to_contain_text(
+                "05:00 remaining"
+            )
+            event_tile = page.locator(f'[id="{copy}-zone"]')
+            expect(event_tile.locator(".desk-mini-label")).to_contain_text(event_title)
+            expect(page.locator(f'[id="{deadline}-zone"]')).to_contain_text(
+                "Today milestone"
+            )
+            failed = True
+            page.locator("#desk-refresh").click()
+            expect(event_tile.locator(".desk-widget-summary")).to_contain_text(
+                "Could not load"
+            )
+            failed = False
+            page.locator("#desk-refresh").click()
+            expect(event_tile.locator(".desk-mini-label")).to_contain_text(event_title)
+            page.locator("#layout-open").click()
+            page.locator('[data-preview-widget="period"] .layout-tile-title').click()
+            field = page.locator('[data-key="period-date-end"]')
+            field.fill(day + "T07:00")
+            field.dispatch_event("change")
+            expect(page.locator("#period-zone")).to_contain_text("End must be later")
+            field.fill(day + "T10:00")
+            field.dispatch_event("change")
+            expect(page.locator("#period-zone progress")).to_have_js_property(
+                "value", 100
+            )
+            field.fill(day + "T16:00")
+            field.dispatch_event("change")
+            page.locator('[data-key="jump-save"]').click()
+            page.locator("#desk-backup-clock").check()
+            with page.expect_download() as download:
+                page.locator('[data-key="export-backup"]').click()
+            backup = json.loads(download.value.path().read_text(encoding="utf-8"))
+            self.assertIn("end", backup["dateCards"]["period"])
+            self.assertNotIn("period", backup["design"]["layout"]["dateCards"])
+            page.locator('[data-key="share"]').click()
+            shared = page.url
+            phone = browser.new_page(
+                viewport={"width": 390, "height": 844}, has_touch=True
+            )
+            try:
+                phone.route("**/api/config", noon)
+                phone.goto(shared.replace("lang=en", "lang=ja"))
+                expect(phone.locator("#desk-refresh")).to_be_enabled()
+                expect(phone.locator("#period-zone")).to_contain_text("日時を設定")
+                expect(
+                    phone.locator(f'[id="{copy}-zone"] .desk-mini-label')
+                ).to_contain_text(event_title)
+                phone.locator("#layout-open").tap()
+                phone.locator('[data-key="jump-save"]').tap()
+                phone.locator("#desk-layout-file").set_input_files(
+                    {
+                        "name": "date-backup.json",
+                        "mimeType": "application/json",
+                        "buffer": json.dumps(backup).encode(),
+                    }
+                )
+                expect(phone.locator('[data-key="apply-json"]')).to_be_enabled()
+                phone.locator('[data-key="apply-json"]').tap()
+                expect(phone.locator("#period-zone progress")).to_have_js_property(
+                    "value", 50
+                )
+            finally:
+                phone.close()
+        finally:
+            page.close()
 
     def check_layout_portability(self, browser, port, noon):
         from playwright.sync_api import expect

@@ -120,6 +120,22 @@
     <div class="desk-widget-actions" id="desk-elapsed-actions"></div>
   </div>
 </section>
+<section id="period-zone" class="zone widget-zone" aria-labelledby="period-heading" hidden>
+  <div class="zh"><h2 id="period-heading" data-i18n="periodCard">Period progress</h2></div>
+  <div class="zb widget-body desk-date-card-body">
+    <p class="desk-date-card-value"></p>
+    <progress class="desk-date-card-progress" max="100" value="0" aria-label="Period progress" data-i18n-label="periodCard" hidden></progress>
+    <p class="muted desk-date-card-detail"></p>
+  </div>
+</section>
+<section id="datecountdown-zone" class="zone widget-zone" aria-labelledby="datecountdown-heading" hidden>
+  <div class="zh"><h2 id="datecountdown-heading" data-i18n="countdownCard">Date countdown</h2></div>
+  <div class="zb widget-body desk-date-card-body">
+    <p class="desk-date-card-value"></p>
+    <progress class="desk-date-card-progress" max="100" value="0" aria-label="Date countdown" data-i18n-label="countdownCard" hidden></progress>
+    <p class="muted desk-date-card-detail"></p>
+  </div>
+</section>
 <section id="bookmarks-zone" class="zone widget-zone" aria-labelledby="desk-bookmarks-heading" hidden>
   <div class="zh"><h2 id="desk-bookmarks-heading" data-i18n="bookmarks">Pinned and recent</h2></div>
   <div id="desk-bookmarks" class="zb widget-body"></div>

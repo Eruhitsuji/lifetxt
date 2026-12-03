@@ -101,6 +101,24 @@ class DeskCockpitBrowserTests(unittest.TestCase):
                     )
                     page.locator("#detail-close").click()
 
+                    series = calendar.locator("#desk-day-series")
+                    series.select_option("recorded")
+                    expect(series).to_be_focused()
+                    expect(calendar.locator(".day-planned")).to_have_count(0)
+                    calendar.locator("svg .day-recorded .day-point").click()
+                    expect(page.locator("#detail-heading")).to_have_text(
+                        "Open activity"
+                    )
+                    page.locator("#detail-close").click()
+                    series.select_option("both")
+                    calendar.locator("svg .day-planned .day-segment").first.press(
+                        "Enter"
+                    )
+                    expect(page.locator("#detail-heading")).to_have_text(
+                        "Overnight plan"
+                    )
+                    page.locator("#detail-close").click()
+
                     progress = page.locator("#summary")
                     expect(progress).to_contain_text("1 / 2 completed")
                     expect(progress).to_contain_text("1 / 1 completed")
@@ -160,6 +178,24 @@ class DeskCockpitBrowserTests(unittest.TestCase):
                         page.locator('#clock-bars [data-bar="quarter"] .bar-value')
                     ).to_have_text("65%")
                     expect(calendar.locator(".day-graph-linear")).to_be_visible()
+                    hours = calendar.locator("#desk-day-hours")
+                    hours.select_option("morning")
+                    expect(hours).to_be_focused()
+                    expect(
+                        calendar.locator("svg .day-planned .day-span").first
+                    ).to_have_attribute("x1", "14")
+                    expect(calendar.locator(".day-graph-now")).to_have_css(
+                        "visibility", "hidden"
+                    )
+                    hours.select_option("afternoon")
+                    expect(
+                        calendar.locator("svg .day-planned .day-segment")
+                    ).to_have_count(0)
+                    expect(calendar.locator(".day-graph-now")).to_have_css(
+                        "visibility", "visible"
+                    )
+                    calendar.locator("#desk-day-series").select_option("planned")
+                    shared = page.url.replace("lang=en", "lang=ja")
                     project = progress.locator(".desk-progress-card").filter(
                         has_text="Study"
                     )
@@ -179,6 +215,8 @@ class DeskCockpitBrowserTests(unittest.TestCase):
                     phone.route("http://desk.test/**", serve)
                     phone.goto(shared)
                     expect(phone.locator(".day-graph-linear")).to_be_visible()
+                    expect(phone.locator("#desk-day-hours")).to_have_value("afternoon")
+                    expect(phone.locator("#desk-day-series")).to_have_value("planned")
                     expect(phone.locator("#summary")).to_contain_text("1 / 3 完了")
                     expect(phone.locator(".desk-habit-history")).to_contain_text(
                         "未記録"

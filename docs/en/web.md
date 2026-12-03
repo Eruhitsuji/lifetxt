@@ -1864,6 +1864,8 @@ Personal Context next-step links and the Server backup guide link use underlined
 
 ## Desk (`/desk`)
 
+With Calendar **Day view** set to **24-hour clock** or **Horizontal timeline**, use **Series to show** to display plans, activity, or both. The horizontal timeline also offers **Visible hours** for the full day, morning, afternoon, or daytime. Records crossing a boundary are clipped to the visible hours. Click a segment or dot, or tab to it and press Enter, to open details. Gaps in the plan series have no timed plans. Gaps in activity have no recorded activity. The layout saves and shares these display settings.
+
 Use **Settings → Layout** to export a versioned JSON layout. Choose a file to preview its column and widget counts, then select **Apply imported layout**. JSON excludes per-clock settings and saved-search criteria and can carry layouts that are too large for a share URL. You can choose a named startup layout separately for Desktop and Mobile. Layouts and presets in the URL take precedence. Select a copy of Upcoming deadlines to set its own view and horizon.
 
 **Export design JSON** includes the current layout, theme, display mode, desktop/mobile folded state and startup layouts, and clock appearance. The import preview shows each device’s startup layout name, column count, and visible widget count. Earlier layout JSON remains readable. The design file excludes saved-search criteria, extra clock time zones, and countdowns.

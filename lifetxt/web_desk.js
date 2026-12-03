@@ -3857,7 +3857,7 @@
   let layout = copyLayout(PRESETS.standard), layoutInUrl = false;
   const zoomOf = name => ZOOM[layout.fonts[name] || layout.font];
   function shareableLayout({clock, summaryProject, dateCards, ...placement}) {
-    const sources = Object.entries(dateCards || {}).filter(([, card]) => card.source)
+    const sources = Object.entries(dateCards || {}).filter(([, card]) => ["event", "deadline"].includes(card?.source))
       .map(([name, card]) => [name, {source: card.source}]);
     if (sources.length) placement.dateCards = Object.fromEntries(sources);
     return placement;

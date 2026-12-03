@@ -144,6 +144,7 @@ jobs:
           python -m unittest tests.test_web_drawer_relations_browser -v
           python -m unittest tests.test_web_items_board.ItemsBoardBrowserTests -v
           python -m unittest tests.test_web_planner_actions_browser -v
+          python -m unittest tests.test_web_desk_layout_browser tests.test_web_desk_cockpit_browser -v
       - name: Retain synthetic engine and revision evidence
         if: always()
         uses: actions/upload-artifact@v6

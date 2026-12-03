@@ -9,9 +9,14 @@ const layoutUrl = {
       return null;
     }
   },
-  write(layout) {
+  write(layout, maxLength = Infinity, maxTargetLength = Infinity) {
     const url = new URL(location.href);
-    url.searchParams.set("layout", JSON.stringify({v: 1, ...layout}));
-    history.replaceState(history.state, "", url);
+    const encoded = JSON.stringify({...layout, v: 1});
+    if (encoded.length > maxLength) return false;
+    url.searchParams.set("layout", encoded);
+    if (url.pathname.length + url.search.length > maxTargetLength) return false;
+    try { history.replaceState(history.state, "", url); }
+    catch (_) { return false; }
+    return true;
   },
 };

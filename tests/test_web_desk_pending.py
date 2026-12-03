@@ -218,9 +218,12 @@ assert.equal(dayMatches([{...transition, details: {person: ["other"]}}], "2024-0
 const night = dayGraphIntervals([{start: "2024-03-09T23:30:00", end: "2024-03-10T08:00:00"},
   {start: "2024-03-10T06:00:00", end: "2024-03-10T12:00:00"},
   {start: "2024-03-10T12:00:00", end: "2024-03-10T12:00:00"}], "2024-03-10");
-assert.deepEqual(night, {lanes: 2, intervals: [
+assert.deepEqual({...night, intervals: night.intervals.map(({event, ...range}) => range)}, {lanes: 2, intervals: [
   {start: 0, end: 480, lane: 0}, {start: 360, end: 720, lane: 1}, {start: 720, end: 720, lane: 0},
 ]});
+const clipped = dayGraphIntervals(night.intervals.map(entry => entry.event), "2024-03-10", [480, 720]);
+assert.deepEqual(clipped.intervals.map(({start, end}) => ({start, end})), [{start: 480, end: 720}]);
+assert.equal(clipped.intervals[0].event, night.intervals[1].event);
 const leap = DeskClock.progress(new Date("2024-02-29T12:00:00Z"));
 assert.equal(leap.month, 28.5 / 29);
 assert.equal(leap.quarter, 59.5 / 91);
@@ -240,7 +243,7 @@ assert.equal(DeskClock.read({countdowns: [], target: "2030-06-01T14:00"}).countd
             input=(
                 clock
                 + _between("  const clockPart", "  function nowLine")
-                + _between("  function dayGraphIntervals", "  function svgShape")
+                + _between("  const DAY_HOURS", "  function svgShape")
                 + _between("  function addDays", "  function load()")
                 + scenario
             ),

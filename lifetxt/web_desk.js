@@ -304,12 +304,12 @@
   Object.assign(t, lang === "ja" ? {
     densityGraph: "小型グラフ", exportDesign: "デザインJSONを書き出す",
     designApplyFailed: "デザイン設定を保存できませんでした。",
-    miniEvents: "{date} · 予定 {n}件", miniDeadlines: "{date} · 締切 {n}件", miniNoDeadlines: "期間内の締切なし",
+    miniEvents: "{date} · 予定 {n}件", miniActivity: "{date} · 実績 {n}件", miniDeadlines: "{date} · 締切 {n}件", miniNoDeadlines: "期間内の締切なし",
     miniHabits: "直近7日 · 今日 {done}/{total}件", miniProgress: "今日の期限タスク {done}/{total}件"
   } : {
     densityGraph: "Small chart", exportDesign: "Export design JSON",
     designApplyFailed: "Could not save the design settings.",
-    miniEvents: "{date} · {n} events", miniDeadlines: "{date} · {n} due", miniNoDeadlines: "No deadlines in range",
+    miniEvents: "{date} · {n} events", miniActivity: "{date} · {n} activity records", miniDeadlines: "{date} · {n} due", miniNoDeadlines: "No deadlines in range",
     miniHabits: "Last 7 days · {done}/{total} today", miniProgress: "Tasks due today · {done}/{total}"
   });
   Object.assign(t, lang === "ja" ? {
@@ -347,6 +347,15 @@
     backupDateCards: "Also replaces the date widgets’ configured dates."
   });
   Object.assign(t.blockNames, {period: t.periodCard, datecountdown: t.countdownCard});
+  Object.assign(t, lang === "ja" ? {
+    daySeries: "表示する記録", dayBoth: "予定と実績", dayHours: "表示時間帯", dayWhole: "終日",
+    dayMorning: "午前 06:00–12:00", dayAfternoon: "午後 12:00–18:00", dayBusiness: "日中 08:00–18:00",
+    dayRangeEmpty: "選択した時間帯に表示する記録はありません。", dayPlanGaps: "空白は時刻付き予定のない時間です。", dayActualGaps: "空白は実績の記録がない時間です。点は時刻のみの記録です。"
+  } : {
+    daySeries: "Series to show", dayBoth: "Planned and recorded", dayHours: "Visible hours", dayWhole: "Full day",
+    dayMorning: "Morning 06:00–12:00", dayAfternoon: "Afternoon 12:00–18:00", dayBusiness: "Daytime 08:00–18:00",
+    dayRangeEmpty: "No records in the selected hours.", dayPlanGaps: "Gaps show hours without timed plans.", dayActualGaps: "Gaps show time without recorded activity. Dots show records with a start time only."
+  });
   const layoutCopy = lang === "ja"
     ? {share: "画面構成をURLに反映", linked: "画面構成をアドレスバーのURLに反映しました。", scoped: "このリンクの画面構成を編集中です。"}
     : {share: "Put layout in URL", linked: "The address bar now includes this layout.", scoped: "You are editing the layout for this link."};
@@ -2311,15 +2320,20 @@
     miniGraphs.delete(name === "timeline" ? "calendar" : name);
     const p = document.createElement("p"); p.className = "empty"; p.textContent = text; $(name).replaceChildren(p);
   }
-  function dayGraphIntervals(records, day) {
+  const DAY_HOURS = {full: [0, 1440], morning: [360, 720], afternoon: [720, 1080], business: [480, 1080]};
+  function dayGraphIntervals(records, day, [from, to] = DAY_HOURS.full) {
     const midnight = Date.parse(day + "T00:00:00Z"), lanes = [];
     const intervals = records.filter(event => !event.allDay).flatMap(event => {
-      const start = Math.max(0, (Date.parse(event.start + "Z") - midnight) / 60000);
-      const end = Math.min(1440, (Date.parse(event.end + "Z") - midnight) / 60000);
+      const start = (Date.parse(event.start + "Z") - midnight) / 60000;
+      const end = (Date.parse(event.end + "Z") - midnight) / 60000;
+      if (!Number.isFinite(start) || !Number.isFinite(end)) return [];
       // A repeated wall hour can put the endpoint left of the start.
-      return end >= start ? [{start, end}] : [{start, end: start}, {start: end, end}];
-    }).filter(({start, end}) => Number.isFinite(start) && start >= 0 && end <= 1440)
-      .sort((a, b) => a.start - b.start || b.end - a.end);
+      const ranges = end >= start ? [[start, end]] : [[start, start], [end, end]];
+      return ranges.flatMap(([a, b]) => {
+        if (a === b ? a < from || a >= to : b <= from || a >= to) return [];
+        return [{start: Math.max(from, a), end: Math.min(to, b), event}];
+      });
+    }).sort((a, b) => a.start - b.start || b.end - a.end);
     for (const interval of intervals) {
       let lane = lanes.findIndex(end => end <= interval.start);
       if (lane === -1) lane = lanes.length;
@@ -2333,16 +2347,27 @@
     for (const [key, value] of Object.entries(attrs)) el.setAttribute(key, value);
     return el;
   }
-  function dayGraph(planned, actual, day, circular) {
+  const dayGraphTime = (minute, from, to) => 14 + 272 * (minute - from) / (to - from);
+  function dayEventTime(event, isActual) {
+    const start = event.time || (event.allDay ? t.allDay : "00:00");
+    const end = event.endTime || (event.later ? "24:00" : "");
+    return end ? start + " – " + end : [start, isActual ? t.noRecordedEnd : ""].filter(Boolean).join(" · ");
+  }
+  function dayGraph(groups, day, circular, window) {
     const chart = document.createElement("div");
     chart.className = "desk-day-graph";
     chart.id = "desk-day-graph";
     chart.dataset.date = day;
+    const [from, to] = window;
+    chart.dataset.from = from;
+    chart.dataset.to = to;
     const svg = svgShape("svg", {viewBox: circular ? "0 0 200 200" : "0 0 300 106",
-      class: circular ? "day-graph-clock" : "day-graph-linear", "aria-hidden": "true"});
-    const layers = [dayGraphIntervals(planned, day), dayGraphIntervals(actual, day)];
-    const x = minute => 14 + 272 * minute / 1440;
-    for (const hour of circular ? [0, 6, 12, 18] : [0, 6, 12, 18, 24]) {
+      class: circular ? "day-graph-clock" : "day-graph-linear", role: "group",
+      "aria-label": circular ? t.dayClock : t.dayTimeline});
+    const x = minute => dayGraphTime(minute, from, to);
+    const stepMinutes = to - from === 1440 ? 360 : 120;
+    const hours = Array.from({length: Math.floor((to - from) / stepMinutes) + 1}, (_, i) => (from + i * stepMinutes) / 60);
+    for (const hour of circular ? [0, 6, 12, 18] : hours) {
       const angle = hour * Math.PI / 12;
       const attrs = circular ? {x: 100 + Math.sin(angle) * 89, y: 100 - Math.cos(angle) * 89 + 3}
         : {x: x(hour * 60), y: 12};
@@ -2351,15 +2376,16 @@
       svg.append(label);
       if (!circular) svg.append(svgShape("line", {x1: attrs.x, x2: attrs.x, y1: 18, y2: 98, class: "day-guide"}));
     }
-    layers.forEach(({intervals, lanes}, index) => {
-      const group = svgShape("g", {class: index ? "day-recorded" : "day-planned"});
+    groups.forEach(({label, isActual, plot: {intervals, lanes}}, index) => {
+      const group = svgShape("g", {class: isActual ? "day-recorded" : "day-planned", role: "group", "aria-label": label});
       const band = circular ? 16 : 31, step = band / lanes;
       for (let lane = 0; lane < lanes; lane++) {
         const line = index * (band + 8) + step * (lane + .5);
         if (circular) group.append(svgShape("circle", {cx: 100, cy: 100, r: 76 - line, class: "day-guide"}));
-        else group.append(svgShape("line", {x1: x(0), x2: x(1440), y1: 25 + line, y2: 25 + line, class: "day-guide"}));
+        else group.append(svgShape("line", {x1: x(from), x2: x(to), y1: 25 + line, y2: 25 + line, class: "day-guide"}));
       }
-      for (const {start, end, lane} of intervals) {
+      for (const {start, end, lane, event} of intervals) {
+        let segment;
         const width = Math.max(.5, step * .68), line = index * (band + 8) + step * (lane + .5);
         if (circular) {
           const radius = 76 - line;
@@ -2369,13 +2395,27 @@
             : {cx: 100, cy: 100, r: radius, pathLength: 1440, "stroke-width": width,
                "stroke-dasharray": (end - start) + " " + (1440 - end + start),
                transform: "rotate(" + (start / 4 - 90) + " 100 100)", class: "day-span"};
-          group.append(svgShape("circle", attrs));
+          segment = svgShape("circle", attrs);
         } else {
           const y = 25 + line;
-          group.append(start === end
+          segment = start === end
             ? svgShape("circle", {cx: x(start), cy: y, r: Math.min(3, width / 2), class: "day-point"})
-            : svgShape("line", {x1: x(start), x2: x(end), y1: y, y2: y, "stroke-width": width, class: "day-span"}));
+            : svgShape("line", {x1: x(start), x2: x(end), y1: y, y2: y, "stroke-width": width, class: "day-span"});
         }
+        const when = dayEventTime(event, isActual);
+        const title = svgShape("title", {});
+        title.textContent = event.title + " · " + when;
+        segment.append(title);
+        segment.classList.add("day-segment");
+        segment.setAttribute("role", "button");
+        segment.setAttribute("tabindex", "0");
+        segment.setAttribute("aria-label", t.openDetails + title.textContent);
+        const open = () => showDetail(event.record, when, isActual ? null : eventItem(event.record), isActual ? "" : day);
+        segment.onclick = open;
+        segment.onkeydown = key => {
+          if (key.key === "Enter" || key.key === " ") { key.preventDefault(); open(); }
+        };
+        group.append(segment);
       }
       svg.append(group);
     });
@@ -2389,30 +2429,60 @@
     const chart = $("desk-day-graph");
     if (!chart) return;
     const marker = chart.querySelector(".day-graph-now"), current = chart.dataset.date === isoDay(now);
-    const label = chart.querySelector(".sec"), time = current ? hhmm(now) : "";
-    if (label.textContent !== time) label.textContent = time;
-    marker.style.visibility = current ? "visible" : "hidden";
-    if (!current) return;
     const minute = now.getUTCHours() * 60 + now.getUTCMinutes();
+    const from = Number(chart.dataset.from), to = Number(chart.dataset.to);
+    const visible = current && minute >= from && minute < to;
+    const label = chart.querySelector(".sec"), time = visible ? hhmm(now) : "";
+    if (label.textContent !== time) label.textContent = time;
+    marker.style.visibility = visible ? "visible" : "hidden";
+    if (!visible) return;
     const transform = layout.calendarView === "clock" ? "rotate(" + minute / 4 + " 100 100)"
-      : "translate(" + (14 + 272 * minute / 1440) + " 0)";
+      : "translate(" + dayGraphTime(minute, from, to) + " 0)";
     if (marker.getAttribute("transform") !== transform) marker.setAttribute("transform", transform);
   }
   function renderGraphicalDay(box, day) {
     const planned = displayedDay.filter(event => event.record.status !== "[-]");
     const actual = displayedActivity;
-    const rows = (records, isActual) => records.map(event => {
-      const start = event.time || (event.allDay ? t.allDay : "00:00");
-      const end = event.endTime || (event.later ? "24:00" : "");
-      const when = end ? start + " – " + end : [start, isActual ? t.noRecordedEnd : ""].filter(Boolean).join(" · ");
-      return infoRow(event.title, when, null, event.record, when,
-        isActual ? null : eventItem(event.record), isActual ? "" : day);
-    });
+    const circular = layout.calendarView === "clock";
+    const window = DAY_HOURS[circular ? "full" : layout.calendarHours || "full"];
+    const series = layout.calendarSeries || "both";
+    const controls = document.createElement("div");
+    controls.className = "desk-day-controls";
+    const addSelect = (id, title, entries, value, key) => {
+      const control = document.createElement("select");
+      control.id = id;
+      control.replaceChildren(...entries.map(([option, label]) => new Option(label, option)));
+      control.value = value;
+      control.onchange = () => {
+        const next = copyLayout(layout);
+        next[key] = control.value;
+        changeLayout(next);
+        $(id)?.focus({preventScroll: true});
+      };
+      controls.append(detailField(title, control));
+    };
+    addSelect("desk-day-series", t.daySeries, [["both", t.dayBoth], ["planned", t.planned], ["recorded", t.recorded]],
+      series, "calendarSeries");
+    if (!circular) addSelect("desk-day-hours", t.dayHours,
+      [["full", t.dayWhole], ["morning", t.dayMorning], ["afternoon", t.dayAfternoon], ["business", t.dayBusiness]],
+      layout.calendarHours || "full", "calendarHours");
     const groups = [[t.planned, planned, false, day === today ? t.noEvents : t.noEventsOnDate],
-      [t.recorded, actual, true, t.noRecorded]];
-    box.append(dayGraph(planned, actual, day, layout.calendarView === "clock"));
-    for (const [label, records, isActual, empty] of groups) {
-      const group = resultGroup(label, rows(records, isActual), empty);
+      [t.recorded, actual, true, t.noRecorded]].filter(([, , isActual]) =>
+      series === "both" || series === (isActual ? "recorded" : "planned"))
+      .map(([label, records, isActual, empty]) => ({label, records, isActual, empty,
+        plot: dayGraphIntervals(records, day, window)}));
+    const legend = document.createElement("p");
+    legend.className = "muted desk-day-legend";
+    legend.textContent = [series !== "recorded" ? t.dayPlanGaps : "", series !== "planned" ? t.dayActualGaps : ""].filter(Boolean).join(" ");
+    box.append(controls, dayGraph(groups, day, circular, window), legend);
+    for (const {label, records, isActual, empty, plot} of groups) {
+      const plotted = new Set(plot.intervals.map(interval => interval.event));
+      const rows = records.filter(event => event.allDay || plotted.has(event)).map(event => {
+        const when = dayEventTime(event, isActual);
+        return infoRow(event.title, when, null, event.record, when,
+          isActual ? null : eventItem(event.record), isActual ? "" : day);
+      });
+      const group = resultGroup(label, rows, records.length && !rows.length ? t.dayRangeEmpty : empty);
       group.classList.add(isActual ? "day-recorded" : "day-planned", "desk-day-rows");
       box.append(group);
     }
@@ -2428,21 +2498,21 @@
     }
     if (mode === "week") { renderWeek(); return; }
     if (mode === "month") { renderMonth(); return; }
-    const planned = displayedDay.filter(event => event.record.status !== "[-]");
-    const dayStart = Date.parse(displayedDate + "T00:00:00Z");
+    const recordsOnly = layout.calendarView && layout.calendarSeries === "recorded";
+    const entries = recordsOnly ? displayedActivity : displayedDay.filter(event => event.record.status !== "[-]");
     const bars = Array(24).fill(0);
-    for (const event of planned) {
-      const start = Math.max(0, Math.floor((Date.parse(event.start + "Z") - dayStart) / 3600000));
-      const end = Math.min(24, Math.max(start + 1, Math.ceil((Date.parse(event.end + "Z") - dayStart) / 3600000)));
-      for (let hour = start; hour < end; hour++) bars[hour]++;
+    for (const {start, end} of dayGraphIntervals(entries, displayedDate).intervals) {
+      const first = Math.floor(start / 60);
+      const last = Math.min(24, Math.max(first + 1, Math.ceil(end / 60)));
+      for (let hour = first; hour < last; hour++) bars[hour]++;
     }
-    miniGraphs.set("calendar", {bars, label: fmt(t.miniEvents, {date: displayedDate, n: planned.length})});
+    miniGraphs.set("calendar", {bars, label: fmt(recordsOnly ? t.miniActivity : t.miniEvents, {date: displayedDate, n: entries.length})});
     const box = $("timeline"), showFree = box.querySelector("details:has(.desk-free-slots)")?.open;
     box.replaceChildren();
     dayRows = [];
     if (layout.calendarView) {
       renderGraphicalDay(box, displayedDate);
-      appendFreeSlots(box, displayedDate, displayedDay);
+      if (layout.calendarSeries !== "recorded") appendFreeSlots(box, displayedDate, displayedDay);
       const free = box.querySelector("details:has(.desk-free-slots)");
       if (free && showFree) free.open = true;
       return;
@@ -3759,6 +3829,8 @@
     ...(["rings", "bars", "numbers", "projects"].includes(v.summaryView) ? {summaryView: v.summaryView} : {}),
     ...(typeof v.summaryProject === "string" && v.summaryProject.length <= 512 ? {summaryProject: v.summaryProject} : {}),
     ...(["clock", "timeline"].includes(v.calendarView) ? {calendarView: v.calendarView} : {}),
+    ...(["planned", "recorded"].includes(v.calendarSeries) ? {calendarSeries: v.calendarSeries} : {}),
+    ...(["morning", "afternoon", "business"].includes(v.calendarHours) ? {calendarHours: v.calendarHours} : {}),
     ...(DEADLINE_HORIZONS.includes(v.deadlineHorizon) ? {deadlineHorizon: v.deadlineHorizon} : {}),
     ...(Object.keys(v.dateCards || {}).length ? {dateCards: Object.fromEntries(
       Object.entries(v.dateCards).map(([name, value]) => [name, {...value}]))} : {}),
@@ -4619,7 +4691,8 @@
     applyLayout();
     renderDateCards(wallNow());
     loadDateTargets(true);
-    if (layout.calendarView !== previous.calendarView) renderTimeline();
+    if (layout.calendarView !== previous.calendarView || layout.calendarSeries !== previous.calendarSeries ||
+        layout.calendarHours !== previous.calendarHours) renderTimeline();
     deadlineWidgets().filter(name => previous.hidden.includes(name) || !previous.cols.flat().includes(name) ||
       deadlineHorizonOf(layout, name) !== deadlineHorizonOf(previous, name)).forEach(loadDeadlineWidget);
     INFORMATION.filter(name => name !== "deadlines" && (revealed(name) ||

@@ -422,12 +422,12 @@
     deadlineView: "締切の表示", deadlineList: "一覧", deadlineTimeline: "タイムライン",
     deadlineRange: "表示期間", horizonDays: "{n}日", deadlineCount: "{n}件",
     deadlineWindow: "今日から{n}日先まで", noHorizonDeadlines: "表示期間内の締切はありません。",
-    noSelectedDeadlines: "この日に締切はありません。",
+    noSelectedDeadlines: "この日に締切はありません。", deadlineFocus: "この日だけ表示: {date}", deadlineShowAll: "すべての日を表示", deadlineBreakdown: "{date} · {n}件 · {projects}",
   } : {
     deadlineView: "Deadline view", deadlineList: "List", deadlineTimeline: "Timeline",
     deadlineRange: "Time horizon", horizonDays: "{n} days", deadlineCount: "{n} due",
     deadlineWindow: "Today through {n} days ahead", noHorizonDeadlines: "No deadlines in this period.",
-    noSelectedDeadlines: "No deadlines on this day.",
+    noSelectedDeadlines: "No deadlines on this day.", deadlineFocus: "Show only {date}", deadlineShowAll: "Show all days", deadlineBreakdown: "{date} · {n} due · {projects}",
   });
   Object.assign(t.blockNames, {focuswork: t.focusWork, bookmarks: t.bookmarks, commands: t.commands});
   t.blockNames.mood = t.moodTrend;
@@ -3165,6 +3165,7 @@
     const bars = Array.from({length: 7}, (_, index) => counts.get(addDays(day, index)) || 0);
     miniGraphs.set(name, {bars, label: next ? fmt(t.miniDeadlines, {date: next, n: counts.get(next)}) : t.miniNoDeadlines});
   }
+  const deadlineFocus = new Map();
   function renderDeadlineTimeline(refs, row, label, empty, name = "deadlines", day = today) {
     updateDeadlineGraph(name, refs, day);
     const groups = new Map();
@@ -3179,8 +3180,14 @@
     timeline.className = "desk-deadline-timeline";
     timeline.append(heading(label));
     if (!groups.size) timeline.append(emptyMessage(empty));
+    const focus = groups.has(deadlineFocus.get(name)) ? deadlineFocus.get(name) : "";
+    if (focus) timeline.append(workspaceButton(t.deadlineShowAll, () => {
+      deadlineFocus.delete(name);
+      renderDeadlineTimeline(refs, row, label, empty, name, day);
+    }));
     let overdueHeader = false;
     for (const [date, records] of groups) {
+      if (focus && date !== focus) continue;
       const overdue = date < today;
       if (overdue && !overdueHeader) {
         timeline.append(heading(t.overdue));
@@ -3189,11 +3196,25 @@
       const group = document.createElement("section"), title = document.createElement("h3");
       group.className = "desk-deadline-day";
       group.toggleAttribute("data-overdue", overdue);
-      title.textContent = date + " · " + fmt(t.deadlineCount, {n: records.length});
-      if (date === today) title.append(" · " + t.daysToday);
+      const toggle = workspaceButton(date + " · " + fmt(t.deadlineCount, {n: records.length})
+        + (date === today ? " · " + t.daysToday : ""), () => {
+        if (focus) deadlineFocus.delete(name); else deadlineFocus.set(name, date);
+        renderDeadlineTimeline(refs, row, label, empty, name, day);
+      });
+      toggle.className = "desk-deadline-focus";
+      toggle.setAttribute("aria-pressed", String(Boolean(focus)));
+      toggle.title = focus ? t.deadlineShowAll : fmt(t.deadlineFocus, {date});
+      title.append(toggle);
+      const projects = new Map();
+      for (const record of records) {
+        const project = record.project || record.item?.details?.project?.[0] || t.noProject;
+        projects.set(project, (projects.get(project) || 0) + 1);
+      }
       const track = document.createElement("div"), bar = document.createElement("span");
       track.className = "desk-deadline-track";
       track.setAttribute("aria-hidden", "true");
+      track.title = fmt(t.deadlineBreakdown, {date, n: records.length,
+        projects: [...projects].map(([project, n]) => project + " " + n).join(", ")});
       bar.style.inlineSize = records.length / maxCount * 100 + "%";
       track.append(bar);
       group.append(title, track);

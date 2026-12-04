@@ -10,6 +10,7 @@ user selects the corresponding extra.
 | --- | --- | --- | --- |
 | `web` | FastAPI | `>=0.95,<1.0` | `FastAPI`, request/body/query/response objects, and `TestClient` |
 | `web` | Uvicorn standard | `>=0.22,<1.0` | `uvicorn.run(app, host, port, workers=1)` |
+| `web` | OpenTelemetry API (transitive, via FastAPI) | `<1.46` | Temporary cap: 1.46.0 breaks FastAPI 0.165.1 request telemetry (`get_logger()` TypeError); remove once upstream is fixed |
 | `tui` | Textual | `>=0.24,<1.0` | `App`, `Static`, widgets, and the application event loop |
 | `tui` | Watchdog | `>=3,<7` | `FileSystemEventHandler` and `Observer` |
 

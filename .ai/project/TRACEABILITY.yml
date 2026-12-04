@@ -3,7 +3,7 @@ schema_version: 1
 traceability:
   chains:
     - requirement_id: req-stable-optional-dependency-ranges
-      capability_id: cap-stable-maintainability
+      capability_id: cap-stable-release-governance
       epic: null
       task_issue: https://github.com/Eruhitsuji/lifetxt/pull/1934
       pull_request: https://github.com/Eruhitsuji/lifetxt/pull/1934

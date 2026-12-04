@@ -3405,6 +3405,11 @@
     miniGraphs.set(name, {bars, label: next ? fmt(t.miniDeadlines, {date: next, n: counts.get(next)}) : t.miniNoDeadlines});
   }
   const deadlineFocus = new Map();
+  function projectHue(project) {
+    let hash = 0;
+    for (const char of String(project)) hash = (hash * 31 + char.codePointAt(0)) >>> 0;
+    return 40 + hash % 280;
+  }
   function renderDeadlineTimeline(refs, row, label, empty, name = "deadlines", day = today) {
     updateDeadlineGraph(name, refs, day);
     const groups = new Map();
@@ -3456,6 +3461,13 @@
       track.title = fmt(t.deadlineBreakdown, {date, n: records.length,
         projects: [...projects].map(([project, n]) => project + " " + n).join(", ")});
       bar.style.inlineSize = records.length / maxCount * 100 + "%";
+      for (const [project, n] of projects) {
+        const segment = document.createElement("i");
+        segment.style.flexGrow = String(n);
+        segment.style.setProperty("--project-hue", String(projectHue(project)));
+        segment.dataset.project = project;
+        bar.append(segment);
+      }
       track.append(bar);
       group.append(title, track);
       for (const record of records) group.append(row(record));

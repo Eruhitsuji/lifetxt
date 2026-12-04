@@ -5,7 +5,7 @@ traceability:
     - requirement_id: req-stable-optional-dependency-ranges
       capability_id: cap-stable-release-governance
       epic: null
-      task_issue: https://github.com/Eruhitsuji/lifetxt/pull/1934
+      task_issue: https://github.com/Eruhitsuji/lifetxt/issues/1935
       pull_request: https://github.com/Eruhitsuji/lifetxt/pull/1934
       changed_files_or_scope: ["Temporary web extra cap opentelemetry-api<1.46; 1.46.0 breaks FastAPI 0.165.1 request telemetry."]
       tests_or_evidence:

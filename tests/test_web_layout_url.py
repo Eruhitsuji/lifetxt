@@ -576,9 +576,9 @@ const assert = require("node:assert/strict");
 const standard = readLayout(copyLayout(PRESETS.standard));
 assert.equal(Object.hasOwn(standard, "views"), false);
 const layout = copyLayout(PRESETS.standard);
-layout.views = {tasks: "cards", search1: "cards", clock: "cards", calendar: "list", search2: "board"};
+layout.views = {tasks: "cards", search1: "cards", clock: "cards", calendar: "list", search2: "board", notes: "board"};
 const read = readLayout(layout);
-assert.deepEqual(read.views, {tasks: "cards", search1: "cards"});
+assert.deepEqual(read.views, {tasks: "cards", search1: "cards", search2: "board"});
 assert.deepEqual(readLayout(JSON.parse(JSON.stringify(read))).views, read.views);
 assert.deepEqual(copyLayout(read).views, read.views);
 """

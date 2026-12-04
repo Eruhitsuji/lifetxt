@@ -30,7 +30,7 @@
       savedSearchTitle: "Saved search", savedSearchAdd: "Save as widget", savedSearchName: "Widget name",
       savedSearchRemove: "Remove widget", savedSearchFull: "Three search widgets are already saved. Remove one to add another.",
       savedSearchStoreFailed: "This browser could not save the search.",
-      jumpToWidget: "Jump to widget", visualLayout: "Visual layout", listLayout: "List layout", layoutHeight: "Height (px)", layoutDensity: "Density", widgetView: "View", viewList: "List", viewCards: "Cards",
+      jumpToWidget: "Jump to widget", visualLayout: "Visual layout", listLayout: "List layout", layoutHeight: "Height (px)", layoutDensity: "Density", widgetView: "View", viewList: "List", viewCards: "Cards", viewBoard: "Board", boardTodo: "Not started", boardDoing: "In progress", boardDone: "Done", boardOther: "Other", boardMoved: "Moved {title} to {column}.",
       densityStandard: "Standard (adaptive)", densityFull: "Always show controls", densityCompact: "Compact", densitySummary: "Small tile summary", presetTriage: "Triage", presetNotes: "Notes and search",
       eventOngoing: "In progress", eventContinues: "Continues", eventUntil: "Until {time}", eventNextDay: "Continues after today",
       searchTitle: "Item search", searchText: "Keyword", searchTag: "Tag", searchProject: "Project",
@@ -52,7 +52,7 @@
       savedSearchTitle: "保存した検索", savedSearchAdd: "ウィジェットとして保存", savedSearchName: "ウィジェット名",
       savedSearchRemove: "ウィジェットを削除", savedSearchFull: "検索ウィジェットが3件あります。追加するには1件削除してください。",
       savedSearchStoreFailed: "このブラウザーに検索を保存できませんでした。",
-      jumpToWidget: "ウィジェットへ移動", visualLayout: "画面を見ながら設定", listLayout: "一覧で設定", layoutHeight: "高さ (px)", layoutDensity: "表示密度", widgetView: "表示形式", viewList: "リスト", viewCards: "カード",
+      jumpToWidget: "ウィジェットへ移動", visualLayout: "画面を見ながら設定", listLayout: "一覧で設定", layoutHeight: "高さ (px)", layoutDensity: "表示密度", widgetView: "表示形式", viewList: "リスト", viewCards: "カード", viewBoard: "ボード", boardTodo: "未着手", boardDoing: "進行中", boardDone: "完了", boardOther: "その他", boardMoved: "{title}を{column}へ移動しました。",
       densityStandard: "標準（自動調整）", densityFull: "常に操作欄を表示", densityCompact: "コンパクト", densitySummary: "小さな枠向けの要約", presetTriage: "要対応の整理", presetNotes: "メモと検索",
       eventOngoing: "進行中", eventContinues: "継続", eventUntil: "{time} まで", eventNextDay: "翌日以降も継続",
       searchTitle: "アイテム検索", searchText: "キーワード", searchTag: "タグ", searchProject: "プロジェクト",
@@ -2721,6 +2721,8 @@
       go.onclick = () => toggleStart(i);
     }
     row.append(cb, tt, go);
+    row.deskItem = i || null;
+    if (i?.status) row.dataset.status = i.status;
     return row;
   }
   function taskHierarchy(entries, grouped) {
@@ -2797,6 +2799,7 @@
         box.append(indentTask(row, depth));
       }
     }
+    if (layout.views?.tasks === "board") boardify(box);
     box.scrollTop = keep;
   }
   // ---- Status: the current person's presence ----
@@ -2903,7 +2906,80 @@
     const box = $(name), keep = box.scrollTop;
     if (!nodes.length) nodes = [emptyMessage(empty)];
     box.replaceChildren(...nodes);
+    if (layout.views?.[name] === "board") boardify(box);
     box.scrollTop = keep;
+  }
+  // ---- Board view: rows regrouped into status columns; drag moves a task ----
+  const BOARD_COLUMNS = [["[ ]", "boardTodo"], ["[/]", "boardDoing"], ["[x]", "boardDone"]];
+  let boardDrag = null;
+  function boardMove(item, status) {
+    if (!isEditable(item) || item.status === status) return;
+    if (status === "[x]") { showCompletion(item); return; }
+    const column = t[BOARD_COLUMNS.find(([key]) => key === status)[1]];
+    mutate(async () => {
+      await saveWithUndo(item, JSON.parse(putBody(item, status)));
+      return fmt(t.boardMoved, {title: item.title, column});
+    });
+  }
+  function boardify(box) {
+    const rows = [...box.querySelectorAll(".task")];
+    if (!rows.length) return;
+    const groups = new Map([...BOARD_COLUMNS.map(([key]) => [key, []]), ["other", []]]);
+    for (const row of rows) {
+      const status = row.deskItem?.status || row.dataset.status || "[ ]";
+      (groups.get(status) || groups.get("other")).push(row);
+    }
+    const board = document.createElement("div");
+    board.className = "desk-board";
+    for (const [key, cards] of groups) {
+      if (key === "other" && !cards.length) continue;
+      const column = document.createElement("section"), head = document.createElement("div"), list = document.createElement("div");
+      const label = key === "other" ? t.boardOther : t[BOARD_COLUMNS.find(([status]) => status === key)[1]];
+      column.className = "desk-board-column";
+      column.dataset.status = key;
+      column.setAttribute("aria-label", label);
+      head.className = "desk-board-head";
+      head.textContent = label;
+      const count = document.createElement("span");
+      count.textContent = String(cards.length);
+      head.append(count);
+      list.className = "desk-board-list";
+      list.append(...cards);
+      column.append(head, list);
+      if (key !== "other") {
+        column.ondragover = event => {
+          if (!boardDrag || boardDrag.status === key) return;
+          event.preventDefault();
+          column.setAttribute("data-drop", "");
+        };
+        column.ondragleave = event => { if (!column.contains(event.relatedTarget)) column.removeAttribute("data-drop"); };
+        column.ondrop = event => {
+          event.preventDefault();
+          column.removeAttribute("data-drop");
+          const item = boardDrag?.item;
+          boardDrag = null;
+          if (item) boardMove(item, key);
+        };
+      }
+      for (const card of cards) {
+        const item = card.deskItem;
+        if (!isEditable(item) || !["[ ]", "[/]"].includes(item.status)) continue;
+        card.draggable = true;
+        card.ondragstart = event => {
+          boardDrag = {item, status: item.status};
+          event.dataTransfer.effectAllowed = "move";
+          event.dataTransfer.setData("text/plain", item.title);
+          card.setAttribute("data-dragging", "");
+        };
+        card.ondragend = () => {
+          boardDrag = null;
+          card.removeAttribute("data-dragging");
+          board.querySelectorAll("[data-drop]").forEach(node => node.removeAttribute("data-drop"));
+        };
+      }
+      board.append(column);
+    }
+    box.replaceChildren(board);
   }
   function renderHabits(list) {
     const records = list.items || [];
@@ -3308,6 +3384,7 @@
     const row = infoRow(ref.title, description, null, item || ref, ref.due || "", item);
     cardTags(row.querySelector(".tt"), item || ref);
     if (item?.status) row.dataset.status = item.status;
+    row.deskItem = item || null;
     if (isEditable(item) && item.type === "T" && ["[ ]", "[/]", "[>]", "[?]"].includes(item.status)) {
       widgetAction(row, t.markDone, () => showCompletion(item));
     }
@@ -3897,7 +3974,7 @@
   const WIDGETS = [...DATE_CARD_TYPES, "commands", "search", "attention", "scratch", "focuswork", "bookmarks", "timer", ...SAVED_SEARCH_SLOTS];
   const EXTRAS = [...INFORMATION, ...WIDGETS];
   // Widgets whose rows can be shown as a list (default) or as visual cards.
-  const VIEW_TYPES = ["tasks", "search", ...SAVED_SEARCH_SLOTS], VIEW_MODES = ["cards"];
+  const VIEW_TYPES = ["tasks", "search", ...SAVED_SEARCH_SLOTS], VIEW_MODES = ["cards", "board"];
   const BLOCKS = ["clock", "status", "next", "calendar", "tasks", "capture", ...EXTRAS];
   const FLEXIBLE = ["calendar", "tasks", ...EXTRAS];
   const RATIOS = ["balanced", "left", "right"], FONTS = ["s", "m", "l"];
@@ -6034,7 +6111,7 @@
             ...(MINI_GRAPH_TYPES.includes(widgetType(name)) ? [["graph", t.densityGraph]] : [])], layout.densities[name] || "standard",
           v => edit(name + "-density", n => { if (v === "standard") delete n.densities[name]; else n.densities[name] = v; }));
         const view = VIEW_TYPES.includes(widgetType(name)) ? select(name + "-row-view", t.widgetView,
-          [["list", t.viewList], ["cards", t.viewCards]], layout.views?.[name] || "list",
+          [["list", t.viewList], ["cards", t.viewCards], ["board", t.viewBoard]], layout.views?.[name] || "list",
           v => edit(name + "-row-view", n => {
             if (v === "list") { if (n.views) delete n.views[name]; }
             else (n.views ??= {})[name] = v;

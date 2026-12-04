@@ -57,6 +57,7 @@ const box = {scrollTop: 25, replaceChildren(...rows) {
 }};
 const $ = name => name === "habits" ? box : null;
 const emptyMessage = title => ({title});
+const layout = {};
 fill("habits", [{title: "Read"}], "No habits.");
 assert.deepEqual(box.rows, [{title: "Read"}]);
 assert.equal(box.scrollTop, 25);

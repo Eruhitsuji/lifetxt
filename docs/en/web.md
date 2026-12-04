@@ -1878,6 +1878,8 @@ For Calendar, Upcoming deadlines, Summary, or Habits, select **Density → Small
 
 For Tasks, Item search, and saved-search widgets, select **View → Cards** to show each item as a card colored by its due state, with its progress bar and tags. The number of card columns follows the widget width. List remains the default, and complete, start, and detail actions work as in the list. The view is included in saved layouts, shared URLs, and JSON exports.
 
+Select **View → Board** to group the same items into Not started, In progress, and Done columns with a count each. Drag an editable task to another column to change its status; dropping on Done opens the completion-time dialog. Checkboxes and Start/Stop remain the keyboard and touch alternatives, and dragging is disabled in read-only mode.
+
 Mood uses a small line chart for the last 14 days with breaks where records are missing. In **Summary → Project progress**, choose the project to show in the small chart. Automatic selection uses the project with the most tasks.
 
 **Export personal backup** optionally includes extra time zones and countdowns, saved-search criteria, and the small-chart project. Both options start unchecked. The import preview identifies the settings to replace. Only saved-search slots present in the backup are replaced. Share URLs and design JSON exclude these personal settings.

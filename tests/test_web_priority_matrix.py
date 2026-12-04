@@ -15,13 +15,16 @@ class PriorityMatrixRouteTests(unittest.TestCase):
         self.temp_dir = tempfile.TemporaryDirectory()
         self.path = os.path.join(self.temp_dir.name, "life.txt")
         Path(self.path).write_text(
-            "[ ] T First importance:high priority:C\n"
+            "[ ] T First id:first importance:high priority:C area:work\n"
             "[/] T Second importance:low priority:A\n"
             "[ ] T Unclassified due:2026-09-26 priority:B\n"
             "[x] T Done importance:high\n"
             "[ ] E Event importance:high\n",
             encoding="utf-8",
         )
+        from lifetxt import bootstrap_legacy_surfaces
+
+        bootstrap_legacy_surfaces()
         from lifetxt.webapp import create_app
 
         self.client = TestClient(create_app([self.path], writable_path=self.path))
@@ -51,6 +54,17 @@ class PriorityMatrixRouteTests(unittest.TestCase):
         protected = TestClient(create_app([self.path], writable_path=self.path, config={"api": {"token": "secret"}}))
         self.assertEqual(401, protected.get("/api/priority-matrix").status_code)
         self.assertEqual(200, protected.get("/api/priority-matrix", headers={"Authorization": "Bearer secret"}).status_code)
+
+    def test_desk_item_projection_uses_scope_and_shared_classification(self):
+        response = self.client.get(
+            "/api/priority-matrix", params={"area": "work", "include_items": True}
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("ETag", response.headers)
+        (item,) = response.json()["items"]
+        self.assertEqual((item["id"], item["quadrant"]), ("first", "Q2"))
+        self.assertTrue(item["editable"])
+        self.assertEqual(item["details"]["priority"], ["C"])
 
 
 if __name__ == "__main__":

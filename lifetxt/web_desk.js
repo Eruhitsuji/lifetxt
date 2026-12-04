@@ -430,7 +430,16 @@
     noSelectedDeadlines: "No deadlines on this day.", deadlineFocus: "Show only {date}", deadlineShowAll: "Show all days", deadlineBreakdown: "{date} · {n} due · {projects}",
   });
   Object.assign(t.blockNames, {focuswork: t.focusWork, bookmarks: t.bookmarks, commands: t.commands});
-  t.blockNames.mood = t.moodTrend;
+  Object.assign(t, lang === "ja" ? {
+    matrixTitle: "優先度マトリクス", matrixEmpty: "この分類のタスクはありません。",
+    matrixGroups: ["重要・緊急", "重要・緊急でない", "重要でない・緊急", "重要でない・緊急でない", "未分類"],
+    dayNow: "現在 {time}", dayAllDay: "終日 {n}件",
+  } : {
+    matrixTitle: "Priority matrix", matrixEmpty: "No tasks in this group.",
+    matrixGroups: ["Important and urgent", "Important, not urgent", "Urgent, not important", "Neither important nor urgent", "Unclassified"],
+    dayNow: "Now {time}", dayAllDay: "All day · {n}",
+  });
+  Object.assign(t.blockNames, {mood: t.moodTrend, matrix: t.matrixTitle});
   t.presetNames.focus = t.focusPreset;
   Object.assign(t.presetNames, lang === "ja" ? {
     daily: "日常", "life-dashboard": "生活ダッシュボード", balance: "生活バランス",
@@ -969,6 +978,7 @@
       $("tasks").replaceChildren(title, ...ordered.map(({item, depth}) =>
         indentTask(widgetItem(item, first(item, "due")), depth)));
       if (!due.length) $("tasks").append(heading(t.noDueOnDate));
+      if (layout.views?.tasks === "board") boardify($("tasks"));
       $("count-overdue").textContent = $("count-today").textContent = $("count-next").textContent = "";
     }, () => note("tasks", t.loadFailed));
     return loadPanel("tasks", [scoped("/api/command-center?date=" + today),
@@ -2412,6 +2422,10 @@
     const time = end ? start + " – " + end : start;
     return [time, isActual ? (end ? "" : t.noRecordedEnd) : calendarEntryLabel(event)].filter(Boolean).join(" · ");
   }
+  function dayClockPosition(minute, radius) {
+    const angle = minute * Math.PI / 720;
+    return {x: 100 + Math.sin(angle) * radius, y: 100 - Math.cos(angle) * radius};
+  }
   function dayGraph(groups, day, circular, window) {
     const chart = document.createElement("div");
     chart.className = "desk-day-graph";
@@ -2420,45 +2434,58 @@
     const [from, to] = window;
     chart.dataset.from = from;
     chart.dataset.to = to;
-    const svg = svgShape("svg", {viewBox: circular ? "0 0 200 200" : "0 0 300 106",
+    chart.toggleAttribute("data-clock", circular);
+    const band = circular ? 17 : 26, gap = circular ? 7 : 8;
+    const bottom = 25 + groups.length * (band + gap) - gap;
+    const svg = svgShape("svg", {viewBox: circular ? "0 0 200 200" : "0 0 300 " + (bottom + 7),
       class: circular ? "day-graph-clock" : "day-graph-linear", role: "group",
       "aria-label": circular ? t.dayClock : t.dayTimeline});
     const x = minute => dayGraphTime(minute, from, to);
-    const stepMinutes = to - from === 1440 ? 360 : 120;
-    const hours = Array.from({length: Math.floor((to - from) / stepMinutes) + 1}, (_, i) => (from + i * stepMinutes) / 60);
-    for (const hour of circular ? [0, 6, 12, 18] : hours) {
-      const angle = hour * Math.PI / 12;
-      const attrs = circular ? {x: 100 + Math.sin(angle) * 89, y: 100 - Math.cos(angle) * 89 + 3}
-        : {x: x(hour * 60), y: 12};
-      const label = svgShape("text", {...attrs, "text-anchor": "middle"});
-      label.textContent = pad(hour);
-      svg.append(label);
-      if (!circular) svg.append(svgShape("line", {x1: attrs.x, x2: attrs.x, y1: 18, y2: 98, class: "day-guide"}));
+    const step = circular || to - from === 1440 ? 240 : 120;
+    if (circular) svg.append(svgShape("circle", {cx: 100, cy: 100, r: 37, class: "day-clock-face"}));
+    else for (const index of groups.keys()) {
+      svg.append(svgShape("rect", {x: 8, y: 25 + index * (band + gap), width: 284, height: band, rx: 5, class: "day-lane-bg"}));
+    }
+    for (let minute = from; minute <= to - (circular ? 60 : 0); minute += 60) {
+      const major = (minute - from) % step === 0 || minute === to;
+      const style = major ? "day-tick" : "day-guide";
+      if (circular) {
+        const outer = dayClockPosition(minute, 82), inner = dayClockPosition(minute, major ? 77 : 80);
+        svg.append(svgShape("line", {x1: inner.x, y1: inner.y, x2: outer.x, y2: outer.y, class: style}));
+      } else {
+        svg.append(svgShape("line", {x1: x(minute), x2: x(minute), y1: 20, y2: bottom, class: style}));
+      }
+      if (major) {
+        const pos = circular ? dayClockPosition(minute, 91) : {x: x(minute), y: 10};
+        const label = svgShape("text", {x: pos.x, y: pos.y + 3, "text-anchor": "middle", "aria-hidden": "true"});
+        label.textContent = pad(minute / 60);
+        svg.append(label);
+      }
     }
     groups.forEach(({label, isActual, plot: {intervals, lanes}}, index) => {
       const group = svgShape("g", {class: isActual ? "day-recorded" : "day-planned", role: "group", "aria-label": label});
-      const band = circular ? 16 : 31, step = band / lanes;
+      const step = band / lanes;
+      const offset = lane => index * (band + gap) + step * (lane + .5);
       for (let lane = 0; lane < lanes; lane++) {
-        const line = index * (band + 8) + step * (lane + .5);
-        if (circular) group.append(svgShape("circle", {cx: 100, cy: 100, r: 76 - line, class: "day-guide"}));
+        const line = offset(lane);
+        if (circular) group.append(svgShape("circle", {cx: 100, cy: 100, r: 76 - line, class: "day-track"}));
         else group.append(svgShape("line", {x1: x(from), x2: x(to), y1: 25 + line, y2: 25 + line, class: "day-guide"}));
       }
       for (const {start, end, lane, event} of intervals) {
         let segment;
-        const width = Math.max(.5, step * .68), line = index * (band + 8) + step * (lane + .5);
+        const width = Math.max(.5, step * .68), line = offset(lane), radius = Math.min(4, width / 2);
         if (circular) {
-          const radius = 76 - line;
+          const ring = 76 - line, point = dayClockPosition(start, ring);
           const attrs = start === end
-            ? {cx: 100 + radius * Math.sin(start * Math.PI / 720),
-               cy: 100 - radius * Math.cos(start * Math.PI / 720), r: Math.min(3, width / 2), class: "day-point"}
-            : {cx: 100, cy: 100, r: radius, pathLength: 1440, "stroke-width": width,
+            ? {cx: point.x, cy: point.y, r: radius, class: "day-point"}
+            : {cx: 100, cy: 100, r: ring, pathLength: 1440, "stroke-width": width,
                "stroke-dasharray": (end - start) + " " + (1440 - end + start),
                transform: "rotate(" + (start / 4 - 90) + " 100 100)", class: "day-span"};
           segment = svgShape("circle", attrs);
         } else {
           const y = 25 + line;
           segment = start === end
-            ? svgShape("circle", {cx: x(start), cy: y, r: Math.min(3, width / 2), class: "day-point"})
+            ? svgShape("circle", {cx: x(start), cy: y, r: radius, class: "day-point"})
             : svgShape("line", {x1: x(start), x2: x(end), y1: y, y2: y, "stroke-width": width, class: "day-span"});
         }
         const when = dayEventTime(event, isActual);
@@ -2478,10 +2505,13 @@
       }
       svg.append(group);
     });
-    const marker = svgShape("line", circular ? {x1: 100, x2: 100, y1: 100, y2: 18} : {x1: 0, x2: 0, y1: 18, y2: 98});
+    const marker = svgShape("line", circular ? {x1: 100, x2: 100, y1: 62, y2: 17} : {x1: 0, x2: 0, y1: 19, y2: bottom});
     marker.classList.add("day-graph-now");
+    marker.setAttribute("aria-hidden", "true");
     svg.append(marker);
-    chart.append(svg, heading(""));
+    const time = document.createElement("span");
+    time.className = "desk-day-time";
+    chart.append(svg, time);
     return chart;
   }
   function updateDayGraph(now) {
@@ -2491,11 +2521,12 @@
     const minute = now.getUTCHours() * 60 + now.getUTCMinutes();
     const from = Number(chart.dataset.from), to = Number(chart.dataset.to);
     const visible = current && minute >= from && minute < to;
-    const label = chart.querySelector(".sec"), time = visible ? hhmm(now) : "";
+    const label = chart.querySelector(".desk-day-time");
+    const time = visible ? fmt(t.dayNow, {time: hhmm(now)}) : chart.hasAttribute("data-clock") ? chart.dataset.date : "";
     if (label.textContent !== time) label.textContent = time;
     marker.style.visibility = visible ? "visible" : "hidden";
     if (!visible) return;
-    const transform = layout.calendarView === "clock" ? "rotate(" + minute / 4 + " 100 100)"
+    const transform = chart.hasAttribute("data-clock") ? "rotate(" + minute / 4 + " 100 100)"
       : "translate(" + dayGraphTime(minute, from, to) + " 0)";
     if (marker.getAttribute("transform") !== transform) marker.setAttribute("transform", transform);
   }
@@ -2530,18 +2561,31 @@
       series === "both" || series === (isActual ? "recorded" : "planned"))
       .map(([label, records, isActual, empty]) => ({label, records, isActual, empty,
         plot: dayGraphIntervals(records, day, window)}));
-    const legend = document.createElement("p");
+    const legend = document.createElement("ul");
     legend.className = "muted desk-day-legend";
-    legend.textContent = [series !== "recorded" ? t.dayPlanGaps : "", series !== "planned" ? t.dayActualGaps : ""].filter(Boolean).join(" ");
+    for (const {label, isActual} of groups) {
+      const entry = document.createElement("li");
+      entry.className = isActual ? "day-recorded" : "day-planned";
+      const description = document.createElement("small");
+      description.textContent = isActual ? t.dayActualGaps : t.dayPlanGaps;
+      entry.append(document.createTextNode(label), description);
+      legend.append(entry);
+    }
     box.append(controls, dayGraph(groups, day, circular, window), legend);
     for (const {label, records, isActual, empty, plot} of groups) {
       const plotted = new Set(plot.intervals.map(interval => interval.event));
-      const rows = records.filter(event => event.allDay || plotted.has(event)).map(event => {
+      const row = event => {
         const when = dayEventTime(event, isActual);
         return infoRow(event.title, when, null, event.record, when,
           isActual ? null : eventItem(event.record), isActual ? "" : day);
-      });
-      const group = resultGroup(label, rows, records.length && !rows.length ? t.dayRangeEmpty : empty);
+      };
+      const allDay = records.filter(event => event.allDay);
+      const rows = [...plotted].map(row);
+      const group = resultGroup(label, rows, records.length ? t.dayRangeEmpty : empty);
+      if (allDay.length) {
+        if (!rows.length) group.lastChild.remove();
+        group.firstChild.after(resultGroup(fmt(t.dayAllDay, {n: allDay.length}), allDay.map(row), empty));
+      }
       group.classList.add(isActual ? "day-recorded" : "day-planned", "desk-day-rows");
       box.append(group);
     }
@@ -3003,6 +3047,41 @@
     if (!habits.length && records.length && layout.habitWeeks) rows.push(emptyMessage(t.noHabits));
     if (records.length && layout.habitWeeks) rows.push(habitHeatmap(records, layout.habitWeeks));
     fill("habits", rows, t.noHabits);
+  }
+  const MATRIX_GROUPS = ["Q1", "Q2", "Q3", "Q4", "unclassified"];
+  let selectedQuadrant = "Q1";
+  function renderMatrix({items: records}) {
+    const groups = Object.fromEntries(MATRIX_GROUPS.map(key => [key, []]));
+    for (const item of records) groups[item.quadrant].push(item);
+    const grid = document.createElement("div"), results = document.createElement("div");
+    grid.className = "desk-matrix-grid";
+    grid.setAttribute("role", "group");
+    grid.setAttribute("aria-label", t.matrixTitle);
+    results.id = "desk-matrix-results";
+    const show = key => {
+      selectedQuadrant = key;
+      for (const control of grid.children) control.setAttribute("aria-pressed", String(control.dataset.quadrant === key));
+      const rows = groups[key].map(item => {
+        const due = first(item, "due"), priority = first(item, "priority");
+        return widgetItem(item, [due && fmt(t.due, {d: due}), priority].filter(Boolean).join(" · "));
+      });
+      results.replaceChildren(resultGroup(t.matrixGroups[MATRIX_GROUPS.indexOf(key)], rows, t.matrixEmpty));
+    };
+    for (const [index, key] of MATRIX_GROUPS.entries()) {
+      const label = document.createElement("span"), count = document.createElement("strong");
+      label.textContent = t.matrixGroups[index];
+      count.textContent = String(groups[key].length);
+      const control = workspaceButton("", () => show(key));
+      control.className = "desk-matrix-quadrant";
+      control.dataset.quadrant = key;
+      control.setAttribute("aria-controls", results.id);
+      control.append(label, count);
+      grid.append(control);
+    }
+    const focused = $("matrix").contains(document.activeElement) && document.activeElement.dataset.quadrant;
+    show(selectedQuadrant);
+    fill("matrix", [grid, results], "");
+    if (focused) [...grid.children].find(control => control.dataset.quadrant === focused)?.focus({preventScroll: true});
   }
   const habitDates = (item, key) => [].concat(item.details?.[key] ?? []).map(String);
   const onToday = value => value.slice(0, 10) === today;
@@ -3829,6 +3908,10 @@
     if (!widgetVisible(name)) return;
     if (name === "deadlines") return loadDeadlineWidgets().then(results => !results.includes(false));
     const onFirstFailure = () => fill(name, [], t.loadFailed);
+    if (name === "matrix") {
+      if (!$("matrix").hasChildNodes()) note(name, t.loading);
+      return loadPanel(name, [scoped("/api/priority-matrix?include_items=true")], renderMatrix, onFirstFailure);
+    }
     if (name === "mood") {
       const start = addDays(today, 1 - (layout.moodDays || 30));
       return loadPanel(name, ["/api/chart/mood?from=" + start + "&to=" + today], renderMood, onFirstFailure);
@@ -3989,7 +4072,7 @@
     scheduleRefresh();
   }
   // ---- Layout: per-browser arrangement of the screen blocks ----
-  const INFORMATION = ["habits", "messages", "deadlines", "summary", "inbox", "review", "statistics", "mood"];
+  const INFORMATION = ["habits", "messages", "deadlines", "summary", "inbox", "review", "statistics", "mood", "matrix"];
   const SAVED_SEARCH_SLOTS = ["search1", "search2", "search3"];
   const DATE_CARD_TYPES = ["period", "datecountdown"];
   const WIDGETS = [...DATE_CARD_TYPES, "commands", "search", "attention", "scratch", "focuswork", "bookmarks", "timer", ...SAVED_SEARCH_SLOTS];
@@ -4930,7 +5013,7 @@
       (name === "summary" && (layout.summaryView !== previous.summaryView || layout.summaryProject !== previous.summaryProject)) ||
       (name === "habits" && layout.habitWeeks !== previous.habitWeeks) ||
       (name === "mood" && layout.moodDays !== previous.moodDays))).forEach(loadInfoPanel);
-    if (layout.taskHierarchy !== previous.taskHierarchy) loadTasksPanel();
+    if (layout.taskHierarchy !== previous.taskHierarchy || layout.views?.tasks !== previous.views?.tasks) loadTasksPanel();
     if (revealed("focuswork")) loadFocus();
     if (revealed("bookmarks")) loadBookmarks();
     if (revealed("search")) loadSearch();
@@ -5155,6 +5238,10 @@
         return more([result(), ...primary("#count-overdue", "#count-today", "#count-next")]);
       case "habits":
         return more([line("#count-habits"), result()]);
+      case "matrix":
+        return [...zone.querySelectorAll(".desk-matrix-quadrant")].slice(0, count).map(control => ({
+          label: control.querySelector("span").textContent, value: control.querySelector("strong").textContent
+        }));
       case "messages":
         return more([line("#count-messages"), result()]);
       case "deadlines":

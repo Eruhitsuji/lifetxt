@@ -37,7 +37,7 @@ class DeskCockpitBrowserTests(unittest.TestCase):
 [N] S "Recorded activity" from:{day}T08:00 to:{day}T09:00 person:self state:working
 [/] S "Open activity" from:{day}T10:00 person:self state:working
 [N] S "Another person's activity" from:{day}T08:00 to:{day}T09:00 person:other state:working
-[ ] T "Open task" id:study-task at:{day}T13:30 due:{day} project:Study url:https://example.test/guide url:http://example.test/other url:javascript:alert(1)
+[ ] T "Open task" id:study-task at:{day}T13:30 due:{day} importance:high area:study project:Study url:https://example.test/guide url:http://example.test/other url:javascript:alert(1)
 [x] T "Completed task" due:{day} at:{day}T12:30 done:{day} project:Study
 [ ] T "Overdue task" due:2024-02-28 project:Study parent:study-task
 [ ] H "Reading" done:{day} done:2024-02-28 habit_minimum_done:2024-02-28 habit_rest:2024-02-27
@@ -85,6 +85,11 @@ class DeskCockpitBrowserTests(unittest.TestCase):
 
                     calendar = page.locator("#timeline")
                     expect(calendar.locator(".day-graph-clock")).to_be_visible()
+                    expect(calendar.locator(".desk-day-time")).to_have_text("Now 12:00")
+                    expect(calendar.locator(".day-graph-clock .day-tick")).to_have_count(6)
+                    all_day = calendar.locator(".desk-day-rows .desk-result-group")
+                    expect(all_day.locator(".sec")).to_have_text("All day · 3")
+                    expect(all_day).to_contain_text("All day <b>event</b>")
                     expect(calendar.locator(".day-planned .day-span")).to_have_count(2)
                     expect(calendar.locator(".day-recorded .day-span")).to_have_count(1)
                     expect(calendar.locator(".day-recorded .day-point")).to_have_count(
@@ -254,6 +259,25 @@ class DeskCockpitBrowserTests(unittest.TestCase):
                         project.get_by_role("button", name="Open task")
                     ).to_be_visible()
 
+                    page.locator("#layout-open").click()
+                    page.locator('[data-key="add-widget"]').click()
+                    page.locator('[data-key="pick-matrix"]').click()
+                    page.locator('[data-preview-widget="tasks"] .layout-tile-title').click()
+                    page.locator('[data-key="tasks-row-view"]').select_option("board")
+                    page.locator('[data-key="share"]').click()
+                    shared = page.url.replace("lang=en", "lang=ja")
+                    page.locator("#layout-close").click()
+                    matrix = page.locator("#matrix")
+                    urgent = matrix.locator('[data-quadrant="Q1"]')
+                    expect(urgent).to_have_text("Important and urgent1")
+                    matrix.locator('[data-quadrant="unclassified"]').click()
+                    expect(matrix.get_by_role("button", name="Overdue task")).to_be_visible()
+                    urgent.press("Enter")
+                    matrix.get_by_role("button", name="Open task").click()
+                    expect(page.locator("#detail-heading")).to_have_text("Open task")
+                    page.locator("#detail-close").click()
+                    expect(page.locator("#tasks .desk-board-column")).to_have_count(3)
+
                     phone = browser.new_page(
                         viewport={"width": 320, "height": 844},
                         is_mobile=True,
@@ -263,6 +287,19 @@ class DeskCockpitBrowserTests(unittest.TestCase):
                     phone.route("http://desk.test/**", serve)
                     phone.goto(shared)
                     expect(phone.locator(".day-graph-linear")).to_be_visible()
+                    expect(phone.locator("#matrix-heading")).to_have_text("優先度マトリクス")
+                    board = phone.locator("#tasks .desk-board")
+                    expect(board.locator(".desk-board-column")).to_have_count(3)
+                    self.assertTrue(
+                        board.evaluate(
+                            """el => {
+                              const [first, second] = el.children;
+                              return second.offsetTop > first.offsetTop &&
+                                el.scrollWidth <= el.clientWidth &&
+                                el.parentElement.scrollWidth <= el.parentElement.clientWidth;
+                            }"""
+                        )
+                    )
                     expect(phone.locator("#tasks .desk-task-child")).to_contain_text(
                         "Overdue task"
                     )

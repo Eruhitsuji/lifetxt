@@ -2052,18 +2052,39 @@ def create_app(paths=None, writable_path=None, config=None, read_only=False):
             raise HTTPException(status_code=400, detail=error_detail(exc))
 
     @app.get("/api/priority-matrix")
-    def get_priority_matrix():
+    def get_priority_matrix(area=None, saved_view=None, include_items: bool = False):
         """Read active-task matrix groups through the shared classifier."""
-        from .priority_matrix import QUADRANTS, matrix_rows
+        from .priority_matrix import QUADRANTS, classify_item, matrix_rows
+        from .read_scope import resolve_read_scope
         from .timezone_policy import current_timezone_name, now as timezone_now
 
         items, diagnostics = read_life_inputs(app.state.paths, app.state.config)
         raise_for_errors(diagnostics)
+        try:
+            items, _ = resolve_read_scope(
+                items, app.state.config, area=area, saved_view=saved_view
+            )
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=error_detail(exc)) from exc
         evaluated_at = timezone_now()
-        groups = matrix_rows(items, evaluated_at, include_priority=True)
-        return {
+        metadata = {
             "evaluated_at": evaluated_at.isoformat(timespec="seconds"),
             "timezone": current_timezone_name(),
+        }
+        if include_items:
+            # Desk needs the regular item identity and editability for its detail dialog.
+            id_key = id_key_from_config(app.state.config)
+            return {
+                **metadata,
+                "items": [
+                    {**api_item(item, app.state.writable_path, id_key), **classification}
+                    for item in items
+                    if (classification := classify_item(item, evaluated_at)) is not None
+                ],
+            }
+        groups = matrix_rows(items, evaluated_at, include_priority=True)
+        return {
+            **metadata,
             "counts": {name: len(groups[name]) for name in QUADRANTS},
             "groups": groups,
         }

@@ -88,7 +88,12 @@ class ReleasePolicyTests(unittest.TestCase):
             project = tomllib.load(handle)["project"]
         extras = project["optional-dependencies"]
         self.assertEqual(
-            extras["web"], ["fastapi>=0.95,<1.0", "uvicorn[standard]>=0.22,<1.0"]
+            extras["web"],
+            [
+                "fastapi>=0.95,<1.0",
+                "uvicorn[standard]>=0.22,<1.0",
+                "opentelemetry-api<1.46",
+            ],
         )
         self.assertEqual(extras["tui"], ["textual>=0.24,<1.0", "watchdog>=3,<7"])
 

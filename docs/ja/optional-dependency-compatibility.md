@@ -7,6 +7,7 @@ extra で明示的にインストールします。
 ## 安定した範囲
 
 - `web`: `fastapi>=0.95,<1.0` と `uvicorn[standard]>=0.22,<1.0`
+  - 一時的に `opentelemetry-api<1.46` を指定します。1.46.0 は FastAPI 0.165.1 のリクエスト計測で `get_logger()` の TypeError を起こすためです。上流の修正後に外します。
 - `tui`: `textual>=0.24,<1.0` と `watchdog>=3,<7`
 
 CI とリリースポリシーのメタデータテストは、これらの範囲とコアの依存関係なし

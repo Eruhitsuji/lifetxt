@@ -141,12 +141,12 @@
   });
   Object.assign(t, lang === "ja" ? {
     taskView: "タスクの並べ方", taskTree: "親子でまとめる",
-    calendarView: "一日の表示", calendarList: "一覧", dayClock: "24時間時計",
+    calendarView: "一日の表示", weekGrid: "週の時間グリッド", calendarList: "一覧", dayClock: "24時間時計",
     dayTimeline: "タイムライン", planned: "予定", recorded: "活動実績（自分）",
     noRecorded: "この日の活動記録はありません。", noRecordedEnd: "終了時刻の記録なし",
   } : {
     taskView: "Task order", taskTree: "Group parent and child tasks",
-    calendarView: "Day view", calendarList: "List", dayClock: "24-hour clock",
+    calendarView: "Day view", weekGrid: "Week time grid", calendarList: "List", dayClock: "24-hour clock",
     dayTimeline: "Timeline", planned: "Scheduled", recorded: "Recorded activity (self)",
     noRecorded: "No activity records for this day.", noRecordedEnd: "No end time recorded",
   });
@@ -2409,6 +2409,7 @@
     const box = $("timeline");
     box.replaceChildren();
     if (!weekEvents.length) { const p = document.createElement("p"); p.className = "empty"; p.textContent = t.noEvents; box.append(p); return; }
+    if (layout.calendarView) { renderWeekGrid(box); return; }
     let last = "";
     for (const e of weekEvents) {
       if (e.day !== last) { last = e.day; const h = document.createElement("div"); h.className = "sec info"; h.textContent = e.day; box.append(h); }
@@ -2418,6 +2419,58 @@
       detailButton(ev, e.title, e.record, e.day + " " + eventTimeLabel(e), eventItem(e.record), e.day);
       row.append(tm, ev); box.append(row);
     }
+  }
+  function renderWeekGrid(box) {
+    const range = calendarRange("week"), days = [];
+    for (let d = range.from; d <= range.to; d = addDays(d, 1)) days.push(d);
+    const perDay = days.map(day => dayGraphIntervals(weekEvents.filter(e => e.day === day), day));
+    const starts = perDay.flatMap(g => g.intervals.map(i => i.start)), ends = perDay.flatMap(g => g.intervals.map(i => i.end));
+    const from = Math.max(0, Math.min(8 * 60, ...starts.map(m => Math.floor(m / 60) * 60)));
+    const to = Math.min(24 * 60, Math.max(20 * 60, ...ends.map(m => Math.ceil(m / 60) * 60)));
+    const span = to - from, wrap = document.createElement("div"), locale = lang === "ja" ? "ja-JP" : "en-US";
+    const label = new Intl.DateTimeFormat(locale, {weekday: "short", day: "numeric", timeZone: "UTC"});
+    wrap.className = "desk-week-grid"; wrap.setAttribute("role", "group"); wrap.setAttribute("aria-label", t.weekGrid);
+    const axis = document.createElement("div");
+    axis.className = "desk-week-axis";
+    for (let h = from / 60; h < to / 60; h++) {
+      const tick = document.createElement("span");
+      tick.textContent = String(h).padStart(2, "0") + ":00";
+      tick.style.top = (100 * (h * 60 - from) / span) + "%";
+      axis.append(tick);
+    }
+    wrap.append(axis);
+    days.forEach((day, index) => {
+      const col = document.createElement("div"), head = document.createElement("div"), body = document.createElement("div");
+      col.className = "desk-week-day" + (day === today ? " today" : "");
+      head.className = "desk-week-head"; head.textContent = label.format(Date.parse(day + "T00:00:00Z"));
+      body.className = "desk-week-body";
+      const allDay = weekEvents.filter(e => e.day === day && e.allDay);
+      if (allDay.length) {
+        const strip = document.createElement("div");
+        strip.className = "desk-week-allday";
+        for (const e of allDay) {
+          const chip = document.createElement("span");
+          chip.textContent = e.title;
+          detailButton(chip, e.title, e.record, e.day + " " + t.allDay, eventItem(e.record), e.day);
+          strip.append(chip);
+        }
+        head.append(strip);
+      }
+      const {intervals, lanes} = perDay[index];
+      for (const {start, end, lane, event} of intervals) {
+        const block = document.createElement("div");
+        block.className = "desk-week-event";
+        block.style.top = (100 * (start - from) / span) + "%";
+        block.style.height = "max(1.4em, " + (100 * (end - start) / span) + "%)";
+        block.style.left = (100 * lane / lanes) + "%";
+        block.style.width = (100 / lanes) + "%";
+        block.textContent = (event.time ? event.time + " " : "") + event.title;
+        detailButton(block, event.title, event.record, event.day + " " + eventTimeLabel(event), eventItem(event.record), event.day);
+        body.append(block);
+      }
+      col.append(head, body); wrap.append(col);
+    });
+    box.append(wrap);
   }
   function monthRange() {
     const [y, m] = selectedDate().split("-").map(Number);

@@ -1670,3 +1670,18 @@ body[data-desk-mode="desktop"] #cols:not([data-flow])
   content: attr(data-kind); display: inline-grid; place-items: center; inline-size: 1.8em; block-size: 1.8em; margin-inline-end: 6px;
   border-radius: 8px; background: var(--accent); color: var(--bg); font-weight: 700;
 }
+/* Week time grid when a graphical day view is chosen (#1829). */
+.desk-week-grid { display: grid; grid-template-columns: 3.2em repeat(7, minmax(0, 1fr)); gap: 2px; min-height: 28em; }
+.desk-week-axis { position: relative; margin-top: 2.4em; font-size: .7em; color: var(--muted); }
+.desk-week-axis span { position: absolute; transform: translateY(-50%); }
+.desk-week-day { display: grid; grid-template-rows: auto 1fr; min-width: 0; }
+.desk-week-head { font-size: .8em; text-align: center; min-height: 2.4em; overflow: hidden; }
+.desk-week-day.today .desk-week-head { color: var(--accent); font-weight: 700; }
+.desk-week-allday { display: grid; gap: 2px; font-size: .9em; }
+.desk-week-body { position: relative; border-left: 1px solid var(--line); background: var(--panel-2); }
+.desk-week-event, .desk-week-allday > span {
+  box-sizing: border-box; padding: 1px 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .75em;
+  border-radius: 6px; background: var(--soft); border: 1px solid var(--accent);
+}
+.desk-week-event { position: absolute; }
+.desk-week-event:focus-visible, .desk-week-allday > span:focus-visible { outline: 2px solid var(--accent); }

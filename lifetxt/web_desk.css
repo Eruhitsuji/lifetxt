@@ -391,6 +391,12 @@ button,input{font:inherit;color:var(--ink)}button:focus-visible,a:focus-visible,
 .desk-result-group > .sec { margin-top: 4px; padding-bottom: 5px; border-bottom: 1px solid var(--line); }
 .zone .task { margin-inline: -4px; padding-inline: 4px; gap: var(--widget-gap); }
 .zone .task .go { line-height: 1.25; text-align: center; }
+#tasks .desk-task-child {
+  margin-inline-start: calc(var(--task-depth) * clamp(5px, 2vw, 12px));
+  padding-inline-start: 5px;
+  border-inline-start: 2px solid var(--line);
+}
+.detail-properties dd a { color: var(--accent); text-decoration: underline; }
 #tasks .task .cb { margin-inline: 2px 0; }
 #tasks .task .tt:focus-visible { border-radius: 4px; }
 #attention-filters { padding: 6px 8px; background: var(--raise); border-radius: 8px; }

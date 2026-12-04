@@ -1864,6 +1864,8 @@ Personal Context next-step links and the Server backup guide link use underlined
 
 ## Desk (`/desk`)
 
+Item details open HTTP and HTTPS values in `url` in a new tab and list multiple URLs individually. To arrange tasks by relationship, choose **Settings → Screen layout → Tasks → Task order → Group parent and child tasks**. A task with `parent:project-a` appears below the task with `id:project-a` when both are visible. Children moved between deadline groups show their original group. The screen layout saves this setting.
+
 With Calendar **Day view** set to **24-hour clock** or **Horizontal timeline**, use **Series to show** to display plans, activity, or both. The horizontal timeline also offers **Visible hours** for the full day, morning, afternoon, or daytime. Records crossing a boundary are clipped to the visible hours. Click a segment or dot, or tab to it and press Enter, to open details. Gaps in the plan series have no timed plans. Gaps in activity have no recorded activity. The layout saves and shares these display settings.
 
 The day, week, month, and graphical day views show tasks (T), events (E), reminders (R), and deadlines (D) using `at`, `on`, `from` with or without `to`, `do`, and `moved_to`. The calendar labels `due` entries as deadlines. For example, `[ ] T "Review notes" at:2026-12-04T14:30` appears at 14:30. You can also use `on:2026-12-04 at:14:30`. Next event shows upcoming timed plans for today and skips deadlines, canceled records, and completed tasks. Free slots use the `at`, `on`, and `from` schedule of events (E). Deadline cards and the deadline countdown use `due`, while the event countdown uses timed events (E). Calendar plans omit notification fields and `done`.

@@ -140,10 +140,12 @@
     statsByStatus: "By status", statsEmpty: "No items to count.", statsStatuses: ["Open", "In progress", "Done", "Cancelled", "Deferred", "Tentative", "Note"]
   });
   Object.assign(t, lang === "ja" ? {
+    taskView: "タスクの並べ方", taskTree: "親子でまとめる",
     calendarView: "一日の表示", calendarList: "一覧", dayClock: "24時間時計",
     dayTimeline: "タイムライン", planned: "予定", recorded: "活動実績（自分）",
     noRecorded: "この日の活動記録はありません。", noRecordedEnd: "終了時刻の記録なし",
   } : {
+    taskView: "Task order", taskTree: "Group parent and child tasks",
     calendarView: "Day view", calendarList: "List", dayClock: "24-hour clock",
     dayTimeline: "Timeline", planned: "Scheduled", recorded: "Recorded activity (self)",
     noRecorded: "No activity records for this day.", noRecordedEnd: "No end time recorded",
@@ -963,7 +965,9 @@
       items = list.items || [];
       const due = items.filter(item => [item.details?.due || []].flat().some(value => String(value).slice(0, 10) === day));
       const title = heading(day);
-      $("tasks").replaceChildren(title, ...due.map(item => widgetItem(item, first(item, "due"))));
+      const ordered = taskHierarchy(due.map(item => ({item})), layout.taskHierarchy);
+      $("tasks").replaceChildren(title, ...ordered.map(({item, depth}) =>
+        indentTask(widgetItem(item, first(item, "due")), depth)));
       if (!due.length) $("tasks").append(heading(t.noDueOnDate));
       $("count-overdue").textContent = $("count-today").textContent = $("count-next").textContent = "";
     }, () => note("tasks", t.loadFailed));
@@ -1890,6 +1894,27 @@
     return group;
   }
 
+  function appendDetailUrls(container, value) {
+    for (const [index, entry] of [value].flat().entries()) {
+      if (index) container.append(document.createElement("br"));
+      const text = String(entry);
+      let url;
+      if (/^https?:\/\//i.test(text)) {
+        try { url = new URL(text); } catch (_) {}
+      }
+      if (!url || !["http:", "https:"].includes(url.protocol)) {
+        container.append(document.createTextNode(text));
+        continue;
+      }
+      const link = document.createElement("a");
+      link.href = url.href;
+      link.target = "_blank";
+      link.rel = "noopener noreferrer";
+      link.textContent = text;
+      container.append(link);
+    }
+  }
+
   function detailList(rows, className) {
     const list = document.createElement("dl");
     list.className = className;
@@ -1899,7 +1924,8 @@
       const term = document.createElement("dt");
       const definition = document.createElement("dd");
       term.textContent = key;
-      definition.textContent = value;
+      if (className === "detail-properties" && key === "url") appendDetailUrls(definition, value);
+      else definition.textContent = value;
       row.append(term, definition);
       list.append(row);
     }
@@ -1944,7 +1970,7 @@
     const summary = detailList([[t.type, record.type || record.kind], [t.statusLabel, record.status], [t.when, when]], "detail-summary");
     if (summary.childElementCount) box.append(summary);
     const rows = [];
-    for (const [k, v] of Object.entries(record.details || {})) rows.push([k, Array.isArray(v) ? v.join(", ") : String(v)]);
+    for (const [k, v] of Object.entries(record.details || {})) rows.push([k, k === "url" ? v : Array.isArray(v) ? v.join(", ") : String(v)]);
     for (const k of ["due", "project", "progress", "reason"]) if (record[k] && !(record.details || {})[k]) rows.push([k, k === "reason" ? localReason(String(record[k])) : String(record[k])]);
     const details = detailList(rows, "detail-properties");
     if (details.childElementCount) box.append(details);
@@ -2674,8 +2700,7 @@
   }
   const toggleStart = i => mutate(() => saveWithUndo(i,
     JSON.parse(putBody(i, i.status === "[/]" ? "[ ]" : "[/]"))));
-  function taskRow(ref, bad) {
-    const i = findItem(ref);
+  function taskRow(ref, bad, i) {
     const row = document.createElement("div"), cb = document.createElement("button"), tt = document.createElement("div"), go = document.createElement("button");
     row.className = "task"; cb.type = "button"; cb.className = "cb" + (bad ? " bad" : "");
     cb.setAttribute("aria-label", t.markDone + ": " + ref.title);
@@ -2697,11 +2722,44 @@
     row.append(cb, tt, go);
     return row;
   }
-  function section(box, cls, label, refs, bad) {
-    if (!refs.length) return;
-    const h = document.createElement("div");
-    h.className = "sec " + cls; h.textContent = label; box.append(h);
-    refs.forEach(r => box.append(taskRow(r, bad)));
+  function taskHierarchy(entries, grouped) {
+    if (!grouped) return entries;
+    const byId = new Map(), parents = new Map(), children = new Map();
+    for (const entry of entries) {
+      const id = entry.item?.id;
+      if (id) byId.set(id, byId.has(id) ? null : entry);
+    }
+    for (const entry of entries) {
+      for (const id of [entry.item?.details?.parent || []].flat()) {
+        const parent = byId.get(id);
+        if (!parent) continue;
+        let ancestor = parent;
+        while (ancestor && ancestor !== entry) ancestor = parents.get(ancestor);
+        if (ancestor) continue;
+        parents.set(entry, parent);
+        if (!children.has(parent)) children.set(parent, []);
+        children.get(parent).push(entry);
+        break;
+      }
+    }
+    const pending = entries.filter(entry => !parents.has(entry)).reverse().map(entry => ({entry, depth: 0, section: entry.section}));
+    const result = [];
+    while (pending.length) {
+      const {entry, depth, section} = pending.pop();
+      result.push({...entry, depth, section});
+      const descendants = children.get(entry) || [];
+      for (let index = descendants.length - 1; index >= 0; index--) {
+        pending.push({entry: descendants[index], depth: depth + 1, section});
+      }
+    }
+    return result;
+  }
+  function indentTask(row, depth) {
+    if (depth) {
+      row.classList.add("desk-task-child");
+      row.style.setProperty("--task-depth", String(Math.min(depth, 4)));
+    }
+    return row;
   }
   function renderTasks(day) {
     const box = $("tasks"), keep = box.scrollTop;
@@ -2715,9 +2773,28 @@
     $("count-today").textContent = due.length ? t.dueToday + " " + due.length : "";
     $("count-next").textContent = nxt.length ? t.next + " " + nxt.length : "";
     if (!overdue.length && !due.length && !nxt.length) { const p = document.createElement("p"); p.className = "empty"; p.textContent = t.noTasks; box.append(p); return; }
-    section(box, "bad", t.overdue, overdue, true);
-    section(box, "warn", t.dueToday, due, false);
-    section(box, "info", t.next, nxt, false);
+    const groups = [[overdue, "bad", t.overdue], [due, "warn", t.dueToday], [nxt, "info", t.next]];
+    const entries = groups.flatMap(([refs], section) => refs.map(ref => ({
+      ref, item: findItem(ref), section, originalSection: section,
+    })));
+    const ordered = taskHierarchy(entries, layout.taskHierarchy);
+    for (const [section, [, cls, label]] of groups.entries()) {
+      const rows = ordered.filter(entry => entry.section === section);
+      if (!rows.length) continue;
+      const header = document.createElement("div");
+      header.className = "sec " + cls;
+      header.textContent = label;
+      box.append(header);
+      for (const {ref, item, depth, originalSection} of rows) {
+        const row = taskRow(ref, originalSection === 0, item);
+        if (section !== originalSection) {
+          const badge = document.createElement("small");
+          badge.textContent = groups[originalSection][2];
+          row.querySelector(".tt").append(badge);
+        }
+        box.append(indentTask(row, depth));
+      }
+    }
     box.scrollTop = keep;
   }
   // ---- Status: the current person's presence ----
@@ -3868,6 +3945,7 @@
     ...(Object.keys(v.dateCards || {}).length ? {dateCards: Object.fromEntries(
       Object.entries(v.dateCards).map(([name, value]) => [name, {...value}]))} : {}),
     ...(Object.keys(v.deadlineCopies || {}).length ? {deadlineCopies: {...v.deadlineCopies}} : {}),
+    ...(v.taskHierarchy === true ? {taskHierarchy: true} : {}),
     ...(v.autoHeight === false ? {autoHeight: false} : {}),
     ...(validTrackWidths(v.widths, v.cols.length) ? {widths: [...v.widths]} : {}),
     ...(Object.keys(v.sizes || {}).length ? {sizes: {...v.sizes}} : {}),
@@ -4732,6 +4810,7 @@
       (name === "summary" && (layout.summaryView !== previous.summaryView || layout.summaryProject !== previous.summaryProject)) ||
       (name === "habits" && layout.habitWeeks !== previous.habitWeeks) ||
       (name === "mood" && layout.moodDays !== previous.moodDays))).forEach(loadInfoPanel);
+    if (layout.taskHierarchy !== previous.taskHierarchy) loadTasksPanel();
     if (revealed("focuswork")) loadFocus();
     if (revealed("bookmarks")) loadBookmarks();
     if (revealed("search")) loadSearch();
@@ -6040,6 +6119,11 @@
                 else delete next.summaryProject;
               })));
           }
+        }
+        if (name === "tasks") {
+          const key = name + "-view";
+          sizing.append(select(key, t.taskView, [["list", t.calendarList], ["tree", t.taskTree]],
+            layout.taskHierarchy ? "tree" : "list", value => edit(key, next => { next.taskHierarchy = value === "tree"; })));
         }
         if (name === "calendar") {
           const key = name + "-view";

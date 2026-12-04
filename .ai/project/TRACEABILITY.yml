@@ -15,6 +15,18 @@ traceability:
     - requirement_id: req-web-desk-v1
       capability_id: cap-web-desk
       epic: https://github.com/Eruhitsuji/lifetxt/issues/1829
+      task_issue: https://github.com/Eruhitsuji/lifetxt/issues/1829
+      pull_request: https://github.com/Eruhitsuji/lifetxt/pull/1933
+      changed_files_or_scope: ["Drag Desk tasks onto calendar free time (do:) and deadline days (due:) through the revision-guarded save path."]
+      tests_or_evidence:
+        - tests/test_web_desk_pending.py
+        - tests/test_web_layout_url.py
+        - tests/test_web_design_tokens.py
+      status: in_review
+
+    - requirement_id: req-web-desk-v1
+      capability_id: cap-web-desk
+      epic: https://github.com/Eruhitsuji/lifetxt/issues/1829
       task_issue: https://github.com/Eruhitsuji/lifetxt/issues/1931
       pull_request: https://github.com/Eruhitsuji/lifetxt/pull/1932
       changed_files_or_scope: ["Desk day charts, width-responsive task board, optional priority matrix reusing the scoped shared classifier."]

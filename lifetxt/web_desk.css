@@ -1636,3 +1636,4 @@ body[data-desk-mode="desktop"] #cols:not([data-flow])
 .desk-matrix-quadrant[data-quadrant="unclassified"] { grid-column: 1 / -1; }
 #matrix .tt { overflow-wrap: anywhere; }
 #matrix .task .go { max-inline-size: 45%; white-space: normal; }
+[data-schedule-drop] { outline: 2px dashed var(--accent); outline-offset: 2px; }

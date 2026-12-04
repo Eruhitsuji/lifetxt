@@ -37,9 +37,9 @@ class DeskCockpitBrowserTests(unittest.TestCase):
 [N] S "Recorded activity" from:{day}T08:00 to:{day}T09:00 person:self state:working
 [/] S "Open activity" from:{day}T10:00 person:self state:working
 [N] S "Another person's activity" from:{day}T08:00 to:{day}T09:00 person:other state:working
-[ ] T "Open task" id:study-task at:{day}T13:30 due:{day} project:Study
+[ ] T "Open task" id:study-task at:{day}T13:30 due:{day} project:Study url:https://example.test/guide url:http://example.test/other url:javascript:alert(1)
 [x] T "Completed task" due:{day} at:{day}T12:30 done:{day} project:Study
-[ ] T "Overdue task" due:2024-02-28 project:Study
+[ ] T "Overdue task" due:2024-02-28 project:Study parent:study-task
 [ ] H "Reading" done:{day} done:2024-02-28 habit_minimum_done:2024-02-28 habit_rest:2024-02-27
 [ ] H "Stretching" habit_rest:{day}
 [N] J "First diary" on:2024-02-26 mood:good
@@ -99,6 +99,16 @@ class DeskCockpitBrowserTests(unittest.TestCase):
                     scheduled.press("Enter")
                     expect(page.locator("#detail-heading")).to_have_text("Open task")
                     expect(page.locator("#detail-content")).to_contain_text("13:30")
+                    links = page.locator("#detail-content dd a")
+                    expect(links).to_have_count(2)
+                    expect(links.first).to_have_attribute(
+                        "href", "https://example.test/guide"
+                    )
+                    expect(links.first).to_have_attribute("target", "_blank")
+                    expect(links.first).to_have_attribute("rel", "noopener noreferrer")
+                    expect(page.locator("#detail-content")).to_contain_text(
+                        "javascript:alert(1)"
+                    )
                     expect(
                         page.get_by_role("button", name="Edit", exact=True)
                     ).to_be_visible()
@@ -187,6 +197,10 @@ class DeskCockpitBrowserTests(unittest.TestCase):
                         '[data-preview-widget="summary"] .layout-tile-title'
                     ).click()
                     page.locator('[data-key="summary-view"]').select_option("projects")
+                    page.locator(
+                        '[data-preview-widget="tasks"] .layout-tile-title'
+                    ).click()
+                    page.locator('[data-key="tasks-view"]').select_option("tree")
                     page.locator('[data-key="share"]').click()
                     shared = page.url.replace("lang=en", "lang=ja")
                     page.locator("#clock-open").click()
@@ -200,6 +214,13 @@ class DeskCockpitBrowserTests(unittest.TestCase):
                         page.locator('#clock-bars [data-bar="quarter"] .bar-value')
                     ).to_have_text("65%")
                     expect(calendar.locator(".day-graph-linear")).to_be_visible()
+                    task_titles = page.locator("#tasks .task .tt")
+                    expect(task_titles).to_have_count(2)
+                    expect(task_titles.nth(0)).to_contain_text("Open task")
+                    expect(
+                        page.locator("#tasks .desk-task-child .tt")
+                    ).to_contain_text("Overdue task")
+                    expect(page.locator("#count-overdue")).to_contain_text("1")
                     hours = calendar.locator("#desk-day-hours")
                     hours.select_option("morning")
                     expect(hours).to_be_focused()
@@ -242,6 +263,9 @@ class DeskCockpitBrowserTests(unittest.TestCase):
                     phone.route("http://desk.test/**", serve)
                     phone.goto(shared)
                     expect(phone.locator(".day-graph-linear")).to_be_visible()
+                    expect(phone.locator("#tasks .desk-task-child")).to_contain_text(
+                        "Overdue task"
+                    )
                     expect(phone.locator("#desk-day-hours")).to_have_value("afternoon")
                     expect(phone.locator("#desk-day-series")).to_have_value("planned")
                     expect(phone.locator("#summary")).to_contain_text("1 / 3 完了")
@@ -294,7 +318,8 @@ class DeskCockpitBrowserTests(unittest.TestCase):
                     page.locator("#desk-subtask-form button").click()
                     subtasks = page.locator("#desk-subtasks")
                     expect(subtasks).to_contain_text("Desk acceptance child")
-                    mark_done = subtasks.get_by_role("button", name="Mark as done")
+                    child = subtasks.locator(".task", has_text="Desk acceptance child")
+                    mark_done = child.get_by_role("button", name="Mark as done")
                     mark_done.click()
                     phone.locator('#desk-jump a[href="#capture-zone"]').tap()
                     phone.locator("#desk-refresh").tap()

@@ -16,6 +16,36 @@ def _between(start, end):
 
 @unittest.skipUnless(shutil.which("node"), "node is not available")
 class DeskWidgetRenderingTests(unittest.TestCase):
+    def test_task_hierarchy_preserves_visible_entries_with_ambiguous_relationships(self):
+        scenario = """
+const assert = require("node:assert/strict");
+const entry = (title, id, parent, section) => ({title, section, item: {id, details: {parent}}});
+const child = entry("child", "c", ["missing", "p"], 0);
+const grandchild = entry("grandchild", "g", "c", 0);
+const parent = entry("parent", "p", [], 1);
+const entries = [child, grandchild, parent];
+assert.equal(taskHierarchy(entries, false), entries);
+assert.deepEqual(taskHierarchy(entries, true).map(({title, depth, section}) => [title, depth, section]),
+  [["parent", 0, 1], ["child", 1, 1], ["grandchild", 2, 1]]);
+const malformed = [
+  entry("cycle A", "a", "b", 0), entry("cycle B", "b", "a", 0),
+  entry("first", "dup", [], 0), entry("second", "dup", [], 0),
+  entry("ambiguous child", "x", "dup", 0), entry("self", "s", "s", 0),
+];
+const result = taskHierarchy(malformed, true);
+assert.equal(new Set(result.map(row => row.title)).size, malformed.length);
+assert.equal(result.find(row => row.title === "ambiguous child").depth, 0);
+assert.equal(result.find(row => row.title === "self").depth, 0);
+"""
+        result = subprocess.run(
+            ["node", "-"],
+            input=_between("  function taskHierarchy", "  function indentTask") + scenario,
+            capture_output=True,
+            text=True,
+            timeout=15,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+
     def test_fill_renders_widgets_independently_of_the_layout_editor(self):
         code = (
             _between("  function fill(name", "  function renderHabits")

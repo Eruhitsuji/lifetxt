@@ -4892,6 +4892,44 @@
     }
     return filled;
   }
+  // Spans make a track wait for its neighbours; shrink scrollable widgets only as far as it lowers the layout bottom.
+  function shrinkFlowHeights(columns, spans, tracks, gap, heights, available, names, floors) {
+    const result = {...heights};
+    const bottomOf = values => {
+      const positions = widgetFlow(columns, spans, tracks, gap, id => values[id]);
+      return Math.max(0, ...Object.entries(positions).map(([id, position]) => position.top + values[id]));
+    };
+    for (let pass = 0; pass < 4; pass++) {
+      let changed = false;
+      for (const name of names) {
+        const bottom = bottomOf(result), excess = bottom - available;
+        if (excess <= 1) return result;
+        const room = result[name] - (floors[name] || 0);
+        if (room <= 1) continue;
+        const gain = bottom - bottomOf({...result, [name]: result[name] - Math.min(excess, room)});
+        if (gain > 1) { result[name] -= gain; changed = true; }
+      }
+      if (!changed) break;
+    }
+    return result;
+  }
+  // A spanning widget starts below the tallest track it covers; shrink scrollable widgets above it to close that gap.
+  function balanceFlowHeights(columns, spans, tracks, gap, heights, names, floors) {
+    const result = {...heights};
+    const spanTops = values => Object.values(widgetFlow(columns, spans, tracks, gap, id => values[id]))
+      .filter(position => position.span > 1).reduce((total, position) => total + position.top, 0);
+    const ordered = [...names].sort((a, b) => {
+      const positions = widgetFlow(columns, spans, tracks, gap, id => result[id]);
+      return positions[a].top - positions[b].top;
+    });
+    for (const name of ordered) {
+      const room = result[name] - (floors[name] || 0);
+      if (room <= 1) continue;
+      const gain = spanTops(result) - spanTops({...result, [name]: result[name] - room});
+      if (gain > 1) result[name] -= Math.min(room, gain);
+    }
+    return result;
+  }
   function freeWidgetPositions(names, settings, heights, gap) {
     const placed = {};
     for (const name of names) {
@@ -4995,12 +5033,17 @@
       const filling = fillTo ? fills().filter(name => tracks >= columns.length ||
         items.get(name).firstElementChild.hasAttribute("data-explicit-fill")) : [];
       for (const node of items.values()) node.style.removeProperty("--flow-fill-height");
-      let heights = Object.fromEntries([...items].map(([name, node]) => [name, node.getBoundingClientRect().height]));
-      if (filling.length) {
-        const natural = heights;
-        heights = fillFlowHeights(columns, spans, tracks, gap, natural, fillTo.clientHeight, filling);
-        for (const name of filling) {
-          if (heights[name] > natural[name]) items.get(name).style.setProperty("--flow-fill-height", heights[name] / zoomOf(name) + "px");
+      const natural = Object.fromEntries([...items].map(([name, node]) => [name, node.getBoundingClientRect().height]));
+      let heights = natural;
+      if (fillTo) {
+        const shrinkable = fills().filter(name => items.get(name)?.firstElementChild?.hasAttribute("data-fill-height"));
+        const floors = Object.fromEntries(shrinkable.map(name =>
+          [name, parseFloat(getComputedStyle(items.get(name).firstElementChild).minHeight) || 0]));
+        heights = balanceFlowHeights(columns, spans, tracks, gap, heights, shrinkable, floors);
+        if (filling.length) heights = fillFlowHeights(columns, spans, tracks, gap, heights, fillTo.clientHeight, filling);
+        heights = shrinkFlowHeights(columns, spans, tracks, gap, heights, fillTo.clientHeight, shrinkable, floors);
+        for (const [name, node] of items) {
+          if (Math.abs(heights[name] - natural[name]) > 0.5) node.style.setProperty("--flow-fill-height", heights[name] / zoomOf(name) + "px");
         }
       }
       const positions = widgetFlow(columns, spans, tracks, gap, name => heights[name]);

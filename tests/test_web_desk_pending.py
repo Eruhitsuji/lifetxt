@@ -345,6 +345,39 @@ assert.deepEqual(freeSlots([], day, 1398), [[1410, 1440]]);
         self.assertEqual(result.returncode, 0, result.stderr)
 
 
+    def test_spanning_widget_closes_gap_and_fits_the_viewport(self):
+        scenario = """
+const assert = require("node:assert/strict");
+const columns = [["clock", "next", "calendar"], ["tasks", "capture"]];
+const spans = {calendar: 2}, gap = 10;
+const natural = {clock: 100, next: 50, calendar: 500, tasks: 600, capture: 60};
+const floors = {tasks: 140, calendar: 168};
+const bottom = h => {
+  const p = widgetFlow(columns, spans, 2, gap, id => h[id]);
+  return Math.max(...Object.keys(h).map(id => p[id].top + h[id]));
+};
+const balanced = balanceFlowHeights(columns, spans, 2, gap, natural, ["tasks", "calendar"], floors);
+assert.equal(balanced.tasks, 140);
+assert.equal(widgetFlow(columns, spans, 2, gap, id => balanced[id]).calendar.top, 220);
+const shrunk = shrinkFlowHeights(columns, spans, 2, gap, natural, 700, ["tasks", "calendar"], floors);
+assert.ok(bottom(shrunk) <= 701, String(bottom(shrunk)));
+assert.ok(shrunk.tasks >= 140 && shrunk.calendar >= 168);
+"""
+        result = subprocess.run(
+            ["node", "-"],
+            input=(
+                _between("  function widgetFlow(", "  function flowDimensions(")
+                + _between("  function shrinkFlowHeights(", "  function freeWidgetPositions(")
+                + scenario
+            ),
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            timeout=15,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+
+
 @unittest.skipUnless(shutil.which("node"), "node is not available")
 class DeskElapsedTimingTests(unittest.TestCase):
     def test_countdown_and_stopwatch_advance_independently(self):

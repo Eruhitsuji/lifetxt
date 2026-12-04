@@ -1564,3 +1564,26 @@ body[data-desk-mode="desktop"] #cols:not([data-flow])
 .desk-day-graph .day-segment:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .desk-day-graph .day-graph-now { pointer-events: none; }
 @media (pointer: coarse) { .desk-day-controls select { min-block-size: 44px; } }
+/* Card view for list widgets (#1829). List view stays the default; summary display takes precedence. */
+.desk-card-tags { display: none; }
+.zone[data-view="cards"]:not([data-widget-display="summary"]) :is(#tasks, #search, #search1, #search2, #search3, .desk-result-group) {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); gap: 8px; align-content: start;
+}
+.zone[data-view="cards"]:not([data-widget-display="summary"]) :is(.sec, .empty, .desk-result-group) { grid-column: 1 / -1; }
+.zone[data-view="cards"]:not([data-widget-display="summary"]) .task {
+  margin: 0; padding: 10px 12px; min-height: 72px; align-items: flex-start; border: 1px solid var(--line, var(--row));
+  border-left: 4px solid var(--accent); border-radius: 12px; background: var(--raise);
+}
+.zone[data-view="cards"] .task[data-tone="bad"] { border-left-color: var(--bad); }
+.zone[data-view="cards"] .task[data-tone="warn"] { border-left-color: var(--warn); }
+.zone[data-view="cards"] .task:is([data-status="[x]"], [data-status="[-]"]) { opacity: .65; border-left-color: var(--ok); }
+.zone[data-view="cards"]:not([data-widget-display="summary"]) .task .tt { font-weight: 600; }
+.zone[data-view="cards"]:not([data-widget-display="summary"]) .task .tt > :is(small, .pg, .desk-card-tags) { margin-top: 4px; }
+.zone[data-view="cards"]:not([data-widget-display="summary"]) .task .tt small { font-weight: 400; }
+.zone[data-view="cards"]:not([data-widget-display="summary"]) .task .pg { height: 6px; }
+.zone[data-view="cards"]:not([data-widget-display="summary"]) .desk-card-tags { display: flex; flex-wrap: wrap; gap: 4px; }
+.desk-card-tags span { padding: 1px 8px; border-radius: 999px; background: var(--info-bg); color: var(--accent); font-size: 11px; font-weight: 500; }
+@media (prefers-reduced-motion: no-preference) {
+  .zone[data-view="cards"] .task { transition: background .15s, box-shadow .15s; }
+  .zone[data-view="cards"] .task:hover { box-shadow: 0 2px 8px rgb(0 0 0 / .12); }
+}

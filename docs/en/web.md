@@ -1876,6 +1876,8 @@ Use **Settings → Layout** to export a versioned JSON layout. Choose a file to 
 
 For Calendar, Upcoming deadlines, Summary, or Habits, select **Density → Small chart**. Automatic density uses charts in small summaries. Choose the text summary for a text-only display. Tap the card title or press Enter to open the full widget.
 
+For Tasks, Item search, and saved-search widgets, select **View → Cards** to show each item as a card colored by its due state, with its progress bar and tags. The number of card columns follows the widget width. List remains the default, and complete, start, and detail actions work as in the list. The view is included in saved layouts, shared URLs, and JSON exports.
+
 Mood uses a small line chart for the last 14 days with breaks where records are missing. In **Summary → Project progress**, choose the project to show in the small chart. Automatic selection uses the project with the most tasks.
 
 **Export personal backup** optionally includes extra time zones and countdowns, saved-search criteria, and the small-chart project. Both options start unchecked. The import preview identifies the settings to replace. Only saved-search slots present in the backup are replaced. Share URLs and design JSON exclude these personal settings.

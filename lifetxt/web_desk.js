@@ -30,7 +30,7 @@
       savedSearchTitle: "Saved search", savedSearchAdd: "Save as widget", savedSearchName: "Widget name",
       savedSearchRemove: "Remove widget", savedSearchFull: "Three search widgets are already saved. Remove one to add another.",
       savedSearchStoreFailed: "This browser could not save the search.",
-      jumpToWidget: "Jump to widget", visualLayout: "Visual layout", listLayout: "List layout", layoutHeight: "Height (px)", layoutDensity: "Density",
+      jumpToWidget: "Jump to widget", visualLayout: "Visual layout", listLayout: "List layout", layoutHeight: "Height (px)", layoutDensity: "Density", widgetView: "View", viewList: "List", viewCards: "Cards",
       densityStandard: "Standard (adaptive)", densityFull: "Always show controls", densityCompact: "Compact", densitySummary: "Small tile summary", presetTriage: "Triage", presetNotes: "Notes and search",
       eventOngoing: "In progress", eventContinues: "Continues", eventUntil: "Until {time}", eventNextDay: "Continues after today",
       searchTitle: "Item search", searchText: "Keyword", searchTag: "Tag", searchProject: "Project",
@@ -52,7 +52,7 @@
       savedSearchTitle: "保存した検索", savedSearchAdd: "ウィジェットとして保存", savedSearchName: "ウィジェット名",
       savedSearchRemove: "ウィジェットを削除", savedSearchFull: "検索ウィジェットが3件あります。追加するには1件削除してください。",
       savedSearchStoreFailed: "このブラウザーに検索を保存できませんでした。",
-      jumpToWidget: "ウィジェットへ移動", visualLayout: "画面を見ながら設定", listLayout: "一覧で設定", layoutHeight: "高さ (px)", layoutDensity: "表示密度",
+      jumpToWidget: "ウィジェットへ移動", visualLayout: "画面を見ながら設定", listLayout: "一覧で設定", layoutHeight: "高さ (px)", layoutDensity: "表示密度", widgetView: "表示形式", viewList: "リスト", viewCards: "カード",
       densityStandard: "標準（自動調整）", densityFull: "常に操作欄を表示", densityCompact: "コンパクト", densitySummary: "小さな枠向けの要約", presetTriage: "要対応の整理", presetNotes: "メモと検索",
       eventOngoing: "進行中", eventContinues: "継続", eventUntil: "{time} まで", eventNextDay: "翌日以降も継続",
       searchTitle: "アイテム検索", searchText: "キーワード", searchTag: "タグ", searchProject: "プロジェクト",
@@ -2710,6 +2710,7 @@
     if (detail) { const s = document.createElement("small"); s.textContent = detail; tt.append(s); }
     const pct = /^(\d+(?:\.\d+)?)%$/.exec(String(ref.progress || ""));
     if (pct) { const pg = document.createElement("div"), b = document.createElement("b"); pg.className = "pg"; b.style.width = Math.min(100, Number(pct[1])) + "%"; pg.append(b); tt.append(pg); }
+    cardTags(tt, i || ref);
     detailButton(tt, ref.title, i ? Object.assign({}, ref, i) : ref, ref.due ? String(ref.due) : "", i, "");
     const can = Boolean(writable && i && i.editable && pathFor(i));
     cb.disabled = !can; go.disabled = !can;
@@ -2787,6 +2788,7 @@
       box.append(header);
       for (const {ref, item, depth, originalSection} of rows) {
         const row = taskRow(ref, originalSection === 0, item);
+        row.dataset.tone = groups[originalSection][1];
         if (section !== originalSection) {
           const badge = document.createElement("small");
           badge.textContent = groups[originalSection][2];
@@ -3290,8 +3292,22 @@
     button.onclick = action;
     row.append(button);
   }
+  function cardTags(text, record) {
+    const tags = [record?.details?.tag || []].flat().filter(Boolean).slice(0, 4);
+    if (!tags.length) return;
+    const list = document.createElement("span");
+    list.className = "desk-card-tags";
+    for (const tag of tags) {
+      const chip = document.createElement("span");
+      chip.textContent = "#" + tag;
+      list.append(chip);
+    }
+    text.append(list);
+  }
   function widgetItem(item, description, ref = item) {
     const row = infoRow(ref.title, description, null, item || ref, ref.due || "", item);
+    cardTags(row.querySelector(".tt"), item || ref);
+    if (item?.status) row.dataset.status = item.status;
     if (isEditable(item) && item.type === "T" && ["[ ]", "[/]", "[>]", "[?]"].includes(item.status)) {
       widgetAction(row, t.markDone, () => showCompletion(item));
     }
@@ -3880,6 +3896,8 @@
   const DATE_CARD_TYPES = ["period", "datecountdown"];
   const WIDGETS = [...DATE_CARD_TYPES, "commands", "search", "attention", "scratch", "focuswork", "bookmarks", "timer", ...SAVED_SEARCH_SLOTS];
   const EXTRAS = [...INFORMATION, ...WIDGETS];
+  // Widgets whose rows can be shown as a list (default) or as visual cards.
+  const VIEW_TYPES = ["tasks", "search", ...SAVED_SEARCH_SLOTS], VIEW_MODES = ["cards"];
   const BLOCKS = ["clock", "status", "next", "calendar", "tasks", "capture", ...EXTRAS];
   const FLEXIBLE = ["calendar", "tasks", ...EXTRAS];
   const RATIOS = ["balanced", "left", "right"], FONTS = ["s", "m", "l"];
@@ -3950,6 +3968,7 @@
     ...(validTrackWidths(v.widths, v.cols.length) ? {widths: [...v.widths]} : {}),
     ...(Object.keys(v.sizes || {}).length ? {sizes: {...v.sizes}} : {}),
     ...(Object.keys(v.summaryRows || {}).length ? {summaryRows: {...v.summaryRows}} : {}),
+    ...(Object.keys(v.views || {}).length ? {views: {...v.views}} : {}),
     ...(Object.keys(v.stackPosition || {}).length ? {stackPosition: {...v.stackPosition}} : {}),
     ...(Object.keys(v.collapseToFit || {}).length ? {collapseToFit: {...v.collapseToFit}} : {}),
     ...(Object.keys(v.heightGrowth || {}).length ? {heightGrowth: {...v.heightGrowth}} : {}),
@@ -4031,6 +4050,7 @@
       collapseToFit: entries(v.collapseToFit, value => value === true ? true : null),
       heightGrowth: entries(v.heightGrowth, value => value === "fill" || value === "none" ? value : null),
       summaryRows: entries(v.summaryRows, n => Number.isInteger(n) && n >= 1 && n <= 5 ? n : null),
+      views: entries(v.views, (mode, name) => VIEW_MODES.includes(mode) && VIEW_TYPES.includes(widgetType(name)) ? mode : null),
       spans: entries(v.spans, (n, name) => {
         const start = v.cols.findIndex(col => col.includes(name));
         const size = number(n, 1, v.cols.length - start);
@@ -4096,6 +4116,8 @@
     zone.toggleAttribute("data-auto-height", !height && !fillsHeight(layout, name));
     zone.toggleAttribute("data-capture-content", name === "capture" && !height && layout.densities[name] !== "summary");
     zone.style.setProperty("--widget-default-height", Math.max(minHeight(name), AUTO_HEIGHTS[widgetType(name)] ?? 352) / zoom + "px");
+    if (layout.views?.[name]) zone.dataset.view = layout.views[name];
+    else delete zone.dataset.view;
     zone.toggleAttribute("data-summary-height", !height && ["summary", "graph"].includes(layout.densities[name]));
     if (!zone.hidden) widgetWidthObserver.observe(zone);
     else widgetWidthObserver.unobserve(zone);
@@ -5661,7 +5683,7 @@
       const next = copyLayout(layout), sourceName = name;
       if (copy) {
         name = addWidgetCopy(next, column, widgetType(sourceName));
-        for (const key of ["heights", "fonts", "densities", "sizes", "summaryRows", "heightGrowth", "stackPosition", "collapseToFit"]) {
+        for (const key of ["heights", "fonts", "densities", "sizes", "summaryRows", "views", "heightGrowth", "stackPosition", "collapseToFit"]) {
           if (Object.hasOwn(next[key] || {}, sourceName)) next[key][name] = next[key][sourceName];
         }
         if (next.dateCards?.[sourceName]) (next.dateCards ??= {})[name] = {...next.dateCards[sourceName]};
@@ -6011,6 +6033,13 @@
             ["summary", t.densitySummary], ["full", t.densityFull],
             ...(MINI_GRAPH_TYPES.includes(widgetType(name)) ? [["graph", t.densityGraph]] : [])], layout.densities[name] || "standard",
           v => edit(name + "-density", n => { if (v === "standard") delete n.densities[name]; else n.densities[name] = v; }));
+        const view = VIEW_TYPES.includes(widgetType(name)) ? select(name + "-row-view", t.widgetView,
+          [["list", t.viewList], ["cards", t.viewCards]], layout.views?.[name] || "list",
+          v => edit(name + "-row-view", n => {
+            if (v === "list") { if (n.views) delete n.views[name]; }
+            else (n.views ??= {})[name] = v;
+          })) : null;
+        view?.querySelector("select").setAttribute("aria-label", widgetTitle(name) + ": " + t.widgetView);
         const summaryRows = select(name + "-summary-rows", t.summaryRows,
           [["", t.widgetAuto], ...[1, 2, 3, 4, 5].map(n => [String(n), String(n)])],
           String(layout.summaryRows?.[name] ?? ""), v => edit(name + "-summary-rows", n => {
@@ -6076,7 +6105,7 @@
         });
         const autoFoldField = detailField(t.collapseToFit, autoFold);
         autoFoldField.classList.add("check");
-        sizing.append(heightControls, growth, pinPosition, autoFoldField, density, summaryRows);
+        sizing.append(heightControls, growth, pinPosition, autoFoldField, density, ...(view ? [view] : []), summaryRows);
         if (DATE_CARD_TYPES.includes(widgetType(name))) {
           const value = layout.dateCards?.[name] || {};
           const editDate = (field, nextValue) => edit(name + "-date-" + field, next => {

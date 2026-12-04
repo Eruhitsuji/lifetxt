@@ -561,3 +561,33 @@ assert.deepEqual(readLayout({...old, spans: {search2: 9, tasks: 2, unknown: 4}})
             timeout=10,
         )
         self.assertEqual(run.returncode, 0, run.stderr)
+
+    def test_desk_card_view_is_opt_in_and_survives_share_and_copies(self):
+        script = (
+            Path(__file__).resolve().parents[1] / "lifetxt/web_desk.js"
+        ).read_text(encoding="utf-8")
+        settings = script[
+            script.index("  const INFORMATION") : script.index("  let layout =")
+        ]
+        code = (
+            settings
+            + r"""
+const assert = require("node:assert/strict");
+const standard = readLayout(copyLayout(PRESETS.standard));
+assert.equal(Object.hasOwn(standard, "views"), false);
+const layout = copyLayout(PRESETS.standard);
+layout.views = {tasks: "cards", search1: "cards", clock: "cards", calendar: "list", search2: "board"};
+const read = readLayout(layout);
+assert.deepEqual(read.views, {tasks: "cards", search1: "cards"});
+assert.deepEqual(readLayout(JSON.parse(JSON.stringify(read))).views, read.views);
+assert.deepEqual(copyLayout(read).views, read.views);
+"""
+        )
+        run = subprocess.run(
+            ["node", "-"],
+            input=code,
+            capture_output=True,
+            encoding="utf-8",
+            timeout=10,
+        )
+        self.assertEqual(run.returncode, 0, run.stderr)

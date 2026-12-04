@@ -5,6 +5,17 @@ traceability:
     - requirement_id: req-web-desk-v1
       capability_id: cap-web-desk
       epic: https://github.com/Eruhitsuji/lifetxt/issues/1829
+      task_issue: https://github.com/Eruhitsuji/lifetxt/issues/1829
+      pull_request: https://github.com/Eruhitsuji/lifetxt/pull/1928
+      changed_files_or_scope: ["Opt-in card view for Desk tasks, item search and saved-search widgets, persisted in layouts, share URLs and JSON."]
+      tests_or_evidence:
+        - tests/test_web_layout_url.py
+        - Chromium check of card view at 1440px and 390px selected via the layout dialog
+      status: in_review
+
+    - requirement_id: req-web-desk-v1
+      capability_id: cap-web-desk
+      epic: https://github.com/Eruhitsuji/lifetxt/issues/1829
       task_issue: https://github.com/Eruhitsuji/lifetxt/issues/1926
       pull_request: https://github.com/Eruhitsuji/lifetxt/pull/1927
       changed_files_or_scope: ["Desk URL detail links and task hierarchy display."]

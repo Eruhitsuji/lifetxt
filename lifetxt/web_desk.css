@@ -1587,3 +1587,18 @@ body[data-desk-mode="desktop"] #cols:not([data-flow])
   .zone[data-view="cards"] .task { transition: background .15s, box-shadow .15s; }
   .zone[data-view="cards"] .task:hover { box-shadow: 0 2px 8px rgb(0 0 0 / .12); }
 }
+
+/* Board view (#1829): rows regrouped into status columns; drag a task between columns. */
+.zone[data-view="board"]:not([data-widget-display="summary"]) .desk-board {
+  display: grid; grid-auto-flow: column; grid-auto-columns: minmax(200px, 1fr);
+  gap: 10px; overflow-x: auto; align-items: start; padding-bottom: 4px;
+}
+.desk-board-column { background: var(--surface-2, rgba(127,127,127,.08)); border-radius: 10px; padding: 8px; min-height: 80px; }
+.desk-board-column[data-drop] { outline: 2px dashed var(--accent, #4a7dff); outline-offset: -2px; }
+.desk-board-head { display: flex; justify-content: space-between; font-weight: 600; margin-bottom: 6px; }
+.desk-board-head span { opacity: .7; font-variant-numeric: tabular-nums; }
+.desk-board-list { display: grid; gap: 6px; }
+.desk-board-list .task { border-radius: 8px; background: var(--surface, transparent); }
+.desk-board-list .task[draggable="true"] { cursor: grab; }
+.desk-board-list .task[data-dragging] { opacity: .5; }
+.desk-board-column[data-status="[x]"] .task { opacity: .7; }

@@ -1353,6 +1353,8 @@ body[data-desk-keyboard] .desk-alerts { bottom: calc(var(--desk-visible-bottom) 
 .desk-deadline-timeline > .sec { margin: 4px 0 0; }
 .desk-deadline-day { min-width: 0; padding: 8px; border: 1px solid var(--line); border-radius: 8px; }
 .desk-deadline-day h3 { margin: 0; font-size: .875em; color: var(--sub); }
+.desk-deadline-focus { min-height: 0; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: start; cursor: pointer; }
+.desk-deadline-focus:hover, .desk-deadline-focus[aria-pressed="true"] { color: var(--accent); text-decoration: underline; }
 .desk-deadline-track { margin-block: 6px; height: 4px; border-radius: 4px; background: var(--line); }
 .desk-deadline-track span { display: block; height: 100%; border-radius: inherit; background: var(--accent); }
 .desk-deadline-day[data-overdue] .desk-deadline-track span { background: var(--bad); }

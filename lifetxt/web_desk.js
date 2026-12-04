@@ -422,12 +422,12 @@
     deadlineView: "締切の表示", deadlineList: "一覧", deadlineTimeline: "タイムライン",
     deadlineRange: "表示期間", horizonDays: "{n}日", deadlineCount: "{n}件",
     deadlineWindow: "今日から{n}日先まで", noHorizonDeadlines: "表示期間内の締切はありません。",
-    noSelectedDeadlines: "この日に締切はありません。", deadlineFocus: "この日だけ表示: {date}", deadlineShowAll: "すべての日を表示", deadlineBreakdown: "{date} · {n}件 · {projects}",
+    noSelectedDeadlines: "この日に締切はありません。", deadlineFocus: "この日だけ表示: {date}", deadlineShowAll: "すべての日を表示", deadlineBreakdown: "{date} · {n}件 · {projects}", scheduledTo: "{title} を {when} に予定しました", dueMovedTo: "{title} の期限を {date} にしました", dropToSchedule: "タスクをここにドロップして予定",
   } : {
     deadlineView: "Deadline view", deadlineList: "List", deadlineTimeline: "Timeline",
     deadlineRange: "Time horizon", horizonDays: "{n} days", deadlineCount: "{n} due",
     deadlineWindow: "Today through {n} days ahead", noHorizonDeadlines: "No deadlines in this period.",
-    noSelectedDeadlines: "No deadlines on this day.", deadlineFocus: "Show only {date}", deadlineShowAll: "Show all days", deadlineBreakdown: "{date} · {n} due · {projects}",
+    noSelectedDeadlines: "No deadlines on this day.", deadlineFocus: "Show only {date}", deadlineShowAll: "Show all days", deadlineBreakdown: "{date} · {n} due · {projects}", scheduledTo: "Scheduled {title} for {when}", dueMovedTo: "Set {title} due {date}", dropToSchedule: "Drop a task here to schedule it",
   });
   Object.assign(t.blockNames, {focuswork: t.focusWork, bookmarks: t.bookmarks, commands: t.commands});
   Object.assign(t, lang === "ja" ? {
@@ -879,6 +879,44 @@
     }
     return slots;
   }
+  let scheduleDrag = null;
+  function scheduleSource(row, item) {
+    row.draggable = true;
+    row.addEventListener("dragstart", event => {
+      scheduleDrag = item;
+      event.dataTransfer.effectAllowed = "move";
+      event.dataTransfer.setData("text/plain", item.title);
+      document.querySelectorAll("details:has(.desk-free-slots)").forEach(node => { node.open = true; });
+    });
+    row.addEventListener("dragend", () => {
+      scheduleDrag = null;
+      document.querySelectorAll("[data-schedule-drop]").forEach(node => node.removeAttribute("data-schedule-drop"));
+    });
+  }
+  function scheduleTarget(node, apply) {
+    node.addEventListener("dragover", event => {
+      if (!scheduleDrag) return;
+      event.preventDefault();
+      node.setAttribute("data-schedule-drop", "");
+    });
+    node.addEventListener("dragleave", event => { if (!node.contains(event.relatedTarget)) node.removeAttribute("data-schedule-drop"); });
+    node.addEventListener("drop", event => {
+      const item = scheduleDrag;
+      if (!item) return;
+      event.preventDefault();
+      node.removeAttribute("data-schedule-drop");
+      scheduleDrag = null;
+      apply(item);
+    });
+  }
+  function rescheduleTask(item, key, value, message) {
+    if (!isEditable(item) || busy()) return;
+    mutate(async () => {
+      await saveWithUndo(item, {status: item.status, type: item.type, title: item.title,
+        details: {...(item.details || {}), [key]: [value]}});
+      return message;
+    });
+  }
   function appendFreeSlots(container, day, events) {
     if (!writable || !day) return;
     const details = document.createElement("details"), summary = document.createElement("summary");
@@ -887,7 +925,13 @@
     const slots = freeSlots(events, day, lower);
     const actions = document.createElement("div");
     actions.className = "desk-free-slots";
-    for (const [start, end] of slots) actions.append(workspaceButton(minutesText(start), () => showEventCreation(day, start, end)));
+    for (const [start, end] of slots) {
+      const slot = workspaceButton(minutesText(start), () => showEventCreation(day, start, end));
+      slot.title = t.dropToSchedule;
+      const when = day + "T" + minutesText(start);
+      scheduleTarget(slot, item => rescheduleTask(item, "do", when, fmt(t.scheduledTo, {title: item.title, when: day + " " + minutesText(start)})));
+      actions.append(slot);
+    }
     if (!slots.length) actions.textContent = t.noFreeSlots;
     details.append(summary, actions);
     container.append(details);
@@ -2763,6 +2807,7 @@
       cb.setAttribute("aria-haspopup", "dialog");
       cb.onclick = () => showCompletion(i);
       go.onclick = () => toggleStart(i);
+      if (i.type === "T") scheduleSource(row, i);
     }
     row.append(cb, tt, go);
     row.deskItem = i || null;
@@ -3281,6 +3326,7 @@
         renderDeadlineTimeline(refs, row, label, empty, name, day);
       });
       toggle.className = "desk-deadline-focus";
+      if (writable) scheduleTarget(toggle, item => rescheduleTask(item, "due", date, fmt(t.dueMovedTo, {title: item.title, date})));
       toggle.setAttribute("aria-pressed", String(Boolean(focus)));
       toggle.title = focus ? t.deadlineShowAll : fmt(t.deadlineFocus, {date});
       title.append(toggle);

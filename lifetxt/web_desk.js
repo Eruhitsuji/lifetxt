@@ -422,12 +422,12 @@
     deadlineView: "締切の表示", deadlineList: "一覧", deadlineTimeline: "タイムライン",
     deadlineRange: "表示期間", horizonDays: "{n}日", deadlineCount: "{n}件",
     deadlineWindow: "今日から{n}日先まで", noHorizonDeadlines: "表示期間内の締切はありません。",
-    noSelectedDeadlines: "この日に締切はありません。", deadlineFocus: "この日だけ表示: {date}", deadlineShowAll: "すべての日を表示", deadlineBreakdown: "{date} · {n}件 · {projects}", scheduledTo: "{title} を {when} に予定しました", dueMovedTo: "{title} の期限を {date} にしました", dropToSchedule: "タスクをここにドロップして予定",
+    noSelectedDeadlines: "この日に締切はありません。", deadlineFocus: "この日だけ表示: {date}", deadlineShowAll: "すべての日を表示", deadlineBreakdown: "{date} · {n}件 · {projects}", scheduledTo: "{title} を {when} に予定しました", dueMovedTo: "{title} の期限を {date} にしました", dropToSchedule: "タスクをここにドロップして予定", dueChip: "期限", dueChipFor: "{title} の期限", taskMenuFor: "{title} の操作", menuComplete: "完了", menuTomorrow: "明日へ", menuOpen: "開く",
   } : {
     deadlineView: "Deadline view", deadlineList: "List", deadlineTimeline: "Timeline",
     deadlineRange: "Time horizon", horizonDays: "{n} days", deadlineCount: "{n} due",
     deadlineWindow: "Today through {n} days ahead", noHorizonDeadlines: "No deadlines in this period.",
-    noSelectedDeadlines: "No deadlines on this day.", deadlineFocus: "Show only {date}", deadlineShowAll: "Show all days", deadlineBreakdown: "{date} · {n} due · {projects}", scheduledTo: "Scheduled {title} for {when}", dueMovedTo: "Set {title} due {date}", dropToSchedule: "Drop a task here to schedule it",
+    noSelectedDeadlines: "No deadlines on this day.", deadlineFocus: "Show only {date}", deadlineShowAll: "Show all days", deadlineBreakdown: "{date} · {n} due · {projects}", scheduledTo: "Scheduled {title} for {when}", dueMovedTo: "Set {title} due {date}", dropToSchedule: "Drop a task here to schedule it", dueChip: "Due", dueChipFor: "Due date for {title}", taskMenuFor: "Actions for {title}", menuComplete: "Complete", menuTomorrow: "Move to tomorrow", menuOpen: "Open",
   });
   Object.assign(t.blockNames, {focuswork: t.focusWork, bookmarks: t.bookmarks, commands: t.commands});
   Object.assign(t, lang === "ja" ? {
@@ -916,6 +916,66 @@
         details: {...(item.details || {}), [key]: [value]}});
       return message;
     });
+  }
+  function dueChip(container, item) {
+    const label = document.createElement("label"), input = document.createElement("input");
+    const due = String([item.details?.due || []].flat()[0] || "").slice(0, 10);
+    label.className = "desk-due-chip"; label.textContent = t.dueChip;
+    input.type = "date"; input.value = /^\d{4}-\d{2}-\d{2}$/.test(due) ? due : "";
+    input.setAttribute("aria-label", fmt(t.dueChipFor, {title: item.title}));
+    input.addEventListener("change", () => {
+      if (input.value) rescheduleTask(item, "due", input.value, fmt(t.dueMovedTo, {title: item.title, date: input.value}));
+    });
+    label.append(input); container.append(label);
+  }
+  let openTaskMenu = null, taskMenuWatch = false;
+  function closeTaskMenu() { if (openTaskMenu) { openTaskMenu.remove(); openTaskMenu = null; } }
+  function taskMenu(row, tt, item) {
+    const show = () => {
+      closeTaskMenu();
+      const menu = document.createElement("div");
+      menu.className = "desk-task-menu"; menu.setAttribute("role", "menu");
+      menu.setAttribute("aria-label", fmt(t.taskMenuFor, {title: item.title}));
+      const entry = (text, run) => {
+        const b = document.createElement("button");
+        b.type = "button"; b.setAttribute("role", "menuitem"); b.textContent = text;
+        b.onclick = () => { closeTaskMenu(); run(); };
+        menu.append(b);
+      };
+      entry(t.menuComplete, () => showCompletion(item));
+      entry(t.menuTomorrow, () => {
+        const date = addDays(today, 1);
+        rescheduleTask(item, "due", date, fmt(t.dueMovedTo, {title: item.title, date}));
+      });
+      const open = tt.querySelector("button");
+      if (open) entry(t.menuOpen, () => open.click());
+      menu.addEventListener("keydown", event => {
+        const items = [...menu.querySelectorAll("button")], index = items.indexOf(document.activeElement);
+        if (event.key === "Escape") { event.preventDefault(); closeTaskMenu(); row.focus(); }
+        else if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+          event.preventDefault();
+          items[(index + (event.key === "ArrowDown" ? 1 : items.length - 1)) % items.length].focus();
+        }
+      });
+      if (!taskMenuWatch) {
+        taskMenuWatch = true;
+        document.addEventListener("pointerdown", event => { if (openTaskMenu && !openTaskMenu.contains(event.target)) closeTaskMenu(); });
+      }
+      row.append(menu); openTaskMenu = menu;
+      menu.querySelector("button").focus();
+    };
+    row.tabIndex = row.tabIndex >= 0 ? row.tabIndex : 0;
+    row.addEventListener("contextmenu", event => { event.preventDefault(); show(); });
+    row.addEventListener("keydown", event => {
+      if (event.target !== row) return;
+      if (event.key === "ContextMenu" || (event.key === "F10" && event.shiftKey)) { event.preventDefault(); show(); }
+    });
+    let timer = null;
+    row.addEventListener("pointerdown", event => {
+      if (event.pointerType !== "touch") return;
+      timer = setTimeout(() => { timer = null; show(); }, 550);
+    });
+    for (const type of ["pointerup", "pointercancel", "pointermove"]) row.addEventListener(type, () => { if (timer) { clearTimeout(timer); timer = null; } });
   }
   function appendFreeSlots(container, day, events) {
     if (!writable || !day) return;
@@ -2807,7 +2867,7 @@
       cb.setAttribute("aria-haspopup", "dialog");
       cb.onclick = () => showCompletion(i);
       go.onclick = () => toggleStart(i);
-      if (i.type === "T") scheduleSource(row, i);
+      if (i.type === "T") { scheduleSource(row, i); dueChip(tt, i); taskMenu(row, tt, i); }
     }
     row.append(cb, tt, go);
     row.deskItem = i || null;

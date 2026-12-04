@@ -1637,3 +1637,17 @@ body[data-desk-mode="desktop"] #cols:not([data-flow])
 #matrix .tt { overflow-wrap: anywhere; }
 #matrix .task .go { max-inline-size: 45%; white-space: normal; }
 [data-schedule-drop] { outline: 2px dashed var(--accent); outline-offset: 2px; }
+/* Due chip in card and board views; task action menu (#1829). */
+.desk-due-chip { display: none; }
+.zone:is([data-view="cards"], [data-view="board"]):not([data-widget-display="summary"]) .desk-due-chip {
+  display: inline-flex; align-items: center; gap: 4px; margin-top: 4px; padding: 2px 8px; border-radius: 999px;
+  border: 1px solid var(--line, var(--row)); background: var(--raise); font-size: .8em;
+}
+.desk-due-chip input { font: inherit; border: 0; background: transparent; color: inherit; }
+.task { position: relative; }
+.desk-task-menu {
+  position: absolute; z-index: 20; inset-inline-end: 8px; inset-block-start: 100%; display: grid; min-width: 9em;
+  padding: 4px; border: 1px solid var(--line, var(--row)); border-radius: 10px; background: var(--raise);
+}
+.desk-task-menu button { text-align: start; min-block-size: 36px; }
+@media (pointer: coarse) { .desk-task-menu button { min-block-size: 44px; } }

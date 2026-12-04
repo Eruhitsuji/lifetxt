@@ -1651,3 +1651,22 @@ body[data-desk-mode="desktop"] #cols:not([data-flow])
 }
 .desk-task-menu button { text-align: start; min-block-size: 36px; }
 @media (pointer: coarse) { .desk-task-menu button { min-block-size: 44px; } }
+/* Attention reason cards and pinned/recent tiles (#1829, opt-in card view). */
+.desk-group-count { display: none; }
+.zone[data-view="cards"]:not([data-widget-display="summary"]) .desk-group-count {
+  display: inline-block; margin-inline-start: 6px; padding: 0 7px; border-radius: 999px; background: var(--accent); color: var(--bg); font-size: .8em;
+}
+.zone[data-view="cards"]:not([data-widget-display="summary"]) :is(#attention, #desk-bookmarks) .desk-result-group {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 200px), 1fr)); gap: 8px;
+}
+.zone[data-view="cards"]:not([data-widget-display="summary"]) :is(#attention, #desk-bookmarks) .desk-result-group > :first-child { grid-column: 1 / -1; }
+.zone[data-view="cards"]:not([data-widget-display="summary"]) :is(#attention, #desk-bookmarks) .task {
+  margin: 0; padding: 10px; border: 1px solid var(--line, var(--row)); border-radius: 12px; background: var(--raise);
+}
+.zone[data-view="cards"]:not([data-widget-display="summary"]) #attention [data-group="overdue"] .task { border-left: 4px solid var(--danger, var(--accent)); }
+.zone[data-view="cards"]:not([data-widget-display="summary"]) #attention [data-group="messages"] .task { border-left: 4px solid var(--accent); }
+.zone[data-view="cards"]:not([data-widget-display="summary"]) #attention :not([data-group="overdue"], [data-group="messages"]) > .task { border-left: 4px solid var(--muted, var(--line, var(--row))); }
+.zone[data-view="cards"]:not([data-widget-display="summary"]) #desk-bookmarks .task[data-kind]::before {
+  content: attr(data-kind); display: inline-grid; place-items: center; inline-size: 1.8em; block-size: 1.8em; margin-inline-end: 6px;
+  border-radius: 8px; background: var(--accent); color: var(--bg); font-weight: 700;
+}

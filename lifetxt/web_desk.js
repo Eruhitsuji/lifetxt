@@ -3045,10 +3045,12 @@
     message.textContent = text;
     return message;
   }
-  function resultGroup(title, rows, empty) {
-    const group = document.createElement("div");
+  function resultGroup(title, rows, empty, key = "") {
+    const group = document.createElement("div"), head = heading(title), badge = document.createElement("span");
     group.className = "desk-result-group";
-    group.append(heading(title), ...(rows.length ? rows : [emptyMessage(empty)]));
+    if (key) group.dataset.group = key;
+    badge.className = "desk-group-count"; badge.textContent = String(rows.length); head.append(badge);
+    group.append(head, ...(rows.length ? rows : [emptyMessage(empty)]));
     return group;
   }
   function fill(name, nodes, empty) {
@@ -3590,6 +3592,7 @@
     const row = infoRow(ref.title, description, null, item || ref, ref.due || "", item);
     cardTags(row.querySelector(".tt"), item || ref);
     if (item?.status) row.dataset.status = item.status;
+    if ((item || ref)?.type) row.dataset.kind = (item || ref).type;
     row.deskItem = item || null;
     if (isEditable(item) && item.type === "T" && ["[ ]", "[/]", "[>]", "[?]"].includes(item.status)) {
       widgetAction(row, t.markDone, () => showCompletion(item));
@@ -3783,7 +3786,7 @@
         }
         return [row];
       });
-      if (rows.length) nodes.push(resultGroup(filter.nextElementSibling.textContent, rows));
+      if (rows.length) nodes.push(resultGroup(filter.nextElementSibling.textContent, rows, "", filter.value));
     }
     fill("attention", nodes, t.attentionEmpty);
   }
@@ -4184,7 +4187,8 @@
   const WIDGETS = [...DATE_CARD_TYPES, "commands", "search", "attention", "scratch", "focuswork", "bookmarks", "timer", ...SAVED_SEARCH_SLOTS];
   const EXTRAS = [...INFORMATION, ...WIDGETS];
   // Widgets whose rows can be shown as a list (default) or as visual cards.
-  const VIEW_TYPES = ["tasks", "search", ...SAVED_SEARCH_SLOTS], VIEW_MODES = ["cards", "board"];
+  const VIEW_TYPES = ["tasks", "search", ...SAVED_SEARCH_SLOTS], VIEW_MODES = ["cards", "board"], CARD_TYPES = ["attention", "bookmarks"];
+  const viewModesFor = type => VIEW_TYPES.includes(type) ? VIEW_MODES : CARD_TYPES.includes(type) ? ["cards"] : [];
   const BLOCKS = ["clock", "status", "next", "calendar", "tasks", "capture", ...EXTRAS];
   const FLEXIBLE = ["calendar", "tasks", ...EXTRAS];
   const RATIOS = ["balanced", "left", "right"], FONTS = ["s", "m", "l"];
@@ -4337,7 +4341,7 @@
       collapseToFit: entries(v.collapseToFit, value => value === true ? true : null),
       heightGrowth: entries(v.heightGrowth, value => value === "fill" || value === "none" ? value : null),
       summaryRows: entries(v.summaryRows, n => Number.isInteger(n) && n >= 1 && n <= 5 ? n : null),
-      views: entries(v.views, (mode, name) => VIEW_MODES.includes(mode) && VIEW_TYPES.includes(widgetType(name)) ? mode : null),
+      views: entries(v.views, (mode, name) => viewModesFor(widgetType(name)).includes(mode) ? mode : null),
       spans: entries(v.spans, (n, name) => {
         const start = v.cols.findIndex(col => col.includes(name));
         const size = number(n, 1, v.cols.length - start);
@@ -6324,8 +6328,8 @@
             ["summary", t.densitySummary], ["full", t.densityFull],
             ...(MINI_GRAPH_TYPES.includes(widgetType(name)) ? [["graph", t.densityGraph]] : [])], layout.densities[name] || "standard",
           v => edit(name + "-density", n => { if (v === "standard") delete n.densities[name]; else n.densities[name] = v; }));
-        const view = VIEW_TYPES.includes(widgetType(name)) ? select(name + "-row-view", t.widgetView,
-          [["list", t.viewList], ["cards", t.viewCards], ["board", t.viewBoard]], layout.views?.[name] || "list",
+        const view = viewModesFor(widgetType(name)).length ? select(name + "-row-view", t.widgetView,
+          [["list", t.viewList], ["cards", t.viewCards], ["board", t.viewBoard]].filter(([m]) => m === "list" || viewModesFor(widgetType(name)).includes(m)), layout.views?.[name] || "list",
           v => edit(name + "-row-view", n => {
             if (v === "list") { if (n.views) delete n.views[name]; }
             else (n.views ??= {})[name] = v;

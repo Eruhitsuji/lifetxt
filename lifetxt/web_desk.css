@@ -1689,20 +1689,20 @@ body[data-desk-mode="desktop"] #cols:not([data-flow])
 .desk-week-event { position: absolute; }
 .desk-week-event:focus-visible, .desk-week-allday > span:focus-visible { outline: 2px solid var(--accent); }
 .desk-capture-actions{display:flex;flex-wrap:wrap;gap:6px;padding:0 16px 8px;background:var(--raise)}.desk-capture-actions[hidden]{display:none}.desk-capture-actions .go{max-inline-size:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.desk-mood-chart .energy-line { stroke: var(--accent-2, #8a6d3b); stroke-width: 1.5; stroke-dasharray: 4 3; }
-.desk-mood-chart .energy-point { fill: var(--accent-2, #8a6d3b); }
+.desk-mood-chart .energy-line { stroke: var(--violet); stroke-width: 1.5; stroke-dasharray: 4 3; }
+.desk-mood-chart .energy-point { fill: var(--violet); }
 .desk-mood-quick { display: flex; flex-wrap: wrap; gap: 6px; margin-block-start: 8px; }
 .desk-mood-legend { margin: 4px 0 0; font-size: .85em; }
 
 .desk-balance-row{display:grid;grid-template-columns:6.5em 1fr;gap:.5rem;align-items:center;margin:.15rem 0}
-.desk-balance-label{font-size:.8em;color:var(--muted,#666)}
-.desk-balance-bar{display:flex;height:.9rem;border-radius:3px;overflow:hidden;background:var(--line,#ddd)}
+.desk-balance-label{font-size:.8em;color:var(--muted)}
+.desk-balance-bar{display:flex;height:.9rem;border-radius:3px;overflow:hidden;background:var(--line)}
 .desk-balance-bar span,.desk-balance-legend li::before{background:hsl(var(--hue,200) 55% 55%)}
-.desk-balance-bar span.unrecorded{background:repeating-linear-gradient(45deg,transparent 0 3px,var(--line,#ccc) 3px 6px)}
+.desk-balance-bar span.unrecorded{background:repeating-linear-gradient(45deg,transparent 0 3px,var(--line) 3px 6px)}
 .desk-balance-legend{display:flex;flex-wrap:wrap;gap:.25rem .75rem;list-style:none;padding:0;margin:.4rem 0 0;font-size:.8em}
 .desk-balance-legend li::before{content:"";display:inline-block;width:.7em;height:.7em;margin-right:.3em;border-radius:2px}
-.desk-balance-legend li.unrecorded::before{background:var(--line,#ccc)}
+.desk-balance-legend li.unrecorded::before{background:var(--line)}
 .desk-life-grid{display:grid;grid-template-columns:repeat(52,1fr);gap:1px;margin-top:.4rem}
-.desk-life-grid span{aspect-ratio:1;background:var(--line,#ddd);border-radius:1px}
-.desk-life-grid span.lived{background:var(--accent,#3a7)}
-.desk-life-grid span.now{background:var(--warn,#e80)}
+.desk-life-grid span{aspect-ratio:1;background:var(--line);border-radius:1px}
+.desk-life-grid span.lived{background:var(--accent)}
+.desk-life-grid span.now{background:var(--warn)}

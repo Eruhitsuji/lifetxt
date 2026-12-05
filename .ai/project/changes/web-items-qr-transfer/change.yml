@@ -2,12 +2,13 @@ schema_version: 1
 change:
   id: web-items-qr-transfer
   title: Share selected native records through a QR code
-  status: implemented
+  status: in_review
   change_type: Feature
   assurance_level: Standard
   owner: Eruhitsuji
   accountable_owner: Eruhitsuji
   related_issue: https://github.com/Eruhitsuji/lifetxt/issues/1947
+  related_pull_request: https://github.com/Eruhitsuji/lifetxt/pull/1948
   base_commit: cd94dedb4ab0ee288fabb8cf47a6989d15826d8a
 scope:
   in_scope:

@@ -386,6 +386,27 @@ for inspecting the full export before sending it, supplying dates and unshared-r
 context, reviewing new proposals, and handling Chrome overwrite failures. Zero Preview
 warnings do not guarantee correct meaning, references outside configured sources, or an unchanged workspace at save time.
 
+### Share selected records with a QR code
+
+In the Items **List**, check the stored records to share and select **Share via QR**.
+Review the record text, then select **Show QR** or download the QR as a PNG.
+A QR holds up to 600 UTF-8 bytes in this screen. For a larger selection,
+use **Download selected .txt** in the same dialog. Indented records are
+exported with their parent references made explicit so the selection can
+be imported independently of its original order.
+
+On the receiving Web UI, open **Bulk input** and choose **Scan QR with camera**
+or **Open QR image**. Live scanning requires browser camera permission and a
+secure context such as HTTPS or localhost. For plain HTTP on a LAN address,
+upload a PNG, JPEG, or WebP image (up to 20 MB). The browser decodes the image
+locally and sends the resulting text to the current lifetxt server for Preview.
+Review the records and diagnostics, then confirm **Add all** to save. Existing
+ID conflicts block the add. References to records outside the destination
+workspace show in Diagnostics.
+
+Anyone with the QR image can recover its record text. Review which records
+and details it contains before sharing it.
+
 ### Contextual Preview API
 
 `POST /api/items/preview` accepts `{"text":"[ ] T New id:new ref:existing\n"}`.

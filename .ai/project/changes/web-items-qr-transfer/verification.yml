@@ -1,0 +1,19 @@
+schema_version: 1
+verification:
+  - command: python -m unittest tests.test_web_items_qr tests.test_web_native_workflow tests.test_web_assets tests.test_web_i18n tests.test_web_commands
+    result: passed
+    notes: QR raster round trip and 600-byte boundary, selected payload and parent preservation, draft retention, late camera shutdown, existing native batch and assembled-Web contracts.
+  - command: python -m lifetxt check examples/minimal_life.txt
+    result: passed
+  - command: Chromium browser smoke check (390×844 and desktop)
+    result: passed
+    notes: Image import and explicit save in a second workspace, duplicate ID and missing-parent diagnostics, TXT fallback, and camera decoding and cleanup with a synthetic video stream.
+  - command: python -m ruff check lifetxt tests scripts
+    result: passed
+  - command: python -m pip wheel --no-deps --no-build-isolation .
+    result: passed
+    notes: Inspected the wheel for both QR scripts.
+review_ledger:
+  - reviewer: Eruhitsuji
+    review_type: independent_implementation_and_integration
+    result: pending

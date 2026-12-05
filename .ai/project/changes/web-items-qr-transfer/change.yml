@@ -1,0 +1,27 @@
+schema_version: 1
+change:
+  id: web-items-qr-transfer
+  title: Share selected native records through a QR code
+  status: implemented
+  change_type: Feature
+  assurance_level: Standard
+  owner: Eruhitsuji
+  accountable_owner: Eruhitsuji
+  related_issue: https://github.com/Eruhitsuji/lifetxt/issues/1947
+  base_commit: cd94dedb4ab0ee288fabb8cf47a6989d15826d8a
+scope:
+  in_scope:
+    - Items selection, QR encoding/decoding, and handoff to native batch Preview
+  out_of_scope:
+    - URL sharing, multiple QR symbols, compression, Format changes, synchronization
+  write_scope:
+    - lifetxt/web_assets*
+    - lifetxt/webapp.py
+    - tests/test_web_items_qr.py
+    - tests/test_web_native_workflow.py
+    - tests/test_web_assets.py
+    - docs/en/web.md
+    - docs/ja/web.md
+    - .ai/project/CAPABILITIES.yml
+    - .ai/project/TRACEABILITY.yml
+    - .ai/project/changes/web-items-qr-transfer/**

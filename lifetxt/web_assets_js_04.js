@@ -75,6 +75,22 @@
     let itemsLoading = false;
     let itemsEmptyKind = "unknown";
     let itemsReadOnly = null;
+    function replaceCurrentItems(items) {
+      if (bulkSelectedLines.size) {
+        const previous = new Map(currentItems.map(item => [itemBulkKey(item), item]));
+        const updated = new Map(items.map(item => [itemBulkKey(item), item]));
+        for (const key of bulkSelectedLines) {
+          const before = previous.get(key);
+          const after = updated.get(key);
+          if (!before || !after || before.text !== after.text ||
+              before.selection_text !== after.selection_text || before.generated !== after.generated) {
+            bulkSelectedLines.delete(key);
+          }
+        }
+      }
+      currentItems = items;
+    }
+
     async function loadItems() {
       const generation = ++itemsLoadGeneration;
       itemsLoading = true;
@@ -101,7 +117,7 @@
       itemsLoading = false;
       const hasFilters = [...params.keys()].some(key => key !== "sort" && key !== "order");
       itemsEmptyKind = hasFilters ? "filtered" : data.diagnostics?.length ? "unknown" : "unfiltered";
-      currentItems = data.items;
+      replaceCurrentItems(data.items);
       renderDiagnostics(data.diagnostics);
       renderItems(data.items);
       updateTagSuggestions(data.items);
@@ -221,7 +237,7 @@
       if (!name) { loadItems(); return; }
       const data = await api(`/api/saved-views/${encodeURIComponent(name)}`);
       itemsEmptyKind = "scoped";
-      currentItems = data.items;
+      replaceCurrentItems(data.items);
       renderDiagnostics(data.query_diagnostics || []);
       renderItems(data.items);
       updateTagSuggestions(data.items);
@@ -238,7 +254,7 @@
       const keys = new Set((area.open_items || []).map(ref => `${ref.source}\u0000${ref.line}`));
       const filtered = full.items.filter(item => keys.has(`${item.source}\u0000${item.line}`));
       itemsEmptyKind = "scoped";
-      currentItems = filtered;
+      replaceCurrentItems(filtered);
       renderDiagnostics([]);
       renderItems(filtered);
       updateTagSuggestions(filtered);

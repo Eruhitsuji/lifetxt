@@ -1,0 +1,9 @@
+schema_version: 1
+requirements:
+  - id: req-web-items-qr-transfer
+    description: Transfer a selection of native life.txt records between Web UIs with a single QR.
+    acceptance_criteria:
+      - Preview selected record text before generating a QR. Offer the same selection as a text file when too large.
+      - Preserve mixed Unicode, details and body continuations. Carry inferred parents as explicit references.
+      - Read from a camera or raster image locally and use native batch Preview and explicit Add all.
+      - Preserve a draft when replacement is declined and stop active camera tracks when closing the editor.

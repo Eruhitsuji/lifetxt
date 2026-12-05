@@ -197,7 +197,7 @@ button,input{font:inherit;color:var(--ink)}button:focus-visible,a:focus-visible,
 #desk-refresh[aria-busy=true]{cursor:progress}
 .presence-pill{background:var(--soft);color:var(--state-color)}
 .status-card .presence-pill { max-inline-size: 100%; white-space: normal; overflow-wrap: anywhere; }
-.status-since { white-space: normal; }
+.status-since { max-inline-size: 100%; white-space: normal; overflow-wrap: anywhere; }
 .status-edit { margin-inline-start: auto; color: var(--accent); font-size: 12px; font-weight: 700; }
 #desk-status-form { display: grid; gap: 12px; }
 #desk-status-form .fld.check { margin-top: 0; }
@@ -475,7 +475,9 @@ button,input{font:inherit;color:var(--ink)}button:focus-visible,a:focus-visible,
 .clock-until { padding: 4px 7px; background: var(--raise); border-radius: 7px; }
 .status-card { gap: var(--widget-gap); flex-wrap: wrap; }
 .status-card .pill { font-size: 13px; }
-.status-title { white-space: normal; overflow-wrap: anywhere; line-height: 1.35; }
+.status-title { flex-basis: min(100%, 9rem); white-space: normal; overflow-wrap: anywhere; line-height: 1.35; }
+.status-title:empty, .status-since:empty { display: none; }
+body[data-desk-mode="mobile"] .status-title { flex-basis: 100%; }
 .next-row { gap: 4px 10px; flex-wrap: wrap; }
 .next-eta:empty { display: none; }
 .next-title { white-space: normal; overflow-wrap: anywhere; line-height: 1.4; }
@@ -501,7 +503,7 @@ button,input{font:inherit;color:var(--ink)}button:focus-visible,a:focus-visible,
 @container (max-width: 330px) {
   .clock-main { flex-wrap: wrap; }
   .clock-side { flex-basis: 100%; }
-  .status-title, .next-title { flex-basis: min(100%, 9rem); }
+  .next-title { flex-basis: min(100%, 9rem); }
   .status-since { flex-basis: 100%; padding-bottom: 2px; white-space: normal; }
   .task .go { flex: 0 1 auto; max-width: 42%; padding-inline: 8px; }
   .task .pill { max-width: 45%; }

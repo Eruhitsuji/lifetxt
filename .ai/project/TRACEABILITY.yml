@@ -20,6 +20,18 @@ traceability:
     - requirement_id: req-web-desk-v1
       capability_id: cap-web-desk
       epic: https://github.com/Eruhitsuji/lifetxt/issues/1829
+      task_issue: https://github.com/Eruhitsuji/lifetxt/issues/1963
+      pull_request: https://github.com/Eruhitsuji/lifetxt/pull/1964
+      changed_files_or_scope:
+        - lifetxt/web_desk.css
+        - tests/test_web_desk_cockpit_browser.py
+      tests_or_evidence:
+        - test_quick_status_widget (320px, 360px and 390px Chromium, readable activity with previous-day start and tappable card)
+      status: in_review
+
+    - requirement_id: req-web-desk-v1
+      capability_id: cap-web-desk
+      epic: https://github.com/Eruhitsuji/lifetxt/issues/1829
       task_issue: https://github.com/Eruhitsuji/lifetxt/issues/1961
       pull_request: https://github.com/Eruhitsuji/lifetxt/pull/1962
       changed_files_or_scope:

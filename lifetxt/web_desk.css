@@ -1358,6 +1358,9 @@ body[data-desk-keyboard] .desk-alerts { bottom: calc(var(--desk-visible-bottom) 
 .desk-deadline-track { margin-block: 6px; height: 4px; border-radius: 4px; background: var(--line); }
 .desk-deadline-track span { display: block; height: 100%; border-radius: inherit; background: var(--accent); }
 .desk-deadline-day[data-overdue] .desk-deadline-track span { background: var(--bad); }
+.desk-deadline-track span:has(i) { display: flex; gap: 1px; overflow: hidden; background: none; }
+.desk-deadline-track i { flex-basis: 0; background: hsl(var(--project-hue) 60% 50%); }
+.desk-deadline-day[data-overdue] .desk-deadline-track i { background: var(--bad); }
 
 .desk-day-graph { display: grid; justify-items: center; color: var(--muted); }
 .desk-day-graph svg { display: block; inline-size: 100%; max-inline-size: 600px; }

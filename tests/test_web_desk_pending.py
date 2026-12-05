@@ -377,6 +377,26 @@ assert.ok(shrunk.tasks >= 140 && shrunk.calendar >= 168);
         )
         self.assertEqual(result.returncode, 0, result.stderr)
 
+    def test_deadline_project_hue_is_stable_and_distinct(self):
+        scenario = """
+const assert = require("node:assert/strict");
+assert.equal(projectHue("work"), projectHue("work"));
+assert.notEqual(projectHue("work"), projectHue("home"));
+for (const name of ["", "仕事", "work"]) {
+  const hue = projectHue(name);
+  assert.ok(Number.isInteger(hue) && hue >= 40 && hue < 320);
+}
+"""
+        result = subprocess.run(
+            ["node", "-"],
+            input=_between("  function projectHue(", "  function renderDeadlineTimeline(") + scenario,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            timeout=15,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+
 
 @unittest.skipUnless(shutil.which("node"), "node is not available")
 class DeskElapsedTimingTests(unittest.TestCase):

@@ -490,6 +490,138 @@ class DeskCockpitBrowserTests(unittest.TestCase):
                 finally:
                     browser.close()
 
+    def test_focus_pomodoro_controls(self):
+        try:
+            from fastapi.testclient import TestClient
+            from playwright.sync_api import expect, sync_playwright
+        except ImportError:
+            self.skipTest("Optional Web/Playwright dependencies unavailable")
+
+        from lifetxt import bootstrap_legacy_surfaces
+
+        bootstrap_legacy_surfaces()
+        from lifetxt.webapp import create_app
+
+        with (
+            tempfile.TemporaryDirectory() as directory,
+            sync_playwright() as playwright,
+        ):
+            executable = browser_path() or playwright.chromium.executable_path
+            if not Path(executable).is_file():
+                self.skipTest("Optional Chromium unavailable")
+            source = Path(directory, "life.txt")
+            source.write_text('[ ] T "Sample task"\n', encoding="utf-8")
+            with (
+                TestClient(create_app(paths=[str(source)])) as client,
+                playwright.chromium.launch(
+                    executable_path=executable, headless=True, args=["--no-sandbox"]
+                ) as browser,
+            ):
+
+                def serve(route):
+                    url = urlsplit(route.request.url)
+                    response = client.request(
+                        route.request.method,
+                        url.path + ("?" + url.query if url.query else ""),
+                        content=route.request.post_data_buffer,
+                        headers={
+                            key: value
+                            for key, value in route.request.headers.items()
+                            if key in {"content-type", "if-match"}
+                        },
+                    )
+                    route.fulfill(
+                        status=response.status_code,
+                        headers=dict(response.headers),
+                        body=response.content,
+                    )
+
+                phone = browser.new_page(
+                    viewport={"width": 390, "height": 844},
+                    is_mobile=True,
+                    has_touch=True,
+                )
+                phone.route("http://desk.test/**", serve)
+                phone.clock.install()
+                phone.add_init_script(
+                    "localStorage.setItem('desk-alerts', JSON.stringify({pomodoro: true}));"
+                )
+                phone.goto("http://desk.test/desk?lang=ja&preset=focus")
+                expect(phone.locator("#desk-refresh")).to_be_enabled()
+                primary = phone.locator("#desk-pomo-primary")
+                status = phone.locator("#desk-pomo-status")
+                timer = phone.locator("#desk-pomodoro")
+                meter = phone.locator("#desk-pomodoro-progress")
+                stop = phone.locator("#desk-pomo-stop")
+                short = phone.locator("#desk-pomo-alternate")
+                long = phone.locator("#desk-pomo-long")
+                expect(primary).to_have_text("集中を開始（25分）")
+                expect(short).to_have_text("短い休憩を開始（5分）")
+                expect(long).to_have_text("長い休憩を開始（15分）")
+                expect(timer).to_have_attribute("aria-live", "off")
+                expect(meter).to_be_hidden()
+                phone.locator(".pomo-settings summary").tap()
+                length = phone.locator("#desk-pomo-length-focus")
+                length.fill("1")
+                length.press("Tab")
+                expect(primary).to_have_text("集中を開始（1分）")
+                expect(timer).to_have_text("集中 · 01:00")
+                primary.press("Enter")
+                expect(primary).to_be_focused()
+                expect(primary).to_have_text("一時停止")
+                expect(status).to_have_text("計測中")
+                expect(short).to_be_hidden()
+                expect(long).to_be_hidden()
+                expect(meter).to_be_visible()
+                phone.clock.fast_forward(5000)
+                primary.press("Space")
+                expect(status).to_have_text("一時停止中")
+                frozen = timer.inner_text()
+                phone.clock.fast_forward(10000)
+                phone.reload()
+                expect(phone.locator("#desk-refresh")).to_be_enabled()
+                expect(timer).to_have_text(frozen)
+                expect(primary).to_have_text("再開")
+                primary.tap()
+                with phone.expect_response(
+                    lambda response: response.url.endswith("/api/items/capture")
+                ) as record:
+                    phone.clock.fast_forward(61000)
+                self.assertTrue(record.value.ok)
+                expect(status).to_have_text("集中時間が終了しました")
+                expect(phone.locator("#desk-alerts")).to_contain_text(
+                    "集中時間が終了しました"
+                )
+                expect(primary).to_have_text("短い休憩を開始（5分）")
+                expect(stop).to_be_hidden()
+                phone.reload()
+                expect(phone.locator("#desk-refresh")).to_be_enabled()
+                expect(status).to_have_text("集中時間が終了しました")
+                primary.tap()
+                expect(timer).to_have_text("短い休憩 · 05:00")
+                phone.clock.fast_forward(301000)
+                expect(status).to_have_text("休憩が終了しました")
+                expect(primary).to_have_text("集中を開始（1分）")
+                long.press("Enter")
+                expect(primary).to_be_focused()
+                stop.press("Enter")
+                expect(primary).to_be_focused()
+                expect(status).to_have_text("停止しました")
+                expect(timer).to_have_text("集中 · 01:00")
+                self.assertEqual(
+                    source.read_text(encoding="utf-8").count("record:focus_session"), 1
+                )
+                phone.evaluate(
+                    """localStorage.setItem('desk-pomodoro', JSON.stringify({
+                        phase: 'long', until: 0, remaining: 32000
+                    }));"""
+                )
+                phone.goto("http://desk.test/desk?lang=en&preset=focus")
+                expect(phone.locator("#desk-refresh")).to_be_enabled()
+                expect(primary).to_have_text("Resume")
+                expect(status).to_have_text("Paused")
+                expect(timer).to_have_text("Long break · 00:32")
+
     def test_mobile_capture_with_keyboard(self):
         try:
             from fastapi.testclient import TestClient

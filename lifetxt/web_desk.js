@@ -95,12 +95,14 @@
     elapsedWidget: "タイマーとストップウォッチ", countdownTimer: "タイマー", stopwatch: "ストップウォッチ",
     minutesLabel: "分", secondsLabel: "秒", resetTimer: "リセット", timerEnded: "設定時間に達しました。",
     timerDurationError: "1秒から23時間59分59秒の範囲で設定してください。",
-    pomoSettings: "ポモドーロの時間設定", shortBreak: "短い休憩", longBreak: "長い休憩", periodMinutes: "{name}（分）"
+    pomoSettings: "ポモドーロの時間設定", shortBreak: "短い休憩", longBreak: "長い休憩", periodMinutes: "{name}（分）",
+    pomoStart: "{name}を開始（{minutes}分）", pomoRunning: "計測中", pomoPaused: "一時停止中", pomoStopped: "停止しました"
   } : {
     elapsedWidget: "Timer and stopwatch", countdownTimer: "Timer", stopwatch: "Stopwatch",
     minutesLabel: "Minutes", secondsLabel: "Seconds", resetTimer: "Reset", timerEnded: "Time is up.",
     timerDurationError: "Set a duration from 1 second to 23 hours, 59 minutes, 59 seconds.",
-    pomoSettings: "Pomodoro lengths", shortBreak: "Short break", longBreak: "Long break", periodMinutes: "{name} (minutes)"
+    pomoSettings: "Pomodoro lengths", shortBreak: "Short break", longBreak: "Long break", periodMinutes: "{name} (minutes)",
+    pomoStart: "Start {name} ({minutes} min)", pomoRunning: "Running", pomoPaused: "Paused", pomoStopped: "Stopped"
   });
   Object.assign(t, lang === "ja" ? {
     copyWidget: "同じウィジェットを追加", openWidget: "ウィジェットを操作", timerSound: "終了音",
@@ -608,6 +610,8 @@
         }
         pomoLengths = {...pomoLengths, [phase]: input.valueAsNumber};
         saveLocalJson("desk-pomodoro-lengths", pomoLengths);
+        renderPomodoroControls();
+        renderPomodoroTime();
       };
       $("desk-pomo-lengths").append(detailField(fmt(t.periodMinutes, {name: pomoPhase(phase)}), input));
     }
@@ -629,45 +633,80 @@
     return Promise.resolve();
   }
   let pomo = {phase: "focus", until: 0, remaining: 0};
-  function checkPomodoro() {
-    if (!pomo.until || pomo.until > Date.now()) return;
+  function checkPomodoro(now = Date.now()) {
+    if (!pomo.until || pomo.until > now) return false;
     const {phase, until} = pomo;
-    setPomodoro({...pomo, until: 0, remaining: 0});
-    if (phase === "focus" && Date.now() - until < 600000) {
+    setPomodoro({...pomo, until: 0, remaining: 0, completed: true});
+    if (phase === "focus" && now - until < 600000) {
       const minutes = (pomo.duration || pomoDuration("focus")) / 60000;
       // Deferred: this can run while the page is still initializing.
       setTimeout(() => recordFocusSession({title: focusItem?.title, source: "pomodoro", minutes,
         parent: focusItem?.id, project: focusItem ? first(focusItem, "project") : ""}), 0);
     }
     // A period that ended long before this screen was opened is not announced.
-    if (alerts.pomodoro && Date.now() - until < 600000) {
+    if (alerts.pomodoro && now - until < 600000) {
       raiseAlert("pomodoro:" + until, "pomodoro", phase === "focus" ? t.focusEnded : t.breakEnded);
     }
+    return true;
   }
   function renderPomodoro() {
     checkPomodoro();
-    if (!widgetVisible("focuswork")) return;
-    const remaining = pomo.until ? Math.max(0, pomo.until - Date.now()) : pomo.remaining;
+    if (widgetVisible("focuswork")) renderPomodoroTime();
+  }
+  function renderPomodoroTime() {
+    const active = pomo.until || pomo.remaining;
+    const phase = active || pomo.completed ? pomo.phase : "focus";
+    const remaining = pomo.until ? Math.max(0, pomo.until - Date.now()) :
+      (pomo.remaining || (pomo.completed ? 0 : pomoDuration(phase)));
     const seconds = Math.ceil(remaining / 1000);
-    const text = pomoPhase(pomo.phase) + " · " + pad(Math.floor(seconds / 60)) + ":" + pad(seconds % 60);
+    const text = pomoPhase(phase) + " · " + pad(Math.floor(seconds / 60)) + ":" + pad(seconds % 60);
     if ($("desk-pomodoro").textContent !== text) $("desk-pomodoro").textContent = text;
     const meter = $("desk-pomodoro-progress");
-    meter.hidden = !pomo.until && !pomo.remaining;
+    meter.hidden = !active;
     meter.value = Math.min(100, 100 * remaining / (pomo.duration || pomoDuration(pomo.phase)));
+  }
+  function renderPomodoroControls() {
+    const active = Boolean(pomo.until || pomo.remaining);
+    const next = pomo.completed && pomo.phase === "focus" ? "break" : "focus";
+    const alternate = next === "focus" ? "break" : "focus";
+    const primary = $("desk-pomo-primary"), stop = $("desk-pomo-stop");
+    const setStart = (button, phase) => {
+      const name = pomoPhase(phase);
+      button.textContent = fmt(t.pomoStart, {name: lang === "en" ? name.toLowerCase() : name, minutes: pomoLengths[phase]});
+      button.onclick = () => {
+        if (pomo.until || pomo.remaining) return;
+        const duration = pomoDuration(phase);
+        const transferFocus = document.activeElement === button;
+        setPomodoro({phase, until: Date.now() + duration, remaining: 0, duration});
+        if (transferFocus) primary.focus({preventScroll: true});
+      };
+    };
+    if (active) {
+      primary.textContent = pomo.until ? t.pause : t.resume;
+      primary.onclick = () => {
+        const now = Date.now();
+        if (checkPomodoro(now)) return;
+        if (pomo.until) setPomodoro({...pomo, until: 0, remaining: pomo.until - now});
+        else setPomodoro({...pomo, until: now + pomo.remaining, remaining: 0});
+      };
+    } else setStart(primary, next);
+    for (const [id, phase] of [["desk-pomo-alternate", alternate], ["desk-pomo-long", "long"]]) {
+      const button = $(id);
+      button.hidden = active;
+      if (!active) setStart(button, phase);
+    }
+    const moveFocus = !active && document.activeElement === stop;
+    stop.hidden = !active;
+    if (moveFocus) primary.focus({preventScroll: true});
+    const status = pomo.until ? t.pomoRunning : pomo.remaining ? t.pomoPaused :
+      pomo.completed ? (pomo.phase === "focus" ? t.focusEnded : t.breakEnded) : pomo.stopped ? t.pomoStopped : "";
+    if ($("desk-pomo-status").textContent !== status) $("desk-pomo-status").textContent = status;
   }
   function setPomodoro(next) {
     pomo = next;
     saveLocalJson("desk-pomodoro", pomo);
-    $("desk-pomo-actions").replaceChildren(
-      ...Object.keys(pomoDefaults).map(phase => workspaceButton(pomoPhase(phase), () => {
-        const duration = pomoDuration(phase);
-        setPomodoro({phase, until: Date.now() + duration, remaining: 0, duration});
-      })),
-      ...(pomo.until || pomo.remaining ? [workspaceButton(pomo.until ? t.pause : t.resume, () => {
-        if (pomo.until) setPomodoro({...pomo, until: 0, remaining: Math.max(0, pomo.until - Date.now())});
-        else setPomodoro({...pomo, until: Date.now() + pomo.remaining, remaining: 0});
-      }), workspaceButton(t.stop, () => setPomodoro({...pomo, until: 0, remaining: 0}))] : []));
-    renderPomodoro();
+    renderPomodoroControls();
+    renderPomodoroTime();
   }
   const elapsedKey = "desk-elapsed-widget";
   const elapsedDefaults = () => ({
@@ -1581,6 +1620,9 @@
     $("desk-focus-clear").onclick = () => setFocusItem(null);
     $("desk-subtask-form").onsubmit = createSubtask;
     initPomodoroLengths();
+    $("desk-pomo-stop").onclick = () => {
+      if (!checkPomodoro()) setPomodoro({phase: "focus", until: 0, remaining: 0, stopped: true});
+    };
     const state = localJson("desk-pomodoro", null);
     if (state && Object.hasOwn(pomoDefaults, state.phase) && [state.until, state.remaining].every(n => Number.isFinite(n) && n >= 0)) {
       const duration = Number.isFinite(state.duration) && state.duration > 0 ? state.duration : pomoDuration(state.phase);
@@ -5951,7 +5993,7 @@
       case "timer":
         return primary("[role=timer]", "[role=status]");
       case "focuswork":
-        return primary("#desk-pomodoro", "#desk-focus-target .tt, #desk-timer-state");
+        return primary("#desk-pomodoro", "#desk-pomo-status", "#desk-focus-target .tt", "#desk-timer-state");
       case "capture":
         return [line("#capture-text") || t.tileOpenCapture];
       case "scratch":

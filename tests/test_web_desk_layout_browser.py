@@ -6,8 +6,10 @@ import tempfile
 import threading
 import time
 import unittest
+from collections import Counter
 from datetime import date, timedelta
 from pathlib import Path
+from urllib.parse import parse_qs, urlsplit
 
 from tests.test_web_planner_browser import browser_path
 
@@ -47,6 +49,9 @@ class DeskLayoutBrowserTests(unittest.TestCase):
                 f'[ ] E "{title}" at:{day}T18:00 description:"{description.strip()}"\n'
                 + "".join(f'[ ] T "Desk sample {index}"\n' for index in range(30))
                 + f'[ ] T "Linked task" due:{date.fromisoformat(day) + timedelta(days=91)}\n'
+                + f'[ ] H "Desk habit" done:{day}\n'
+                + f'[N] S "Overnight" from:{date.fromisoformat(day) - timedelta(days=1)}T23:30 to:{day}T02:00 person:self state:working\n'
+                + f'[N] S "Break" from:{day}T00:30 to:{day}T01:00 person:self state:away\n'
                 + "".join(
                     f'[ ] D "{label}" due:{date.fromisoformat(day) + timedelta(days=offset)}\n'
                     for label, offset in due_dates.items()
@@ -83,6 +88,8 @@ class DeskLayoutBrowserTests(unittest.TestCase):
                             )
                             route.fulfill(response=response, json=config)
 
+                        self.check_shared_refresh_requests(browser, port, noon, source, day)
+                        self.check_independent_widget_copies(browser, port, noon)
                         self.check_calendar_view_recovery(
                             browser, port, noon, day, title
                         )
@@ -1096,6 +1103,211 @@ class DeskLayoutBrowserTests(unittest.TestCase):
                 finally:
                     touch.close()
 
+    def check_independent_widget_copies(self, browser, port, noon):
+        from playwright.sync_api import expect
+
+        clock = "calendar~000000000001"
+        timeline = "calendar~000000000002"
+        habits = "habits~000000000001"
+        summary = "summary~000000000001"
+        settings = {
+            "cols": [
+                ["clock", "status", "next", "calendar", clock, timeline],
+                ["tasks", "capture", "habits", habits],
+                ["summary", summary, "balance"],
+            ],
+            "ratio": "balanced",
+            "font": "m",
+            "hidden": ["clock", "status", "next", "tasks", "capture"],
+            "heights": {},
+            "habitWeeks": 4,
+            "summaryView": "rings",
+            "copyViews": {
+                clock: {"calendarView": "clock", "calendarSeries": "recorded"},
+                timeline: {"calendarView": "timeline", "calendarHours": "afternoon"},
+                habits: {"habitWeeks": 12},
+                summary: {"summaryView": "numbers"},
+            },
+        }
+        page = browser.new_page(viewport={"width": 1560, "height": 1000})
+        errors = []
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        url = f"http://127.0.0.1:{port}/desk?lang=en"
+        try:
+            page.route("**/api/config", noon)
+            page.goto(url)
+            page.evaluate(
+                """settings => localStorage.setItem('desk-layout', JSON.stringify(settings))""",
+                settings,
+            )
+            page.reload()
+
+            def widget(name):
+                return page.locator(f'[id="{name}-zone"]')
+
+            def verify_copies():
+                expect(widget(clock).locator(".day-graph-clock")).to_have_count(1)
+                expect(widget(clock).locator(".day-planned")).to_have_count(0)
+                expect(widget(timeline).locator(".day-graph-linear")).to_have_count(1)
+                expect(widget(timeline).locator("[data-from='720']")).to_have_count(1)
+                expect(widget("calendar").locator(".day-graph-clock")).to_have_count(0)
+                expect(
+                    widget("habits").locator("[data-habit-day][data-date]")
+                ).to_have_count(28)
+                expect(
+                    widget(habits).locator("[data-habit-day][data-date]")
+                ).to_have_count(84)
+                expect(widget("summary").locator('[data-view="rings"]')).to_have_count(
+                    2
+                )
+                expect(widget(summary).locator('[data-view="numbers"]')).to_have_count(
+                    2
+                )
+
+            verify_copies()
+            balance = widget("balance").locator(".desk-balance-row").last
+            expect(balance.locator('[data-state="working"]')).to_have_attribute(
+                "title", "working 1:30"
+            )
+            expect(balance.locator('[data-state="away"]')).to_have_attribute(
+                "title", "away 0:30"
+            )
+            expect(balance.locator(".unrecorded")).to_have_attribute(
+                "title", "Unrecorded 10:00"
+            )
+            original = (
+                widget("calendar")
+                .get_by_role("button", name="Show details:", exact=False)
+                .first
+            )
+            original.focus()
+            stable = original.evaluate(
+                """async el => {
+                    for (let i = 0; i < 8; i++) await new Promise(requestAnimationFrame);
+                    return el.isConnected && document.activeElement === el;
+                }"""
+            )
+            self.assertTrue(stable)
+            page.locator("#layout-open").click()
+            expect(page.locator("#layout-dialog")).to_be_visible()
+            self.assertEqual(errors, [])
+            self.assertEqual(page.locator('[data-key="jump-save"]').count(), 1, errors)
+            page.locator('[data-key="jump-save"]').click()
+            with page.expect_download() as download:
+                page.locator('[data-key="export-json"]').click()
+            payload = download.value.path().read_bytes()
+            self.assertEqual(json.loads(payload)["copyViews"], settings["copyViews"])
+            page.locator('[data-key="share"]').click()
+            page.goto(page.url)
+            verify_copies()
+            page.goto(url + "&preset=standard")
+            expect(widget(timeline)).to_have_count(0)
+            page.locator("#layout-open").click()
+            page.locator('[data-key="jump-save"]').click()
+            page.locator("#desk-layout-file").set_input_files(
+                {"name": "desk.json", "mimeType": "application/json", "buffer": payload}
+            )
+            page.locator('[data-key="apply-json"]').click()
+            page.locator("#layout-close").click()
+            verify_copies()
+        finally:
+            page.close()
+
+    def check_shared_refresh_requests(self, browser, port, noon, source, day):
+        from playwright.sync_api import expect
+
+        page = browser.new_page(viewport={"width": 1440, "height": 900})
+        original = source.read_bytes()
+        short, long = "deadlines~000000000001", "deadlines~000000000002"
+        settings = {
+            "cols": [
+                ["clock", "status", "next", "calendar", "tasks", "capture", "summary"],
+                ["attention", "messages", "inbox"],
+                ["deadlines", short, long],
+            ],
+            "ratio": "balanced",
+            "font": "m",
+            "hidden": ["clock", "status", "next", "capture"],
+            "heights": {},
+            "deadlineHorizon": 7,
+            "deadlineCopies": {short: 7, long: 90},
+        }
+        try:
+            page.clock.install()
+            page.add_init_script(
+                "localStorage.setItem('desk-refresh-interval', '15000');"
+                "localStorage.setItem('desk-layout', "
+                + json.dumps(json.dumps(settings))
+                + ")"
+            )
+            requests = Counter()
+            fail_short = False
+
+            def count_request(route):
+                query = parse_qs(urlsplit(route.request.url).query)
+                key = (query.get("person", [""])[0], query.get("horizon", [""])[0])
+                requests[key] += 1
+                if fail_short and key == ("", "7"):
+                    route.fulfill(status=503, json={"detail": "Temporary outage"})
+                else:
+                    route.continue_()
+
+            def feedback(name):
+                return page.locator(f'[id="{name}-zone"] [data-panel-feedback]')
+
+            page.route("**/api/config", noon)
+            page.route("**/api/command-center?*", count_request)
+            page.goto(f"http://127.0.0.1:{port}/desk?lang=en")
+            refresh = page.locator("#desk-refresh")
+            for name in (
+                "tasks",
+                "summary",
+                "inbox",
+                "messages",
+                "deadlines",
+                short,
+                long,
+            ):
+                expect(feedback(name)).to_contain_text("Last updated")
+            expected = {("", ""): 1, ("self", ""): 1, ("", "7"): 1, ("", "90"): 1}
+            self.assertEqual(requests, expected)
+
+            requests.clear()
+            fail_short = True
+            page.clock.fast_forward(15_000)
+            expect(feedback(short)).to_have_attribute("data-failed", "")
+            expect(feedback("deadlines")).to_have_attribute("data-failed", "")
+            expect(refresh).not_to_have_attribute("aria-busy", "true")
+            expect(feedback(long)).not_to_have_attribute("data-failed", "")
+            expect(page.locator(f'[id="{short}"]')).to_contain_text("Today milestone")
+            self.assertEqual(requests, expected)
+
+            requests.clear()
+            fail_short = False
+            page.locator(f'[id="{short}-zone"] .desk-panel-refresh button').click()
+            expect(feedback(short)).not_to_have_attribute("data-failed", "")
+            expect(feedback("deadlines")).to_have_attribute("data-failed", "")
+            self.assertEqual(requests, {("", "7"): 1})
+
+            requests.clear()
+            refresh.click()
+            expect(feedback("deadlines")).not_to_have_attribute("data-failed", "")
+            expect(refresh).not_to_have_attribute("aria-busy", "true")
+            self.assertEqual(requests, expected)
+
+            requests.clear()
+            with source.open("a", encoding="utf-8") as handle:
+                handle.write(f'[ ] D "External deadline" due:{day}\n')
+            page.clock.fast_forward(15_000)
+            for name in ("deadlines", short, long):
+                expect(page.locator(f'[id="{name}"]')).to_contain_text("External deadline")
+            expect(refresh).not_to_have_attribute("aria-busy", "true")
+            self.assertEqual(requests, expected)
+        finally:
+            page.close()
+            if source.read_bytes() != original:
+                source.write_bytes(original)
+
     def check_deadline_horizon(self, browser, port, noon, day):
         from playwright.sync_api import expect
 
@@ -1783,6 +1995,7 @@ class DeskLayoutBrowserTests(unittest.TestCase):
 
             editor.locator('[data-key="placement"]').select_option("stacked")
             page.set_viewport_size({"width": 390, "height": 844})
+            expect(page.locator("body")).to_have_attribute("data-desk-mode", "mobile")
             handle = tile("clock").locator(".layout-tile-resize")
             original = stored()
             x, y = start(handle)

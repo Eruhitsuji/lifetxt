@@ -11,6 +11,9 @@ except Exception:  # pragma: no cover
 @unittest.skipIf(TestClient is None, "Web extras not installed")
 class DeskPageTests(unittest.TestCase):
     def setUp(self):
+        from lifetxt import bootstrap_legacy_surfaces
+
+        bootstrap_legacy_surfaces()
         from lifetxt.webapp import create_app
 
         self.dir = tempfile.TemporaryDirectory()
@@ -73,12 +76,17 @@ class DeskPageTests(unittest.TestCase):
         self.assertIn("detail-date", self.client.get("/desk").text)
 
     def complete_repeat(self, **payload):
-        revision = self.client.get("/api/revision").headers["ETag"]
+        revision = self.read_revision()
         return self.client.post(
             "/api/items/id/repeat-1/complete",
             headers={"If-Match": revision},
             json=payload,
         )
+
+    def read_revision(self):
+        response = self.client.get("/api/revision")
+        self.assertEqual(response.status_code, 200, response.text)
+        return response.headers["ETag"]
 
     def test_repeat_completion_preserves_selected_timestamp(self):
         result = self.complete_repeat(done_at="2026-01-06T13:27:42")
@@ -201,7 +209,7 @@ class DeskPageTests(unittest.TestCase):
         def put(body, revision):
             return self.client.put(url, headers={"If-Match": revision}, json=body)
 
-        revision = self.client.get("/api/revision").headers["ETag"]
+        revision = self.read_revision()
         saved = put({**before, "status": "[x]"}, revision)
         self.assertEqual(saved.status_code, 200, saved.text)
         token = saved.headers["ETag"]

@@ -1160,7 +1160,7 @@
     return loadPanel("status", ["/api/status?person=self&active=true"], renderStatus,
       () => { if (!statusLoaded) $("status-state").textContent = t.loadFailed; });
   }
-  function loadTasksPanel() {
+  function loadTasksPanel(readCommandCenter = api) {
     const day = selectedDate(), sync = linkTasks && day !== today;
     preparePanelView("tasks", sync ? "date:" + day : "today:" + today, () => {
       note("tasks", t.loading);
@@ -1178,7 +1178,8 @@
       if (layout.views?.tasks === "board") boardify($("tasks"));
       $("count-overdue").textContent = $("count-today").textContent = $("count-next").textContent = "";
     }, () => note("tasks", t.loadFailed));
-    return loadPanel("tasks", [scoped("/api/command-center?date=" + today),
+    const path = scoped("/api/command-center?date=" + today);
+    return loadPanel("tasks", [() => readCommandCenter(path),
       scopedList("/api/items?type=T&open_only=true")], (model, list) => {
       items = list.items || [];
       renderQuickActions();
@@ -1678,7 +1679,7 @@
       expandedTrigger = null;
     };
     attachPanelRefresh("calendar", loadCalendarPanel, $("desk-date-controls"));
-    attachPanelRefresh("tasks", loadTasksPanel);
+    attachPanelRefresh("tasks", () => loadTasksPanel());
     const refreshSearch = workspaceButton(t.refresh, () => loadSearch());
     refreshSearch.id = "desk-refresh-search";
     refreshSearch.disabled = !searchQuery;
@@ -1804,6 +1805,8 @@
     panelViews.clear();
     dateTargetResults.clear();
     dateTargetRequests.clear();
+    delete copySourceArgs.habits;
+    delete copySourceArgs.summary;
     items = []; events = []; loaded = false; shownCalendar = ""; failedCalendar = ""; nextFailed = false; attentionData = null;
     delete $("attention-feedback").dataset.lastUpdated;
     for (const name of new Set(["tasks", "attention", ...INFORMATION, ...deadlineWidgets()])) note(name, t.loading);
@@ -2509,8 +2512,7 @@
     for (let day = from; day <= to; day = addDays(day, 1)) out.push(...dayMatches(records, day, offset, false, formatter));
     return out;
   }
-  function renderWeek() {
-    const box = $("timeline");
+  function renderWeek(box) {
     box.replaceChildren();
     if (!weekEvents.length) { const p = document.createElement("p"); p.className = "empty"; p.textContent = t.noEvents; box.append(p); return; }
     if (layout.calendarView) { renderWeekGrid(box); return; }
@@ -2554,7 +2556,7 @@
         strip.className = "desk-week-allday";
         for (const e of allDay) {
           const chip = document.createElement("span");
-          chip.textContent = e.title;
+          appendCalendarTitle(chip, e);
           detailButton(chip, e.title, e.record, e.day + " " + t.allDay, eventItem(e.record), e.day);
           strip.append(chip);
         }
@@ -2568,7 +2570,8 @@
         block.style.height = "max(1.4em, " + (100 * (end - start) / span) + "%)";
         block.style.left = (100 * lane / lanes) + "%";
         block.style.width = (100 / lanes) + "%";
-        block.textContent = (event.time ? event.time + " " : "") + event.title;
+        if (event.time) block.append(event.time + " ");
+        appendCalendarTitle(block, event);
         detailButton(block, event.title, event.record, event.day + " " + eventTimeLabel(event), eventItem(event.record), event.day);
         body.append(block);
       }
@@ -2581,8 +2584,8 @@
     const first = new Date(Date.UTC(y, m - 1, 1)), last = new Date(Date.UTC(y, m, 0));
     return {first, last, from: isoDay(first), to: isoDay(last)};
   }
-  function renderMonth(restoreDayFocus = false) {
-    const box = $("timeline"), keep = box.scrollTop;
+  function renderMonth(restoreDayFocus = false, box = $("timeline")) {
+    const keep = box.scrollTop;
     box.replaceChildren();
     const {first, last} = monthRange();
     const counts = {};
@@ -2775,8 +2778,7 @@
     chart.append(svg, time);
     return chart;
   }
-  function updateDayGraph(now) {
-    const chart = $("desk-day-graph");
+  function updateDayGraph(now, chart = $("desk-day-graph")) {
     if (!chart) return;
     const marker = chart.querySelector(".day-graph-now"), current = chart.dataset.date === isoDay(now);
     const minute = now.getUTCHours() * 60 + now.getUTCMinutes();
@@ -2844,24 +2846,28 @@
       const rows = [...plotted].map(row);
       const group = resultGroup(label, rows, records.length ? t.dayRangeEmpty : empty);
       if (allDay.length) {
+        const allDayGroup = document.createElement("div");
+        allDayGroup.className = "desk-result-group";
+        allDayGroup.append(heading(fmt(t.dayAllDay, {n: allDay.length})), ...allDay.map(row));
         if (!rows.length) group.lastChild.remove();
-        group.firstChild.after(resultGroup(fmt(t.dayAllDay, {n: allDay.length}), allDay.map(row), empty));
+        group.firstChild.after(allDayGroup);
       }
       group.classList.add(isActual ? "day-recorded" : "day-planned", "desk-day-rows");
       box.append(group);
     }
-    updateDayGraph(wallNow());
+    updateDayGraph(wallNow(), box.querySelector("#desk-day-graph"));
   }
-  function renderTimeline() {
-    miniGraphs.delete("calendar");
+  function renderTimeline(box = $("timeline"), graphName = "calendar") {
+    const live = box === $("timeline");
+    miniGraphs.delete(graphName);
     // Never present an unfetched range as an empty one.
     const key = calendarKey(mode, calendarRange());
     if (shownCalendar !== key) {
-      note("timeline", failedCalendar === key ? t.loadFailed : t.loading);
+      box.replaceChildren(emptyMessage(failedCalendar === key ? t.loadFailed : t.loading));
       return;
     }
-    if (mode === "week") { renderWeek(); return; }
-    if (mode === "month") { renderMonth(); return; }
+    if (mode === "week") { renderWeek(box); return; }
+    if (mode === "month") { renderMonth(false, box); return; }
     const recordsOnly = layout.calendarView && layout.calendarSeries === "recorded";
     const entries = recordsOnly ? displayedActivity : displayedDay.filter(event => event.record.status !== "[-]");
     const bars = Array(24).fill(0);
@@ -2870,10 +2876,11 @@
       const last = Math.min(24, Math.max(first + 1, Math.ceil(end / 60)));
       for (let hour = first; hour < last; hour++) bars[hour]++;
     }
-    miniGraphs.set("calendar", {bars, label: fmt(recordsOnly ? t.miniActivity : t.miniEvents, {date: displayedDate, n: entries.length})});
-    const box = $("timeline"), showFree = box.querySelector("details:has(.desk-free-slots)")?.open;
+    miniGraphs.set(graphName, {bars, label: fmt(recordsOnly ? t.miniActivity : t.miniEvents, {date: displayedDate, n: entries.length})});
+    const showFree = box.querySelector("details:has(.desk-free-slots)")?.open;
     box.replaceChildren();
-    dayRows = [];
+    const rows = [];
+    if (live) dayRows = rows;
     if (layout.calendarView) {
       renderGraphicalDay(box, displayedDate);
       if (layout.calendarSeries !== "recorded") appendFreeSlots(box, displayedDate, displayedDay);
@@ -2894,30 +2901,30 @@
       status.className = "event-ongoing"; status.textContent = t.eventOngoing; status.hidden = true; ev.append(status);
       detailButton(ev, e.title, e.record, range || eventTimeLabel(e), eventItem(e.record), displayedDate);
       row.append(tm, ev); box.append(row);
-      dayRows.push({event: e, row, ev, status});
+      rows.push({event: e, row, ev, status});
     }
-    if (displayedDate === today && dayRows.length) {
+    if (displayedDate === today && rows.length) {
       const n = nowLine();
       box.append(n);
-      updateDayTimeline(wallNow());
-      box.scrollTop = Math.max(0, n.offsetTop - box.offsetTop - box.clientHeight / 3);
+      updateDayTimeline(wallNow(), n, rows);
+      if (live) box.scrollTop = Math.max(0, n.offsetTop - box.offsetTop - box.clientHeight / 3);
     }
     appendFreeSlots(box, displayedDate, displayedDay);
     const free = box.querySelector("details:has(.desk-free-slots)");
     if (free && showFree) free.open = true;
   }
   let dayRows = [];
-  function updateDayTimeline(d) {
-    const marker = $("now-line");
+  function updateDayTimeline(d, marker = $("now-line"), rows = dayRows) {
     if (!marker) return;
     const now = d.toISOString().slice(0, 19);
-    marker.firstChild.textContent = hhmm(d);
-    for (const {event, ev, status} of dayRows) {
+    const time = hhmm(d);
+    if (marker.firstChild.textContent !== time) marker.firstChild.textContent = time;
+    for (const {event, ev, status} of rows) {
       const phase = eventPhase(event, now);
       ev.classList.toggle("past", phase === "past");
       status.hidden = phase !== "ongoing" || event.allDay;
     }
-    const next = dayRows.find(({event}) => event.time && event.start > now)?.row ?? null;
+    const next = rows.find(({event}) => event.time && event.start > now)?.row ?? null;
     const position = next || marker.parentNode.querySelector(".desk-free-slots")?.parentElement || null;
     if (marker.nextSibling !== position) marker.parentNode.insertBefore(marker, position);
   }
@@ -3283,8 +3290,8 @@
     group.append(head, ...(rows.length ? rows : [emptyMessage(empty)]));
     return group;
   }
-  function fill(name, nodes, empty) {
-    const box = $(name), keep = box.scrollTop;
+  function fill(name, nodes, empty, box = $(name)) {
+    const keep = box.scrollTop;
     if (!nodes.length) nodes = [emptyMessage(empty)];
     box.replaceChildren(...nodes);
     if (layout.views?.[name] === "board") boardify(box);
@@ -3362,8 +3369,8 @@
     }
     box.replaceChildren(board);
   }
-  function renderHabits(list) {
-    copySourceArgs.habits = [list];
+  function renderHabits(list, box = $("habits"), graphName = "habits") {
+    const live = box === $("habits");
     const records = list.items || [];
     const habits = records.filter(activeDeskHabit);
     const done = habits.filter(i => habitState(i).done).length;
@@ -3371,8 +3378,11 @@
       const date = addDays(today, index - 6);
       return habits.filter(item => habitDates(item, "done").some(value => value.slice(0, 10) === date)).length;
     });
-    miniGraphs.set("habits", {bars, max: habits.length, label: fmt(t.miniHabits, {done, total: habits.length})});
-    $("count-habits").textContent = habits.length ? fmt(t.habitCount, {done, total: habits.length}) : "";
+    miniGraphs.set(graphName, {bars, max: habits.length, label: fmt(t.miniHabits, {done, total: habits.length})});
+    if (live) {
+      copySourceArgs.habits = [list];
+      $("count-habits").textContent = habits.length ? fmt(t.habitCount, {done, total: habits.length}) : "";
+    }
     const rows = habits.map(habitRow);
     if (habits.length) {
       const progress = document.createElement("progress");
@@ -3383,8 +3393,8 @@
       rows.unshift(progress);
     }
     if (!habits.length && records.length && layout.habitWeeks) rows.push(emptyMessage(t.noHabits));
-    if (records.length && layout.habitWeeks) rows.push(habitHeatmap(records, layout.habitWeeks));
-    fill("habits", rows, t.noHabits);
+    if (records.length && layout.habitWeeks) rows.push(habitHeatmap(records, layout.habitWeeks, live));
+    fill("habits", rows, t.noHabits, box);
   }
   const MATRIX_GROUPS = ["Q1", "Q2", "Q3", "Q4", "unclassified"];
   let selectedQuadrant = "Q1";
@@ -3432,7 +3442,7 @@
     return {done: ["done", "minimum"].includes(state), minimum: state === "minimum", resting: state === "rest"};
   }
   let heatmapHabit = "", heatmapDate = "";
-  function habitHeatmap(records, weeks) {
+  function habitHeatmap(records, weeks, live) {
     const section = document.createElement("section"), selector = document.createElement("select");
     section.className = "desk-habit-history";
     records.forEach((item, index) => selector.append(new Option(item.title, String(index))));
@@ -3455,7 +3465,7 @@
     const stamp = day => new Date(day + "T00:00:00Z");
     const paint = () => {
       const item = records[Number(selector.value)];
-      heatmapHabit = itemLocation(item);
+      if (live) heatmapHabit = itemLocation(item);
       frame.replaceChildren();
       const [done, minimum, rest] = ["done", "habit_minimum_done", "habit_rest"]
         .map(key => new Set(habitDates(item, key).map(value => value.slice(0, 10))));
@@ -3708,17 +3718,17 @@
     } else panel.append(emptyMessage(t.noProgressTargets));
     return panel;
   }
-  function fillProgress(nodes, cards, view) {
-    const opened = new Set([...$("summary").querySelectorAll("details[open][data-progress-key]")]
+  function fillProgress(nodes, cards, view, box) {
+    const opened = new Set([...box.querySelectorAll("details[open][data-progress-key]")]
       .filter(card => card.dataset.progressGroup === view).map(card => card.dataset.progressKey));
     for (const [key, card] of cards) {
       card.dataset.progressKey = key;
       card.dataset.progressGroup = view;
       card.open = opened.has(key);
     }
-    fill("summary", nodes, t.noProgressTargets);
+    fill("summary", nodes, t.noProgressTargets, box);
   }
-  function renderDailyProgress(records, view, due, doneDue) {
+  function renderDailyProgress(records, view, due, doneDue, box) {
     const habits = records.filter(item => item.type === "H" && activeDeskHabit(item));
     const counts = {done: 0, minimum: 0, rest: 0, missing: 0};
     for (const habit of habits) {
@@ -3733,7 +3743,7 @@
         fmt(t.habitBreakdown, counts), habits)],
     ];
     grid.append(...cards.map(([, card]) => card));
-    fillProgress([grid], cards, "daily");
+    fillProgress([grid], cards, "daily", box);
   }
   let projectMiniNames = [];
   function miniProjectOptions() {
@@ -3755,7 +3765,7 @@
     return (next ? " · " + fmt(t.projectNextAction, {title: next.title}) : "") +
       (nearest ? " · " + fmt(t.projectNearestDue, {date: nearest}) : "");
   }
-  function renderProjectProgress(day, records) {
+  function renderProjectProgress(day, records, box, graphName) {
     const overdue = new Set((day.overdue || []).filter(item => item.kind === "T").map(itemLocation));
     const projects = new Map();
     for (const item of records) {
@@ -3766,16 +3776,18 @@
     }
     const groups = [...projects].sort((a, b) => b[1].length - a[1].length || a[0].localeCompare(b[0], lang));
     const metrics = groups.map(([name, tasks]) => ({name, tasks, done: tasks.filter(item => item.status === "[x]").length}));
-    projectMiniNames = metrics.map(project => project.name);
-    const control = $("layout-content").querySelector('[data-key="summary-project"]');
-    if (control) {
-      const keep = control.value;
-      control.replaceChildren(...miniProjectOptions().map(([value, label]) => new Option(label, value)));
-      control.value = keep;
+    if (box === $("summary")) {
+      projectMiniNames = metrics.map(project => project.name);
+      const control = $("layout-content").querySelector('[data-key="summary-project"]');
+      if (control) {
+        const keep = control.value;
+        control.replaceChildren(...miniProjectOptions().map(([value, label]) => new Option(label, value)));
+        control.value = keep;
+      }
     }
     const pinned = layout.summaryProject;
     const chosen = pinned === undefined ? metrics[0] : metrics.find(project => project.name === pinned);
-    miniGraphs.set("summary", chosen ? {meter: chosen.done / chosen.tasks.length,
+    miniGraphs.set(graphName, chosen ? {meter: chosen.done / chosen.tasks.length,
       label: fmt(t.miniProjectCount, {name: chosen.name || t.noProject, done: chosen.done, total: chosen.tasks.length})} :
       {meter: 0, label: t.miniProjectMissing});
     const cards = metrics.map(({name, tasks, done}) => [name, progressCard(name || t.noProject,
@@ -3783,19 +3795,19 @@
         open: tasks.filter(openDeskTask).length,
         overdue: tasks.filter(item => overdue.has(itemLocation(item))).length,
       }) + projectFocusText(tasks), tasks)]);
-    fillProgress(cards.length ? [heading(t.projectProgressNote), ...cards.map(([, card]) => card)] : [], cards, "projects");
+    fillProgress(cards.length ? [heading(t.projectProgressNote), ...cards.map(([, card]) => card)] : [], cards, "projects", box);
   }
-  function renderSummary(day, all) {
-    copySourceArgs.summary = [day, all];
+  function renderSummary(day, all, box = $("summary"), graphName = "summary") {
     const records = all.items || [];
     const view = layout.summaryView;
     const due = records.filter(item => item.type === "T" && (openDeskTask(item) || item.status === "[x]") &&
       first(item, "due").slice(0, 10) === today);
     const doneDue = due.filter(item => item.status === "[x]").length;
-    miniGraphs.set("summary", {ratio: due.length ? doneDue / due.length : 0,
+    if (box === $("summary")) copySourceArgs.summary = [day, all];
+    miniGraphs.set(graphName, {ratio: due.length ? doneDue / due.length : 0,
       label: fmt(t.miniProgress, {done: doneDue, total: due.length})});
-    if (view === "projects") { renderProjectProgress(day, records); return; }
-    if (view) { renderDailyProgress(records, view, due, doneDue); return; }
+    if (view === "projects") { renderProjectProgress(day, records, box, graphName); return; }
+    if (view) { renderDailyProgress(records, view, due, doneDue, box); return; }
     const open = records.filter(openDeskTask);
     const done = records.filter(i => i.status === "[x]" && first(i, "done").slice(0, 10) === today);
     const overdue = (day.overdue || []).filter(r => r.kind === "T");
@@ -3822,7 +3834,7 @@
       text.append(document.createTextNode(name || t.noProject)); s.textContent = fmt(t.projectCounts, row); text.append(s);
       line.append(text); nodes.push(line);
     }
-    fill("summary", nodes, "");
+    fill("summary", nodes, "", box);
   }
   // Optional work widgets share the existing detail sheet and write protection.
   const searchLimit = 50;
@@ -4060,14 +4072,14 @@
     }
     fill("attention", nodes, t.attentionEmpty);
   }
-  async function loadAttention() {
+  async function loadAttention(readCommandCenter = api) {
     if (!widgetVisible("attention")) return;
     const request = ++attentionRequest, feedback = $("attention-feedback");
     feedback.textContent = t.loading;
     feedback.removeAttribute("data-failed");
     try {
       const data = await Promise.all([
-        scoped("/api/command-center?date=" + today + "&person=self"),
+        () => readCommandCenter(scoped("/api/command-center?date=" + today + "&person=self")),
         scopedList("/api/items?type=T,D,M")
       ].map(readPath));
       if (request !== attentionRequest || !widgetVisible("attention")) return;
@@ -4118,7 +4130,7 @@
         renderAttention();
       };
     }
-    $("attention-refresh").onclick = loadAttention;
+    $("attention-refresh").onclick = () => loadAttention();
     const title = $("scratch-title"), body = $("scratch-body"), feedback = $("scratch-feedback"), button = $("scratch-save");
     let savingDraft = false;
     const draftKey = "desk-note-draft", draft = localJson(draftKey, {});
@@ -4334,22 +4346,23 @@
   }
   // Time Balance: Status records become [start, end) intervals; a later-starting record
   // overrides the overlapping part of an earlier one, and time is split at midnight.
-  function balanceMinute(value) {
+  function balanceMinute(value, offset, formatter) {
     const text = String((Array.isArray(value) ? value[0] : value) || "");
     if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(text)) return null;
-    const ms = Date.parse(text.slice(0, 16) + ":00Z");
+    const stamp = deskWallStamp(text, offset, formatter);
+    const ms = Date.parse(stamp.slice(0, 16) + ":00Z");
     return Number.isFinite(ms) ? ms / 60000 : null;
   }
   const minuteDay = minute => new Date(minute * 60000).toISOString().slice(0, 10);
-  function timeBalance(items, start, end, now, unit = "day") {
+  function timeBalance(items, start, end, now, unit = "day", offset = 0, formatter = null) {
     const from = Date.parse(start + "T00:00:00Z") / 60000, to = Math.min(Date.parse(end + "T00:00:00Z") / 60000 + 1440, now);
     const records = [];
     items.forEach((item, index) => {
-      const begin = balanceMinute(item.details?.from);
+      const begin = balanceMinute(item.details?.from, offset, formatter);
       if (begin === null) return;
-      const finish = balanceMinute(item.details?.to) ?? now;
+      const finish = balanceMinute(item.details?.to, offset, formatter) ?? now;
       const state = String([item.details?.state || []].flat()[0] || "").trim() || t.balanceNoState;
-      if (finish > begin) records.push({begin, finish, state, index});
+      if (begin < to && finish > from && finish > begin) records.push({begin, finish, state, index});
     });
     records.sort((a, b) => a.begin - b.begin || a.index - b.index);
     let segments = [];
@@ -4365,7 +4378,7 @@
     const buckets = new Map();
     for (let minute = from; minute < to; minute = Math.min(to, Math.floor(minute / 1440) * 1440 + 1440)) {
       const bucket = key(minuteDay(minute));
-      if (!buckets.has(bucket)) buckets.set(bucket, {key: bucket, states: {}, total: 0, recorded: 0});
+      if (!buckets.has(bucket)) buckets.set(bucket, {key: bucket, states: Object.create(null), total: 0, recorded: 0});
       buckets.get(bucket).total += Math.min(to, Math.floor(minute / 1440) * 1440 + 1440) - minute;
     }
     for (const segment of segments) {
@@ -4381,45 +4394,50 @@
     }
     return [...buckets.values()].map(bucket => ({...bucket, unrecorded: bucket.total - bucket.recorded}));
   }
-  const durationText = minutes => Math.floor(minutes / 60) + ":" + String(Math.round(minutes % 60)).padStart(2, "0");
+  const durationText = minutes => {
+    const rounded = Math.round(minutes);
+    return Math.floor(rounded / 60) + ":" + String(rounded % 60).padStart(2, "0");
+  };
   function renderBalance(list) {
     const unit = layout.balanceUnit === "week" ? "week" : "day";
     const start = addDays(today, unit === "week" ? -27 : -6);
-    const now = wallNow().getTime() / 60000;
-    const buckets = timeBalance(list.items || [], start, today, now, unit);
+    const now = Math.floor(wallNow().getTime() / 60000);
+    const offset = clock?.offset ?? -new Date().getTimezoneOffset();
+    const buckets = timeBalance(list.items || [], start, today, now, unit, offset, workspaceDayFormatter);
     const states = [...new Set(buckets.flatMap(bucket => Object.keys(bucket.states)))].sort((a, b) => a.localeCompare(b, lang));
     if (!states.length) { fill("balance", [], t.balanceEmpty); return; }
+    const labelOf = state => state ?? t.balanceUnrecorded;
     const rows = buckets.map(bucket => {
       const row = document.createElement("div"), label = document.createElement("span"), bar = document.createElement("span");
       row.className = "desk-balance-row";
       label.className = "desk-balance-label";
       label.textContent = bucket.key;
       bar.className = "desk-balance-bar";
-      const parts = [...states.map(state => [state, bucket.states[state] || 0]), [t.balanceUnrecorded, bucket.unrecorded]];
+      const parts = [...states.map(state => [state, bucket.states[state] || 0]), [null, bucket.unrecorded]];
       for (const [state, minutes] of parts) {
         if (!minutes) continue;
         const part = document.createElement("span");
         part.style.flexGrow = String(minutes);
-        part.dataset.state = state === t.balanceUnrecorded ? "" : state;
-        part.className = state === t.balanceUnrecorded ? "unrecorded" : "";
+        part.dataset.state = state ?? "";
+        part.classList.toggle("unrecorded", state === null);
         part.style.setProperty("--hue", String(states.indexOf(state) * 67 % 360));
-        part.title = state + " " + durationText(minutes);
+        part.title = labelOf(state) + " " + durationText(minutes);
         bar.append(part);
       }
       bar.setAttribute("role", "img");
-      bar.setAttribute("aria-label", parts.filter(([, minutes]) => minutes).map(([state, minutes]) => state + " " + durationText(minutes)).join(", "));
+      bar.setAttribute("aria-label", parts.filter(([, minutes]) => minutes).map(([state, minutes]) => labelOf(state) + " " + durationText(minutes)).join(", "));
       row.append(label, bar);
       return row;
     });
     const legend = document.createElement("ul");
     legend.className = "desk-balance-legend";
-    for (const state of [...states, t.balanceUnrecorded]) {
-      const minutes = buckets.reduce((sum, bucket) => sum + (state === t.balanceUnrecorded ? bucket.unrecorded : bucket.states[state] || 0), 0);
+    for (const state of [...states, null]) {
+      const minutes = buckets.reduce((sum, bucket) => sum + (state === null ? bucket.unrecorded : bucket.states[state] || 0), 0);
       const entry = document.createElement("li");
-      entry.dataset.state = state === t.balanceUnrecorded ? "" : state;
-      entry.className = state === t.balanceUnrecorded ? "unrecorded" : "";
+      entry.dataset.state = state ?? "";
+      entry.classList.toggle("unrecorded", state === null);
       entry.style.setProperty("--hue", String(states.indexOf(state) * 67 % 360));
-      entry.textContent = state + " " + durationText(minutes);
+      entry.textContent = labelOf(state) + " " + durationText(minutes);
       legend.append(entry);
     }
     fill("balance", [...rows, legend], "");
@@ -4471,8 +4489,9 @@
   // Each block loads on its own, so one failing request leaves the others usable.
   const deadlineHorizonOf = (settings, name) => settings.deadlineCopies?.[name] ?? settings.deadlineHorizon;
   const deadlineWidgets = () => layout.cols.flat().filter(name => widgetType(name) === "deadlines" && visibleInColumn(name));
-  const loadDeadlineWidgets = () => Promise.all(deadlineWidgets().map(loadDeadlineWidget));
-  function loadDeadlineWidget(name) {
+  const loadDeadlineWidgets = readCommandCenter =>
+    Promise.all(deadlineWidgets().map(name => loadDeadlineWidget(name, readCommandCenter)));
+  function loadDeadlineWidget(name, readCommandCenter = api) {
     const day = selectedDate(), horizon = deadlineHorizonOf(layout, name);
     const linked = linkDeadlines && day !== today;
     preparePanelView(name, (linked ? "date:" + day : "today:" + today) + ":" + (horizon || 0)
@@ -4484,7 +4503,8 @@
     const withDone = Boolean(layout.deadlineDone?.[name]);
     if (!linked) {
       const path = scoped("/api/command-center?date=" + today + "&horizon=" + (horizon || 14));
-      const paths = withDone ? [path, scopedList("/api/items?type=T,D")] : [path];
+      const paths = [() => readCommandCenter(path)];
+      if (withDone) paths.push(scopedList("/api/items?type=T,D"));
       return loadPanel(name, paths, (data, list) => renderDeadlines(data, horizon, name,
         withDone ? completedDeadlineRefs(list, today, addDays(today, horizon || 14)) : []), fail);
     }
@@ -4502,9 +4522,9 @@
       }
     }, fail);
   }
-  function loadInfoPanel(name) {
+  function loadInfoPanel(name, readCommandCenter = api) {
     if (!widgetVisible(name)) return;
-    if (name === "deadlines") return loadDeadlineWidgets().then(results => !results.includes(false));
+    if (name === "deadlines") return loadDeadlineWidgets(readCommandCenter).then(results => !results.includes(false));
     const onFirstFailure = () => fill(name, [], t.loadFailed);
     if (name === "matrix") {
       if (!$("matrix").hasChildNodes()) note(name, t.loading);
@@ -4518,13 +4538,14 @@
     if (name === "lifecalendar") { renderLifeCalendar(); return Promise.resolve(true); }
     if (name === "review") return loadPanel(name, ["/api/review?" + reviewQuery()], renderReview, onFirstFailure);
     const date = "/api/command-center?date=" + today;
+    const all = scoped(date), own = scoped(date + "&person=self");
     const [paths, render] = {
       habits: [[scopedList("/api/items?type=H")], renderHabits],
-      messages: [[scoped(date + "&person=self"), scoped("/api/notes?limit=5")], renderMessages],
-      summary: [[scoped(date), scopedList((layout.summaryView && layout.summaryView !== "projects") ||
+      messages: [[() => readCommandCenter(own), scoped("/api/notes?limit=5")], renderMessages],
+      summary: [[() => readCommandCenter(all), scopedList((layout.summaryView && layout.summaryView !== "projects") ||
         Object.values(layout.copyViews || {}).some(view => view.summaryView)
         ? "/api/items?type=T,H" : "/api/items?type=T")], renderSummary],
-      inbox: [[scoped(date + "&person=self")], renderInbox],
+      inbox: [[() => readCommandCenter(own)], renderInbox],
       statistics: [["/api/stats/summary"], renderStatistics]
     }[name];
     return loadPanel(name, paths, render, onFirstFailure);
@@ -4540,13 +4561,20 @@
   // any failed; a superseded run resolves with the newer one.
   async function runLoad() {
     const mine = ++generation;
+    // Share only identical reads in this refresh. A panel retry or a load
+    // after a write must fetch a fresh snapshot, even if this load is pending.
+    const commandCenterReads = new Map();
+    const readCommandCenter = path => {
+      if (!commandCenterReads.has(path)) commandCenterReads.set(path, api(path));
+      return commandCenterReads.get(path);
+    };
     $("desk-date").value = selectedDate();
     $("open-top").href = "/?lang=" + lang;
     updatePlannerLink();
     const results = await Promise.all([
-      loadSearch(), ...SAVED_SEARCH_SLOTS.map(loadSavedSearch), loadAttention(),
-      loadFocus(), loadBookmarks(), loadStatusPanel(), loadTasksPanel(), loadCalendarPanel(),
-      ...INFORMATION.map(loadInfoPanel), loadDateTargets()
+      loadSearch(), ...SAVED_SEARCH_SLOTS.map(loadSavedSearch), loadAttention(readCommandCenter),
+      loadFocus(), loadBookmarks(), loadStatusPanel(), loadTasksPanel(readCommandCenter), loadCalendarPanel(),
+      ...INFORMATION.map(name => loadInfoPanel(name, readCommandCenter)), loadDateTargets()
     ]);
     return mine === generation ? !results.includes(false) : latestLoad;
   }
@@ -5098,31 +5126,31 @@
   const widgetVisible = (name, settings = layout) => settings.cols.some(col =>
     col.some(id => widgetType(id) === name && !settings.hidden.includes(id)));
   const copyObservers = new Map(), copyRefreshers = new Map(), copySourceArgs = {};
-  // Render the source widget with a copy's display settings, snapshot it and restore the source.
+  // Render a copy into a detached snapshot so its observers and controls do not
+  // trigger renders or replace focused elements in the original widget.
   function copyViewSnapshot(name, type, source) {
     const keys = COPY_VIEW_KEYS[type], view = layout.copyViews?.[name];
-    if (!keys || !view) return null;
-    const rerender = {calendar: () => renderTimeline(),
-      habits: () => copySourceArgs.habits && renderHabits(...copySourceArgs.habits),
-      summary: () => copySourceArgs.summary && renderSummary(...copySourceArgs.summary)}[type];
-    if (type !== "calendar" && !copySourceArgs[type]) return null;
+    if (!keys || !view || type !== "calendar" && !copySourceArgs[type]) {
+      miniGraphs.delete(name);
+      return null;
+    }
+    const snapshot = source.cloneNode(true);
+    const box = snapshot.querySelector(type === "calendar" ? "#timeline" : "#" + type);
+    const render = {calendar: renderTimeline, habits: renderHabits, summary: renderSummary}[type];
     const saved = keys.map(key => [key, Object.hasOwn(layout, key), layout[key]]);
-    const graph = miniGraphs.get(type);
     try {
       for (const key of keys) {
         if (!Object.hasOwn(view, key)) continue;
         if (view[key] === "") delete layout[key];
         else layout[key] = view[key];
       }
-      rerender();
-      return source.cloneNode(true);
+      render(...(copySourceArgs[type] || []), box, name);
+      return snapshot;
     } finally {
       for (const [key, had, value] of saved) {
         if (had) layout[key] = value;
         else delete layout[key];
       }
-      rerender();
-      if (graph) miniGraphs.set(type, graph);
     }
   }
   function widgetView(name) {
@@ -5171,7 +5199,6 @@
       body.append(projection);
       const render = () => {
         const snapshot = copyViewSnapshot(name, type, source) || source.cloneNode(true);
-        observer?.takeRecords();
         const fields = source.querySelectorAll("textarea");
         snapshot.querySelectorAll("textarea").forEach((field, index) => {
           const text = document.createElement("p");
@@ -5184,6 +5211,9 @@
         for (const control of snapshot.querySelectorAll("button, a")) {
           const text = document.createElement("span");
           text.className = control.className;
+          for (const attr of ["data-habit-day", "data-date", "title"]) {
+            if (control.hasAttribute(attr)) text.setAttribute(attr, control.getAttribute(attr));
+          }
           text.append(...control.childNodes);
           control.replaceWith(text);
         }
@@ -5191,6 +5221,7 @@
           for (const attribute of ["id", "name", "for", "aria-labelledby", "aria-describedby", "aria-live", "autofocus"]) node.removeAttribute(attribute);
         }
         projection.replaceChildren(...snapshot.childNodes);
+        if (zone.dataset.widgetDisplay === "summary") refreshWidgetSummary(zone);
       };
       let queued = false;
       const schedule = () => {
@@ -5202,7 +5233,7 @@
         });
       };
       copyRefreshers.set(name, schedule);
-      var observer = new MutationObserver(schedule);
+      const observer = new MutationObserver(schedule);
       observer.observe(source, {childList: true, subtree: true, characterData: true, attributes: true,
         attributeFilter: ["class", "hidden", "data-now", "value"]});
       source.addEventListener("input", schedule);
@@ -5764,14 +5795,14 @@
         layout.calendarHours !== previous.calendarHours) renderTimeline();
     deadlineWidgets().filter(name => previous.hidden.includes(name) || !previous.cols.flat().includes(name) ||
       (deadlineHorizonOf(layout, name) !== deadlineHorizonOf(previous, name)
-        || Boolean(layout.deadlineDone?.[name]) !== Boolean(previous.deadlineDone?.[name]))).forEach(loadDeadlineWidget);
+        || Boolean(layout.deadlineDone?.[name]) !== Boolean(previous.deadlineDone?.[name]))).forEach(name => loadDeadlineWidget(name));
     INFORMATION.filter(name => name !== "deadlines" && (revealed(name) ||
       (name === "summary" && (layout.summaryView !== previous.summaryView || layout.summaryProject !== previous.summaryProject ||
         JSON.stringify(layout.copyViews || {}) !== JSON.stringify(previous.copyViews || {}))) ||
       (name === "habits" && layout.habitWeeks !== previous.habitWeeks) ||
       (name === "mood" && (layout.moodDays !== previous.moodDays || layout.moodUnit !== previous.moodUnit)) ||
       (name === "balance" && layout.balanceUnit !== previous.balanceUnit) ||
-      (name === "lifecalendar" && (layout.lifeBirth !== previous.lifeBirth || layout.lifeYears !== previous.lifeYears)))).forEach(loadInfoPanel);
+      (name === "lifecalendar" && (layout.lifeBirth !== previous.lifeBirth || layout.lifeYears !== previous.lifeYears)))).forEach(name => loadInfoPanel(name));
     for (const [name, refresh] of copyRefreshers) {
       if (JSON.stringify(layout.copyViews?.[name] || null) !== JSON.stringify(previous.copyViews?.[name] || null)) refresh();
     }
@@ -6104,7 +6135,9 @@
       period: ".desk-date-card-value", datecountdown: ".desk-date-card-value"};
     const tile = $(name + "-zone"), mode = tile?.dataset.widgetDisplay;
     const small = summary || mode === "summary";
-    const density = layout.densities[name], model = miniGraphs.get(type === "deadlines" || DATE_CARD_TYPES.includes(type) ? name : type);
+    const density = layout.densities[name];
+    const model = type === "deadlines" || DATE_CARD_TYPES.includes(type) || layout.copyViews?.[name]
+      ? miniGraphs.get(name) : miniGraphs.get(type);
     if (small && model && density !== "summary") {
       miniGraphPreview(content, model);
       return content;

@@ -352,12 +352,17 @@ class DeskCockpitBrowserTests(unittest.TestCase):
                     page.locator("#detail-close").click()
                     expect(page.locator("#next-title")).to_have_text("13:30 Open task")
                     page.locator("#mode-week").click()
+                    grid_task = calendar.locator(".desk-week-event").filter(
+                        has_text="13:30 Open task"
+                    )
+                    expect(grid_task.locator("small")).to_have_text("Task")
+                    grid_task.press("Enter")
+                    expect(page.locator("#detail-heading")).to_have_text("Open task")
+                    page.locator("#detail-close").click()
+                    page.locator("#mode-month").click()
                     task_row = calendar.locator(".row").filter(
                         has_text="Open task", has=page.locator(".tm", has_text="13:30")
                     )
-                    expect(task_row.locator(".tm")).to_have_text("13:30")
-                    expect(task_row.locator("small")).to_have_text("Task")
-                    page.locator("#mode-month").click()
                     expect(task_row.locator(".tm")).to_have_text("13:30")
                     expect(task_row.locator("small")).to_have_text("Task")
                     page.locator("#mode-day").click()
@@ -420,9 +425,9 @@ class DeskCockpitBrowserTests(unittest.TestCase):
                     expect(mood.locator(".mood-point")).to_have_count(3)
                     expect(mood.locator(".mood-line")).to_have_count(1)
                     mood.locator("summary").click()
-                    expect(
-                        mood.get_by_role("link", name=f"{day} · 4")
-                    ).to_have_attribute("href", f"/planner?date={day}&lang=en")
+                    mood.get_by_role("button", name=f"{day} · Mood trend 4").click()
+                    expect(page.locator("#detail-heading")).to_have_text("Third diary")
+                    page.locator("#detail-close").click()
 
                     page.locator("#layout-open").click()
                     page.locator(
@@ -541,7 +546,7 @@ class DeskCockpitBrowserTests(unittest.TestCase):
                     expect(phone.locator(".desk-habit-history")).to_contain_text(
                         "未記録"
                     )
-                    expect(phone.locator("#mood")).to_contain_text("3日分の記録")
+                    expect(phone.locator("#mood")).to_contain_text("3期間分の記録")
                     self.assertTrue(
                         phone.locator("#cols").evaluate(
                             "el => el.scrollWidth <= el.clientWidth"
@@ -785,6 +790,32 @@ class DeskCockpitBrowserTests(unittest.TestCase):
                 self.assertEqual(
                     source.read_text(encoding="utf-8").count("record:focus_session"), 1
                 )
+                phone.locator("#layout-open").tap()
+                phone.locator('[data-key="add-widget"]').tap()
+                phone.locator('[data-key="pick-focushistory"]').tap()
+                phone.locator("#layout-close").tap()
+                history = phone.locator("#focushistory")
+                expect(history).to_contain_text("0:01")
+                history.locator(".tt button").press("Enter")
+                expect(phone.locator("#detail-dialog")).to_be_visible()
+                phone.locator("#detail-close").tap()
+
+                def reject_history(route):
+                    route.fulfill(
+                        status=503, json={"detail": "Focus history write unavailable"}
+                    )
+
+                phone.route("**/api/items/capture", reject_history)
+                primary.press("Enter")
+                phone.clock.fast_forward(61_000)
+                expect(phone.locator("#feedback")).to_contain_text(
+                    "Focus history write unavailable"
+                )
+                expect(history.locator(".tt button")).to_have_count(1)
+                self.assertEqual(
+                    source.read_text(encoding="utf-8").count("record:focus_session"), 1
+                )
+                phone.unroute("**/api/items/capture", reject_history)
                 phone.evaluate(
                     """localStorage.setItem('desk-pomodoro', JSON.stringify({
                         phase: 'long', until: 0, remaining: 32000

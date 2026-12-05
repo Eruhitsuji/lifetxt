@@ -1,0 +1,20 @@
+schema_version: 1
+verification:
+  checks:
+  - type: metadata
+    result: The tag version check passed, and the CLI reported 1.0.5.1 from a fresh installation of the locally built wheel.
+    status: passed
+  - type: policy
+    result: Strict release policy, CLI safety release gate, release documentation validation and the 14 traceability gate tests passed locally.
+    status: passed
+  - type: integration
+    result: PR CI, exact-source main CI, and 14-target preflight remain pending.
+    status: not_run
+  reviews:
+  - reviewer: Independent audit and merge authority
+    result: pending
+  - reviewer: Release Authority
+    result: pending
+release_evidence:
+  publication: not_run
+  recovery: Revert unpublished preparation or follow immutable retry and correction rules after publication.

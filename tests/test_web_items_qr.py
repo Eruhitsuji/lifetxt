@@ -5,8 +5,8 @@ import subprocess
 import unittest
 from importlib import resources
 
+from lifetxt import webapp
 from lifetxt.parser import parse_text
-from lifetxt.webapp import api_item
 
 
 _JS_CHECK = r"""
@@ -113,13 +113,13 @@ class WebItemsQrTests(unittest.TestCase):
             "  |  次の行\n"
         )
         child = items[1]
-        row = api_item(child)
+        row = webapp.api_item(child)
         self.assertTrue(row["text"].startswith("  [ ]"))
         self.assertTrue(row["selection_text"].startswith("[ ]"))
         selected, _ = parse_text(row["selection_text"], check_references=False)
         self.assertEqual(selected[0].details, child.details)
         self.assertEqual(selected[0].details["parent"], ["parent"])
-        self.assertNotIn("selection_text", api_item(items[0]))
+        self.assertNotIn("selection_text", webapp.api_item(items[0]))
 
     @unittest.skipUnless(shutil.which("node"), "node is required for the QR codec")
     def test_web_qr_round_trip_capacity_and_import_guards(self):

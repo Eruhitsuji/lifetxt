@@ -1688,3 +1688,4 @@ body[data-desk-mode="desktop"] #cols:not([data-flow])
 }
 .desk-week-event { position: absolute; }
 .desk-week-event:focus-visible, .desk-week-allday > span:focus-visible { outline: 2px solid var(--accent); }
+.desk-capture-actions{display:flex;flex-wrap:wrap;gap:6px;padding:0 16px 8px;background:var(--raise)}.desk-capture-actions[hidden]{display:none}.desk-capture-actions .go{max-inline-size:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

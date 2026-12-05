@@ -16,7 +16,9 @@ def _between(start, end):
 
 @unittest.skipUnless(shutil.which("node"), "node is not available")
 class DeskWidgetRenderingTests(unittest.TestCase):
-    def test_task_hierarchy_preserves_visible_entries_with_ambiguous_relationships(self):
+    def test_task_hierarchy_preserves_visible_entries_with_ambiguous_relationships(
+        self,
+    ):
         scenario = """
 const assert = require("node:assert/strict");
 const entry = (title, id, parent, section) => ({title, section, item: {id, details: {parent}}});
@@ -39,7 +41,8 @@ assert.equal(result.find(row => row.title === "self").depth, 0);
 """
         result = subprocess.run(
             ["node", "-"],
-            input=_between("  function taskHierarchy", "  function indentTask") + scenario,
+            input=_between("  function taskHierarchy", "  function indentTask")
+            + scenario,
             capture_output=True,
             text=True,
             timeout=15,
@@ -344,7 +347,6 @@ assert.deepEqual(freeSlots([], day, 1398), [[1410, 1440]]);
         )
         self.assertEqual(result.returncode, 0, result.stderr)
 
-
     def test_spanning_widget_closes_gap_and_fits_the_viewport(self):
         scenario = """
 const assert = require("node:assert/strict");
@@ -367,7 +369,9 @@ assert.ok(shrunk.tasks >= 140 && shrunk.calendar >= 168);
             ["node", "-"],
             input=(
                 _between("  function widgetFlow(", "  function flowDimensions(")
-                + _between("  function shrinkFlowHeights(", "  function freeWidgetPositions(")
+                + _between(
+                    "  function shrinkFlowHeights(", "  function freeWidgetPositions("
+                )
                 + scenario
             ),
             capture_output=True,
@@ -389,13 +393,68 @@ for (const name of ["", "仕事", "work"]) {
 """
         result = subprocess.run(
             ["node", "-"],
-            input=_between("  function projectHue(", "  function renderDeadlineTimeline(") + scenario,
+            input=_between(
+                "  function projectHue(", "  function renderDeadlineTimeline("
+            )
+            + scenario,
             capture_output=True,
             text=True,
             encoding="utf-8",
             timeout=15,
         )
         self.assertEqual(result.returncode, 0, result.stderr)
+
+    def _run(self, code):
+        result = subprocess.run(
+            ["node", "-"],
+            input=code,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            timeout=15,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_completed_deadlines_are_limited_to_the_window(self):
+        self._run(
+            _between("  function completedDeadlineRefs(", "  function renderDeadlines(")
+            + """
+const assert = require("node:assert/strict");
+const list = {items: [
+  {title: "done in window", status: "[x]", details: {due: ["2026-12-06T09:00"], project: ["work"]}},
+  {title: "done later", status: "[x]", details: {due: "2027-02-01"}},
+  {title: "open", status: "[ ]", details: {due: "2026-12-06"}},
+  {title: "no due", status: "[x]", details: {}},
+]};
+const refs = completedDeadlineRefs(list, "2026-12-05", "2026-12-19");
+assert.deepEqual(refs.map(r => [r.title, r.due, r.project, r.done]), [["done in window", "2026-12-06", "work", true]]);
+assert.deepEqual(completedDeadlineRefs(null, "a", "b"), []);
+"""
+        )
+
+    def test_resume_only_offers_the_stopped_open_task(self):
+        self._run(
+            """
+const assert = require("node:assert/strict");
+const store = {};
+globalThis.localStorage = {getItem: k => store[k] ?? null, setItem: (k, v) => { store[k] = String(v); }};
+let items = [{id: "a", title: "A", status: "[ ]", editable: true}, {id: "b", title: "B", status: "[x]", editable: true}];
+const pathFor = () => "life.txt";
+const mutate = () => {}, saveWithUndo = () => {}, putBody = () => "{}";
+"""
+            + _between("  const RESUME_KEY", "  function prefillCapture(")
+            + """
+assert.equal(resumableTask(), null);
+store[RESUME_KEY] = JSON.stringify({id: "a"});
+assert.equal(resumableTask().title, "A");
+store[RESUME_KEY] = JSON.stringify({id: "b"});
+assert.equal(resumableTask(), null);
+store[RESUME_KEY] = "{broken";
+assert.equal(resumableTask(), null);
+toggleStart({id: "c", title: "C", status: "[/]"});
+assert.equal(JSON.parse(store[RESUME_KEY]).id, "c");
+"""
+        )
 
 
 @unittest.skipUnless(shutil.which("node"), "node is not available")

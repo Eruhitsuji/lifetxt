@@ -5532,6 +5532,7 @@ traceability:
     - requirement_id: req-web-personal-context-stale-inspection
       capability_id: cap-personal-context-toolkit
       task_issue: https://github.com/Eruhitsuji/lifetxt/issues/1940
+      pull_request: https://github.com/Eruhitsuji/lifetxt/pull/1942
       changed_files_or_scope:
         - lifetxt/personal_context.py
         - lifetxt/webapp.py
@@ -19348,6 +19349,7 @@ traceability:
     - requirement_id: req-web-personal-context-review-policy
       capability_id: cap-personal-context-currentness
       task_issue: https://github.com/Eruhitsuji/lifetxt/issues/1941
+      pull_request: https://github.com/Eruhitsuji/lifetxt/pull/1942
       changed_files_or_scope:
         - lifetxt/model.py
         - life_txt_format_spec.md

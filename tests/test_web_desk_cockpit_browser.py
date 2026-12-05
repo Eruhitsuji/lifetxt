@@ -489,3 +489,158 @@ class DeskCockpitBrowserTests(unittest.TestCase):
                     page.locator("#desk-expanded-close").click()
                 finally:
                     browser.close()
+
+    def test_mobile_capture_with_keyboard(self):
+        try:
+            from fastapi.testclient import TestClient
+            from playwright.sync_api import expect, sync_playwright
+        except ImportError:
+            self.skipTest("Optional Web/Playwright dependencies unavailable")
+
+        from lifetxt import bootstrap_legacy_surfaces
+
+        bootstrap_legacy_surfaces()
+        from lifetxt.webapp import create_app
+
+        with (
+            tempfile.TemporaryDirectory() as directory,
+            sync_playwright() as playwright,
+        ):
+            executable = browser_path() or playwright.chromium.executable_path
+            if not Path(executable).is_file():
+                self.skipTest("Optional Chromium unavailable")
+            source = Path(directory, "life.txt")
+            source.write_text('[ ] T "Sample task"\n', encoding="utf-8")
+            with (
+                TestClient(create_app(paths=[str(source)])) as client,
+                playwright.chromium.launch(
+                    executable_path=executable, headless=True, args=["--no-sandbox"]
+                ) as browser,
+            ):
+
+                def serve(route):
+                    url = urlsplit(route.request.url)
+                    response = client.request(
+                        route.request.method,
+                        url.path + ("?" + url.query if url.query else ""),
+                        content=route.request.post_data_buffer,
+                        headers={
+                            key: value
+                            for key, value in route.request.headers.items()
+                            if key in {"content-type", "if-match"}
+                        },
+                    )
+                    route.fulfill(
+                        status=response.status_code,
+                        headers=dict(response.headers),
+                        body=response.content,
+                    )
+
+                phone = browser.new_page(
+                    viewport={"width": 390, "height": 844},
+                    is_mobile=True,
+                    has_touch=True,
+                )
+                phone.route("http://desk.test/**", serve)
+                phone.goto("http://desk.test/desk?lang=ja")
+                expect(phone.locator("#desk-refresh")).to_be_enabled()
+                phone.locator('#desk-jump a[href="#capture-zone"]').tap()
+                input_field = phone.locator("#capture-text")
+                form = phone.locator("#capture-form")
+                syntax = form.locator("#capture-syntax")
+                submit = form.locator("button[type=submit]")
+                preview = phone.locator("#capture-preview")
+                expect(input_field).to_be_in_viewport()
+                expect(input_field).to_have_attribute("autocorrect", "off")
+                expect(input_field).to_have_attribute("autocapitalize", "none")
+                expect(input_field).to_have_attribute("spellcheck", "false")
+                input_field.tap()
+                phone.evaluate(
+                    """() => {
+                        Object.defineProperties(visualViewport, {
+                            height: {value: 245, configurable: true},
+                            offsetTop: {value: 23, configurable: true}
+                        });
+                        visualViewport.dispatchEvent(new Event('resize'));
+                    }"""
+                )
+                expect(phone.locator("body")).to_have_attribute(
+                    "data-desk-keyboard", ""
+                )
+                phone.wait_for_function(
+                    """() => {
+                        const canvas = document.getElementById('cols').getBoundingClientRect();
+                        const form = document.getElementById('capture-form').getBoundingClientRect();
+                        return form.top >= canvas.top - 1 && form.bottom <= canvas.bottom + 1;
+                    }"""
+                )
+                expect(input_field).to_be_focused()
+                with phone.expect_event(
+                    "requestfinished",
+                    predicate=lambda request: request.url.endswith(
+                        "/api/quick/resolve"
+                    ),
+                ) as rejected_preview:
+                    input_field.fill("[ ]")
+                # A completed preview round trip must not show unfinished-input errors.
+                self.assertFalse(rejected_preview.value.response().ok)
+                phone.evaluate("() => new Promise(requestAnimationFrame)")
+                expect(preview).to_be_empty()
+                input_field.press("Enter")
+                expect(preview).to_have_attribute("data-error", "")
+                expect(preview).not_to_be_empty()
+                expect(input_field).to_have_value("[ ]")
+
+                with phone.expect_response("**/api/quick/resolve"):
+                    input_field.fill("Test quick add from the phone ^today")
+                expect(preview).to_contain_text("due:")
+                expect(preview).not_to_have_attribute("data-error", "")
+                self.assertFalse(
+                    input_field.evaluate(
+                        """el => el.dispatchEvent(new KeyboardEvent('keydown', {
+                        key: 'Enter', keyCode: 229, bubbles: true, cancelable: true
+                    }))"""
+                    )
+                )
+                captures = []
+
+                def record_capture(request):
+                    if request.url.endswith("/api/items/capture"):
+                        captures.append(request)
+
+                phone.on("request", record_capture)
+                input_field.dispatch_event("compositionstart")
+                input_field.press("Enter")
+                with phone.expect_response("**/api/quick/resolve"):
+                    input_field.dispatch_event("compositionend")
+                self.assertEqual(captures, [])
+                phone.remove_listener("request", record_capture)
+                input_field.press("Enter")
+                expect(input_field).to_have_value("")
+                self.assertIn(
+                    "Test quick add from the phone",
+                    source.read_text(encoding="utf-8"),
+                )
+
+                syntax.select_option("todo")
+                input_field.fill("(A) Capture from todo.txt +Study")
+                input_field.press("Enter")
+                expect(preview).to_contain_text("Capture from todo.txt")
+                expect(submit).to_have_text("追加を確定")
+                self.assertNotIn(
+                    "Capture from todo.txt", source.read_text(encoding="utf-8")
+                )
+                submit.tap()
+                expect(input_field).to_have_value("")
+                self.assertIn(
+                    "Capture from todo.txt",
+                    source.read_text(encoding="utf-8"),
+                )
+                phone.evaluate(
+                    """() => {
+                        delete visualViewport.height;
+                        delete visualViewport.offsetTop;
+                        visualViewport.dispatchEvent(new Event('resize'));
+                    }"""
+                )
+                expect(phone.locator("#desk-jump")).to_be_visible()

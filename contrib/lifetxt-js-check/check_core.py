@@ -130,6 +130,13 @@ def cases():
             diagnostic_keys=("custom",),
         ),
         Case(
+            "Note review policy is a type-specific field",
+            "[N] N Fact id:fact person:self review:never\n"
+            "[ ] T Task id:task review:never\n",
+            core=(("warning", "W106", 2, None),),
+            diagnostic_keys=("review",),
+        ),
+        Case(
             "malformed detail after a Unicode title",
             "# comment\n[ ] T 日本😀 tag=value\n[ ] T next\n",
             core=(("error", "E010", 2, 11),),

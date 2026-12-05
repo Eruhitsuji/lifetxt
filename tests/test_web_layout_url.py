@@ -116,6 +116,16 @@ for (const value of [7, 14, 30, 90]) {
 for (const value of [0, -7, 13, "14", 91, {days: 14}]) {
   assert.equal(readLayout({...legacy, deadlineHorizon: value}).deadlineHorizon, undefined);
 }
+const copied = {...legacy, cols: [[...legacy.cols[0], "calendar~0123456789ab", "habits~0123456789ab"], legacy.cols[1]],
+  copyViews: {"calendar~0123456789ab": {calendarView: "clock", calendarSeries: "recorded", calendarHours: "bogus"},
+    "habits~0123456789ab": {habitWeeks: 4}, "calendar": {calendarView: "clock"}, "tasks~0123456789ab": {calendarView: "clock"}}};
+assert.deepEqual(readLayout(copied).copyViews,
+  {"calendar~0123456789ab": {calendarView: "clock", calendarSeries: "recorded"}, "habits~0123456789ab": {habitWeeks: 4}});
+const viewed = readLayout(copied);
+assert.equal(viewOf(viewed, "calendar~0123456789ab", "calendarView"), "clock");
+assert.equal(viewOf(viewed, "calendar", "calendarView"), undefined);
+setView(viewed, "habits~0123456789ab", "habitWeeks", undefined);
+assert.equal(viewOf({...viewed, habitWeeks: 12}, "habits~0123456789ab", "habitWeeks"), undefined);
 assert.equal(expanded.split, 62);
 assert.deepEqual(expanded.heights, {tasks: 240});
 assert.deepEqual(expanded.fonts, {clock: "l"});

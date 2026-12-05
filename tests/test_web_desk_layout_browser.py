@@ -1201,6 +1201,7 @@ class DeskLayoutBrowserTests(unittest.TestCase):
             page.goto(page.url)
             verify_copies()
             page.goto(url + "&preset=standard")
+            expect(page.locator("#desk-refresh")).to_be_enabled()
             expect(widget(timeline)).to_have_count(0)
             page.locator("#layout-open").click()
             page.locator('[data-key="jump-save"]').click()

@@ -724,6 +724,7 @@ class DeskCockpitBrowserTests(unittest.TestCase):
                 phone.clock.install()
                 phone.add_init_script(
                     "localStorage.setItem('desk-alerts', JSON.stringify({pomodoro: true}));"
+                    "localStorage.setItem('desk-refresh-interval', '0');"
                 )
                 phone.goto("http://desk.test/desk?lang=ja&preset=focus")
                 expect(phone.locator("#desk-refresh")).to_be_enabled()
@@ -796,7 +797,8 @@ class DeskCockpitBrowserTests(unittest.TestCase):
                 phone.locator("#layout-close").tap()
                 history = phone.locator("#focushistory")
                 expect(history).to_contain_text("0:01")
-                history.locator(".tt button").press("Enter")
+                records = history.get_by_role("button")
+                records.press("Enter")
                 expect(phone.locator("#detail-dialog")).to_be_visible()
                 phone.locator("#detail-close").tap()
 
@@ -811,7 +813,7 @@ class DeskCockpitBrowserTests(unittest.TestCase):
                 expect(phone.locator("#feedback")).to_contain_text(
                     "Focus history write unavailable"
                 )
-                expect(history.locator(".tt button")).to_have_count(1)
+                expect(records).to_have_count(1)
                 self.assertEqual(
                     source.read_text(encoding="utf-8").count("record:focus_session"), 1
                 )

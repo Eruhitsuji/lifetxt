@@ -36,6 +36,7 @@
       const modal = document.getElementById("bulk-input-modal");
       if (!modal) return;
       invalidateBulkPreview();
+      stopBulkQrCamera();
       modal.classList.remove("open");
       modal.hidden = true;
       if (!document.querySelector(".modal-backdrop.open")) {

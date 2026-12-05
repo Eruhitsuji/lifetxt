@@ -4,6 +4,7 @@ import os
 import sys
 from collections import OrderedDict
 from datetime import datetime, time
+from textwrap import dedent
 
 from .atomic import atomic_write_text
 from . import mutation
@@ -4043,6 +4044,13 @@ def api_item(item, writable_path=None, id_key="id"):
     data["text"] = getattr(item, "source_text", None) or item_to_line(item)
     data["generated"] = bool(getattr(item, "generated", False))
     data["editable"] = is_editable(item, writable_path)
+    if getattr(item, "indent", 0):
+        # A selection can omit or reorder the surrounding lines. Materialize
+        # the inferred parent before lifting this record to column one.
+        try:
+            data["selection_text"] = dedent(item_to_line(item))
+        except ValueError:
+            data["selection_text"] = None
     data["markdown"] = item_markdown_payload(item)
     return data
 

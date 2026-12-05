@@ -5,6 +5,7 @@ import shutil
 import tempfile
 import subprocess
 import unittest
+from importlib import resources
 
 from lifetxt.web_assets import HTML_PAGE
 
@@ -16,12 +17,15 @@ class CalendarLoadingTests(unittest.TestCase):
         end = HTML_PAGE.index("// ── Fullscreen", start)
         fmt_start = HTML_PAGE.index("function _fmtDate(d)")
         fmt_end = HTML_PAGE.index("\n    }", fmt_start) + len("\n    }")
-        grid_start = HTML_PAGE.index("// ── Calendar time grid")
-        grid_end = HTML_PAGE.index("</script>", grid_start)
+        grid_script = (
+            resources.files("lifetxt")
+            .joinpath("web_assets_js_24.js")
+            .read_text(encoding="utf-8")
+        )
         script = (
             HTML_PAGE[start:end]
             + HTML_PAGE[fmt_start:fmt_end]
-            + HTML_PAGE[grid_start:grid_end]
+            + grid_script
             + """
 const assert = require("node:assert/strict");
 let onCalendarClick;

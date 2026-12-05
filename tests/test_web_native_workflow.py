@@ -70,6 +70,7 @@ const context = {
     throw Error("Unexpected API: " + path);
   },
   showToast() {},
+  stopBulkQrCamera() {},
   loadItems: async () => {},
 };
 vm.runInNewContext(source, context);

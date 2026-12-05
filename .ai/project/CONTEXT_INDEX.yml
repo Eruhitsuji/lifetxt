@@ -140,6 +140,21 @@ rules:
     human_interaction_type: Decision Request
     overridable: false
 
+  - id: CTX-LIFETXT-SKILLS-001
+    title: Public lifetxt Agent Skills
+    documents:
+      - lifetxt-skills/README.md
+    load_when:
+      - user_asks_how_an_agent_uses_lifetxt
+      - updating_public_lifetxt_agent_skills
+    applies_to:
+      - Task
+      - Feature
+    severity: recommended
+    required_action: choose_the_relevant_skill_from_the_catalog
+    human_interaction_type: Recommendation
+    overridable: true
+
   - id: CTX-SKILLS-001
     title: Packaged reusable procedures
     documents:

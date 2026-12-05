@@ -13,6 +13,7 @@ server. Choose the path that fits your environment:
 The first two paths work with ChatGPT, Claude, Gemini, or a local model. This
 guide covers their human review steps as well as MCP setup and safety.
 
+- [Agent Skills](#agent-skills)
 - [1. Quick Start](#1-quick-start)
 - [2. Client Configuration](#2-client-configuration)
 - [3. Tool Reference](#3-tool-reference)
@@ -23,6 +24,16 @@ guide covers their human review steps as well as MCP setup and safety.
 - [8. Remote Safe Mode Client Tools](#8-remote-safe-mode-client-tools)
 - [9. Without MCP](#9-without-mcp)
 - [10. Personal AI Memory](#10-personal-ai-memory)
+
+---
+
+## Agent Skills
+
+The official [lifetxt Agent Skills](../../lifetxt-skills/README.md) cover
+format, semantics, querying, mutation, review, and privacy. Install the
+desired skill folders with your client, or supply an individual `SKILL.md`
+with a scoped excerpt in a normal chat. MCP is optional. For example, ask
+“Use lifetxt-format and lifetxt-semantics to turn my notes into draft records.”
 
 ---
 

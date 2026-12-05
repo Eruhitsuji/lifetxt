@@ -1,6 +1,26 @@
 schema_version: 1
 
 capabilities:
+  - id: cap-lifetxt-agent-skills
+    name: Official lifetxt Agent Skills
+    summary: Six portable workflows for format, semantics, querying, mutation, review, and privacy.
+    status: implemented
+    owner: Eruhitsuji
+    source_requirements:
+      - req-lifetxt-agent-skills
+    implementation_locations:
+      - lifetxt-skills/
+      - docs/en/ai-integration.md
+      - docs/ja/ai-integration.md
+    public_interfaces:
+      - Agent Skills SKILL.md files and manual prompt instructions
+    tests_or_evidence:
+      - Agent Skills metadata and link validation
+      - Synthetic CLI and MCP walkthrough
+    related_issues:
+      - https://github.com/Eruhitsuji/lifetxt/issues/1949
+    reuse_policy: Reuse Format 1.0, the Assistant Prompt Profile, and the installed CLI and MCP contracts.
+
   - id: cap-web-desk
     name: Desk always-on work screen
     summary: Scroll-free /desk page with workspace clock, today's calendar timeline and tasks, item detail dialogs, complete/start/stop and quick add through existing revision-guarded APIs, current Status display and change, a full screen toggle and a per-browser screen layout with resizable blocks, optional information blocks, clock display settings, opt-in time alerts, one-tap habit records, a display scope and revision-guarded undo.

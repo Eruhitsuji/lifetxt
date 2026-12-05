@@ -2,6 +2,16 @@ schema_version: 1
 
 traceability:
   chains:
+    - requirement_id: req-lifetxt-agent-skills
+      capability_id: cap-lifetxt-agent-skills
+      task_issue: https://github.com/Eruhitsuji/lifetxt/issues/1949
+      changed_files_or_scope: ["Six portable Agent Skills, discovery in the documentation and context index, and capability registration."]
+      tests_or_evidence:
+        - Six Agent Skills manifests, 164 repository links, two lifetxt record blocks, and eight CLI or stdio MCP examples verified with synthetic inputs.
+        - 355 focused Assistant Prompt Profile, MCP, Personal Context, and traceability tests passed.
+        - python scripts/validate_release_docs.py
+      status: in_review
+
     - requirement_id: req-web-desk-v1
       capability_id: cap-web-desk
       epic: https://github.com/Eruhitsuji/lifetxt/issues/1829

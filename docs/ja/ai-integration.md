@@ -12,6 +12,7 @@ lifetxt は通常の生成AIチャットとの手動テキスト共有でも、�
 最初の2経路はChatGPT、Claude、Gemini、local modelなどで利用できます。
 この文書では人間による確認手順と、MCPのsetup・安全modelを説明します。
 
+- [Agent Skills](#agent-skills)
 - [1. Quick Start](#1-quick-start)
 - [2. Client Configuration](#2-client-configuration)
 - [3. Tool Reference](#3-tool-reference)
@@ -22,6 +23,18 @@ lifetxt は通常の生成AIチャットとの手動テキスト共有でも、�
 - [8. Remote Safe Mode Client Tools](#8-remote-safe-mode-client-tools)
 - [9. Without MCP](#9-without-mcp)
 - [10. Personal AI Memory](#10-personal-ai-memory)
+
+---
+
+## Agent Skills
+
+[公式 lifetxt Agent Skills](../../lifetxt-skills/README.md) は、文法、意味論、検索、
+変更、振り返り、プライバシーの6つを扱います。必要なスキルのフォルダーを、
+利用するクライアントが指定するスキル配置先に置いてください。通常のチャットでは、
+対象の `SKILL.md` と必要最小限のレコードを添付する方法も使えます。MCP は任意です。
+
+たとえば「`lifetxt-semantics` と `lifetxt-format` を使って、1月8日に作業し、
+1月10日までに終えるタスクを下書きしてください」と依頼できます。
 
 ---
 

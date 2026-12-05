@@ -58,6 +58,7 @@ including directly supplying the profile if needed, validation, and human review
 | Run the browser interface | [Web UI guide](./docs/en/web.md) | [Web UI ガイド](./docs/ja/web.md) |
 | Capture records with shorthand | [Quick capture](./docs/en/quick-capture.md) | [クイック入力](./docs/ja/quick-capture.md) |
 | Draft records with AI or connect via MCP | [AI integration](./docs/en/ai-integration.md) | [AI・MCP 連携](./docs/ja/ai-integration.md) |
+| Use lifetxt from an agent with reusable skills | [Agent Skills](./lifetxt-skills/README.md) | [Agent Skills の使い方](./docs/ja/ai-integration.md#agent-skills) |
 | Check the file syntax | [Format 1.0 specification](./docs/en/life_txt_format_spec.md) | [Format 1.0 仕様](./docs/ja/life_txt_format_spec.md) |
 
 ## Getting Started

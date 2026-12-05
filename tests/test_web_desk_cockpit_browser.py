@@ -67,6 +67,180 @@ class DeskCockpitBrowserTests(unittest.TestCase):
                             "href", f"/planner?date={day}&lang={lang}"
                         )
 
+    def test_quick_status_widget(self):
+        try:
+            from fastapi.testclient import TestClient
+            from playwright.sync_api import expect, sync_playwright
+        except ImportError:
+            self.skipTest("Optional Web/Playwright dependencies unavailable")
+
+        from lifetxt import bootstrap_legacy_surfaces
+
+        bootstrap_legacy_surfaces()
+        from lifetxt.webapp import create_app
+
+        with (
+            tempfile.TemporaryDirectory() as directory,
+            sync_playwright() as playwright,
+        ):
+            executable = browser_path() or playwright.chromium.executable_path
+            if not Path(executable).is_file():
+                self.skipTest("Optional Chromium unavailable")
+            source = Path(directory, "life.txt")
+            source.write_text('[ ] T "Sample task"\n', encoding="utf-8")
+            app = create_app(paths=[str(source)], writable_path=str(source))
+            with (
+                TestClient(app) as client,
+                playwright.chromium.launch(
+                    executable_path=executable, headless=True, args=["--no-sandbox"]
+                ) as browser,
+            ):
+                phone = browser.new_page(
+                    viewport={"width": 390, "height": 844},
+                    is_mobile=True,
+                    has_touch=True,
+                )
+                writes = []
+
+                def serve(route):
+                    url = urlsplit(route.request.url)
+                    headers = {
+                        key: value
+                        for key, value in route.request.headers.items()
+                        if key in {"content-type", "if-match"}
+                    }
+                    if url.path == "/api/status" and route.request.method == "POST":
+                        writes.append(route.request.post_data_json)
+                        self.assertTrue(headers.get("if-match"))
+                    response = client.request(
+                        route.request.method,
+                        url.path + ("?" + url.query if url.query else ""),
+                        content=route.request.post_data_buffer,
+                        headers=headers,
+                    )
+                    route.fulfill(
+                        status=response.status_code,
+                        headers=dict(response.headers),
+                        body=response.content,
+                    )
+
+                phone.route("http://desk.test/**", serve)
+                phone.goto("http://desk.test/desk?lang=ja")
+                card = phone.locator("#status-card")
+                state = card.locator("#status-state")
+                dialog = phone.get_by_role("dialog", name="状態を変更")
+                select = dialog.get_by_label("状態を選択")
+                custom = dialog.get_by_label("カスタム状態")
+                title = dialog.get_by_label("活動名（任意）")
+                save = dialog.get_by_role("button", name="設定", exact=True)
+                end = dialog.get_by_role("button", name="現在の状態を終了")
+                feedback = phone.locator("#feedback")
+                active_status_path = "/api/status?person=self&active=true"
+
+                expect(card.locator("#status-edit")).to_be_visible()
+                expect(state).to_have_text("現在設定なし")
+                card.tap()
+                expect(select).to_be_focused()
+                expect(end).to_have_count(0)
+                self.assertEqual(
+                    select.locator("option").evaluate_all(
+                        "options => options.map(o => o.value)"
+                    ),
+                    client.get("/api/config").json()["status_states"] + [""],
+                )
+                select.select_option("focus")
+                expect(select.locator("option:checked")).to_have_text("集中")
+                expect(custom).to_be_hidden()
+                self.assertEqual(writes, [])
+                title.fill("Deep work")
+                title.press("Enter")
+                expect(dialog).to_be_hidden()
+                expect(state).to_have_text("集中")
+                expect(card.locator("#status-title")).to_have_text("Deep work")
+                expect(card.locator("#status-since")).to_contain_text("から")
+                expect(feedback).to_have_text("更新しました。")
+                self.assertEqual(writes, [{"state": "focus", "title": "Deep work"}])
+
+                card.tap()
+                expect(select).to_have_value("focus")
+                expect(title).to_have_value("")
+                title.fill("Keep the previous title")
+                save.click()
+                expect(feedback).to_contain_text("すでに同じ状態")
+                expect(card.locator("#status-title")).to_have_text("Deep work")
+
+                card.tap()
+                select.select_option("")
+                expect(custom).to_be_focused()
+                expect(custom).to_have_attribute("required", "")
+                custom.fill("  ")
+                save.click()
+                expect(dialog.get_by_role("alert")).to_have_text(
+                    "カスタム状態を入力してください。"
+                )
+                self.assertEqual(len(writes), 2)
+                custom.fill("Reading <notes>")
+                select.select_option("busy")
+                expect(custom).to_be_hidden()
+                select.select_option("")
+                expect(custom).to_have_value("Reading <notes>")
+                # A second activation while the first request is pending must not POST.
+                save.evaluate("button => { button.click(); button.click(); }")
+                expect(state).to_have_text("Reading <notes>")
+                expect(feedback).to_have_text("更新しました。")
+                self.assertEqual(len(writes), 3)
+                self.assertEqual(writes[-1], {"state": "Reading <notes>"})
+                self.assertEqual(
+                    len(client.get(active_status_path).json()["records"]), 1
+                )
+
+                card.tap()
+                expect(custom).to_have_value("Reading <notes>")
+                dialog.get_by_label("同じ状態でも再開始する").check()
+                title.fill("New session")
+                save.click()
+                expect(card.locator("#status-title")).to_have_text("New session")
+                expect(feedback).to_have_text("更新しました。")
+                self.assertTrue(writes[-1]["force"])
+
+                card.tap()
+                custom.fill("Draft state")
+                title.fill("Draft activity")
+                revision = client.get(active_status_path).headers["etag"]
+                self.assertEqual(
+                    client.post(
+                        "/api/status",
+                        json={"state": "away"},
+                        headers={"If-Match": revision},
+                    ).status_code,
+                    201,
+                )
+                save.click()
+                expect(dialog.get_by_role("alert")).to_contain_text(
+                    "フォームを閉じて開き直し"
+                )
+                expect(save).to_be_disabled()
+                expect(custom).to_have_value("Draft state")
+                expect(title).to_have_value("Draft activity")
+                expect(state).to_have_text("離席中")
+                self.assertEqual(len(writes), 5)
+                dialog.get_by_role("button", name="閉じる").click()
+
+                card.tap()
+                select.select_option("")
+                end.click()  # End works even when the custom field is required and empty.
+                expect(state).to_have_text("現在設定なし")
+                expect(feedback).to_have_text("状態を終了しました。")
+                self.assertEqual(writes[-1], {"end": True})
+                self.assertEqual(client.get(active_status_path).json()["records"], [])
+
+                app.state.read_only = True
+                phone.goto("http://desk.test/desk?lang=en")
+                expect(state).to_have_text("No status")
+                expect(card).to_be_disabled()
+                expect(card.locator("#status-edit")).to_be_hidden()
+                self.assertEqual(len(writes), 6)
+
     def test_preset_visualizations_and_saved_layout(self):
         try:
             from fastapi.testclient import TestClient
@@ -144,7 +318,9 @@ class DeskCockpitBrowserTests(unittest.TestCase):
                     calendar = page.locator("#timeline")
                     expect(calendar.locator(".day-graph-clock")).to_be_visible()
                     expect(calendar.locator(".desk-day-time")).to_have_text("Now 12:00")
-                    expect(calendar.locator(".day-graph-clock .day-tick")).to_have_count(6)
+                    expect(
+                        calendar.locator(".day-graph-clock .day-tick")
+                    ).to_have_count(6)
                     all_day = calendar.locator(".desk-day-rows .desk-result-group")
                     expect(all_day.locator(".sec")).to_have_text("All day · 3")
                     expect(all_day).to_contain_text("All day <b>event</b>")
@@ -280,9 +456,9 @@ class DeskCockpitBrowserTests(unittest.TestCase):
                     task_titles = page.locator("#tasks .task .tt")
                     expect(task_titles).to_have_count(2)
                     expect(task_titles.nth(0)).to_contain_text("Open task")
-                    expect(
-                        page.locator("#tasks .desk-task-child .tt")
-                    ).to_contain_text("Overdue task")
+                    expect(page.locator("#tasks .desk-task-child .tt")).to_contain_text(
+                        "Overdue task"
+                    )
                     expect(page.locator("#count-overdue")).to_contain_text("1")
                     hours = calendar.locator("#desk-day-hours")
                     hours.select_option("morning")
@@ -320,7 +496,9 @@ class DeskCockpitBrowserTests(unittest.TestCase):
                     page.locator("#layout-open").click()
                     page.locator('[data-key="add-widget"]').click()
                     page.locator('[data-key="pick-matrix"]').click()
-                    page.locator('[data-preview-widget="tasks"] .layout-tile-title').click()
+                    page.locator(
+                        '[data-preview-widget="tasks"] .layout-tile-title'
+                    ).click()
                     page.locator('[data-key="tasks-row-view"]').select_option("board")
                     page.locator('[data-key="share"]').click()
                     shared = page.url.replace("lang=en", "lang=ja")
@@ -329,7 +507,9 @@ class DeskCockpitBrowserTests(unittest.TestCase):
                     urgent = matrix.locator('[data-quadrant="Q1"]')
                     expect(urgent).to_have_text("Important and urgent1")
                     matrix.locator('[data-quadrant="unclassified"]').click()
-                    expect(matrix.get_by_role("button", name="Overdue task")).to_be_visible()
+                    expect(
+                        matrix.get_by_role("button", name="Overdue task")
+                    ).to_be_visible()
                     urgent.press("Enter")
                     matrix.get_by_role("button", name="Open task").click()
                     expect(page.locator("#detail-heading")).to_have_text("Open task")
@@ -345,7 +525,9 @@ class DeskCockpitBrowserTests(unittest.TestCase):
                     phone.route("http://desk.test/**", serve)
                     phone.goto(shared)
                     expect(phone.locator(".day-graph-linear")).to_be_visible()
-                    expect(phone.locator("#matrix-heading")).to_have_text("優先度マトリクス")
+                    expect(phone.locator("#matrix-heading")).to_have_text(
+                        "優先度マトリクス"
+                    )
                     board = phone.locator("#tasks .desk-board")
                     expect(board.locator(".desk-board-column")).to_have_count(3)
                     self.assertTrue(

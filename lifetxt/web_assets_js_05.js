@@ -6,7 +6,7 @@
         if (selectedItem && item.line === selectedItem.line && item.editable === selectedItem.editable) {
           node.classList.add("selected");
         }
-        const _bulkKey = String(item.line) + "|" + (item.source || "");
+        const _bulkKey = itemBulkKey(item);
         node.addEventListener("click", (e) => {
           if (e.target.closest(".ref-link")) return;
           if (e.target.closest(".item-check-hit")) return;
@@ -246,10 +246,13 @@
       bulkSelectedLines.clear();
       renderItems(currentItems);
     }
+    function itemBulkKey(item) {
+      return String(item.line) + "|" + (item.source || "");
+    }
     function _bulkTargets(extraFilter) {
       const keys = new Set(bulkSelectedLines);
       return currentItems.filter(i =>
-        keys.has(String(i.line) + "|" + (i.source || "")) && i.editable && (!extraFilter || extraFilter(i))
+        keys.has(itemBulkKey(i)) && i.editable && (!extraFilter || extraFilter(i))
       );
     }
     async function _bulkUpdateStatus(targets, statusValue, message) {

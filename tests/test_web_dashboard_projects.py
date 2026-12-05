@@ -49,6 +49,7 @@ function renderItems(){}
 function updateTagSuggestions(){}
 function syncStatusFilterBtns(){}
 let currentItems=[],selectedItem=null;
+const bulkSelectedLines=new Set();
 const location={pathname:'/app'};
 const history={replaceState(_state,_title,path){href=new URL(path,'https://example.invalid').href;}};
 (async()=>{

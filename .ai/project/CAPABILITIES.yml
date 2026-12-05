@@ -11142,9 +11142,11 @@ capabilities:
       through the established CLI creation boundary (#1441), a Web Quick
       Capture semantic preview/confirmation boundary (#1442), and an explicit
       local/Remote TUI semantic preview/confirmation boundary (#1443).
+      Items can transfer a selected native-text batch via a single QR (#1947).
     status: active
     owner: Eruhitsuji
     source_requirements:
+      - req-web-items-qr-transfer
       - req-structured-json-details
       - req-native-bulk-context-repreview
       - req-web-bulk-input-language-labels
@@ -11161,6 +11163,8 @@ capabilities:
       - req-tui-todo-capture-preview
       - req-web-preview-workspace-context
     implementation_locations:
+      - lifetxt/web_assets_js_qr.js
+      - tests/test_web_items_qr.py
       - lifetxt/json_details.py
       - lifetxt/batch_save.py
       - tests/test_batch_save.py

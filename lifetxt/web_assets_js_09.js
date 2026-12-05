@@ -177,7 +177,7 @@
         if (mode === "none") { bulkClearSelection(); return; }
         if (mode === "all") {
           (currentItems || []).filter(i => i.editable)
-            .forEach(i => bulkSelectedLines.add(String(i.line) + "|" + (i.source || "")));
+            .forEach(i => bulkSelectedLines.add(itemBulkKey(i)));
           renderItems(currentItems);
           return;
         }

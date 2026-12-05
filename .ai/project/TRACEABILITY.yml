@@ -5,6 +5,7 @@ traceability:
     - requirement_id: req-lifetxt-agent-skills
       capability_id: cap-lifetxt-agent-skills
       task_issue: https://github.com/Eruhitsuji/lifetxt/issues/1949
+      pull_request: https://github.com/Eruhitsuji/lifetxt/pull/1950
       changed_files_or_scope: ["Six portable Agent Skills, discovery in the documentation and context index, and capability registration."]
       tests_or_evidence:
         - Six Agent Skills manifests, 164 repository links, two lifetxt record blocks, and eight CLI or stdio MCP examples verified with synthetic inputs.

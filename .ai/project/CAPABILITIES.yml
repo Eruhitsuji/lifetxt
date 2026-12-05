@@ -19,6 +19,8 @@ capabilities:
       - Synthetic CLI and MCP walkthrough
     related_issues:
       - https://github.com/Eruhitsuji/lifetxt/issues/1949
+    related_pull_requests:
+      - https://github.com/Eruhitsuji/lifetxt/pull/1950
     reuse_policy: Reuse Format 1.0, the Assistant Prompt Profile, and the installed CLI and MCP contracts.
 
   - id: cap-web-desk

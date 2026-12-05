@@ -783,7 +783,7 @@ Use `N` for notes and memos.
 Recommended keys:
 
 ```txt
-project tag note body url id
+project tag note body url id review
 ```
 
 | Key | Why it is recommended |
@@ -793,6 +793,7 @@ project tag note body url id
 | `body` | Longer note text, especially with continuation lines |
 | `url` | Related reference |
 | `id` | Stable reference target |
+| `review:never` | Skip periodic age-based review for a Personal Context note |
 
 Example:
 

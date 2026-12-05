@@ -367,7 +367,10 @@ function validateItemDetails(item, report) {
             report('warning', 'invalid-importance', item.line, key);
         }
         if (!KEY_STYLE.test(key)) report('warning', 'detail-key-style', item.line, key);
-        if (!known && !recordKeys?.includes(key)) report('warning', 'custom-detail-key', item.line, key);
+        const noteReviewKey = item.type === 'N' && key === 'review';
+        if (!known && !noteReviewKey && !recordKeys?.includes(key)) {
+            report('warning', 'custom-detail-key', item.line, key);
+        }
 
         let code;
         let accepts;

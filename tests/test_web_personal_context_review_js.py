@@ -13,8 +13,7 @@ def _script_block():
     match = re.search(r"<script>(.*)</script>", HTML_PAGE, re.S)
     assert match is not None
     script = match.group(1)
-    start = script.index("function personalContextSourceRevision")
-    end = script.index("async function loadMorePersonalContext", start)
+    end = script.index("function renderPersonalContextPreview")
     renderer_start = script.index("function personalContextTags")
     return script[renderer_start:end]
 
@@ -26,7 +25,8 @@ _HARNESS = r"""
 // pattern used by tests.test_web_quick_status_js. ──
 const state = {
   current: {
-    setAttribute: () => {},
+    setAttribute: (name, value) => { state.current[name] = value; },
+    getAttribute: name => state.current[name],
     _menus: [],
     querySelectorAll: selector => selector.includes("[open]")
       ? state.current._menus.filter(menu => menu.open) : state.current._menus,
@@ -38,24 +38,25 @@ const state = {
     get innerHTML() { return this._html || ""; },
     dataset: {
       personalContextItems: "[]",
-      personalContextOffset: "0",
       personalContextSourceRevision: "",
     },
   },
-  includeStale: {checked: false},
+  filter: {value: "current"},
 };
 global.document = {
   getElementById: id => {
     if (id === "personal-context-current") return state.current;
-    if (id === "personal-context-include-stale") return state.includeStale;
+    if (id === "personal-context-filter") return state.filter;
     if (id === "personal-context-feedback") return state.feedback || (state.feedback = {textContent: ""});
     return null;
   },
+  querySelectorAll: () => [],
 };
 global.window = {scrollY: 0, scrollTo: (_x, y) => { global.window.scrollY = y; }};
 const t = value => value;
 const escapeHtml = value => String(value);
 let personalContextReadOnly = false;
+let personalContextLoadRevision = 0;
 const personalContextSelectedIds = new Set();
 const PERSONAL_CONTEXT_DOMAINS = ["profile", "preference", "skill", "goal", "project"];
 const PERSONAL_CONTEXT_LABELS = {profile: "Profile", preference: "Preferences", skill: "Skills", goal: "Goals", project: "Projects"};
@@ -102,7 +103,7 @@ async function main() {
   const small = await refreshLoadedPersonalContext();
   results.small_page_calls = apiCalls.length;
   results.small_page_items = small.items.length;
-  results.small_page_offset = state.current.dataset.personalContextOffset;
+  results.small_page_offset = new URLSearchParams(apiCalls[0].path.split("?")[1]).get("offset");
 
   // 2. A range spanning more than one 100-record server page (as produced
   //    by two Load more clicks) is refetched in full, not reset to the
@@ -123,13 +124,34 @@ async function main() {
   results.large_page_ids = large.items.map(row => row.id);
 
   // 3. include_stale is preserved across the refresh.
-  state.includeStale.checked = true;
+  state.filter.value = "include-stale";
   state.current.dataset.personalContextItems = JSON.stringify(fakePage(0, 10, 10).items);
   apiCalls = [];
   apiImpl = async () => fakePage(0, 10, 10);
   await refreshLoadedPersonalContext();
   results.include_stale_forwarded = apiCalls.every(call => call.path.includes("include_stale=true"));
-  state.includeStale.checked = false;
+  state.filter.value = "current";
+
+  // Switching to stale-only clears the selection and preserves the filter
+  // on subsequent pages and on a refresh after the last fact is reviewed.
+  state.filter.value = "stale-only";
+  personalContextSelectedIds.add("item0");
+  apiCalls = [];
+  apiImpl = async (path) => {
+    const params = new URLSearchParams(path.split("?")[1]);
+    return {...fakePage(Number(params.get("offset")), Number(params.get("limit")), 103), stale_only: true};
+  };
+  await changePersonalContextFilter();
+  results.selection_cleared = !personalContextSelectedIds.size;
+  await loadMorePersonalContext();
+  results.stale_only_forwarded = apiCalls.filter(call => call.path.includes("?")).every(call => call.path.includes("stale_only=true"));
+  results.filtered_page_items = JSON.parse(state.current.dataset.personalContextItems).length;
+  personalContextSelectedIds.add("item0");
+  apiImpl = async () => ({...fakePage(0, 100, 0), stale_only: true});
+  await refreshLoadedPersonalContext();
+  results.reviewed_selection_cleared = !personalContextSelectedIds.size;
+  results.filtered_empty = state.current.innerHTML.includes("No records need review.");
+  state.filter.value = "current";
 
   // 4. Scroll position is restored after the refresh (never reset to top
   //    just because a review action ran).
@@ -250,6 +272,13 @@ class PersonalContextReviewJsTests(unittest.TestCase):
 
     def test_include_stale_filter_is_preserved_across_the_refresh(self):
         self.assertTrue(self.results["include_stale_forwarded"])
+
+    def test_stale_only_filter_is_preserved_across_pages_and_review(self):
+        self.assertTrue(self.results["selection_cleared"])
+        self.assertTrue(self.results["stale_only_forwarded"])
+        self.assertEqual(103, self.results["filtered_page_items"])
+        self.assertTrue(self.results["filtered_empty"])
+        self.assertTrue(self.results["reviewed_selection_cleared"])
 
     def test_scroll_position_is_restored_after_refresh(self):
         self.assertEqual(842, self.results["scroll_restored"])

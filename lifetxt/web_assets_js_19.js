@@ -6,6 +6,7 @@
     };
     let personalContextPreviewRecords = [];
     let personalContextReadOnly = false;
+    let personalContextLoadRevision = 0;
     const personalContextSelectedIds = new Set();
 
     function personalContextFactRow(domain = "profile", fact = "") {
@@ -55,6 +56,19 @@
       return Array.isArray(item?.details?.tag) ? item.details.tag : [];
     }
 
+    function personalContextListUrl(limit, offset) {
+      const params = new URLSearchParams({limit, offset});
+      const filter = document.getElementById("personal-context-filter")?.value;
+      if (filter === "include-stale") params.set("include_stale", "true");
+      if (filter === "stale-only") params.set("stale_only", "true");
+      return `/api/personal-context?${params}`;
+    }
+
+    function changePersonalContextFilter() {
+      clearPersonalContextSelection();
+      return loadPersonalContext();
+    }
+
     function renderPersonalContextCurrent(data) {
       const target = document.getElementById("personal-context-current");
       if (!target) return;
@@ -68,7 +82,9 @@
       if (pagination) pagination.hidden = !data?.has_more;
       if (loadMore) loadMore.disabled = false;
       if (!items.length) {
-        target.innerHTML = `<div class="empty-state compact-empty"><div class="empty-title">${t("No current Personal Context yet.")}</div><p>${t("Add a few explicit facts to give tools durable context.")}</p></div>`;
+        target.innerHTML = data?.stale_only
+          ? `<div class="empty-state compact-empty"><div class="empty-title">${t("No records need review.")}</div></div>`
+          : `<div class="empty-state compact-empty"><div class="empty-title">${t("No current Personal Context yet.")}</div><p>${t("Add a few explicit facts to give tools durable context.")}</p></div>`;
         updatePersonalContextSelectionUi();
         return;
       }
@@ -173,52 +189,67 @@
     // Re-fetch exactly the range of records already loaded (never resetting
     // to the first page) so a single-record review action does not discard
     // pagination the user already expanded via Load more (#961).
-    async function fetchPersonalContextRange(count, includeStale) {
+    async function fetchPersonalContextRange(count, requestRevision) {
       const items = [];
       let offset = 0;
       let lastData = null;
       let remaining = Math.max(count, 1);
       while (remaining > 0) {
         const limit = Math.min(remaining, 100);
-        const data = await api(
-          `/api/personal-context?limit=${limit}&offset=${offset}${includeStale ? "&include_stale=true" : ""}`
-        );
+        const data = await api(personalContextListUrl(limit, offset));
+        if (requestRevision !== personalContextLoadRevision) break;
         const batch = data.items || [];
         items.push(...batch);
         lastData = data;
         offset += batch.length;
         remaining -= batch.length;
-        if (!batch.length) break;
+        if (!batch.length || !data.has_more) break;
       }
       return {items, lastData};
     }
 
     async function refreshLoadedPersonalContext() {
       const current = document.getElementById("personal-context-current");
-      const includeStale = !!document.getElementById("personal-context-include-stale")?.checked;
+      const requestRevision = ++personalContextLoadRevision;
       const previousItems = JSON.parse(current?.dataset.personalContextItems || "[]");
       const loadedCount = previousItems.length || 100;
       const scrollY = typeof window !== "undefined" && window.scrollY;
       const openMenuIds = new Set(Array.from(current?.querySelectorAll(".personal-context-review-menu[open]") || [])
         .map(menu => menu.dataset.personalContextId).filter(Boolean));
-      const {items, lastData} = await fetchPersonalContextRange(loadedCount, includeStale);
-      const totalCount = lastData ? lastData.total_count : items.length;
-      const data = Object.assign({}, lastData, {
-        items,
-        offset: 0,
-        has_more: items.length < totalCount,
-      });
-      if (current) {
-        current.dataset.personalContextOffset = "0";
-        current.dataset.personalContextItems = JSON.stringify(items);
-        current.dataset.personalContextSourceRevision = data.source_revision || "";
+
+      current?.setAttribute("aria-busy", "true");
+      try {
+        const {items, lastData} = await fetchPersonalContextRange(loadedCount, requestRevision);
+        if (requestRevision !== personalContextLoadRevision) return;
+        const data = {
+          ...lastData,
+          items,
+          offset: 0,
+          has_more: items.length < (lastData?.total_count ?? items.length),
+        };
+        if (current) {
+          current.dataset.personalContextItems = JSON.stringify(items);
+          current.dataset.personalContextSourceRevision = data.source_revision || "";
+        }
+        if (data.stale_only && personalContextSelectedIds.size) {
+          const listed = new Set(items.map(row => row.id));
+          for (const id of personalContextSelectedIds) {
+            if (!listed.has(id)) personalContextSelectedIds.delete(id);
+          }
+        }
+        renderPersonalContextCurrent(data);
+        current?.querySelectorAll(".personal-context-review-menu").forEach(menu => {
+          if (openMenuIds.has(menu.dataset.personalContextId)) menu.open = true;
+        });
+        if (typeof window !== "undefined" && window.scrollTo) window.scrollTo(0, scrollY || 0);
+        return data;
+      } finally {
+        if (requestRevision === personalContextLoadRevision) {
+          current?.setAttribute("aria-busy", "false");
+          const button = document.getElementById("personal-context-load-more");
+          if (button) button.disabled = false;
+        }
       }
-      renderPersonalContextCurrent(data);
-      current?.querySelectorAll(".personal-context-review-menu").forEach(menu => {
-        if (openMenuIds.has(menu.dataset.personalContextId)) menu.open = true;
-      });
-      if (typeof window !== "undefined" && window.scrollTo) window.scrollTo(0, scrollY || 0);
-      return data;
     }
 
     async function setPersonalContextReviewPolicy(itemId, mode) {
@@ -321,19 +352,19 @@
 
     async function loadMorePersonalContext() {
       const button = document.getElementById("personal-context-load-more");
-      if (button) button.disabled = true;
-      const includeStale = !!document.getElementById("personal-context-include-stale")?.checked;
       const current = document.getElementById("personal-context-current");
-      const offset = Number(current?.dataset.personalContextOffset || 0) + 100;
+      if (!current || current.getAttribute("aria-busy") === "true" || button?.disabled) return;
+      if (button) button.disabled = true;
+      const requestRevision = personalContextLoadRevision;
+      const existing = JSON.parse(current.dataset.personalContextItems || "[]");
       try {
-        const data = await api(`/api/personal-context?limit=100&offset=${offset}${includeStale ? "&include_stale=true" : ""}`);
-        const existing = JSON.parse(current.dataset.personalContextItems || "[]");
+        const data = await api(personalContextListUrl(100, existing.length));
+        if (requestRevision !== personalContextLoadRevision) return;
         data.items = existing.concat(data.items || []);
-        data.has_more = offset + (data.items.length - existing.length) < data.total_count;
-        current.dataset.personalContextOffset = String(offset);
         current.dataset.personalContextItems = JSON.stringify(data.items);
         renderPersonalContextCurrent(data);
       } catch (error) {
+        if (requestRevision !== personalContextLoadRevision) return;
         if (button) button.disabled = false;
         const feedback = document.getElementById("personal-context-feedback");
         if (feedback) feedback.textContent = error.message;
@@ -341,18 +372,25 @@
     }
 
     async function loadPersonalContext() {
+      const requestRevision = ++personalContextLoadRevision;
       const target = document.getElementById("personal-context-current");
-      if (target) target.setAttribute("aria-busy", "true");
+      const pagination = document.getElementById("personal-context-pagination");
+      if (pagination) pagination.hidden = true;
+      if (target) {
+        target.setAttribute("aria-busy", "true");
+        target.innerHTML = `<div class="empty">${t("Loading…")}</div>`;
+        target.dataset.personalContextItems = "[]";
+        target.dataset.personalContextSourceRevision = "";
+      }
       try {
-        const includeStale = !!document.getElementById("personal-context-include-stale")?.checked;
         const [data, health] = await Promise.all([
-          api(`/api/personal-context${includeStale ? "?include_stale=true" : ""}`),
+          api(personalContextListUrl(100, 0)),
           api("/api/health").catch(() => ({})),
         ]);
+        if (requestRevision !== personalContextLoadRevision) return;
         personalContextReadOnly = !!health.read_only;
         renderPersonalContextCurrent(data);
         if (target) {
-          target.dataset.personalContextOffset = String(data.offset || 0);
           target.dataset.personalContextItems = JSON.stringify(data.items || []);
           target.dataset.personalContextSourceRevision = data.source_revision || "";
         }
@@ -363,6 +401,7 @@
           if (feedback) feedback.textContent = t("Read-only mode: you can review and preview, but cannot save.");
         }
       } catch (error) {
+        if (requestRevision !== personalContextLoadRevision) return;
         if (target) {
           target.setAttribute("aria-busy", "false");
           target.innerHTML = `<div class="empty error">${escapeHtml(error.message)}</div>`;

@@ -558,14 +558,15 @@ def create_app(paths=None, writable_path=None, config=None, read_only=False):
         return beginner_profile_payload()
 
     @app.get("/api/personal-context")
-    def get_personal_context(include_stale=False, limit=100, offset=0):
+    def get_personal_context(include_stale=False, limit=100, offset=0, stale_only=False):
         """Expose the shared Personal Context projection, current-only by default."""
         items, diagnostics = read_life_inputs(app.state.paths, app.state.config)
         from .personal_context_review_policy import configured_tag_policies
 
         tag_policies = configured_tag_policies(app.state.config)
         raise_for_errors(diagnostics)
-        include_stale_flag = _bool_query(include_stale)
+        stale_only_flag = _bool_query(stale_only)
+        include_stale_flag = stale_only_flag or _bool_query(include_stale)
         try:
             limit = min(int(limit), 100)
             offset = int(offset)
@@ -585,7 +586,10 @@ def create_app(paths=None, writable_path=None, config=None, read_only=False):
             limit=limit,
             offset=offset,
             tag_policies=tag_policies,
+            stale_only=stale_only_flag,
         )
+        if stale_only_flag:
+            result["stale_only"] = True
         result["has_more"] = offset + result["count"] < result["total_count"]
         if app.state.writable_path and os.path.exists(app.state.writable_path):
             result["source_revision"] = mutation.read_text_snapshot(

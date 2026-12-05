@@ -1334,9 +1334,9 @@ Goals、Projects は新しいschema fieldではなく、通常の単数形 `tag:
 まま保持します。batch atomicityは保証しません。read-only serverでは現在値と
 previewを利用できますが、保存は無効です。overviewはCLI/MCPと同じContext
 Capsuleおよびhealth/currentness resolverを使い、既定はcurrent-onlyです。
-**古い可能性がある事実を表示**を明示すると、stale factを区別して表示し、
-current/stale件数も確認できます。この操作は`updated:`を変更せず、staleをcurrentへ
-昇格させません。レビューしても正しいと判断したstale factには**まだ正しい**を使えます。
+「表示」で「現在＋要確認」または「要確認のみ」を選べます。「要確認のみ」は
+定期再確認が必要な記録（stale）を表示し、再確認や方針変更の後も絞り込みを維持します。
+件数欄には現在と要確認それぞれの全体件数が表示されます。レビューしても正しいと判断したstale factには**まだ正しい**を使えます。
 1件ずつ明示的に再確認し、成功後に件数と表示を更新します。後で確認するものはstaleのまま
 残し、内容が誤っていた場合は **Correct the record** を使います。CLIのcorrection proposal経路も別途利用できます。
 昇格させません。superseded、expired、future-effective、conflicting、

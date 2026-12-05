@@ -546,7 +546,13 @@ __LIFETXT_WEB_STYLES__  </style>
           <section class="personal-context-card" aria-labelledby="personal-context-current-heading">
             <div class="personal-context-current-head">
               <h3 id="personal-context-current-heading">Current context</h3>
-              <label class="personal-context-stale-toggle"><input id="personal-context-include-stale" type="checkbox" onchange="loadPersonalContext()"> Show stale</label>
+              <label class="personal-context-filter">Display
+                <select id="personal-context-filter" onchange="changePersonalContextFilter()">
+                  <option value="current">Current only</option>
+                  <option value="include-stale">Current and needs review</option>
+                  <option value="stale-only">Needs review only</option>
+                </select>
+              </label>
             </div>
             <div id="personal-context-counts" class="personal-context-counts" aria-live="polite"></div>
             <div id="personal-context-bulk-toolbar" class="personal-context-bulk-toolbar" hidden>

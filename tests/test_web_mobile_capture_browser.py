@@ -144,8 +144,9 @@ class MobileCaptureBrowserTests(unittest.TestCase):
                 )
                 self.assertIn(expected, result["heading"])
 
-    def test_personal_context_stale_toggle_exposes_counts_and_badge(self):
-        self.assertTrue(self.context_interaction["checked"])
+    def test_personal_context_stale_filter_exposes_only_stale_cards(self):
+        self.assertEqual("stale-only", self.context_interaction["filter"])
+        self.assertEqual(1, self.context_interaction["cards"])
         self.assertIn("1", self.context_interaction["counts"])
         self.assertEqual(1, self.context_interaction["staleBadges"])
         self.assertIn("Stale fact", self.context_interaction["staleText"])

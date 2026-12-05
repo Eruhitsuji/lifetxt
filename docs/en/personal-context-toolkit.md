@@ -168,7 +168,7 @@ The goal is to make existing user-owned plain-text memory more inspectable, corr
 ### Review policy and freshness
 
 Validity (`valid_from:` / `valid_to:`), correction/supersession, and freshness
-(`updated:`) are different evidence. An optional `review:never` custom detail
+(`updated:`) are different evidence. The optional Note detail `review:never`
 suppresses only age-based periodic review. It does not certify a fact forever or
 prevent correction, expiry, or replacement. Invalid review values use ordinary
 periodic review and appear in `review_policy.diagnostics`.

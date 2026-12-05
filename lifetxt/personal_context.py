@@ -373,6 +373,8 @@ def context_capsule(
     stale_after_days=DEFAULT_STALE_DAYS,
     evaluation_time=None,
     tag_policies=None,
+    *,
+    stale_only=False,
 ):
     """Return a deterministic, read-only Personal Context projection.
 
@@ -380,7 +382,8 @@ def context_capsule(
     ``current`` by default. ``future-effective``/``superseded``/``expired``/
     ``conflicting``/``historical-only`` records are never silently included.
     ``include_stale`` adds only records resolved as ``stale`` -- it does not
-    widen inclusion to any other non-current state.
+    widen inclusion to any other non-current state. ``stale_only`` selects
+    that state exclusively, before pagination.
     """
     limit = _coerce_limit(limit)
     offset = _coerce_offset(offset)
@@ -394,11 +397,10 @@ def context_capsule(
     for item in select_personal_context(items, person=person, tags=tags):
         record = item_currentness(item, currentness)
         state = record["state"] if record else STATE_CURRENT
-        if state == STATE_CURRENT:
-            pass
-        elif state == STATE_STALE and include_stale:
-            pass
-        else:
+        if stale_only:
+            if state != STATE_STALE:
+                continue
+        elif state != STATE_CURRENT and not (state == STATE_STALE and include_stale):
             continue
         selected.append(_capsule_item_record(item, stale_after_days=stale_after_days, currentness=record))
 
@@ -420,6 +422,8 @@ def context_capsule(
             ("items", selected),
         )
     )
+    if stale_only:
+        revision_input["stale_only"] = True
     canonical = json.dumps(
         revision_input, ensure_ascii=False, sort_keys=True, separators=(",", ":")
     ).encode("utf-8")

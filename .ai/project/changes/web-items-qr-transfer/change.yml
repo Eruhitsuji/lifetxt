@@ -21,6 +21,9 @@ scope:
     - tests/test_web_items_qr.py
     - tests/test_web_native_workflow.py
     - tests/test_web_assets.py
+    - tests/test_web_calendar_loading.py
+    - tests/test_web_dashboard_projects.py
+    - tests/test_web_deep_link_url_retention.py
     - docs/en/web.md
     - docs/ja/web.md
     - .ai/project/CAPABILITIES.yml

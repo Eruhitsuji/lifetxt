@@ -15,9 +15,16 @@ class DeepLinkUrlRetentionTests(unittest.TestCase):
         end = HTML_PAGE.index("\n    function initItemFilterControls()", start)
         layout_start = HTML_PAGE.index("    function itemsLayoutAvailable()")
         layout_end = HTML_PAGE.index("    function addBoardTask(", layout_start)
-        source = HTML_PAGE[start:end] + HTML_PAGE[layout_start:layout_end]
+        key_start = HTML_PAGE.index("    function itemBulkKey(")
+        key_end = HTML_PAGE.index("    function _bulkTargets(", key_start)
+        source = (
+            HTML_PAGE[start:end]
+            + HTML_PAGE[layout_start:layout_end]
+            + HTML_PAGE[key_start:key_end]
+        )
         harness = r"""
 let currentItems = [], selectedItem = null;
+const bulkSelectedLines = new Set();
 const controls = {
   kind: {value: ""}, search: {value: ""}, limit: {value: ""},
   sort: {value: "line"}, order: {value: "desc"},
@@ -47,7 +54,8 @@ function renderItems() {}
 function updateTagSuggestions() {}
 function syncStatusFilterBtns() {}
 function selectItem() {}
-async function api(path) { calls.push(path); return {items: [], diagnostics: []}; }
+let fixtureItems = [];
+async function api(path) { calls.push(path); return {items: fixtureItems, diagnostics: []}; }
 const calls = [], results = [];
 async function scenario(url, expectedTarget) {
   location.href = "https://example.invalid/" + url;
@@ -90,6 +98,19 @@ async function scenario(url, expectedTarget) {
     assert.equal(itemsBoardActive(), active);
     assert.equal(controls["items-layout-board"]["aria-pressed"], String(active));
   }
+  // Selected records survive reordering but cannot silently refer to an edited
+  // record, a different inferred parent, or a row no longer in the result.
+  const row = (line, title) => ({line, source: "fixture", text: "[ ] T " + title});
+  const original = [row(1, "Keep"), row(2, "Before"), row(3, "Omit"),
+    {...row(4, "Child"), selection_text: "[ ] T Child parent:old"}];
+  fixtureItems = original;
+  await loadItems();
+  original.forEach(item => bulkSelectedLines.add(itemBulkKey(item)));
+  fixtureItems = [{...original[3], selection_text: "[ ] T Child parent:new"},
+    row(2, "After"), {...original[0]}];
+  await loadItems();
+  assert.deepEqual([...bulkSelectedLines], [itemBulkKey(original[0])]);
+  assert.deepEqual(currentItems, fixtureItems);
   console.log(JSON.stringify(results));
 })().catch(e => {console.error(e); process.exitCode = 1});
 """

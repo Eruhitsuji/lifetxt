@@ -13,6 +13,12 @@ verification:
   - command: python -m pip wheel --no-deps --no-build-isolation .
     result: passed
     notes: Inspected the wheel for both QR scripts.
+ci_findings:
+  - run: https://github.com/Eruhitsuji/lifetxt/actions/runs/47483490265
+    jobs: Python 3.12 with Web extras and Python 3.12 without optional Web dependencies
+    cause: Calendar included the QR script in its test harness, and two Items harnesses did not initialize the bulk selection state.
+    correction: Load the packaged Calendar fragment directly and initialize Items selection fixtures. Verify that refreshed rows with different contents or parent links lose their selection.
+    verification: Focused Web regression tests with and without optional dependencies.
 review_ledger:
   - reviewer: Eruhitsuji
     review_type: independent_implementation_and_integration

@@ -439,6 +439,13 @@
     matrixGroups: ["Important and urgent", "Important, not urgent", "Urgent, not important", "Neither important nor urgent", "Unclassified"],
     dayNow: "Now {time}", dayAllDay: "All day · {n}",
   });
+  Object.assign(t, lang === "ja" ? {
+    deadlineDone: "完了した締切", deadlineDoneShow: "表示する", deadlineDoneHide: "表示しない", deadlineDoneMark: "完了",
+    quickActions: "短縮操作", resumeTask: "再開: {title}", recordMood: "気分を記録", recordJournal: "日記を書く", moodEntry: "気分",
+  } : {
+    deadlineDone: "Completed deadlines", deadlineDoneShow: "Show", deadlineDoneHide: "Hide", deadlineDoneMark: "Done",
+    quickActions: "Quick actions", resumeTask: "Resume: {title}", recordMood: "Record mood", recordJournal: "Write journal", moodEntry: "Mood",
+  });
   Object.assign(t.blockNames, {mood: t.moodTrend, matrix: t.matrixTitle});
   t.presetNames.focus = t.focusPreset;
   Object.assign(t.presetNames, lang === "ja" ? {
@@ -1076,6 +1083,7 @@
     });
     if (sync) return loadPanel("tasks", [scopedList("/api/items?type=T&open_only=true")], list => {
       items = list.items || [];
+      renderQuickActions();
       const due = items.filter(item => [item.details?.due || []].flat().some(value => String(value).slice(0, 10) === day));
       const title = heading(day);
       const ordered = taskHierarchy(due.map(item => ({item})), layout.taskHierarchy);
@@ -1088,6 +1096,7 @@
     return loadPanel("tasks", [scoped("/api/command-center?date=" + today),
       scopedList("/api/items?type=T&open_only=true")], (model, list) => {
       items = list.items || [];
+      renderQuickActions();
       renderTasks(model);
     }, () => note("tasks", t.loadFailed));
   }
@@ -2899,8 +2908,40 @@
     $("detail-error").textContent = "";
     openDetailDialog(now);
   }
-  const toggleStart = i => mutate(() => saveWithUndo(i,
-    JSON.parse(putBody(i, i.status === "[/]" ? "[ ]" : "[/]"))));
+  const RESUME_KEY = "desk-last-stopped";
+  const toggleStart = i => {
+    if (i.status === "[/]") {
+      try { localStorage.setItem(RESUME_KEY, JSON.stringify({id: i.id || "", source: i.source, line: i.line, title: i.title})); } catch (_) {}
+    }
+    return mutate(() => saveWithUndo(i, JSON.parse(putBody(i, i.status === "[/]" ? "[ ]" : "[/]"))));
+  };
+  // The last task stopped in this browser, if it is still open and editable.
+  function resumableTask() {
+    let saved = null;
+    try { saved = JSON.parse(localStorage.getItem(RESUME_KEY) || "null"); } catch (_) {}
+    if (!saved || typeof saved !== "object") return null;
+    const item = items.find(i => (saved.id && saved.id === i.id) || (!saved.id && saved.source === i.source && saved.line === i.line && saved.title === i.title));
+    return item && item.status === "[ ]" && item.editable && pathFor(item) ? item : null;
+  }
+  function prefillCapture(text, caret = text.length) {
+    const input = $("capture-text");
+    $("capture-syntax").value = "quick";
+    input.value = text;
+    input.focus();
+    input.setSelectionRange(caret, caret);
+    livePreview();
+  }
+  function renderQuickActions() {
+    const box = $("capture-actions");
+    if (!box) return;
+    const actions = [];
+    const task = writable && resumableTask();
+    if (task) actions.push(workspaceButton(fmt(t.resumeTask, {title: task.title}), () => toggleStart(task)));
+    if (writable) actions.push(workspaceButton(t.recordMood, () => prefillCapture("[N] J \"" + t.moodEntry + "\" on:" + today + " mood:")),
+      workspaceButton(t.recordJournal, () => prefillCapture("[N] J  on:" + today, 6)));
+    box.replaceChildren(...actions);
+    box.hidden = !actions.length;
+  }
   function taskRow(ref, bad, i) {
     const row = document.createElement("div"), cb = document.createElement("button"), tt = document.createElement("div"), go = document.createElement("button");
     row.className = "task"; cb.type = "button"; cb.className = "cb" + (bad ? " bad" : "");
@@ -3387,6 +3428,8 @@
   function deadlineDate(record) { return String(record.due || "").slice(0, 10); }
   function deadlineRow(record) {
     const date = deadlineDate(record);
+    if (record.done) return infoRow(record.title, [date, record.project].filter(Boolean).join(" · "),
+      ["pill-ok", t.deadlineDoneMark], record.item || record, date, record.item);
     const left = Math.round((Date.parse(date) - Date.parse(today)) / 86400000);
     const item = record.kind === "T" ? findItem(record) : null;
     const mark = left < 0 ? ["pill-bad", t.overdue] : left === 0 ? ["pill-warn", t.daysToday]
@@ -3476,8 +3519,18 @@
     $("count-" + name).textContent = refs.length ? String(refs.length) : "";
     fill(name, [timeline], empty);
   }
-  function renderDeadlines(day, horizon, name) {
-    const refs = [...(day.due_today || []), ...(day.upcoming || [])]
+  // Completed items are not in the command-center buckets, so they come from the item list.
+  function completedDeadlineRefs(list, from, to) {
+    const refs = [];
+    for (const item of list?.items || []) {
+      if (item.status !== "[x]") continue;
+      const due = [item.details?.due || []].flat().map(value => String(value).slice(0, 10)).find(date => date >= from && date <= to);
+      if (due) refs.push({title: item.title, due, project: item.details?.project?.[0], done: true, item});
+    }
+    return refs;
+  }
+  function renderDeadlines(day, horizon, name, done = []) {
+    const refs = [...(day.due_today || []), ...(day.upcoming || []), ...done]
       .sort((a, b) => String(a.due || "").localeCompare(String(b.due || "")));
     if (horizon) {
       const overdue = [...(day.overdue || [])].sort((a, b) => String(a.due || "").localeCompare(String(b.due || "")));
@@ -4055,16 +4108,20 @@
   function loadDeadlineWidget(name) {
     const day = selectedDate(), horizon = deadlineHorizonOf(layout, name);
     const linked = linkDeadlines && day !== today;
-    preparePanelView(name, (linked ? "date:" + day : "today:" + today) + ":" + (horizon || 0), () => {
+    preparePanelView(name, (linked ? "date:" + day : "today:" + today) + ":" + (horizon || 0)
+      + (layout.deadlineDone?.[name] ? ":done" : ""), () => {
       note(name, t.loading);
       $("count-" + name).textContent = "";
     });
     const fail = () => fill(name, [], t.loadFailed);
+    const withDone = Boolean(layout.deadlineDone?.[name]);
     if (!linked) {
       const path = scoped("/api/command-center?date=" + today + "&horizon=" + (horizon || 14));
-      return loadPanel(name, [path], data => renderDeadlines(data, horizon, name), fail);
+      const paths = withDone ? [path, scopedList("/api/items?type=T,D")] : [path];
+      return loadPanel(name, paths, (data, list) => renderDeadlines(data, horizon, name,
+        withDone ? completedDeadlineRefs(list, today, addDays(today, horizon || 14)) : []), fail);
     }
-    return loadPanel(name, [scopedList("/api/items?type=T,D&open_only=true")], list => {
+    return loadPanel(name, [scopedList("/api/items?type=T,D" + (withDone ? "" : "&open_only=true"))], list => {
       const due = (list.items || []).filter(item => [item.details?.due || []].flat()
         .some(value => String(value).slice(0, 10) === day));
       if (horizon) {
@@ -4319,6 +4376,7 @@
     ...(Object.keys(v.dateCards || {}).length ? {dateCards: Object.fromEntries(
       Object.entries(v.dateCards).map(([name, value]) => [name, {...value}]))} : {}),
     ...(Object.keys(v.deadlineCopies || {}).length ? {deadlineCopies: {...v.deadlineCopies}} : {}),
+    ...(Object.keys(v.deadlineDone || {}).length ? {deadlineDone: {...v.deadlineDone}} : {}),
     ...(v.taskHierarchy === true ? {taskHierarchy: true} : {}),
     ...(v.autoHeight === false ? {autoHeight: false} : {}),
     ...(validTrackWidths(v.widths, v.cols.length) ? {widths: [...v.widths]} : {}),
@@ -4402,6 +4460,7 @@
       dateCards: entries(v.dateCards, readDateCard),
       deadlineCopies: entries(v.deadlineCopies, (days, name) =>
         isCopy(name) && widgetType(name) === "deadlines" && (days === 0 || DEADLINE_HORIZONS.includes(days)) ? days : null),
+      deadlineDone: entries(v.deadlineDone, (value, name) => value === true && widgetType(name) === "deadlines" ? true : null),
       stackPosition: entries(v.stackPosition, value => value === "top" || value === "bottom" ? value : null),
       collapseToFit: entries(v.collapseToFit, value => value === true ? true : null),
       heightGrowth: entries(v.heightGrowth, value => value === "fill" || value === "none" ? value : null),
@@ -5226,7 +5285,8 @@
     if (layout.calendarView !== previous.calendarView || layout.calendarSeries !== previous.calendarSeries ||
         layout.calendarHours !== previous.calendarHours) renderTimeline();
     deadlineWidgets().filter(name => previous.hidden.includes(name) || !previous.cols.flat().includes(name) ||
-      deadlineHorizonOf(layout, name) !== deadlineHorizonOf(previous, name)).forEach(loadDeadlineWidget);
+      (deadlineHorizonOf(layout, name) !== deadlineHorizonOf(previous, name)
+        || Boolean(layout.deadlineDone?.[name]) !== Boolean(previous.deadlineDone?.[name]))).forEach(loadDeadlineWidget);
     INFORMATION.filter(name => name !== "deadlines" && (revealed(name) ||
       (name === "summary" && (layout.summaryView !== previous.summaryView || layout.summaryProject !== previous.summaryProject)) ||
       (name === "habits" && layout.habitWeeks !== previous.habitWeeks) ||
@@ -6576,6 +6636,12 @@
           if (horizon) sizing.append(select(rangeKey, t.deadlineRange,
             DEADLINE_HORIZONS.map(days => [String(days), fmt(t.horizonDays, {n: days})]),
             String(horizon), value => edit(rangeKey, next => setRange(next, Number(value)))));
+          const doneKey = name + "-done";
+          sizing.append(select(doneKey, t.deadlineDone, [["", t.deadlineDoneHide], ["show", t.deadlineDoneShow]],
+            layout.deadlineDone?.[name] ? "show" : "", value => edit(doneKey, next => {
+              if (value) (next.deadlineDone ??= {})[name] = true;
+              else if (next.deadlineDone) delete next.deadlineDone[name];
+            })));
         }
         if (visualLayout && freePlacementActive()) {
           const spot = layout.free[name] || measureFreePosition(name);

@@ -616,7 +616,7 @@ Use `N` for notes and memos.
 Recommended keys:
 
 ```txt
-project context tag note body url id parent ref related
+project context tag note body url id parent ref related review
 ```
 
 | Key | Why it is recommended |
@@ -626,6 +626,7 @@ project context tag note body url id parent ref related
 | `body` | Longer note text, especially with continuation lines |
 | `url` | Related reference |
 | `id`, `parent` | Linking notes to other items |
+| `review:never` | Skip periodic age-based review for a Personal Context note |
 
 Example:
 

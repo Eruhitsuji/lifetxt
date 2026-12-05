@@ -16,11 +16,14 @@ const server = http.createServer((request, response) => {
     return;
   }
   if (request.url.startsWith("/api/personal-context")) {
-    const includeStale = request.url.includes("include_stale=true");
+    const params = new URL(request.url, "http://localhost").searchParams;
+    const includeStale = params.get("include_stale") === "true";
+    const staleOnly = params.get("stale_only") === "true";
     const current = {id: "current", title: "Current fact", details: {tag: ["profile"]}, stale: false};
     const stale = {id: "stale", title: "Stale fact", details: {tag: ["value"]}, stale: true};
     response.writeHead(200, {"content-type": "application/json"});
-    response.end(JSON.stringify({items: includeStale ? [current, stale] : [current], currentness_counts: {current: 1, stale: 1}}));
+    const items = staleOnly ? [stale] : includeStale ? [current, stale] : [current];
+    response.end(JSON.stringify({items, stale_only: staleOnly, currentness_counts: {current: 1, stale: 1}}));
     return;
   }
   if (request.method === "POST") {
@@ -177,11 +180,18 @@ try {
     });
     contextResults.push({...testCase, ...evaluated.result.value});
   }
-  await command("Runtime.evaluate", {expression: "document.getElementById('personal-context-include-stale').click()"});
+  await command("Runtime.evaluate", {
+    expression: `(() => {
+      const filter = document.getElementById("personal-context-filter");
+      filter.value = "stale-only";
+      filter.dispatchEvent(new Event("change", {bubbles: true}));
+    })()`,
+  });
   await delay(150);
   const contextInteraction = await command("Runtime.evaluate", {
     expression: `({
-      checked: document.getElementById("personal-context-include-stale").checked,
+      filter: document.getElementById("personal-context-filter").value,
+      cards: document.querySelectorAll(".personal-context-item").length,
       counts: document.getElementById("personal-context-counts").textContent,
       staleBadges: document.querySelectorAll(".personal-context-stale-badge").length,
       staleText: document.querySelector(".personal-context-stale")?.textContent,

@@ -24,7 +24,8 @@ class WebPersonalContextOnboardingTests(unittest.TestCase):
 
     def test_ui_uses_projection_preview_and_authoritative_item_write_routes(self):
         self.assertIn("api(`/api/personal-context", self.js)
-        self.assertIn("?include_stale=true", self.js)
+        self.assertIn('params.set("include_stale", "true")', self.js)
+        self.assertIn('params.set("stale_only", "true")', self.js)
         self.assertIn("loadMorePersonalContext", self.js)
         self.assertIn('id="personal-context-load-more"', self.html)
         self.assertIn("reconfirmPersonalContext", self.js)
@@ -37,7 +38,8 @@ class WebPersonalContextOnboardingTests(unittest.TestCase):
         self.assertIn("currentness_counts", self.js)
         self.assertIn("personal-context-stale-badge", self.js)
         self.assertIn('label: "Other context"', self.js)
-        self.assertIn('id="personal-context-include-stale"', self.html)
+        self.assertIn('id="personal-context-filter"', self.html)
+        self.assertIn('<option value="stale-only">Needs review only</option>', self.html)
         self.assertIn('id="personal-context-bulk-toolbar"', self.html)
         self.assertIn("bulkReviewPersonalContext", self.js)
         self.assertIn("/api/personal-context/bulk-review", self.js)

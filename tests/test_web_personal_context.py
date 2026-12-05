@@ -26,6 +26,8 @@ class WebPersonalContextTests(unittest.TestCase):
         row = next(item for item in current["items"] if item["id"] == "stale")
         self.assertFalse(row["stale"])
         self.assertIsNotNone(row["stale_fact"])
+        needs_review = self.client.get("/api/personal-context?stale_only=true").json()
+        self.assertEqual(0, needs_review["total_count"])
         self.assertEqual(409, self.client.post(url, json={
             "mode": "inherit", "expected_source_revision": revision,
         }).status_code)
@@ -35,6 +37,30 @@ class WebPersonalContextTests(unittest.TestCase):
         self.assertEqual(200, cleared.status_code, cleared.text)
         self.assertEqual("stale", cleared.json()["state"])
         self.assertNotIn("review:never", Path(self.path).read_text())
+        needs_review = self.client.get("/api/personal-context?stale_only=true").json()
+        self.assertEqual(["stale"], [item["id"] for item in needs_review["items"]])
+
+    def test_review_policy_key_is_recognized_for_notes_only(self):
+        with Path(self.path).open("a", encoding="utf-8") as source:
+            source.write(
+                "[N] N Existing id:existing person:self review:never custom_note:value\n"
+                "[ ] T Task id:task review:never\n"
+            )
+        revision = self.client.get("/api/personal-context").json()["source_revision"]
+        result = self.client.post(
+            "/api/personal-context/stale/review-policy",
+            json={"mode": "never", "expected_source_revision": revision},
+        )
+        self.assertEqual(200, result.status_code, result.text)
+
+        warnings = [
+            diagnostic["message"]
+            for diagnostic in self.client.get("/api/items").json()["diagnostics"]
+            if diagnostic["code"] == "W106"
+        ]
+        self.assertFalse(any("'review' is custom for type N" in w for w in warnings))
+        self.assertTrue(any("'review' is custom for type T" in w for w in warnings))
+        self.assertTrue(any("'custom_note' is custom for type N" in w for w in warnings))
 
     def test_review_policy_rejects_read_only_and_invalid_mode(self):
         from lifetxt.webapp import create_app
@@ -108,6 +134,34 @@ class WebPersonalContextTests(unittest.TestCase):
         self.assertFalse(rows["current"]["stale"])
         self.assertNotIn("old", rows)
         self.assertNotIn("other", rows)
+
+    def test_stale_only_filters_before_pagination_and_retains_global_counts(self):
+        with Path(self.path).open("a", encoding="utf-8") as source:
+            source.writelines(
+                f"[N] N Fact_{i:03d} id:fact-{i:03d} person:self updated:2000-01-01\n"
+                for i in range(101)
+            )
+            source.write(
+                "[N] N Exempt id:exempt person:self updated:2000-01-01 review:never\n"
+                "[N] N Expired id:expired person:self updated:2000-01-01 valid_to:2001-01-01\n"
+            )
+
+        url = "/api/personal-context?stale_only=true"
+        first = self.client.get(url).json()
+        second = self.client.get(f"{url}&offset=100").json()
+        self.assertTrue(first["stale_only"])
+        self.assertEqual({"current": 3, "stale": 102}, first["currentness_counts"])
+        self.assertEqual(102, first["total_count"])
+        self.assertEqual(100, first["count"])
+        self.assertTrue(first["has_more"])
+        self.assertEqual(2, second["count"])
+        self.assertFalse(second["has_more"])
+        rows = first["items"] + second["items"]
+        self.assertTrue(all(row["stale"] for row in rows))
+        self.assertEqual(
+            {"stale"} | {f"fact-{i:03d}" for i in range(101)},
+            {row["id"] for row in rows},
+        )
 
     def test_projection_pages_beyond_default_bound_with_full_counts(self):
         lines = [

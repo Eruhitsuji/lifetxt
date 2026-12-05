@@ -168,7 +168,7 @@ lifetxt decisions --workspace personal --project demo
 ### 再確認方針と鮮度
 
 有効期間（`valid_from:` / `valid_to:`）、訂正・置換、更新日時（`updated:`）は別の証拠です。
-任意のカスタム詳細 `review:never` は経過日数による定期再確認だけを抑制します。
+Note の任意の詳細キー `review:never` は経過日数による定期再確認だけを抑制します。
 事実が永久に正しいという宣言ではなく、訂正・失効・置換は引き続き可能です。
 不正な値は通常の定期再確認に戻し、`review_policy.diagnostics` に示します。
 

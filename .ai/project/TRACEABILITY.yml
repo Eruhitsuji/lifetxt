@@ -5531,6 +5531,20 @@ traceability:
 
     - requirement_id: req-web-personal-context-stale-inspection
       capability_id: cap-personal-context-toolkit
+      task_issue: https://github.com/Eruhitsuji/lifetxt/issues/1940
+      changed_files_or_scope:
+        - lifetxt/personal_context.py
+        - lifetxt/webapp.py
+        - lifetxt/web_assets.html
+        - lifetxt/web_assets_js_19.js
+      tests_or_evidence:
+        - tests/test_web_personal_context.py
+        - tests/test_web_personal_context_review_js.py
+        - tests/test_web_mobile_capture_browser.py
+      status: implemented
+
+    - requirement_id: req-web-personal-context-stale-inspection
+      capability_id: cap-personal-context-toolkit
       epic: null
       task_issue: https://github.com/Eruhitsuji/lifetxt/issues/929
       pull_request: https://github.com/Eruhitsuji/lifetxt/pull/930
@@ -19329,6 +19343,18 @@ traceability:
         - lifetxt/mcp.py
       tests_or_evidence:
         - tests/test_personal_context.py
+      status: implemented
+
+    - requirement_id: req-web-personal-context-review-policy
+      capability_id: cap-personal-context-currentness
+      task_issue: https://github.com/Eruhitsuji/lifetxt/issues/1941
+      changed_files_or_scope:
+        - lifetxt/model.py
+        - life_txt_format_spec.md
+        - docs/en/personal-context-toolkit.md
+        - docs/ja/personal-context-toolkit.md
+      tests_or_evidence:
+        - tests/test_web_personal_context.py
       status: implemented
 
     - requirement_id: req-web-personal-context-review-policy

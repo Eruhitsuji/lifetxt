@@ -1401,9 +1401,11 @@ route. If one write fails, the page reports saved, failed, and remaining counts
 and keeps every unsaved fact editable; it does not claim batch atomicity. In a
 read-only server, current context and preview remain available but Save is
 disabled. The overview uses the same Context Capsule and health/currentness
-resolvers as the CLI and MCP surfaces. It is current-only by default. **Show
-stale** explicitly adds visually marked stale facts and exposes current/stale
-counts; it neither changes `updated:` nor promotes stale facts to current.
+resolvers as the CLI and MCP surfaces. The **Display** menu defaults to
+**Current only**. Choose **Current and needs review** to include stale records,
+or **Needs review only** to show just those records. The filter stays selected
+after a review or review policy change. The counts cover both states across the
+full list.
 For a stale fact that you have deliberately reviewed, use **Still correct** to
 reconfirm it. The action is one-record-at-a-time, preserves unrelated details,
 and reloads the counts after success. Leave a fact stale when it needs later

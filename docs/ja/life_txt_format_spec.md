@@ -632,8 +632,10 @@ repeat at on project tag id
 ### 9.6 Note (`N`)
 
 ```txt
-project tag note body url id
+project tag note body url id review
 ```
+
+パーソナルコンテキストの Note では、`review:never` で経過日数による定期再確認を省略できます。
 
 例:
 

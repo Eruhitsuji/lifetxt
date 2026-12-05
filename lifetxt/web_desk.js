@@ -4533,6 +4533,13 @@
   }
   async function refreshDesk(manual = false) {
     if (pending) { if (manual) busy(); return; }
+    // A manual retry must fetch again: joining a run already in flight would only repeat its (possibly failed) result.
+    if (manual && refreshing) {
+      say(t.loading, true);
+      await refreshing.catch(() => {});
+      if (pending) return;
+      if (refreshing) { await refreshing.catch(() => {}); if (pending) return; }
+    }
     if (!refreshing) {
       const control = $("desk-refresh");
       control.setAttribute("aria-busy", "true");
@@ -5306,16 +5313,38 @@
         slots.forEach(slot => affected.add(slot));
         bottom = Math.max(bottom, edge);
       }
+      // Only fills stacked below this one compete for the same slack; a fill in a
+      // parallel track beside it (e.g. both above a spanning widget) does not.
+      const originEnd = origin.top + filled[name] - 0.5;
       const sharing = fills.slice(index + 1).filter(id => {
         const candidate = positions[id];
-        return candidate.first === origin.first &&
+        return candidate.first === origin.first && candidate.top >= originEnd &&
           Array.from({length: candidate.span}, (_, slot) => candidate.start + slot).some(slot => affected.has(slot));
       }).length;
       // In a folded layout the next band starts after the tallest track in this one.
       const slack = Math.min(available - bottom, available - layoutBottom + bandBottom - bottom);
       filled[name] += Math.max(0, slack) / (sharing + 1);
     }
-    return filled;
+    return closeFlowGaps(columns, spans, tracks, gap, filled, available, fills);
+  }
+  // Grow fills down to the next widget in their own tracks (or the bottom) without moving anything,
+  // so a track beside a taller neighbour does not leave a gap above a spanning widget.
+  function closeFlowGaps(columns, spans, tracks, gap, heights, available, fills) {
+    const result = {...heights};
+    const positions = widgetFlow(columns, spans, tracks, gap, id => result[id]);
+    for (const name of fills) {
+      const origin = positions[name];
+      if (!origin) continue;
+      const bandBottom = Math.max(0, ...Object.entries(positions)
+        .filter(([, p]) => p.first === origin.first).map(([id, p]) => p.top + result[id]));
+      const end = origin.top + result[name];
+      const below = Object.entries(positions).filter(([id, p]) => id !== name && p.first === origin.first &&
+        p.top >= end - 0.5 && p.start < origin.start + origin.span && origin.start < p.start + p.span);
+      const limit = below.length ? Math.min(...below.map(([, p]) => p.top)) - gap :
+        Math.min(available, bandBottom);
+      if (limit > end) result[name] += limit - end;
+    }
+    return result;
   }
   // Spans make a track wait for its neighbours; shrink scrollable widgets only as far as it lowers the layout bottom.
   function shrinkFlowHeights(columns, spans, tracks, gap, heights, available, names, floors) {
@@ -6818,7 +6847,24 @@
         if (visualLayout) {
           inspectorTitle.textContent = fmt(t.editingWidget, {title: widgetTitle(name)});
         }
-        const shift = by => edit(name + (by < 0 ? "-up" : "-down"), n => { const list = n.cols[c], j = list.indexOf(available[position + by]); [list[i], list[j]] = [list[j], list[i]]; });
+        // At a column edge, continue into the neighbouring column: narrow screens show all columns as one list.
+        const shownIn = col => layout.cols[col].filter(id => blockAvailable(id) && (!visualLayout || !layout.hidden.includes(id)));
+        const neighbour = by => { for (let k = c + by; k >= 0 && k < layout.cols.length; k += by) if (shownIn(k).length) return k; return -1; };
+        const shift = by => edit(name + (by < 0 ? "-up" : "-down"), n => {
+          const list = n.cols[c];
+          if (available[position + by] !== undefined) {
+            const j = list.indexOf(available[position + by]);
+            [list[i], list[j]] = [list[j], list[i]];
+            return;
+          }
+          const k = neighbour(by);
+          if (k < 0) return;
+          list.splice(list.indexOf(name), 1);
+          const shown = shownIn(k), dest = n.cols[k];
+          if (by > 0) dest.splice(dest.indexOf(shown[0]), 0, name);
+          else dest.splice(dest.indexOf(shown[shown.length - 1]) + 1, 0, name);
+        });
+        const atTop = position === 0 && neighbour(-1) < 0, atBottom = position === available.length - 1 && neighbour(1) < 0;
         const move = v => edit(name + "-move", n => { n.cols[c].splice(i, 1); n.cols[Number(v)].push(name); });
         const size = document.createElement("select");
         size.dataset.key = name + "-font"; size.setAttribute("aria-label", widgetTitle(name) + ": " + t.layoutBlockFont);
@@ -6832,8 +6878,8 @@
         if (visualLayout) options.className = "layout-card-options";
         if (!visualLayout) options.append(label);
         options.append(visualLayout ? detailField(t.layoutBlockFont, size) : size,
-          button(name + "-up", t.layoutUp, widgetTitle(name) + ": " + t.layoutUp, () => shift(-1), position === 0),
-          button(name + "-down", t.layoutDown, widgetTitle(name) + ": " + t.layoutDown, () => shift(1), position === available.length - 1));
+          button(name + "-up", t.layoutUp, widgetTitle(name) + ": " + t.layoutUp, () => shift(-1), atTop),
+          button(name + "-down", t.layoutDown, widgetTitle(name) + ": " + t.layoutDown, () => shift(1), atBottom));
         if (layout.cols.length === 2) options.append(button(name + "-move", c ? t.layoutLeft : t.layoutRight,
           widgetTitle(name) + ": " + (c ? t.layoutLeft : t.layoutRight), () => move(1 - c)));
         if (layout.cols.length > 2) {

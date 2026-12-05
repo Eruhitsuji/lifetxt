@@ -2,6 +2,16 @@ schema_version: 1
 
 traceability:
   chains:
+    - requirement_id: req-release-v1-0-5-1
+      capability_id: cap-stable-release-governance
+      task_issue: https://github.com/Eruhitsuji/lifetxt/issues/1952
+      pull_request: https://github.com/Eruhitsuji/lifetxt/pull/1953
+      tests_or_evidence:
+        - Core import, tag parity, and numeric release version mapping checks.
+        - Release policy and documentation validation.
+        - Exact merged main CI, 14-target preflight and distribution receipts tracked in issue 1952.
+      status: in_review
+
     - requirement_id: req-lifetxt-agent-skills
       capability_id: cap-lifetxt-agent-skills
       task_issue: https://github.com/Eruhitsuji/lifetxt/issues/1949

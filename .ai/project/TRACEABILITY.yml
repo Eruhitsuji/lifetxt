@@ -18,6 +18,17 @@ traceability:
       capability_id: cap-web-desk
       epic: https://github.com/Eruhitsuji/lifetxt/issues/1829
       task_issue: https://github.com/Eruhitsuji/lifetxt/issues/1829
+      pull_request: https://github.com/Eruhitsuji/lifetxt/pull/1951
+      changed_files_or_scope: ["Desk design refinement: unified field/button height, radius and spacing in widgets and the layout dialog."]
+      tests_or_evidence:
+        - tests/test_web_design_tokens.py
+        - tests/test_web_desk.py
+      status: in_review
+
+    - requirement_id: req-web-desk-v1
+      capability_id: cap-web-desk
+      epic: https://github.com/Eruhitsuji/lifetxt/issues/1829
+      task_issue: https://github.com/Eruhitsuji/lifetxt/issues/1829
       pull_request: https://github.com/Eruhitsuji/lifetxt/pull/1944
       changed_files_or_scope: ["Desk per-copy view settings, mood/energy trend with quick records, project next action, focus_session recording, time balance, focus history and browser-local life calendar."]
       tests_or_evidence:

@@ -22,8 +22,7 @@
   };
   const $ = id => document.getElementById(id);
   const params = new URLSearchParams(location.search);
-  const requested = params.get("lang");
-  const lang = ["en", "ja"].includes(requested) ? requested : ((navigator.language || "en").slice(0, 2) === "ja" ? "ja" : "en");
+  const lang = document.documentElement.lang === "ja" ? "ja" : "en";
   const t = copy[lang];
   const widgetCopy = {
     en: {
@@ -909,7 +908,7 @@
   const validDay = value => /^\d{4}-\d\d-\d\d$/.test(value) &&
     Number.isFinite(Date.parse(value + "T00:00:00Z")) && new Date(value + "T00:00:00Z").toISOString().startsWith(value);
   function updatePlannerLink() {
-    $("open-planner").href = "/planner?date=" + selectedDate() + (lang === "ja" ? "&lang=ja" : "");
+    $("open-planner").href = "/planner?" + new URLSearchParams({date: selectedDate(), lang});
   }
   function selectDeskDate(value) {
     if (!validDay(value)) return;
@@ -1657,7 +1656,6 @@
   }
 
   function translate() {
-    document.documentElement.lang = lang;
     document.title = "life.txt " + t.title;
     document.querySelectorAll("[data-i18n]").forEach(n => { if (t[n.dataset.i18n]) n.textContent = t[n.dataset.i18n]; });
     document.querySelectorAll("[data-i18n-label]").forEach(n => n.setAttribute("aria-label", t[n.dataset.i18nLabel]));
@@ -2213,7 +2211,7 @@
     if (day) {
       const a = document.createElement("a");
       a.className = "go"; a.textContent = t.openInPlanner;
-      a.href = "/planner?date=" + encodeURIComponent(day) + (lang === "ja" ? "&lang=ja" : "");
+      a.href = "/planner?" + new URLSearchParams({date: day, lang});
       acts.append(a);
     }
     openDetailDialog();
@@ -4452,7 +4450,7 @@
   async function runLoad() {
     const mine = ++generation;
     $("desk-date").value = selectedDate();
-    $("open-top").href = "/" + (lang === "ja" ? "?lang=ja" : "");
+    $("open-top").href = "/?lang=" + lang;
     updatePlannerLink();
     const results = await Promise.all([
       loadSearch(), ...SAVED_SEARCH_SLOTS.map(loadSavedSearch), loadAttention(),

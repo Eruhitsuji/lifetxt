@@ -39,6 +39,24 @@ class DeskPageTests(unittest.TestCase):
         self.assertIn('id="mode-week"', r.text)
         self.assertIn("aria-pressed", r.text)
 
+    def test_language_uses_url_then_workspace_then_english(self):
+        for configured, query, expected in (
+            ("", "", "en"),
+            (" JA ", "", "ja"),
+            ("ja", "?lang=EN", "en"),
+            ("en", "?lang=ja", "ja"),
+            ("ja", "?lang=", "ja"),
+            ("ja", "?lang=fr", "en"),
+            ("fr", "", "en"),
+        ):
+            with self.subTest(configured=configured, query=query):
+                self.client.app.state.config = {"web": {"language": configured}}
+                response = self.client.get(
+                    "/desk" + query, headers={"Accept-Language": "ja-JP"}
+                )
+                self.assertEqual(response.status_code, 200)
+                self.assertIn(f'<html lang="{expected}">', response.text)
+
     def test_month_toggle_present(self):
         self.assertIn('id="mode-month"', self.client.get("/desk").text)
 

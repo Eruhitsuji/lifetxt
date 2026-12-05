@@ -1887,6 +1887,8 @@ Personal Context next-step links and the Server backup guide link use underlined
 
 ## Desk (`/desk`)
 
+Use `/desk?lang=en` or `/desk?lang=ja` to select the interface language for this URL. With no URL selection, Desk uses the workspace setting `web.language` in `.lifetxt.json`, with English as the default. Links from Desk to Top and Planner carry the current language.
+
 Item details open HTTP and HTTPS values in `url` in a new tab and list multiple URLs individually. To arrange tasks by relationship, choose **Settings → Screen layout → Tasks → Task order → Group parent and child tasks**. A task with `parent:project-a` appears below the task with `id:project-a` when both are visible. Children moved between deadline groups show their original group. The screen layout saves this setting.
 
 With Calendar **Day view** set to **24-hour clock** or **Horizontal timeline**, use **Series to show** to display plans, activity, or both. The horizontal timeline also offers **Visible hours** for the full day, morning, afternoon, or daytime. Records crossing a boundary are clipped to the visible hours. Click a segment or dot, or tab to it and press Enter, to open details. Gaps in the plan series have no timed plans. Gaps in activity have no recorded activity. The layout saves and shares these display settings. Hour marks and the current-time indicator orient both charts. All-day events appear in a separate group at the top of the scheduled list.

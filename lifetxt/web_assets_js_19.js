@@ -146,6 +146,7 @@
       try {
         const result = await api("/api/personal-context/bulk-review", {
           method: "POST",
+          headers: {"Content-Type": "application/json"},
           body: JSON.stringify({ids, action, valid_to: validTo || undefined, expected_source_revision: personalContextSourceRevision()}),
         });
         result.results?.filter(row => row.status === "succeeded").forEach(row => personalContextSelectedIds.delete(row.id));
@@ -275,6 +276,7 @@
       try {
         await api(`/api/personal-context/${encodeURIComponent(itemId)}/reconfirm`, {
           method: "POST",
+          headers: {"Content-Type": "application/json"},
           body: JSON.stringify({expected_source_revision: personalContextSourceRevision()}),
         });
         if (feedback) feedback.textContent = t("Reconfirmed.");
@@ -291,6 +293,7 @@
       try {
         await api(`/api/personal-context/${encodeURIComponent(itemId)}/expire`, {
           method: "POST",
+          headers: {"Content-Type": "application/json"},
           body: JSON.stringify({expected_source_revision: personalContextSourceRevision()}),
         });
         if (feedback) feedback.textContent = t("No longer valid.");
@@ -314,6 +317,7 @@
       try {
         await api(`/api/personal-context/${encodeURIComponent(itemId)}/change`, {
           method: "POST",
+          headers: {"Content-Type": "application/json"},
           body: JSON.stringify({
             expected_source_revision: personalContextSourceRevision(),
             replacement_text: replacementText.trim(),
@@ -338,6 +342,7 @@
       try {
         await api(`/api/personal-context/${encodeURIComponent(itemId)}/correct`, {
           method: "POST",
+          headers: {"Content-Type": "application/json"},
           body: JSON.stringify({
             expected_source_revision: personalContextSourceRevision(),
             replacement_text: replacementText.trim(),

@@ -318,9 +318,7 @@ class DeskCockpitBrowserTests(unittest.TestCase):
                     calendar = page.locator("#timeline")
                     expect(calendar.locator(".day-graph-clock")).to_be_visible()
                     expect(calendar.locator(".desk-day-time")).to_have_text("Now 12:00")
-                    expect(
-                        calendar.locator(".day-graph-clock .day-tick")
-                    ).to_have_count(6)
+                    expect(calendar.locator(".day-graph-clock .day-tick")).to_have_count(6)
                     all_day = calendar.locator(".desk-day-rows .desk-result-group")
                     expect(all_day.locator(".sec")).to_have_text("All day · 3")
                     expect(all_day).to_contain_text("All day <b>event</b>")
@@ -456,9 +454,9 @@ class DeskCockpitBrowserTests(unittest.TestCase):
                     task_titles = page.locator("#tasks .task .tt")
                     expect(task_titles).to_have_count(2)
                     expect(task_titles.nth(0)).to_contain_text("Open task")
-                    expect(page.locator("#tasks .desk-task-child .tt")).to_contain_text(
-                        "Overdue task"
-                    )
+                    expect(
+                        page.locator("#tasks .desk-task-child .tt")
+                    ).to_contain_text("Overdue task")
                     expect(page.locator("#count-overdue")).to_contain_text("1")
                     hours = calendar.locator("#desk-day-hours")
                     hours.select_option("morning")
@@ -496,9 +494,7 @@ class DeskCockpitBrowserTests(unittest.TestCase):
                     page.locator("#layout-open").click()
                     page.locator('[data-key="add-widget"]').click()
                     page.locator('[data-key="pick-matrix"]').click()
-                    page.locator(
-                        '[data-preview-widget="tasks"] .layout-tile-title'
-                    ).click()
+                    page.locator('[data-preview-widget="tasks"] .layout-tile-title').click()
                     page.locator('[data-key="tasks-row-view"]').select_option("board")
                     page.locator('[data-key="share"]').click()
                     shared = page.url.replace("lang=en", "lang=ja")
@@ -507,9 +503,7 @@ class DeskCockpitBrowserTests(unittest.TestCase):
                     urgent = matrix.locator('[data-quadrant="Q1"]')
                     expect(urgent).to_have_text("Important and urgent1")
                     matrix.locator('[data-quadrant="unclassified"]').click()
-                    expect(
-                        matrix.get_by_role("button", name="Overdue task")
-                    ).to_be_visible()
+                    expect(matrix.get_by_role("button", name="Overdue task")).to_be_visible()
                     urgent.press("Enter")
                     matrix.get_by_role("button", name="Open task").click()
                     expect(page.locator("#detail-heading")).to_have_text("Open task")
@@ -525,9 +519,7 @@ class DeskCockpitBrowserTests(unittest.TestCase):
                     phone.route("http://desk.test/**", serve)
                     phone.goto(shared)
                     expect(phone.locator(".day-graph-linear")).to_be_visible()
-                    expect(phone.locator("#matrix-heading")).to_have_text(
-                        "優先度マトリクス"
-                    )
+                    expect(phone.locator("#matrix-heading")).to_have_text("優先度マトリクス")
                     board = phone.locator("#tasks .desk-board")
                     expect(board.locator(".desk-board-column")).to_have_count(3)
                     self.assertTrue(

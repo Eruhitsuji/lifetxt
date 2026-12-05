@@ -376,9 +376,17 @@ def create_app(paths=None, writable_path=None, config=None, read_only=False):
         )
 
     @app.get("/desk", response_class=HTMLResponse)
-    def desk_page():
+    def desk_page(request: Request):
+        requested = request.query_params.get("lang", "").lower()
+        web = config_section(app.state.config, "web")
+        language = (
+            "ja" if (requested or _configured_web_language(web)) == "ja" else "en"
+        )
+        page = DESK_HTML_PAGE.replace(
+            '<html lang="en">', f'<html lang="{language}">', 1
+        )
         return HTMLResponse(
-            content=_with_web_session_ui(DESK_HTML_PAGE),
+            content=_with_web_session_ui(page),
             headers={"Cache-Control": "no-store"},
         )
 
@@ -3838,6 +3846,10 @@ def public_web_team_config(web):
     }
 
 
+def _configured_web_language(web):
+    return str(web.get("language", "") or "").strip().lower()
+
+
 def public_web_config(config):
     from .web_clock_config import public_clock_config
 
@@ -3868,7 +3880,7 @@ def public_web_config(config):
         "week_start": _normalize_week_start(web.get("week_start")),
         "high_contrast": _truthy_config(web.get("high_contrast")),
         "reduced_motion": _truthy_config(web.get("reduced_motion")),
-        "language": str(web.get("language", "") or "").strip().lower(),
+        "language": _configured_web_language(web),
         "top_clock": public_clock_config(config),
         "theme": public_web_theme_config(web),
         "dashboard": public_web_dashboard_config(web),

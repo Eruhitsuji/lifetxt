@@ -9,6 +9,64 @@ from tests.test_web_planner_browser import browser_path
 
 
 class DeskCockpitBrowserTests(unittest.TestCase):
+    def test_language_in_japanese_browser(self):
+        try:
+            from fastapi.testclient import TestClient
+            from playwright.sync_api import expect, sync_playwright
+        except ImportError:
+            self.skipTest("Optional Web/Playwright dependencies unavailable")
+
+        from lifetxt.webapp import create_app
+
+        with (
+            tempfile.TemporaryDirectory() as directory,
+            sync_playwright() as playwright,
+        ):
+            executable = browser_path() or playwright.chromium.executable_path
+            if not Path(executable).is_file():
+                self.skipTest("Optional Chromium unavailable")
+            source = Path(directory, "life.txt")
+            source.write_text('[ ] T "Sample task"\n', encoding="utf-8")
+            app = create_app(paths=[str(source)])
+            with (
+                TestClient(app) as client,
+                playwright.chromium.launch(
+                    executable_path=executable, headless=True, args=["--no-sandbox"]
+                ) as browser,
+            ):
+                page = browser.new_page(locale="ja-JP")
+
+                def serve(route):
+                    url = urlsplit(route.request.url)
+                    response = client.get(
+                        url.path + ("?" + url.query if url.query else "")
+                    )
+                    route.fulfill(
+                        status=response.status_code,
+                        headers=dict(response.headers),
+                        body=response.content,
+                    )
+
+                page.route("http://desk.test/**", serve)
+                for config, query, lang, heading in (
+                    ({}, "", "en", "Calendar"),
+                    ({"web": {"language": "ja"}}, "", "ja", "カレンダー"),
+                    ({"web": {"language": "ja"}}, "?lang=en", "en", "Calendar"),
+                ):
+                    with self.subTest(config=config, query=query):
+                        app.state.config = config
+                        page.goto("http://desk.test/desk" + query)
+                        expect(page.locator("#desk-refresh")).to_be_enabled()
+                        expect(page.locator("html")).to_have_attribute("lang", lang)
+                        expect(page.locator("#calendar-heading")).to_have_text(heading)
+                        expect(page.locator("#open-top")).to_have_attribute(
+                            "href", f"/?lang={lang}"
+                        )
+                        day = page.locator("#desk-date").input_value()
+                        expect(page.locator("#open-planner")).to_have_attribute(
+                            "href", f"/planner?date={day}&lang={lang}"
+                        )
+
     def test_preset_visualizations_and_saved_layout(self):
         try:
             from fastapi.testclient import TestClient

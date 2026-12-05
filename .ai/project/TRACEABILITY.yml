@@ -2,6 +2,16 @@ schema_version: 1
 
 traceability:
   chains:
+    - requirement_id: req-web-desk-language-precedence
+      capability_id: cap-web-desk
+      epic: https://github.com/Eruhitsuji/lifetxt/issues/1829
+      task_issue: https://github.com/Eruhitsuji/lifetxt/issues/1954
+      pull_request: https://github.com/Eruhitsuji/lifetxt/pull/1955
+      tests_or_evidence:
+        - tests/test_web_desk.py (URL override, workspace language and English fallback)
+        - tests/test_web_desk_cockpit_browser.py (Japanese browser, rendered labels and navigation)
+      status: in_review
+
     - requirement_id: req-release-v1-0-5-1
       capability_id: cap-stable-release-governance
       task_issue: https://github.com/Eruhitsuji/lifetxt/issues/1952

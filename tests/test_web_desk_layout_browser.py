@@ -90,6 +90,8 @@ class DeskLayoutBrowserTests(unittest.TestCase):
                         self.check_layout_portability(browser, port, noon)
                         self.check_date_cards(browser, port, noon, day, title)
                         self.check_anchored_stacks(browser, port)
+                        self.check_spanning_widget_fills_bottom(browser, port)
+                        self.check_move_across_columns(browser, port)
                         self.check_responsive_presets(browser, port, noon)
                         self.check_deadline_horizon(browser, port, noon, day)
                         page.route("**/api/config", noon)
@@ -443,6 +445,17 @@ class DeskLayoutBrowserTests(unittest.TestCase):
         try:
             page.route("**/api/config", noon)
             page.route("**/api/agenda?*", route_agenda)
+
+            held = []
+
+            def slow_items(route):
+                # Keep the failing refresh in flight so the retry below must not just join it.
+                if failed:
+                    held.append(route)
+                    return
+                route.continue_()
+
+            page.route("**/api/items?*", slow_items)
             page.add_init_script(
                 f"if (!localStorage.getItem('desk-layout')) localStorage.setItem('desk-layout', {json.dumps(json.dumps(saved))})"
             )
@@ -461,11 +474,12 @@ class DeskLayoutBrowserTests(unittest.TestCase):
             )
             failed = True
             page.locator("#desk-refresh").click()
-            expect(event_tile.locator(".desk-widget-summary")).to_contain_text(
-                "Could not load"
-            )
+            while not held:
+                page.wait_for_timeout(50)
             failed = False
             page.locator("#desk-refresh").click()
+            for route in held:
+                route.continue_()
             expect(event_tile.locator(".desk-mini-label")).to_contain_text(event_title)
             page.locator("#layout-open").click()
             page.locator('[data-preview-widget="period"] .layout-tile-title').click()
@@ -795,6 +809,89 @@ class DeskLayoutBrowserTests(unittest.TestCase):
             expect(expand).to_be_focused()
         finally:
             page.close()
+
+    def check_move_across_columns(self, browser, port):
+        """Move up/down continues into the neighbouring column (phones show columns as one list)."""
+        from playwright.sync_api import expect
+
+        page = browser.new_page(viewport={"width": 390, "height": 844})
+        try:
+            page.add_init_script(
+                "if (!localStorage.getItem('desk-layout')) localStorage.setItem('desk-layout', "
+                + json.dumps(json.dumps({
+                    "cols": [["clock", "status", "next"], ["calendar", "tasks", "capture"]],
+                    "ratio": "balanced", "font": "m", "hidden": [], "heights": {},
+                }))
+                + ")"
+            )
+            page.goto(f"http://127.0.0.1:{port}/desk?lang=en")
+            expect(page.locator("#desk-refresh")).to_be_enabled()
+
+            def visible_cols():
+                return page.evaluate(
+                    """() => { const v = JSON.parse(localStorage.getItem('desk-layout'));
+                      return v.cols.map(c => c.filter(n => !v.hidden.includes(n))); }"""
+                )
+
+            page.locator("#layout-open").click()
+            page.locator('[data-preview-widget="next"] .layout-tile-title').click()
+            down = page.locator('[data-key="next-down"]')
+            expect(down).to_be_enabled()
+            down.click()
+            self.assertEqual(visible_cols(), [["clock", "status"], ["next", "calendar", "tasks", "capture"]])
+            page.locator('[data-preview-widget="next"] .layout-tile-title').click()
+            page.locator('[data-key="next-up"]').click()
+            self.assertEqual(visible_cols(), [["clock", "status", "next"], ["calendar", "tasks", "capture"]])
+            page.locator('[data-preview-widget="clock"] .layout-tile-title').click()
+            expect(page.locator('[data-key="clock-up"]')).to_be_disabled()
+        finally:
+            page.close()
+
+    def check_spanning_widget_fills_bottom(self, browser, port):
+        """#1829: a widget spanning two columns must not leave empty space below the tracks."""
+        from playwright.sync_api import expect
+
+        url = f"http://127.0.0.1:{port}/desk?lang=en"
+        layouts = (
+            [["clock", "status", "next", "review"], ["calendar", "capture"], ["tasks"]],
+            [["clock", "status", "next", "review"], ["capture", "calendar"], ["tasks"]],
+            [["clock", "status", "next", "review", "capture"], ["calendar"], ["tasks"]],
+        )
+        for cols in layouts:
+            with self.subTest(cols=cols):
+                page = browser.new_page(viewport={"width": 1920, "height": 920})
+                try:
+                    page.add_init_script(
+                        "localStorage.setItem('desk-layout', "
+                        + json.dumps(json.dumps({
+                            "cols": cols, "ratio": "balanced", "font": "m", "hidden": [],
+                            "heights": {}, "spans": {"capture": 2},
+                            "heightGrowth": {"review": "fill"},
+                        }))
+                        + ")"
+                    )
+                    page.goto(url)
+                    expect(page.locator("#desk-refresh")).to_be_enabled()
+                    page.wait_for_timeout(800)
+                    result = page.evaluate(
+                        """() => {
+                          const box = document.getElementById('cols').getBoundingClientRect();
+                          const zones = [...document.querySelectorAll('#cols [id$="-zone"]')]
+                            .map(zone => zone.getBoundingClientRect()).filter(r => r.height);
+                          const lefts = [...new Set(zones.map(r => Math.round(r.left)))];
+                          const bottoms = lefts.map(left => Math.max(...zones
+                            .filter(r => r.left <= left + 1 && r.right > left + 1)
+                            .map(r => r.bottom - box.top)));
+                          return {height: box.height, bottoms};
+                        }"""
+                    )
+                    for bottom in result["bottoms"]:
+                        self.assertLessEqual(bottom, result["height"] + 2)
+                    self.assertGreaterEqual(
+                        min(result["bottoms"]), result["height"] - 24, result
+                    )
+                finally:
+                    page.close()
 
     def check_anchored_stacks(self, browser, port):
         from playwright.sync_api import expect

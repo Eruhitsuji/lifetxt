@@ -206,7 +206,7 @@ class DeskLoadingCopyTests(unittest.TestCase):
     def test_unloaded_calendar_is_not_presented_as_empty(self):
         update_next = _between("function updateNext(d)", "// ---- Tasks ----")
         self.assertLess(update_next.index("t.loading"), update_next.index("t.noNext"))
-        timeline = _between("function renderTimeline()", "function updateNext")
+        timeline = _between("function renderTimeline(", "function updateNext")
         self.assertLess(timeline.index("t.loading"), timeline.index("t.noEvents"))
 
 
@@ -548,18 +548,24 @@ assert.ok(short.startsWith('[N] N "Focus" ') && short.endsWith("source:pomodoro"
     def test_time_balance_lets_later_records_win_and_splits_days(self):
         script = "const t = {balanceNoState: \"-\"};\n" + _between(
             "  function moodBucketKey", "  // Every period between") + _between(
+            "  function deskWallStamp", "  const calendarScheduleKeys") + _between(
             "  function balanceMinute", "  const durationText") + """
 const assert = require("node:assert/strict");
 const s = (state, from, to) => ({details: {state: [state], from: [from], ...(to ? {to: [to]} : {})}});
 const items = [s("work", "2026-12-01T22:00", "2026-12-02T03:00"), s("break", "2026-12-02T01:00", "2026-12-02T02:00")];
 const now = Date.parse("2026-12-03T00:00:00Z") / 60000;
 const days = timeBalance(items, "2026-12-01", "2026-12-02", now);
-assert.deepEqual(days.map(d => [d.key, d.states, d.unrecorded]), [
+assert.deepEqual(days.map(d => [d.key, {...d.states}, d.unrecorded]), [
   ["2026-12-01", {work: 120}, 1320], ["2026-12-02", {work: 120, break: 60}, 1260]]);
 const weeks = timeBalance(items, "2026-12-01", "2026-12-02", now, "week");
 assert.deepEqual(weeks.map(w => [w.key, w.states.work, w.total]), [["2026-11-30", 240, 2880]]);
 const open = timeBalance([s("work", "2026-12-02T23:00")], "2026-12-02", "2026-12-02", Date.parse("2026-12-02T23:30:00Z") / 60000);
 assert.deepEqual([open[0].states.work, open[0].total], [30, 1410]);
+const zone = new Intl.DateTimeFormat("en-CA", {timeZone: "Asia/Tokyo", year: "numeric", month: "2-digit",
+  day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23"});
+const zoned = timeBalance([s("constructor", "2026-12-01T14:30:00Z", "2026-12-01T15:30:00Z")],
+  "2026-12-01", "2026-12-02", now, "day", 540, zone);
+assert.deepEqual(zoned.map(day => [day.states.constructor, day.unrecorded]), [[30, 1410], [30, 1410]]);
 """
         self._run(script)
 

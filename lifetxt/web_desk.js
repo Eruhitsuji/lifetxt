@@ -2,7 +2,7 @@
   "use strict";
   const copy = {
     en: {layout: "Layout", layoutTitle: "Screen layout", layoutPreset: "Preset", layoutCustom: "Custom", presetNames: {standard: "Standard", clock: "Clock", tasks: "Tasks", calendar: "Calendar"}, blockNames: {clock: "Clock", status: "Status", next: "Next event", calendar: "Calendar", tasks: "Tasks", capture: "Quick add", habits: "Habits", messages: "Messages and notes", deadlines: "Upcoming deadlines", summary: "Summary"}, habitsTitle: "Habits", messagesTitle: "Messages and notes", deadlinesTitle: "Upcoming deadlines", summaryTitle: "Summary", habitDone: "Done today", habitOpen: "Not yet", habitCount: "{done} / {total} done", noHabits: "No habits.", messagesHeading: "Messages", notesHeading: "Recent notes", noMessages: "No messages or notes.", noDeadlines: "No deadlines in the next 14 days.", daysToday: "Today", daysLeft: "{n} d left", doneToday: "Done today", openTasks: "Open tasks", noProject: "No project", projectsHeading: "Projects", projectCounts: "{open} open · {overdue} overdue · {done} done today", layoutColumns: ["Left column", "Right column"], layoutUp: "Move up", layoutDown: "Move down", layoutRight: "Move to right column", layoutLeft: "Move to left column", layoutSwap: "Swap columns", layoutReset: "Reset to standard", layoutRatio: "Column width", ratioNames: {balanced: "Balanced", left: "Wider left", right: "Wider right"}, layoutFont: "Text size", fontNames: {s: "Small", m: "Medium", l: "Large"}, layoutShow: "Checked items are shown. Settings are saved in this browser.", layoutBlockFont: "Text size", fontXl: "Extra large", fontDefault: "Default", layoutAuto: "Reset sizes", splitColumns: "Column width (drag or arrow keys, double-click to reset)", splitBlock: "Height of {name} (drag or arrow keys, double-click for automatic)",
-      fullscreenOn: "Full screen", fullscreenOff: "Exit full screen", fullscreenFailed: "Could not change full screen mode.", statusNow: "Status", statusNone: "No status", statusChange: "Change status", statusEnd: "End current status", statusActivity: "Activity (optional)", statusCustom: "Custom status", statusSet: "Set custom status", statusForce: "Restart even if this status is already current", statusSame: "This status is already current; its start and title were kept.", statusRequired: "Enter a custom status.", since: "since {at} · {span}", spanMin: "{m} min", spanHour: "{h} h {m} min",
+      fullscreenOn: "Full screen", fullscreenOff: "Exit full screen", fullscreenFailed: "Could not change full screen mode.", statusNow: "Status", statusNone: "No status", statusChange: "Change status", statusEdit: "Change", statusState: "Status state", statusCustomOption: "Custom…", statusClosed: "Status ended.", statusConflict: "The data changed. Close and reopen this form to review the current status.", statusEnd: "End current status", statusActivity: "Activity (optional)", statusCustom: "Custom status", statusSet: "Set", statusForce: "Restart even if this status is already current", statusSame: "This status is already current; its start and title were kept.", statusRequired: "Enter a custom status.", since: "since {at} · {span}", spanMin: "{m} min", spanHour: "{h} h {m} min",
       refresh: "Refresh", refreshLabel: "Auto-refresh", refreshOff: "Auto-refresh off", refresh15: "Every 15 seconds", refresh30: "Every 30 seconds", refresh60: "Every minute", refresh300: "Every 5 minutes", refreshed: "Screen refreshed.", refreshFailed: "Could not refresh the screen. Try Refresh again.",
       stateNames: ["Available", "Busy", "Focus", "Meeting", "Away", "Offline", "Commuting", "Working", "Sleeping"],
       skip: "Skip to tasks", title: "Desk", reasonToday: "due today", reasonOverdue: "{n} overdue (days)", top: "Top", calendar: "Calendar", planner: "Planner", tasks: "Tasks", captureLabel: "Quick add", capturePlaceholder: "Quick add: title @project !high ^tomorrow", add: "Add", preview: "Preview", confirmCapture: "Confirm capture", editBtn: "Edit", detailsLabel: "Details (key:value per line)", themeAuto: "Theme: auto", themeDark: "Theme: dark", themeLight: "Theme: light", reviewFirst: "Review the mapped fields, then confirm.",
@@ -11,7 +11,7 @@
       captured: "Added.", saved: "Updated.", readonly: "Read-only: changes are disabled.", error: "Could not load: ", conflict: "Data changed, so this was not saved. Check the latest content and try again.", noRevision: "Could not obtain a write revision. Reload and try again.", requestFailed: "Request failed", due: "due {d}",
       modeDay: "Today", modeWeek: "7 days", modeMonth: "Month", save: "Save", evTitle: "Title", evDate: "Date", evStart: "Start", evEnd: "End", badRange: "End must be after start.", requiredFields: "Enter a title, date, and time.", requiredTitle: "Enter a title.", requiredDate: "Choose a date.", dueDate: "Due date", changeDue: "Change due", openInPlanner: "Open in Planner", details: "Details", close: "Close", type: "Type", statusLabel: "Status", when: "When", openDetails: "Show details: "},
     ja: {layout: "画面構成", layoutTitle: "画面構成", layoutPreset: "プリセット", layoutCustom: "カスタム", presetNames: {standard: "標準", clock: "時計中心", tasks: "タスク中心", calendar: "カレンダー中心"}, blockNames: {clock: "時計", status: "状態", next: "次の予定", calendar: "カレンダー", tasks: "タスク", capture: "クイック追加", habits: "習慣", messages: "メッセージ・メモ", deadlines: "今後の締切", summary: "集計"}, habitsTitle: "習慣", messagesTitle: "メッセージ・メモ", deadlinesTitle: "今後の締切", summaryTitle: "集計", habitDone: "今日は完了", habitOpen: "未完了", habitCount: "{done} / {total} 完了", noHabits: "習慣はありません。", messagesHeading: "メッセージ", notesHeading: "最近のメモ", noMessages: "メッセージやメモはありません。", noDeadlines: "14日以内の締切はありません。", daysToday: "今日", daysLeft: "あと{n}日", doneToday: "今日の完了", openTasks: "未完了タスク", noProject: "プロジェクトなし", projectsHeading: "プロジェクト", projectCounts: "未完了 {open} · 期限超過 {overdue} · 今日完了 {done}", layoutColumns: ["左の列", "右の列"], layoutUp: "上へ", layoutDown: "下へ", layoutRight: "右の列へ", layoutLeft: "左の列へ", layoutSwap: "左右を入れ替える", layoutReset: "標準に戻す", layoutRatio: "列の幅", ratioNames: {balanced: "均等", left: "左を広く", right: "右を広く"}, layoutFont: "文字サイズ", fontNames: {s: "小", m: "中", l: "大"}, layoutShow: "チェックした項目を表示します。設定はこのブラウザに保存されます。", layoutBlockFont: "文字サイズ", fontXl: "特大", fontDefault: "全体と同じ", layoutAuto: "大きさを戻す", splitColumns: "列の幅（ドラッグまたは矢印キー、ダブルクリックで戻す）", splitBlock: "{name}の高さ（ドラッグまたは矢印キー、ダブルクリックで自動）",
-      fullscreenOn: "全画面", fullscreenOff: "全画面を終了", fullscreenFailed: "全画面表示を切り替えられませんでした。", statusNow: "状態", statusNone: "現在設定なし", statusChange: "状態を切り替える", statusEnd: "現在の状態を終了", statusActivity: "活動名（任意）", statusCustom: "カスタム状態", statusSet: "カスタム状態を設定", statusForce: "同じ状態でも再開始する", statusSame: "すでに同じ状態です。開始時刻とタイトルは維持しました。", statusRequired: "カスタム状態を入力してください。", since: "{at} から · {span}", spanMin: "{m}分", spanHour: "{h}時間{m}分",
+      fullscreenOn: "全画面", fullscreenOff: "全画面を終了", fullscreenFailed: "全画面表示を切り替えられませんでした。", statusNow: "状態", statusNone: "現在設定なし", statusChange: "状態を変更", statusEdit: "変更", statusState: "状態を選択", statusCustomOption: "カスタム…", statusClosed: "状態を終了しました。", statusConflict: "データが更新されました。フォームを閉じて開き直し、現在の状態を確認してください。", statusEnd: "現在の状態を終了", statusActivity: "活動名（任意）", statusCustom: "カスタム状態", statusSet: "設定", statusForce: "同じ状態でも再開始する", statusSame: "すでに同じ状態です。開始時刻とタイトルは維持しました。", statusRequired: "カスタム状態を入力してください。", since: "{at} から · {span}", spanMin: "{m}分", spanHour: "{h}時間{m}分",
       refresh: "更新", refreshLabel: "自動更新", refreshOff: "自動更新オフ", refresh15: "15秒ごと", refresh30: "30秒ごと", refresh60: "1分ごと", refresh300: "5分ごと", refreshed: "画面を更新しました。", refreshFailed: "画面を更新できませんでした。もう一度お試しください。",
       stateNames: ["対応可能", "取り込み中", "集中", "会議中", "離席中", "オフライン", "移動中", "作業中", "睡眠中"],
       skip: "タスクへ移動", title: "Desk", reasonToday: "今日が期限", reasonOverdue: "{n}日超過", top: "トップ", calendar: "カレンダー", planner: "Planner", tasks: "タスク", captureLabel: "クイック追加", capturePlaceholder: "クイック追加: タイトル @project !高 ^明日", add: "追加", preview: "プレビュー", confirmCapture: "追加を確定", editBtn: "編集", detailsLabel: "詳細 (1行に key:value)", themeAuto: "テーマ: 自動", themeDark: "テーマ: ダーク", themeLight: "テーマ: ライト", reviewFirst: "変換結果を確認して確定してください。",
@@ -3143,7 +3143,13 @@
   // ---- Status: the current person's presence ----
   const STATES = WebPresence.states;
   const stateLabel = s => t.stateNames[STATES.indexOf(s)] || String(s || "");
-  let currentStatus = null, statusRevision = null, statusLoaded = false;
+  let statusStates = [], currentStatus = null, statusRevision = null, statusLoaded = false;
+  function configureStatus(config) {
+    presence = config.web?.presence;
+    statusStates = Array.isArray(config.status_states)
+      ? config.status_states.filter(state => typeof state === "string" && state.trim())
+      : [];
+  }
   function renderStatus(data) {
     statusLoaded = true;
     statusRevision = recordRevisions.get(data) || null;
@@ -3152,6 +3158,7 @@
     $("status-state").className = "pill presence-pill " + WebPresence.tone(currentStatus?.state, presence);
     $("status-title").textContent = currentStatus?.title || "";
     $("status-card").disabled = !writable;
+    $("status-edit").hidden = !writable;
     renderElapsed(wallNow());
   }
   function renderElapsed(d) {
@@ -3171,44 +3178,78 @@
     if (!statusLoaded) { say(t.loading); return; }
     // The revision of the status shown when the dialog opened; never upgraded.
     const expected = statusRevision, current = currentStatus;
-    const activity = detailInput("detail-activity", "text", current?.title || "");
-    const custom = detailInput("detail-custom-state", "text", current && !STATES.includes(current.state) ? current.state : "");
+    const dialog = $("detail-dialog");
+    const form = document.createElement("form");
+    form.id = "desk-status-form";
+    const select = document.createElement("select");
+    select.id = "detail-status-state";
+    for (const state of statusStates) select.add(new Option(stateLabel(state), state));
+    select.add(new Option(t.statusCustomOption, ""));
+    if (current) select.value = statusStates.includes(current.state) ? current.state : "";
+    const activity = detailInput("detail-activity", "text", "");
+    const custom = detailInput("detail-custom-state", "text", current && !select.value ? current.state : "");
+    custom.autocomplete = activity.autocomplete = "off";
+    const customRow = detailField(t.statusCustom, custom);
     const force = detailInput("detail-force", "checkbox", "on");
     const forceRow = detailField(t.statusForce, force);
     forceRow.classList.add("check");
-    const send = body => {
+    forceRow.hidden = !current;
+
+    const syncCustom = () => {
+      const isCustom = select.value === "";
+      customRow.hidden = custom.disabled = !isCustom;
+      custom.required = isCustom;
+    };
+    select.onchange = () => {
+      syncCustom();
+      if (!custom.disabled) custom.focus();
+    };
+    syncCustom();
+    form.append(detailField(t.statusState, select), customRow, detailField(t.statusActivity, activity), forceRow);
+
+    const set = document.createElement("button"), end = document.createElement("button");
+    set.type = "submit"; set.className = "go go-primary"; set.textContent = t.statusSet;
+    set.setAttribute("form", form.id);
+    end.type = "button"; end.className = "go"; end.textContent = t.statusEnd;
+    const send = async body => {
       if (dialogBlocked()) return;
-      $("detail-dialog").close();
-      mutate(async () => {
-        const result = await api("/api/status", {expectedRevision: expected, method: "POST",
-          headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)});
-        return result.unchanged ? t.statusSame : t.saved;
-      });
+      $("detail-error").textContent = "";
+      set.disabled = end.disabled = true;
+      let stale = false;
+      try {
+        await mutate(async () => {
+          try {
+            const result = await api("/api/status", jsonWrite("POST", body, expected));
+            dialog.close();
+            if (result.unchanged) return t.statusSame;
+            return body.end ? t.statusClosed : t.saved;
+          } catch (error) {
+            stale = error.status === 409 && error.message === t.conflict;
+            if (dialog.open) showDetailError(stale ? t.statusConflict : error.message);
+            throw error;
+          }
+        });
+      } finally {
+        set.disabled = end.disabled = stale;
+      }
     };
-    const choose = state => send(Object.assign({state, title: activity.value.trim()}, force.checked ? {force: true} : {}));
-    const button = (label, action) => {
-      const b = document.createElement("button");
-      b.type = "button"; b.className = "go"; b.textContent = label; b.onclick = action;
-      return b;
+    form.onkeydown = event => {
+      if (event.key === "Enter" && (event.isComposing || event.keyCode === 229)) event.preventDefault();
     };
-    const tiles = document.createElement("div");
-    tiles.className = "state-tiles";
-    for (const state of STATES) {
-      const b = button(stateLabel(state), () => choose(state));
-      b.classList.add(WebPresence.tone(state, presence));
-      b.setAttribute("aria-pressed", String(current?.state === state));
-      tiles.append(b);
-    }
+    form.onsubmit = event => {
+      event.preventDefault();
+      if (set.disabled) return;
+      const state = select.value || custom.value.trim();
+      if (!state) { showDetailError(t.statusRequired); custom.focus(); return; }
+      const title = activity.value.trim();
+      send({state, ...(title ? {title} : {}), ...(force.checked ? {force: true} : {})});
+    };
+    end.onclick = () => send({end: true});
     $("detail-heading").textContent = t.statusChange;
-    $("detail-content").replaceChildren(detailField(t.statusActivity, activity), tiles, detailField(t.statusCustom, custom), forceRow);
-    const actions = [button(t.statusSet, () => {
-      if (!custom.value.trim()) { showDetailError(t.statusRequired); return; }
-      choose(custom.value.trim());
-    })];
-    if (current) actions.push(button(t.statusEnd, () => send({end: true})));
-    $("detail-actions").replaceChildren(...actions);
+    $("detail-content").replaceChildren(form);
+    $("detail-actions").replaceChildren(...(current ? [set, end] : [set]));
     $("detail-error").textContent = "";
-    openDetailDialog();
+    openDetailDialog(select);
   }
 
   // ---- Optional information blocks: fetched only while shown ----
@@ -4513,7 +4554,7 @@
     const started = performance.now();
     const config = await api("/api/config");
     today = config.today;
-    presence = config.web?.presence;
+    configureStatus(config);
     acceptClock(config, started);
   }
   let binding = null, previewTimer = null, previewGeneration = 0, captureComposing = false;
@@ -7565,7 +7606,7 @@
     say(t.loading);
     const started = performance.now();
     const [config, health] = await Promise.all([api("/api/config"), api("/api/health")]);
-    today = config.today; presence = config.web?.presence; acceptClock(config, started);
+    today = config.today; configureStatus(config); acceptClock(config, started);
     writable = !health.read_only && (health.can_write ?? Boolean(health.writable_path));
     writePath = health.writable_path || "";
     $("capture-text").disabled = !writable; $("capture-form").querySelector("button").disabled = !writable;

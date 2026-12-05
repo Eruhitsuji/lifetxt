@@ -5,6 +5,23 @@ traceability:
     - requirement_id: req-web-desk-v1
       capability_id: cap-web-desk
       epic: https://github.com/Eruhitsuji/lifetxt/issues/1829
+      task_issue: https://github.com/Eruhitsuji/lifetxt/issues/1961
+      pull_request: https://github.com/Eruhitsuji/lifetxt/pull/1962
+      changed_files_or_scope:
+        - lifetxt/web_desk.html
+        - lifetxt/web_desk.css
+        - lifetxt/web_desk.js
+        - tests/test_web_desk_cockpit_browser.py
+        - docs/en/web.md
+        - docs/ja/web.md
+      tests_or_evidence:
+        - test_quick_status_widget (390px Chromium, standard and custom states, optional title, no-op and force, end, duplicate submit, conflict and read-only)
+        - tests.test_web_quick_status_js and tests.test_web_status_atomic
+      status: in_review
+
+    - requirement_id: req-web-desk-v1
+      capability_id: cap-web-desk
+      epic: https://github.com/Eruhitsuji/lifetxt/issues/1829
       task_issue: https://github.com/Eruhitsuji/lifetxt/issues/1959
       pull_request: https://github.com/Eruhitsuji/lifetxt/pull/1960
       changed_files_or_scope:

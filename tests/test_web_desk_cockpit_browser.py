@@ -139,6 +139,7 @@ class DeskCockpitBrowserTests(unittest.TestCase):
 
                 expect(card.locator("#status-edit")).to_be_visible()
                 expect(state).to_have_text("現在設定なし")
+                expect(card.locator("#status-title")).to_be_hidden()
                 card.tap()
                 expect(select).to_be_focused()
                 expect(end).to_have_count(0)
@@ -240,6 +241,31 @@ class DeskCockpitBrowserTests(unittest.TestCase):
                 expect(card).to_be_disabled()
                 expect(card.locator("#status-edit")).to_be_hidden()
                 self.assertEqual(len(writes), 6)
+
+                app.state.read_only = False
+                with source.open("a", encoding="utf-8") as output:
+                    output.write(
+                        '[/] S "Availability" from:2024-01-01T23:16 person:self state:available\n'
+                    )
+                phone.goto("http://desk.test/desk?lang=ja")
+                expect(card.locator("#status-since")).to_contain_text("01-01 23:16")
+                activity = card.locator("#status-title")
+                expect(activity).to_have_text("Availability")
+                for width in (390, 360, 320):
+                    with self.subTest(width=width):
+                        phone.set_viewport_size({"width": width, "height": 844})
+                        self.assertTrue(
+                            activity.evaluate("""title => {
+                                const state = title.previousElementSibling.getBoundingClientRect();
+                                const range = document.createRange();
+                                range.selectNodeContents(title);
+                                const lines = range.getClientRects();
+                                return title.getBoundingClientRect().top >= state.bottom &&
+                                    lines.length === 1 && lines[0].width <= title.clientWidth;
+                            }""")
+                        )
+                card.tap()
+                expect(dialog).to_be_visible()
 
     def test_preset_visualizations_and_saved_layout(self):
         try:

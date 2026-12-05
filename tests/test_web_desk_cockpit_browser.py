@@ -18,21 +18,29 @@ class DeskCockpitBrowserTests(unittest.TestCase):
 
         from lifetxt.webapp import create_app
 
-        with tempfile.TemporaryDirectory() as directory, sync_playwright() as playwright:
+        with (
+            tempfile.TemporaryDirectory() as directory,
+            sync_playwright() as playwright,
+        ):
             executable = browser_path() or playwright.chromium.executable_path
             if not Path(executable).is_file():
                 self.skipTest("Optional Chromium unavailable")
             source = Path(directory, "life.txt")
             source.write_text('[ ] T "Sample task"\n', encoding="utf-8")
             app = create_app(paths=[str(source)])
-            with TestClient(app) as client, playwright.chromium.launch(
-                executable_path=executable, headless=True, args=["--no-sandbox"]
-            ) as browser:
+            with (
+                TestClient(app) as client,
+                playwright.chromium.launch(
+                    executable_path=executable, headless=True, args=["--no-sandbox"]
+                ) as browser,
+            ):
                 page = browser.new_page(locale="ja-JP")
 
                 def serve(route):
                     url = urlsplit(route.request.url)
-                    response = client.get(url.path + ("?" + url.query if url.query else ""))
+                    response = client.get(
+                        url.path + ("?" + url.query if url.query else "")
+                    )
                     route.fulfill(
                         status=response.status_code,
                         headers=dict(response.headers),

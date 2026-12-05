@@ -379,8 +379,12 @@ def create_app(paths=None, writable_path=None, config=None, read_only=False):
     def desk_page(request: Request):
         requested = request.query_params.get("lang", "").lower()
         web = config_section(app.state.config, "web")
-        language = "ja" if (requested or _configured_web_language(web)) == "ja" else "en"
-        page = DESK_HTML_PAGE.replace('<html lang="en">', f'<html lang="{language}">', 1)
+        language = (
+            "ja" if (requested or _configured_web_language(web)) == "ja" else "en"
+        )
+        page = DESK_HTML_PAGE.replace(
+            '<html lang="en">', f'<html lang="{language}">', 1
+        )
         return HTMLResponse(
             content=_with_web_session_ui(page),
             headers={"Cache-Control": "no-store"},

@@ -2008,7 +2008,15 @@
       body.style.setProperty("--desk-visible-bottom", Math.max(0, window.innerHeight - height - offsetTop) + "px");
       const active = document.activeElement;
       if (keyboard && reveal && active?.matches("textarea, input:not([type=button], [type=checkbox], [type=radio], [type=range], [type=submit])")) {
-        active.scrollIntoView({block: "nearest", inline: "nearest", behavior: "instant"});
+        const form = active.closest("#capture-form");
+        const scroller = form?.closest("#cols, #desk-expanded-content");
+        const padding = scroller && getComputedStyle(scroller);
+        const available = scroller ? scroller.clientHeight -
+          (parseFloat(padding.scrollPaddingBlockStart) || 0) -
+          (parseFloat(padding.scrollPaddingBlockEnd) || 0) : height;
+        // Keep the format selector and submit button within reach as the viewport shrinks.
+        const target = form && form.offsetHeight <= available ? form : active;
+        target.scrollIntoView({block: "nearest", inline: "nearest", behavior: "instant"});
       }
     };
     const schedule = reveal => {
@@ -4466,13 +4474,14 @@
     presence = config.web?.presence;
     acceptClock(config, started);
   }
-  let binding = null, previewTimer = null, previewGeneration = 0;
+  let binding = null, previewTimer = null, previewGeneration = 0, captureComposing = false;
   const syntax = () => $("capture-syntax").value;
   function resetPreview() {
     previewGeneration++;
     clearTimeout(previewTimer);
     binding = null;
     $("capture-preview").textContent = "";
+    $("capture-preview").removeAttribute("data-error");
     $("capture-form").querySelector("button").textContent = syntax() === "todo" ? t.preview : t.add;
   }
   const bitsOf = d => { const bits = []; Object.keys(d.details || {}).forEach(k => (d.details[k] || []).forEach(v => bits.push(k + ":" + v))); return bits.join(" "); };
@@ -4480,22 +4489,22 @@
     resetPreview();
     const requestGeneration = previewGeneration;
     const text = $("capture-text").value.trim();
-    if (!text || syntax() !== "quick") return;
+    if (captureComposing || !text || syntax() !== "quick") return;
     previewTimer = setTimeout(async () => {
       try {
         const d = await api("/api/quick/resolve", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({text})});
         if (requestGeneration !== previewGeneration) return;
         const bits = bitsOf(d);
         $("capture-preview").textContent = bits ? "→ " + d.title + "  " + bits : "";
-      } catch (e) {
-        if (requestGeneration === previewGeneration) $("capture-preview").textContent = e.message || "";
+      } catch (_) {
+        // Typing can temporarily produce invalid syntax. Report errors on explicit submission.
       }
     }, 200);
   }
   async function capture(event) {
     event.preventDefault();
     const input = $("capture-text"), text = input.value.trim();
-    if (!text || !writable || busy()) return;
+    if (captureComposing || !text || !writable || busy()) return;
     pending = true;
     const requestGeneration = previewGeneration;
     const needsPreview = syntax() === "todo" && binding?.text !== text;
@@ -4522,11 +4531,16 @@
       const fresh = await load();
       say(fresh ? t.captured : t.captured + " " + t.staleView, !fresh);
     } catch (e) {
-      const isCurrent = requestGeneration === previewGeneration;
-      if (isCurrent) resetPreview();
+      if (requestGeneration === previewGeneration) {
+        resetPreview();
+        $("capture-preview").setAttribute("data-error", "");
+        $("capture-preview").textContent = e.message;
+        say("");
+      } else if (!needsPreview) {
+        say(e.message);
+      }
       // A failed write reloads the latest data; the typed text stays.
-      const fresh = needsPreview || await load();
-      if (!needsPreview || isCurrent) say(fresh ? e.message : e.message + " " + t.staleView, !fresh);
+      if (!needsPreview && !await load()) say(e.message + " " + t.staleView, true);
     } finally { pending = false; }
   }
   async function refreshDesk(manual = false) {
@@ -7516,7 +7530,21 @@
     $("detail-close").onclick = () => $("detail-dialog").close();
     initDeskViewport();
     $("capture-form").onsubmit = capture;
-    $("capture-text").oninput = livePreview; $("capture-syntax").onchange = livePreview;
+    const captureInput = $("capture-text");
+    captureInput.oninput = livePreview;
+    captureInput.addEventListener("compositionstart", () => {
+      captureComposing = true;
+      resetPreview();
+    });
+    captureInput.addEventListener("compositionend", () => {
+      captureComposing = false;
+      livePreview();
+    });
+    captureInput.onkeydown = event => {
+      // WebKit can end composition just before dispatching the confirming Enter.
+      if (event.key === "Enter" && !event.isComposing && event.keyCode === 229) event.preventDefault();
+    };
+    $("capture-syntax").onchange = livePreview;
     initTheme();
     initFullscreen();
     initDeskMore();

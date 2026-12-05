@@ -68,6 +68,16 @@ const api = async (path, options) => {
   return apiImpl(path, options);
 };
 
+async function reviewRequest(call) {
+  const request = new Request("http://localhost" + call.path, call.options);
+  return {
+    path: call.path,
+    method: request.method,
+    content_type: request.headers.get("content-type"),
+    body: await request.json(),
+  };
+}
+
 function fakePage(offset, limit, total) {
   const items = [];
   for (let i = offset; i < Math.min(offset + limit, total); i += 1) {
@@ -182,6 +192,44 @@ async function main() {
   results.expire_feedback = state.feedback.textContent;
   results.expire_called_expire_route = apiCalls.some(call => call.path.includes("/expire"));
 
+  // The selection toolbar must send JSON that the server will decode.
+  state.current.dataset.personalContextSourceRevision = "before-review";
+  togglePersonalContextSelection("item0", true);
+  togglePersonalContextSelection("item1", true);
+  apiCalls = [];
+  window.confirm = () => false;
+  await bulkReconfirmPersonalContext();
+  results.no_request_after_cancel = apiCalls.length === 0;
+  window.confirm = () => true;
+  apiImpl = async path => {
+    if (path === "/api/personal-context/bulk-review") {
+      return {selected: 2, succeeded: 1, conflicted: 0, failed: 1, results: [
+        {id: "item0", status: "succeeded"},
+        {id: "item1", status: "failed"},
+      ]};
+    }
+    return fakePage(0, 10, 10);
+  };
+  await bulkReconfirmPersonalContext();
+  results.bulk_reconfirm_request = await reviewRequest(apiCalls[0]);
+  results.bulk_reconfirm_refreshed = apiCalls.some(call => call.path.startsWith("/api/personal-context?"));
+  results.remaining_selection = [...personalContextSelectedIds];
+
+  apiCalls = [];
+  window.prompt = () => " 2026-12-05 ";
+  await bulkExpirePersonalContext();
+  results.bulk_expire_request = await reviewRequest(apiCalls[0]);
+  clearPersonalContextSelection();
+
+  apiCalls = [];
+  window.prompt = label => label.startsWith("Effective from") ? "2026-12-05" : "Replacement fact";
+  apiImpl = async path => path.includes("?") ? fakePage(0, 10, 10) : {};
+  await reconfirmPersonalContext("item1");
+  await expirePersonalContext("item1");
+  await changePersonalContext("item1");
+  await correctPersonalContext("item1");
+  results.single_review_requests = await Promise.all(apiCalls.filter(call => call.options?.method === "POST").map(reviewRequest));
+
   // Expanded menu state follows stable IDs after an authoritative refresh.
   state.current.dataset.personalContextItems = JSON.stringify(fakePage(0, 3, 3).items);
   renderPersonalContextCurrent(fakePage(0, 3, 3));
@@ -286,6 +334,48 @@ class PersonalContextReviewJsTests(unittest.TestCase):
     def test_reconfirm_uses_the_shared_range_preserving_refresh(self):
         self.assertTrue(self.results["reconfirm_refreshed"])
         self.assertEqual("Reconfirmed.", self.results["reconfirm_feedback"])
+
+    def test_bulk_reconfirm_sends_json_with_selected_ids_and_revisions(self):
+        self.assertTrue(self.results["no_request_after_cancel"])
+        self.assertEqual(
+            {
+                "path": "/api/personal-context/bulk-review",
+                "method": "POST",
+                "content_type": "application/json",
+                "body": {
+                    "ids": ["item0", "item1"],
+                    "action": "reconfirm",
+                    "expected_source_revision": "before-review",
+                },
+            },
+            self.results["bulk_reconfirm_request"],
+        )
+        self.assertTrue(self.results["bulk_reconfirm_refreshed"])
+        self.assertEqual(["item1"], self.results["remaining_selection"])
+
+    def test_bulk_expire_sends_json_with_selected_ids_and_date(self):
+        request = self.results["bulk_expire_request"]
+        self.assertEqual("application/json", request["content_type"])
+        self.assertEqual(
+            {
+                "ids": ["item1"],
+                "action": "expire",
+                "valid_to": "2026-12-05",
+                "expected_source_revision": "rev-10",
+            },
+            request["body"],
+        )
+
+    def test_single_review_actions_send_json_with_current_revision(self):
+        requests = self.results["single_review_requests"]
+        self.assertEqual(
+            ["reconfirm", "expire", "change", "correct"],
+            [request["path"].rsplit("/", 1)[1] for request in requests],
+        )
+        for request in requests:
+            with self.subTest(path=request["path"]):
+                self.assertEqual("application/json", request["content_type"])
+                self.assertEqual("rev-10", request["body"]["expected_source_revision"])
 
     def test_expire_calls_the_expire_route_and_reports_feedback(self):
         self.assertTrue(self.results["expire_called_expire_route"])

@@ -492,5 +492,89 @@ assert.equal(elapsedValue(readElapsedWidget({stopwatch: {runningAt: null, value:
         self.assertEqual(result.returncode, 0, result.stderr)
 
 
+@unittest.skipUnless(shutil.which("node"), "node is not available")
+class DeskPhaseTwoTests(unittest.TestCase):
+    def _run(self, script):
+        result = subprocess.run(["node", "-"], input=script, capture_output=True, text=True,
+                                encoding="utf-8", timeout=15)
+        self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_mood_buckets_group_journals_and_keep_gaps(self):
+        script = _between("  const MOOD_SCORES", "  function moodEntryLine") + """
+const assert = require("node:assert/strict");
+const j = (on, mood, energy) => ({details: {on: [on], ...(mood ? {mood: [mood]} : {}), ...(energy ? {energy: [energy]} : {})}});
+const items = [j("2026-12-01", "good", "high"), j("2026-12-02", "bad"), j("2026-12-09", null, "low"), j("2026-11-01", "great")];
+const days = moodBuckets(items, "day", "2026-12-01", "2026-12-03");
+assert.deepEqual(days.map(b => [b.key, b.mood, b.energy]), [["2026-12-01", 3, 3], ["2026-12-02", 1, null], ["2026-12-03", null, null]]);
+const weeks = moodBuckets(items, "week", "2026-12-01", "2026-12-10");
+assert.deepEqual(weeks.map(b => [b.key, b.mood, b.energy]), [["2026-11-30", 2, 3], ["2026-12-07", null, 1]]);
+assert.equal(weeks[0].items.length, 2);
+const months = moodBuckets(items, "month", "2026-11-01", "2026-12-31");
+assert.deepEqual(months.map(b => [b.key, b.mood]), [["2026-11", 4], ["2026-12", 2]]);
+assert.equal(moodScore(["2.5"], MOOD_SCORES), 2.5);
+assert.equal(moodScore(["?"], MOOD_SCORES), null);
+"""
+        self._run(script)
+
+    def test_project_focus_picks_next_action_and_nearest_deadline(self):
+        script = _between("  const openDeskTask", "  const activeDeskHabit") + _between(
+            "  function projectFocus", "  function projectFocusText") + """
+const assert = require("node:assert/strict");
+const task = (title, status, due) => ({title, status, details: due ? {due: [due]} : {}});
+const tasks = [task("undated", "[ ]"), task("later", "[ ]", "2026-12-20"), task("sooner", "[ ]", "2026-12-08"),
+  task("done", "[x]", "2026-12-01"), task("doing", "[/]")];
+let focus = projectFocus(tasks);
+assert.equal(focus.next.title, "doing");
+assert.equal(focus.nearest, "2026-12-08");
+focus = projectFocus(tasks.slice(0, 4));
+assert.equal(focus.next.title, "sooner");
+assert.deepEqual(projectFocus([task("x", "[x]")]), {next: null, nearest: null});
+"""
+        self._run(script)
+
+    def test_focus_session_line_records_sessions_of_at_least_one_minute(self):
+        script = "const FOCUS_MIN_MINUTES = 1; const t = {focusSessionTitle: \"Focus\"};\n" + _between(
+            "  function focusSessionLine", "  function recordFocusSession") + """
+const assert = require("node:assert/strict");
+const end = new Date("2026-12-05T10:30:00Z");
+assert.equal(focusSessionLine({title: "Write", source: "task", minutes: 25.4, end, parent: "t1", project: "Book"}),
+  '[N] N "Write" record:focus_session on:2026-12-05 from:2026-12-05T10:05 to:2026-12-05T10:30 elapsed:25m source:task parent:t1 project:"Book"');
+assert.equal(focusSessionLine({source: "pomodoro", minutes: 0.5, end}), null);
+const short = focusSessionLine({source: "pomodoro", minutes: 1, end});
+assert.ok(short.startsWith('[N] N "Focus" ') && short.endsWith("source:pomodoro"));
+"""
+        self._run(script)
+
+    def test_time_balance_lets_later_records_win_and_splits_days(self):
+        script = "const t = {balanceNoState: \"-\"};\n" + _between(
+            "  function moodBucketKey", "  // Every period between") + _between(
+            "  function balanceMinute", "  const durationText") + """
+const assert = require("node:assert/strict");
+const s = (state, from, to) => ({details: {state: [state], from: [from], ...(to ? {to: [to]} : {})}});
+const items = [s("work", "2026-12-01T22:00", "2026-12-02T03:00"), s("break", "2026-12-02T01:00", "2026-12-02T02:00")];
+const now = Date.parse("2026-12-03T00:00:00Z") / 60000;
+const days = timeBalance(items, "2026-12-01", "2026-12-02", now);
+assert.deepEqual(days.map(d => [d.key, d.states, d.unrecorded]), [
+  ["2026-12-01", {work: 120}, 1320], ["2026-12-02", {work: 120, break: 60}, 1260]]);
+const weeks = timeBalance(items, "2026-12-01", "2026-12-02", now, "week");
+assert.deepEqual(weeks.map(w => [w.key, w.states.work, w.total]), [["2026-11-30", 240, 2880]]);
+const open = timeBalance([s("work", "2026-12-02T23:00")], "2026-12-02", "2026-12-02", Date.parse("2026-12-02T23:30:00Z") / 60000);
+assert.deepEqual([open[0].states.work, open[0].total], [30, 1410]);
+"""
+        self._run(script)
+
+    def test_life_calendar_weeks_and_share_strips_birth_date(self):
+        script = _between("  function lifeWeeks", "  function renderLifeCalendar") + _between(
+            "  function shareableLayout", "  const DESK_LAYOUT_URL_LIMIT") + """
+const assert = require("node:assert/strict");
+assert.deepEqual(lifeWeeks("2000-01-01", 80, "2000-01-15"), {total: 4160, lived: 2});
+assert.equal(lifeWeeks("", 80, "2026-12-05"), null);
+assert.equal(lifeWeeks("2030-01-01", 80, "2026-12-05"), null);
+const shared = shareableLayout({cols: [["a"]], lifeBirth: "2000-01-01", lifeYears: 90});
+assert.deepEqual(shared, {cols: [["a"]]});
+"""
+        self._run(script)
+
+
 if __name__ == "__main__":
     unittest.main()

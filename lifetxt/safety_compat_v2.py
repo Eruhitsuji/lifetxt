@@ -130,6 +130,19 @@ _RECORD_OWNED_KEYS = {
             "corrects",
         )
     ),
+    "focus_session": frozenset(
+        (
+            "record",
+            "id",
+            "parent",
+            "on",
+            "from",
+            "to",
+            "elapsed",
+            "source",
+            "project",
+        )
+    ),
     "progress_event": frozenset(
         (
             "record",

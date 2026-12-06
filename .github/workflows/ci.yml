@@ -144,7 +144,27 @@ jobs:
           python -m unittest tests.test_web_drawer_relations_browser -v
           python -m unittest tests.test_web_items_board.ItemsBoardBrowserTests -v
           python -m unittest tests.test_web_planner_actions_browser -v
-          python -m unittest tests.test_web_desk_layout_browser tests.test_web_desk_cockpit_browser -v
+      - name: Run Desk browser regressions (tests must not skip)
+        env:
+          LIFETXT_BROWSER_BIN: ${{ steps.chrome.outputs.chrome-path }}
+        run: |
+          test -x "$LIFETXT_BROWSER_BIN"
+          python -m pip install playwright==1.62.0
+          python - <<'PY'
+          import unittest
+
+          modules = (
+              "tests.test_web_desk_layout_browser",
+              "tests.test_web_desk_cockpit_browser",
+          )
+          suite = unittest.defaultTestLoader.loadTestsFromNames(modules)
+          result = unittest.TextTestRunner(verbosity=2).run(suite)
+          if not result.testsRun:
+              raise SystemExit("No Desk browser tests ran")
+          if result.skipped:
+              raise SystemExit("Desk browser tests must not skip")
+          raise SystemExit(0 if result.wasSuccessful() else 1)
+          PY
       - name: Retain synthetic engine and revision evidence
         if: always()
         uses: actions/upload-artifact@v6

@@ -78,9 +78,8 @@ assert.equal(layoutUrl.read(longer, 6144).ignored.length, 2200);
             script.index("  const INFORMATION") : script.index("  let layout =")
         ]
         resize_start = script.index("  function setColumnCount")
-        resize = script[
-            resize_start : script.index("  function renderLayoutDialog", resize_start)
-        ]
+        resize_end = script.index("\n  }\n", resize_start) + len("\n  }\n")
+        resize = script[resize_start:resize_end]
         code = (
             settings
             + resize

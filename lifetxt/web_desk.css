@@ -1507,7 +1507,7 @@ body[data-desk-mode="desktop"] #cols:not([data-flow]) .row-splitter { height: 8p
 /* A folded card has no resize handle to provide space before the next card. */
 body[data-desk-mode="desktop"] #desk:not([data-private]) #cols:not([data-flow])
   :is(.col, .desk-stack) > .zone[data-folded]:has(~ .zone:not([hidden])) {
-  margin-block-end: 8px;
+  margin-block-end: calc(8px / var(--widget-zoom, 1));
 }
 @media (max-height: 799px) {
   body[data-desk-mode="desktop"] .desk { padding-block: 8px; gap: 8px; }

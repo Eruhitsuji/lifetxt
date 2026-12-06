@@ -924,6 +924,11 @@ class DeskLayoutBrowserTests(unittest.TestCase):
             expect(status).to_have_attribute("data-folded", "")
             self.assertAlmostEqual(gap(page, "clock", "status"), 8, delta=1)
             self.assertAlmostEqual(gap(page, "status", "next"), 8, delta=1)
+            status.evaluate("""el => {
+                el.style.zoom = 1.45;
+                el.style.setProperty('--widget-zoom', '1.45');
+            }""")
+            self.assertAlmostEqual(gap(page, "status", "next"), 8, delta=1)
             opener = status.get_by_role("button", name="Expand Status")
             opener.press("Enter")
             expect(page.locator("#desk-expanded-content #status-zone")).to_be_visible()

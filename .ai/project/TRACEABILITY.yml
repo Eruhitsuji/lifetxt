@@ -5,6 +5,17 @@ traceability:
     - requirement_id: req-web-desk-v1
       capability_id: cap-web-desk
       epic: https://github.com/Eruhitsuji/lifetxt/issues/1829
+      task_issue: https://github.com/Eruhitsuji/lifetxt/issues/1975
+      pull_request: https://github.com/Eruhitsuji/lifetxt/pull/1976
+      changed_files_or_scope:
+        - Compact graphics for Desk focus, tasks, priority matrix, time balance, focus history and life calendar
+      tests_or_evidence:
+        - Desk cockpit Chromium suite (new charts on narrow screens, 7-day focus history and live Pomodoro progress)
+      status: in_review
+
+    - requirement_id: req-web-desk-v1
+      capability_id: cap-web-desk
+      epic: https://github.com/Eruhitsuji/lifetxt/issues/1829
       task_issue: https://github.com/Eruhitsuji/lifetxt/issues/1973
       pull_request: https://github.com/Eruhitsuji/lifetxt/pull/1974
       changed_files_or_scope:

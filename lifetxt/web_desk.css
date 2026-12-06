@@ -1147,6 +1147,7 @@ body[data-desk-mode="mobile"] .status-title { flex-basis: 100%; }
 .desk-widget-summary .focus-summary-time { font-size: clamp(15px, 11cqi, 30px); line-height: 1.1; }
 .desk-widget-summary[data-short-summary] .focus-summary-time { font-size: clamp(15px, 10cqi, 24px); }
 .focus-summary-caption { min-inline-size: 0; color: var(--muted); font-size: .75em; }
+.focus-summary-ring { flex: none; margin-inline-start: auto; }
 .desk-widget-summary[data-short-summary] .summary-timer-action { min-height: 20px; }
 
 .next-row {
@@ -1597,7 +1598,7 @@ body[data-desk-mode="desktop"] #cols:not([data-flow])
 #desk:not([data-private]) #cols .zone[data-auto-folded] { border-inline-start: 3px solid var(--accent); }
 
 /* The label carries the same information for readers who cannot see the chart. */
-.layout-card-content[data-mini-graph] {
+.layout-card-content[data-mini-graph]:has(> .desk-mini-chart) {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;

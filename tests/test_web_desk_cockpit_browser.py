@@ -304,6 +304,7 @@ class DeskCockpitBrowserTests(unittest.TestCase):
 [N] J "First diary" on:2024-02-26 mood:good
 [N] J "Second diary" on:2024-02-27 mood:bad
 [N] J "Third diary" on:{day} mood:great
+[N] N "Focus sample" record:focus_session on:{day} from:{day}T09:00 to:{day}T09:25 elapsed:25m source:pomodoro
 """,
                 encoding="utf-8",
             )
@@ -337,6 +338,7 @@ class DeskCockpitBrowserTests(unittest.TestCase):
                     executable_path=executable, headless=True, args=["--no-sandbox"]
                 )
                 try:
+                    self.check_additional_mini_charts(browser, serve)
                     page = browser.new_page(viewport={"width": 1440, "height": 950})
                     page.route("http://desk.test/**", serve)
                     page.goto("http://desk.test/desk?lang=en&preset=life-dashboard")
@@ -739,6 +741,39 @@ class DeskCockpitBrowserTests(unittest.TestCase):
         finally:
             page.close()
 
+    def check_additional_mini_charts(self, browser, serve):
+        from playwright.sync_api import expect
+
+        page = browser.new_page(viewport={"width": 320, "height": 740}, has_touch=True)
+        try:
+            page.route("http://desk.test/**", serve)
+            page.add_init_script("""localStorage.setItem('desk-layout', JSON.stringify({
+                cols: [['clock', 'status', 'next', 'calendar', 'capture', 'tasks',
+                        'matrix', 'balance', 'focushistory', 'lifecalendar']],
+                ratio: 'balanced', font: 'm',
+                hidden: ['clock', 'status', 'next', 'calendar', 'capture'],
+                densities: {tasks: 'graph', matrix: 'graph', balance: 'graph',
+                            focushistory: 'graph', lifecalendar: 'graph'},
+                lifeBirth: '2000-01-01'
+            }));""")
+            page.goto("http://desk.test/desk?lang=en")
+            expect(page.locator("#desk-refresh")).to_be_enabled()
+            for name, chart, label in (
+                ("tasks", "bars", "1 Overdue"),
+                ("matrix", "bars", "1 Important and urgent"),
+                ("balance", "meter", "recorded"),
+                ("focushistory", "bars", "0:25"),
+                ("lifecalendar", "ring", "weeks"),
+            ):
+                with self.subTest(widget=name):
+                    zone = page.locator(f"#{name}-zone")
+                    expect(zone.locator(f'.desk-mini-chart[data-chart="{chart}"]')).to_be_visible()
+                    expect(zone.locator(".desk-mini-label")).to_contain_text(label)
+                    self.assertTrue(zone.evaluate("el => el.scrollWidth <= el.clientWidth"))
+            expect(page.locator("#focushistory-zone .desk-mini-chart > span")).to_have_count(7)
+        finally:
+            page.close()
+
     def check_focus_summary_time(self, browser, serve):
         from playwright.sync_api import expect
 
@@ -750,7 +785,7 @@ class DeskCockpitBrowserTests(unittest.TestCase):
                 cols: [['clock', 'status', 'next', 'calendar', 'tasks', 'capture', 'focuswork']],
                 ratio: 'balanced', font: 'm',
                 hidden: ['clock', 'status', 'next', 'calendar', 'tasks', 'capture'],
-                densities: {focuswork: 'summary'}
+                densities: {focuswork: 'graph'}
             }));
             localStorage.setItem('desk-pomodoro', JSON.stringify({
                 phase: 'focus', until: 0, remaining: 10800000, duration: 10800000
@@ -761,6 +796,8 @@ class DeskCockpitBrowserTests(unittest.TestCase):
             summary = zone.locator(".desk-widget-summary")
             time = summary.locator(".focus-summary-time")
             expect(time).to_have_text("180:00")
+            ring = summary.locator(".focus-summary-ring")
+            expect(ring).to_be_visible()
             expect(time).to_have_css("font-variant-numeric", "tabular-nums")
             expect(summary.locator(".focus-summary-caption")).to_have_text("Paused · Focus")
             zone.evaluate("el => { el.style.maxWidth = '110px'; }")
@@ -777,6 +814,9 @@ class DeskCockpitBrowserTests(unittest.TestCase):
             page.locator("#desk-expanded-close").click()
             page.clock.fast_forward(10_000)
             expect(time).to_have_text(re.compile(r"179:(?:4\d|50)"))
+            self.assertGreater(
+                ring.evaluate("el => parseFloat(el.style.getPropertyValue('--mini-value'))"), 0
+            )
             expect(summary.locator(".focus-summary-caption")).to_have_text("Running · Focus")
         finally:
             page.close()

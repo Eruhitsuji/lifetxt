@@ -459,11 +459,15 @@
   });
   Object.assign(t, lang === "ja" ? {
     balanceTitle: "時間の使い方", balanceEmpty: "状態の記録がありません。", balanceUnrecorded: "未記録", balanceNoState: "（状態なし）", balanceUnit: "集計単位",
+    balanceSplit: "{recorded} 記録済み · {unrecorded} 未記録",
+    tasksOnDateCount: "{n}件 · {date}",
     focusHistoryTitle: "集中履歴", focusHistoryEmpty: "直近7日の集中記録はありません。", focusToday: "今日", focusWeek: "7日間", task: "タスク",
     lifeCalendarTitle: "人生カレンダー", lifeCalendarSetup: "レイアウト設定で生年月日を入力してください（このブラウザーにのみ保存）。",
     lifeCalendarSummary: "{total}週のうち{lived}週", lifeBirth: "生年月日（共有されません）", lifeYears: "想定年数",
   } : {
     balanceTitle: "Time balance", balanceEmpty: "No status records.", balanceUnrecorded: "Unrecorded", balanceNoState: "(no state)", balanceUnit: "Grouping",
+    balanceSplit: "{recorded} recorded · {unrecorded} unrecorded",
+    tasksOnDateCount: "{n} due · {date}",
     focusHistoryTitle: "Focus history", focusHistoryEmpty: "No focus sessions in the last 7 days.", focusToday: "Today", focusWeek: "7 days", task: "Task",
     lifeCalendarTitle: "Life calendar", lifeCalendarSetup: "Enter a birth date in the layout settings (stored only in this browser).",
     lifeCalendarSummary: "{lived} of {total} weeks", lifeBirth: "Birth date (never shared)", lifeYears: "Years",
@@ -1208,6 +1212,7 @@
       items = list.items || [];
       renderQuickActions();
       const due = items.filter(item => [item.details?.due || []].flat().some(value => String(value).slice(0, 10) === day));
+      miniGraphs.set("tasks", {bars: [due.length], label: fmt(t.tasksOnDateCount, {date: day, n: due.length})});
       const title = heading(day);
       const ordered = taskHierarchy(due.map(item => ({item})), layout.taskHierarchy);
       $("tasks").replaceChildren(title, ...ordered.map(({item, depth}) =>
@@ -3155,6 +3160,9 @@
     const overdue = (day.overdue || []).filter(open), due = (day.due_today || []).filter(open);
     const seen = new Set([...overdue, ...due].map(key));
     const nxt = (day.next_actions || []).filter(r => open(r) && !r.blocked && !seen.has(key(r)));
+    const bars = [overdue.length, due.length, nxt.length];
+    miniGraphs.set("tasks", {bars, label: [t.overdue, t.dueToday, t.next]
+      .map((label, index) => bars[index] + " " + label).join(" · ")});
     $("count-overdue").textContent = overdue.length ? t.overdue + " " + overdue.length : "";
     $("count-today").textContent = due.length ? t.dueToday + " " + due.length : "";
     $("count-next").textContent = nxt.length ? t.next + " " + nxt.length : "";
@@ -3439,6 +3447,8 @@
   function renderMatrix({items: records}) {
     const groups = Object.fromEntries(MATRIX_GROUPS.map(key => [key, []]));
     for (const item of records) groups[item.quadrant].push(item);
+    const bars = MATRIX_GROUPS.map(key => groups[key].length);
+    miniGraphs.set("matrix", {bars, label: t.matrixGroups.map((label, index) => bars[index] + " " + label).join(" · ")});
     const grid = document.createElement("div"), results = document.createElement("div");
     grid.className = "desk-matrix-grid";
     grid.setAttribute("role", "group");
@@ -4437,6 +4447,7 @@
     return Math.floor(rounded / 60) + ":" + String(rounded % 60).padStart(2, "0");
   };
   function renderBalance(list) {
+    miniGraphs.delete("balance");
     const unit = layout.balanceUnit === "week" ? "week" : "day";
     const start = addDays(today, unit === "week" ? -27 : -6);
     const now = Math.floor(wallNow().getTime() / 60000);
@@ -4444,6 +4455,10 @@
     const buckets = timeBalance(list.items || [], start, today, now, unit, offset, workspaceDayFormatter);
     const states = [...new Set(buckets.flatMap(bucket => Object.keys(bucket.states)))].sort((a, b) => a.localeCompare(b, lang));
     if (!states.length) { fill("balance", [], t.balanceEmpty); return; }
+    const recorded = buckets.reduce((sum, bucket) => sum + bucket.recorded, 0);
+    const total = buckets.reduce((sum, bucket) => sum + bucket.total, 0);
+    miniGraphs.set("balance", {meter: recorded / total,
+      label: fmt(t.balanceSplit, {recorded: durationText(recorded), unrecorded: durationText(total - recorded)})});
     const labelOf = state => state ?? t.balanceUnrecorded;
     const rows = buckets.map(bucket => {
       const row = document.createElement("div"), label = document.createElement("span"), bar = document.createElement("span");
@@ -4481,6 +4496,7 @@
     fill("balance", [...rows, legend], "");
   }
   function renderFocusHistory(list) {
+    miniGraphs.delete("focushistory");
     const start = addDays(today, -6);
     const sessions = (list.items || []).filter(item => first(item, "record") === "focus_session")
       .map(item => ({item, day: first(item, "on") || first(item, "from").slice(0, 10), minutes: parseInt(first(item, "elapsed"), 10) || 0}))
@@ -4489,6 +4505,10 @@
     if (!sessions.length) { fill("focushistory", [], t.focusHistoryEmpty); return; }
     const total = sessions.reduce((sum, session) => sum + session.minutes, 0);
     const todayMinutes = sessions.filter(session => session.day === today).reduce((sum, session) => sum + session.minutes, 0);
+    const perDay = new Map();
+    for (const {day, minutes} of sessions) perDay.set(day, (perDay.get(day) || 0) + minutes);
+    miniGraphs.set("focushistory", {bars: Array.from({length: 7}, (_, i) => perDay.get(addDays(start, i)) || 0),
+      label: t.focusWeek + " · " + durationText(total)});
     const rows = sessions.slice(0, 20).map(({item, minutes}) => widgetItem(item,
       first(item, "from").replace("T", " ") + " · " + durationText(minutes) + " · " + (first(item, "source") === "pomodoro" ? t.pomodoro : t.task)));
     fill("focushistory", [metricList([[t.focusToday, durationText(todayMinutes)], [t.focusWeek, durationText(total)]]), ...rows], "");
@@ -4501,12 +4521,15 @@
     return {total, lived: Math.min(lived, total)};
   }
   function renderLifeCalendar() {
+    miniGraphs.delete("lifecalendar");
     const weeks = lifeWeeks(layout.lifeBirth, layout.lifeYears || 80, today);
     if (!weeks) { fill("lifecalendar", [], t.lifeCalendarSetup); return; }
+    const label = fmt(t.lifeCalendarSummary, {lived: weeks.lived, total: weeks.total});
+    miniGraphs.set("lifecalendar", {ratio: weeks.lived / weeks.total, label});
     const grid = document.createElement("div");
     grid.className = "desk-life-grid";
     grid.setAttribute("role", "img");
-    grid.setAttribute("aria-label", fmt(t.lifeCalendarSummary, {lived: weeks.lived, total: weeks.total}));
+    grid.setAttribute("aria-label", label);
     const cells = document.createDocumentFragment();
     for (let index = 0; index < weeks.total; index++) {
       const cell = document.createElement("span");
@@ -4515,7 +4538,7 @@
       cells.append(cell);
     }
     grid.append(cells);
-    fill("lifecalendar", [heading(fmt(t.lifeCalendarSummary, {lived: weeks.lived, total: weeks.total})), grid], "");
+    fill("lifecalendar", [heading(label), grid], "");
   }
   function reviewQuery() {
     if ($("desk-review-period").value === "month") return "month=" + today.slice(0, 7);
@@ -6116,7 +6139,8 @@
         return previewLines(zone, samples[type] || ".tt, .ev, .empty", count);
     }
   }
-  const MINI_GRAPH_TYPES = ["calendar", "deadlines", "summary", "habits", "mood", ...DATE_CARD_TYPES];
+  const MINI_GRAPH_TYPES = ["calendar", "deadlines", "summary", "habits", "mood", "focuswork",
+    "tasks", "matrix", "balance", "focushistory", "lifecalendar", ...DATE_CARD_TYPES];
   const miniGraphs = new Map();
   function miniGraphPreview(content, model) {
     content.dataset.miniGraph = JSON.stringify(model);
@@ -6171,6 +6195,7 @@
       period: ".desk-date-card-value", datecountdown: ".desk-date-card-value"};
     const tile = $(name + "-zone"), mode = tile?.dataset.widgetDisplay;
     const small = summary || mode === "summary";
+    const density = layout.densities[name];
     if (type === "focuswork" && small) {
       const time = zone.querySelector(".pomo-time")?.textContent;
       if (!time) return content;
@@ -6184,10 +6209,20 @@
         .map(selector => zone.querySelector(selector)?.textContent).filter(Boolean).join(" · ");
       caption.title = caption.textContent;
       row.append(value, caption);
+      const progress = zone.querySelector("#desk-pomodoro-progress");
+      if (!progress.hidden && density !== "summary") {
+        const ring = document.createElement("span");
+        ring.className = "desk-mini-chart focus-summary-ring";
+        ring.dataset.chart = "ring";
+        ring.setAttribute("aria-hidden", "true");
+        const elapsed = 100 - progress.value;
+        ring.style.setProperty("--mini-value", elapsed + "%");
+        content.dataset.miniGraph = String(elapsed);
+        row.append(ring);
+      }
       content.append(row);
       return content;
     }
-    const density = layout.densities[name];
     const model = type === "deadlines" || DATE_CARD_TYPES.includes(type) || layout.copyViews?.[name]
       ? miniGraphs.get(name) : miniGraphs.get(type);
     if (small && model && density !== "summary") {

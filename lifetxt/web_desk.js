@@ -226,6 +226,7 @@
     gridLabel: "プレビューのガイド", gridVertical: "縦線", gridHorizontal: "横線",
     stackPosition: "列の上下固定", stackTop: "上に固定", stackMiddle: "通常（中央）", stackBottom: "下に固定",
     collapseToFit: "高さ不足時に自動で折りたたむ", collapsedToFit: "高さ不足のため折りたたみ中",
+    alwaysFold: "常に折りたたむ",
     heightGrowth: "自動高さの伸び方", defaultGrowth: "ウィジェットの既定", growToFill: "空き領域まで伸ばす", keepAutoHeight: "伸ばさない",
     summaryRows: "要約の最大行数", resetWidgetHeight: "高さの指定を解除",
     decreaseWidgetHeight: "高さを8 px減らす", increaseWidgetHeight: "高さを8 px増やす",
@@ -236,6 +237,7 @@
     gridLabel: "Preview guides", gridVertical: "Vertical", gridHorizontal: "Horizontal",
     stackPosition: "Pin within column", stackTop: "Pin to top", stackMiddle: "In the scrolling stack", stackBottom: "Pin to bottom",
     collapseToFit: "Collapse when space is limited", collapsedToFit: "Collapsed to fit the column",
+    alwaysFold: "Always collapse",
     heightGrowth: "Automatic height growth", defaultGrowth: "Widget default", growToFill: "Fill available space", keepAutoHeight: "Keep default height",
     summaryRows: "Maximum summary lines", resetWidgetHeight: "Reset custom height",
     decreaseWidgetHeight: "Decrease height by 8 px", increaseWidgetHeight: "Increase height by 8 px",
@@ -4863,6 +4865,7 @@
     ...(Object.keys(v.views || {}).length ? {views: {...v.views}} : {}),
     ...(Object.keys(v.stackPosition || {}).length ? {stackPosition: {...v.stackPosition}} : {}),
     ...(Object.keys(v.collapseToFit || {}).length ? {collapseToFit: {...v.collapseToFit}} : {}),
+    ...(Object.keys(v.alwaysFold || {}).length ? {alwaysFold: {...v.alwaysFold}} : {}),
     ...(Object.keys(v.heightGrowth || {}).length ? {heightGrowth: {...v.heightGrowth}} : {}),
     ...(v.free && typeof v.free === "object" ? {
       free: Object.fromEntries(Object.entries(v.free).map(([name, pos]) => [name, {...pos}])),
@@ -4972,6 +4975,7 @@
       copyViews: entries(v.copyViews, readCopyView),
       stackPosition: entries(v.stackPosition, value => value === "top" || value === "bottom" ? value : null),
       collapseToFit: entries(v.collapseToFit, value => value === true ? true : null),
+      alwaysFold: entries(v.alwaysFold, value => value === true ? true : null),
       heightGrowth: entries(v.heightGrowth, value => value === "fill" || value === "none" ? value : null),
       summaryRows: entries(v.summaryRows, n => Number.isInteger(n) && n >= 1 && n <= 5 ? n : null),
       views: entries(v.views, (mode, name) => viewModesFor(widgetType(name)).includes(mode) ? mode : null),
@@ -5366,7 +5370,8 @@
   let foldedWidgets = {desktop: new Set(), mobile: new Set()};
   let automaticFolds = new Set();
   const expandedToFit = new Set();
-  const isWidgetFolded = name => foldedWidgets[deskMode()].has(name) || automaticFolds.has(name);
+  const hasPersistentFold = name => layout.alwaysFold?.[name] === true || foldedWidgets[deskMode()].has(name);
+  const isWidgetFolded = name => hasPersistentFold(name) || automaticFolds.has(name);
   function setWidgetFolded(name, folded) {
     const active = foldedWidgets[deskMode()];
     if (folded) expandedToFit.delete(name);
@@ -5401,6 +5406,7 @@
     if (!folded) { opener?.remove(); return; }
     if (!opener) {
       opener = workspaceButton("", () => {
+        if (layout.alwaysFold?.[name]) { showExpandedWidget(name); return; }
         setWidgetFolded(name, false);
         zone.tabIndex = -1;
         zone.focus({preventScroll: true});
@@ -5410,7 +5416,9 @@
       zone.prepend(opener);
     }
     opener.textContent = title;
-    opener.title = automaticFolds.has(name) ? t.collapsedToFit : "";
+    opener.title = layout.alwaysFold?.[name] ? t.alwaysFold : automaticFolds.has(name) ? t.collapsedToFit : "";
+    if (layout.alwaysFold?.[name]) opener.setAttribute("aria-haspopup", "dialog");
+    else opener.removeAttribute("aria-haspopup");
     opener.setAttribute("aria-label", fmt(t.expandFolded, {title}));
   }
   const responsiveTracks = count => Math.min(count, deskMode() === "mobile" ? 1 :
@@ -5439,7 +5447,6 @@
         usesWidgetFlow(layout.cols.map(col => col.filter(visibleInColumn)))) return folded;
     const height = $("cols").clientHeight - 4;
     if (height <= 0) return folded;
-    const manual = foldedWidgets.desktop;
     for (const col of desktopColumns()) {
       const names = col.filter(name => visibleInColumn(name) && name !== expanded);
       const groups = new Set(names.map(stackPosition));
@@ -5452,15 +5459,16 @@
         return Math.max(floor, Math.min(height * .48, preferred));
       };
       let required = names.reduce((sum, name) =>
-        sum + (manual.has(name) ? 46 * zoomOf(name) : minimum(name) + 8), Math.max(0, groups.size - 1) * 6);
+        sum + (hasPersistentFold(name) ? 46 * zoomOf(name) : minimum(name)),
+        (names.length - groups.size) * 8 + Math.max(0, groups.size - 1) * 6);
       if (required <= height) for (const name of names) expandedToFit.delete(name);
-      const candidates = names.filter(name => layout.collapseToFit[name] && !manual.has(name) &&
+      const candidates = names.filter(name => layout.collapseToFit[name] && !hasPersistentFold(name) &&
         !expandedToFit.has(name) && !$(name + "-zone")?.contains(document.activeElement));
       // Give pinned cards priority, then fold the last member of the scrolling stack first.
       candidates.reverse().sort((a, b) => Number(stackPosition(a) !== "middle") - Number(stackPosition(b) !== "middle"));
       for (const name of candidates) {
         if (required <= height) break;
-        const saving = minimum(name) + 8 - 46 * zoomOf(name);
+        const saving = minimum(name) - 46 * zoomOf(name);
         if (saving <= 0) continue;
         folded.add(name);
         required -= saving;
@@ -6750,7 +6758,7 @@
       const next = copyLayout(layout), sourceName = name;
       if (copy) {
         name = addWidgetCopy(next, column, widgetType(sourceName));
-        for (const key of ["heights", "fonts", "densities", "sizes", "summaryRows", "views", "heightGrowth", "stackPosition", "collapseToFit"]) {
+        for (const key of ["heights", "fonts", "densities", "sizes", "summaryRows", "views", "heightGrowth", "stackPosition", "collapseToFit", "alwaysFold"]) {
           if (Object.hasOwn(next[key] || {}, sourceName)) next[key][name] = next[key][sourceName];
         }
         if (next.dateCards?.[sourceName]) (next.dateCards ??= {})[name] = {...next.dateCards[sourceName]};
@@ -7192,7 +7200,16 @@
         });
         const autoFoldField = detailField(t.collapseToFit, autoFold);
         autoFoldField.classList.add("check");
-        sizing.append(heightControls, growth, pinPosition, autoFoldField, density, ...(view ? [view] : []), summaryRows);
+        const alwaysFold = detailInput("desk-" + name + "-always-fold", "checkbox", "on");
+        alwaysFold.dataset.key = name + "-always-fold";
+        alwaysFold.checked = layout.alwaysFold?.[name] === true;
+        alwaysFold.onchange = () => edit(alwaysFold.dataset.key, next => {
+          if (alwaysFold.checked) (next.alwaysFold ??= {})[name] = true;
+          else if (next.alwaysFold) delete next.alwaysFold[name];
+        });
+        const alwaysFoldField = detailField(t.alwaysFold, alwaysFold);
+        alwaysFoldField.classList.add("check");
+        sizing.append(heightControls, growth, pinPosition, alwaysFoldField, autoFoldField, density, ...(view ? [view] : []), summaryRows);
         if (DATE_CARD_TYPES.includes(widgetType(name))) {
           const value = layout.dateCards?.[name] || {};
           const editDate = (field, nextValue) => edit(name + "-date-" + field, next => {
@@ -7628,9 +7645,11 @@
     for (const name of names) {
       const input = document.createElement("input");
       input.type = "checkbox";
-      input.checked = foldedWidgets[deskMode()].has(name);
+      input.checked = hasPersistentFold(name);
+      input.disabled = layout.alwaysFold?.[name] === true;
       input.onchange = () => setWidgetFolded(name, input.checked);
       const title = widgetTitle(name), label = document.createElement("label");
+      if (input.disabled) label.title = t.alwaysFold;
       label.append(input, title);
       const go = workspaceButton(t.moveToWidget, () => {
         $("layout-dialog").close("widget-jump");
@@ -7680,6 +7699,12 @@
   function jumpToDeskWidget(name) {
     const widget = $(name + "-zone");
     if (!widget || widget.hidden) return;
+    if (layout.alwaysFold?.[name]) {
+      widget.scrollIntoView({block: "start", inline: "nearest"});
+      widget.querySelector(".desk-folded-widget")?.focus({preventScroll: true});
+      showExpandedWidget(name);
+      return;
+    }
     if (isWidgetFolded(name)) setWidgetFolded(name, false);
     widget.tabIndex = -1;
     widget.scrollIntoView({block: "start", inline: "nearest"});

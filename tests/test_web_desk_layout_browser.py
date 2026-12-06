@@ -97,6 +97,7 @@ class DeskLayoutBrowserTests(unittest.TestCase):
                         self.check_layout_portability(browser, port, noon)
                         self.check_date_cards(browser, port, noon, day, title)
                         self.check_anchored_stacks(browser, port)
+                        self.check_always_fold(browser, port)
                         self.check_spanning_widget_fills_bottom(browser, port)
                         self.check_move_across_columns(browser, port)
                         self.check_responsive_presets(browser, port, noon)
@@ -899,6 +900,51 @@ class DeskLayoutBrowserTests(unittest.TestCase):
                     )
                 finally:
                     page.close()
+
+    def check_always_fold(self, browser, port):
+        from playwright.sync_api import expect
+
+        page = browser.new_page(viewport={"width": 1366, "height": 900})
+
+        def gap(page, upper, lower):
+            top = page.locator(f"#{upper}-zone").bounding_box()
+            bottom = page.locator(f"#{lower}-zone").bounding_box()
+            return bottom["y"] - top["y"] - top["height"]
+
+        try:
+            page.goto(f"http://127.0.0.1:{port}/desk?lang=en")
+            expect(page.locator("#desk-refresh")).to_be_enabled()
+            page.locator("#layout-open").click()
+            page.locator('[data-preview-widget="status"] .layout-tile-title').click()
+            page.locator('[data-key="status-always-fold"]').check()
+            page.locator('[data-key="share"]').click()
+            shared = page.url
+            page.locator("#layout-close").click()
+            status = page.locator("#status-zone")
+            expect(status).to_have_attribute("data-folded", "")
+            self.assertAlmostEqual(gap(page, "clock", "status"), 8, delta=1)
+            self.assertAlmostEqual(gap(page, "status", "next"), 8, delta=1)
+            opener = status.get_by_role("button", name="Expand Status")
+            opener.press("Enter")
+            expect(page.locator("#desk-expanded-content #status-zone")).to_be_visible()
+            page.locator("#desk-expanded-close").press("Enter")
+            expect(opener).to_be_focused()
+            page.reload()
+            expect(status).to_have_attribute("data-folded", "")
+            phone = browser.new_page(viewport={"width": 390, "height": 844}, has_touch=True)
+            try:
+                phone.goto(shared)
+                expect(phone.locator("#status-zone")).to_have_attribute("data-folded", "")
+                self.assertAlmostEqual(gap(phone, "status", "next"), 12, delta=1)
+            finally:
+                phone.close()
+            page.locator("#layout-open").click()
+            page.locator('[data-preview-widget="status"] .layout-tile-title').click()
+            page.locator('[data-key="status-always-fold"]').uncheck()
+            page.locator("#layout-close").click()
+            expect(status).not_to_have_attribute("data-folded", "")
+        finally:
+            page.close()
 
     def check_anchored_stacks(self, browser, port):
         from playwright.sync_api import expect

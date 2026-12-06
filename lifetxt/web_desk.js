@@ -73,12 +73,10 @@
   Object.assign(t, widgetCopy);
   Object.assign(t, lang === "ja" ? {
     dateLinks: "日付の連動", searchFilters: "絞り込み", noPinned: "ピン留めした項目はありません。",
-    noRecent: "最近開いた項目はありません。", matchCount: "{n}件", dayEventCount: "{n}件の予定",
-    noFocusTask: "作業するタスクを選んでください。"
+    noRecent: "最近開いた項目はありません。", matchCount: "{n}件", dayEventCount: "{n}件の予定"
   } : {
     dateLinks: "Linked widgets", searchFilters: "Filters", noPinned: "No pinned items.",
-    noRecent: "No recently opened items.", matchCount: "{n} results", dayEventCount: "{n} events",
-    noFocusTask: "Choose a task to focus on."
+    noRecent: "No recently opened items.", matchCount: "{n} results", dayEventCount: "{n} events"
   });
   Object.assign(t, lang === "ja" ? {
     deskSettings: "設定", clockSettings: "時計", appearance: "外観", automatic: "自動", dark: "ダーク", light: "ライト",
@@ -95,14 +93,16 @@
     elapsedWidget: "タイマーとストップウォッチ", countdownTimer: "タイマー", stopwatch: "ストップウォッチ",
     minutesLabel: "分", secondsLabel: "秒", resetTimer: "リセット", timerEnded: "設定時間に達しました。",
     timerDurationError: "1秒から23時間59分59秒の範囲で設定してください。",
-    pomoSettings: "ポモドーロの時間設定", shortBreak: "短い休憩", longBreak: "長い休憩", periodMinutes: "{name}（分）",
-    pomoStart: "{name}を開始（{minutes}分）", pomoRunning: "計測中", pomoPaused: "一時停止中", pomoStopped: "停止しました"
+    pomoSettings: "ポモドーロの時間設定", pomoSettingsButton: "時間設定", pomoStoreFailed: "このブラウザーに時間設定を保存できませんでした。",
+    shortBreak: "短い休憩", longBreak: "長い休憩", periodMinutes: "{name}（分）",
+    pomoStart: "{name}を開始（{minutes}分）", pomoMinutes: "{minutes}分", pomoRunning: "計測中", pomoPaused: "一時停止中", pomoStopped: "停止しました"
   } : {
     elapsedWidget: "Timer and stopwatch", countdownTimer: "Timer", stopwatch: "Stopwatch",
     minutesLabel: "Minutes", secondsLabel: "Seconds", resetTimer: "Reset", timerEnded: "Time is up.",
     timerDurationError: "Set a duration from 1 second to 23 hours, 59 minutes, 59 seconds.",
-    pomoSettings: "Pomodoro lengths", shortBreak: "Short break", longBreak: "Long break", periodMinutes: "{name} (minutes)",
-    pomoStart: "Start {name} ({minutes} min)", pomoRunning: "Running", pomoPaused: "Paused", pomoStopped: "Stopped"
+    pomoSettings: "Pomodoro lengths", pomoSettingsButton: "Lengths", pomoStoreFailed: "Could not save the lengths in this browser.",
+    shortBreak: "Short break", longBreak: "Long break", periodMinutes: "{name} (minutes)",
+    pomoStart: "Start {name} ({minutes} min)", pomoMinutes: "{minutes} min", pomoRunning: "Running", pomoPaused: "Paused", pomoStopped: "Stopped"
   });
   Object.assign(t, lang === "ja" ? {
     copyWidget: "同じウィジェットを追加", openWidget: "ウィジェットを操作", timerSound: "終了音",
@@ -593,28 +593,48 @@
     openDetailDialog(select);
   }
   const pomoDefaults = {focus: 25, break: 5, long: 15};
+  const pomoLengthsKey = "desk-pomodoro-lengths";
   let pomoLengths = {...pomoDefaults};
   const pomoPhase = phase => ({focus: t.focusPeriod, break: t.shortBreak, long: t.longBreak})[phase];
   const pomoDuration = phase => pomoLengths[phase] * 60_000;
   function initPomodoroLengths() {
-    const saved = localJson("desk-pomodoro-lengths", {});
+    const saved = localJson(pomoLengthsKey, {});
     for (const phase of Object.keys(pomoDefaults)) {
       const value = saved?.[phase];
       if (Number.isInteger(value) && value >= 1 && value <= 180) pomoLengths[phase] = value;
+    }
+    $("desk-pomo-settings").onclick = showPomodoroSettings;
+  }
+  function showPomodoroSettings() {
+    const dialog = $("detail-dialog"), form = document.createElement("form");
+    form.id = "desk-pomo-lengths";
+    const inputs = Object.keys(pomoDefaults).map(phase => {
       const input = detailInput("desk-pomo-length-" + phase, "number", pomoLengths[phase]);
       input.min = "1"; input.max = "180"; input.step = "1";
-      input.onchange = () => {
-        if (!input.validity.valid || !Number.isInteger(input.valueAsNumber)) {
-          input.value = String(pomoLengths[phase]);
-          return;
-        }
-        pomoLengths = {...pomoLengths, [phase]: input.valueAsNumber};
-        saveLocalJson("desk-pomodoro-lengths", pomoLengths);
-        renderPomodoroControls();
-        renderPomodoroTime();
-      };
-      $("desk-pomo-lengths").append(detailField(fmt(t.periodMinutes, {name: pomoPhase(phase)}), input));
-    }
+      input.required = true;
+      return [phase, input];
+    });
+    form.append(detailFields(...inputs.map(([phase, input]) =>
+      detailField(fmt(t.periodMinutes, {name: pomoPhase(phase)}), input))));
+    form.onsubmit = event => {
+      event.preventDefault();
+      const values = Object.fromEntries(inputs.map(([phase, input]) => [phase, input.valueAsNumber]));
+      if (!saveLocalJson(pomoLengthsKey, values)) { showDetailError(t.pomoStoreFailed); return; }
+      pomoLengths = values;
+      renderPomodoroControls();
+      renderPomodoroTime();
+      dialog.close();
+    };
+    const save = document.createElement("button");
+    save.type = "submit";
+    save.className = "go go-primary";
+    save.setAttribute("form", form.id);
+    save.textContent = t.save;
+    $("detail-heading").textContent = t.pomoSettings;
+    $("detail-error").textContent = "";
+    $("detail-content").replaceChildren(form);
+    $("detail-actions").replaceChildren(save);
+    openDetailDialog(inputs[0][1]);
   }
   // Focus sessions shorter than one minute are not worth a record.
   const FOCUS_MIN_MINUTES = 1;
@@ -683,8 +703,11 @@
     const alternate = next === "focus" ? "break" : "focus";
     const primary = $("desk-pomo-primary"), stop = $("desk-pomo-stop");
     const setStart = (button, phase) => {
-      const name = pomoPhase(phase);
-      button.textContent = fmt(t.pomoStart, {name: lang === "en" ? name.toLowerCase() : name, minutes: pomoLengths[phase]});
+      const name = pomoPhase(phase), minutes = pomoLengths[phase];
+      const length = document.createElement("small");
+      length.textContent = fmt(t.pomoMinutes, {minutes});
+      button.replaceChildren(document.createTextNode(name), length);
+      button.setAttribute("aria-label", fmt(t.pomoStart, {name: lang === "en" ? name.toLowerCase() : name, minutes}));
       button.onclick = () => {
         if (pomo.until || pomo.remaining) return;
         const duration = pomoDuration(phase);
@@ -694,6 +717,7 @@
       };
     };
     if (active) {
+      primary.removeAttribute("aria-label");
       primary.textContent = pomo.until ? t.pause : t.resume;
       primary.onclick = () => {
         const now = Date.now();
@@ -930,7 +954,9 @@
       focusLoaded = true;
       $("desk-focus-clear").hidden = !parent;
       $("desk-focus-target").replaceChildren(...(focusItem ? [widgetItem(focusItem, focusItem.status)] : []));
-      if (!focusItem) $("desk-focus-target").append(emptyMessage(parent ? t.missingItem : t.noFocusTask));
+      if (!focusItem && parent) $("desk-focus-target").append(emptyMessage(t.missingItem));
+      $("desk-focus-timer").hidden = !focusItem && !state.running;
+      $("desk-focus-subtasks").hidden = !focusItem;
       renderSharedTimer(state, focusItem);
       const children = focusItem?.id ? (list.items || []).filter(item => item !== focusItem && [item.details?.parent || []].flat().includes(focusItem.id)) : [];
       $("desk-subtasks").replaceChildren(...children.map(item => widgetItem(item, item.status)));
@@ -4746,7 +4772,7 @@
   const MIN_HEIGHTS = {clock: 96, status: 48, next: 48, capture: 76, calendar: 168, tasks: 140,
     search: 200, attention: 168, scratch: 180, period: 98, datecountdown: 98};
   const AUTO_HEIGHTS = {clock: 124, status: 92, next: 56, capture: 88, calendar: 420, tasks: 400,
-    commands: 200, search: 400, focuswork: 420, timer: 400, statistics: 400, period: 144, datecountdown: 144};
+    commands: 200, search: 400, focuswork: 240, timer: 400, statistics: 400, period: 144, datecountdown: 144};
   const widgetType = name => name.split("~")[0];
   const isCopy = name => name.includes("~");
   const copyLimit = 32;
@@ -5218,7 +5244,7 @@
           text.textContent = fields[index].value;
           field.replaceWith(text);
         });
-        snapshot.querySelectorAll("input, select, textarea, [hidden], .zh, .desk-date-controls, .desk-panel-refresh, .desk-widget-actions, .habit-actions, .desk-widget-summary, .desk-folded-widget, .desk-collapse-widget")
+        snapshot.querySelectorAll("input, select, textarea, [hidden], .zh, .desk-date-controls, .desk-panel-refresh, .desk-widget-actions, .habit-actions, .desk-widget-summary, .desk-folded-widget, .desk-collapse-widget, #desk-pomo-settings")
           .forEach(node => node.remove());
         for (const control of snapshot.querySelectorAll("button, a")) {
           const text = document.createElement("span");

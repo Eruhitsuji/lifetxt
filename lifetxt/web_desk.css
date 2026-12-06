@@ -454,7 +454,7 @@ button,input{font:inherit;color:var(--ink)}button:focus-visible,a:focus-visible,
 /* Focus work: a calm, phase-coloured dial with one obvious next action. */
 .desk-pomo-panel {
   --pomo-tone: var(--accent); --pomo-tint: var(--accent-bg);
-  min-inline-size: 0; display: grid; gap: 8px; padding: 10px 12px; border-radius: 14px;
+  min-inline-size: 0; display: grid; gap: 6px; margin-block-start: 0;
   background: linear-gradient(160deg, var(--pomo-tint), var(--raise) 72%);
   border-color: color-mix(in srgb, var(--pomo-tone) 28%, var(--line));
   transition: background-color .3s ease, border-color .3s ease;
@@ -463,13 +463,14 @@ button,input{font:inherit;color:var(--ink)}button:focus-visible,a:focus-visible,
 .desk-pomo-panel legend {
   padding-inline: 6px; color: var(--pomo-tone); letter-spacing: .06em; text-transform: uppercase;
 }
+.desk-pomo-main { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; }
 #desk-pomodoro {
-  display: grid; justify-items: center; gap: 2px; text-align: center; padding: 4px 4px 0;
-  color: var(--ink); transition: opacity .2s ease;
+  display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: 6px 8px;
+  position: relative; color: var(--ink); transition: opacity .2s ease;
 }
 #desk-pomodoro .pomo-phase { font-size: 13px; font-weight: 650; color: var(--pomo-tone); letter-spacing: .04em; }
 #desk-pomodoro .pomo-sep { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-#desk-pomodoro .pomo-time { font-size: clamp(30px, 12cqi, 46px); font-weight: 700; line-height: 1; letter-spacing: -.02em; }
+#desk-pomodoro .pomo-time { font-size: clamp(24px, 9cqi, 34px); font-weight: 700; line-height: 1; letter-spacing: -.02em; }
 .desk-pomo-panel[data-state="paused"] #desk-pomodoro { opacity: .6; }
 .desk-pomo-panel[data-state="done"] #desk-pomodoro .pomo-time { color: var(--pomo-tone); }
 #desk-pomo-status {
@@ -488,22 +489,21 @@ button,input{font:inherit;color:var(--ink)}button:focus-visible,a:focus-visible,
 .zone #desk-pomodoro-progress::-webkit-progress-bar { background: color-mix(in srgb, var(--pomo-tone) 14%, var(--line)); }
 .zone #desk-pomodoro-progress::-webkit-progress-value { background: var(--pomo-tone); border-radius: 8px; transition: inline-size 1s linear; }
 .zone #desk-pomodoro-progress::-moz-progress-bar { background: var(--pomo-tone); border-radius: 8px; }
-#desk-pomo-actions { display: flex; flex-wrap: wrap; gap: 8px; }
-#desk-pomo-actions .go { flex: 1 1 120px; }
-#desk-pomo-actions .go { min-block-size: 44px; max-inline-size: 100%; white-space: normal; border-radius: 10px; }
+#desk-pomo-actions { gap: 6px; }
+#desk-pomo-actions .go { flex: 1 1 0; flex-direction: column; gap: 1px; padding-inline: 5px; line-height: 1.15; }
+#desk-pomo-actions .go small { font-size: .875em; font-weight: 500; }
 #desk-pomo-actions .go-primary {
-  flex-basis: 100%; min-block-size: 44px; font-size: 14px;
   background: var(--pomo-tone); border-color: var(--pomo-tone); color: var(--accent-ink);
 }
 #desk-pomo-actions .go:not(.go-primary) { background: transparent; }
-.pomo-settings { margin-top: 0; }
+.desk-focus-actions { margin-block-start: 8px; }
 /* Let the surrounding Desk surface scroll a content-sized focus panel. */
 #focuswork-zone { overflow: clip; }
 body[data-desk-mode="desktop"] #cols:not([data-free-layout])
   #focuswork-zone[data-auto-height]:not([data-summary-height], [data-folded]) {
   flex: none !important;
   height: auto;
-  min-height: var(--display-height) !important;
+  min-height: var(--widget-min-height) !important;
   max-height: none;
 }
 body[data-desk-mode="desktop"] #cols:not([data-free-layout])
@@ -512,7 +512,7 @@ body[data-desk-mode="desktop"] #cols:not([data-free-layout])
   flex: none;
   overflow: visible;
 }
-#desk-expanded-content > #focuswork-zone { max-height: none; }
+#desk-expanded-content > #focuswork-zone { min-height: 0; max-height: none; }
 @media (prefers-reduced-motion: reduce) {
   .desk-pomo-panel, #desk-pomodoro, .zone #desk-pomodoro-progress::-webkit-progress-value { transition: none; }
   .desk-pomo-panel[data-state="running"] #desk-pomo-status::before { animation: none; }
@@ -622,7 +622,6 @@ body[data-desk-mode="mobile"] .status-title { flex-basis: 100%; }
 }
 .layout-width-controls output { align-self: end; padding-bottom: 8px; color: var(--muted); font-size: 12px; }
 @media (pointer: coarse) { .desk-settings-nav .go { min-height: 40px; } }
-#desk-pomo-lengths { margin-top: 6px; }
 .elapsed-widget [role="timer"] {
   display: block;
   font-weight: 650;

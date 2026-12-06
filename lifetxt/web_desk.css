@@ -497,6 +497,22 @@ button,input{font:inherit;color:var(--ink)}button:focus-visible,a:focus-visible,
 }
 #desk-pomo-actions .go:not(.go-primary) { background: transparent; }
 .pomo-settings { margin-top: 0; }
+/* Let the surrounding Desk surface scroll a content-sized focus panel. */
+#focuswork-zone { overflow: clip; }
+body[data-desk-mode="desktop"] #cols:not([data-free-layout])
+  #focuswork-zone[data-auto-height]:not([data-summary-height], [data-folded]) {
+  flex: none !important;
+  height: auto;
+  min-height: var(--display-height) !important;
+  max-height: none;
+}
+body[data-desk-mode="desktop"] #cols:not([data-free-layout])
+  #focuswork-zone[data-auto-height] > .widget-body,
+#desk-expanded-content > #focuswork-zone > .widget-body {
+  flex: none;
+  overflow: visible;
+}
+#desk-expanded-content > #focuswork-zone { max-height: none; }
 @media (prefers-reduced-motion: reduce) {
   .desk-pomo-panel, #desk-pomodoro, .zone #desk-pomodoro-progress::-webkit-progress-value { transition: none; }
   .desk-pomo-panel[data-state="running"] #desk-pomo-status::before { animation: none; }

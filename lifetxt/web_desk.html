@@ -73,7 +73,11 @@
   <div class="zb widget-body">
     <fieldset class="desk-widget-fieldset desk-pomo-panel">
       <legend data-i18n="pomodoro">Pomodoro</legend>
-      <output id="desk-pomodoro" role="timer" aria-live="off"></output>
+      <div class="desk-pomo-main">
+        <output id="desk-pomodoro" role="timer" aria-live="off"></output>
+        <button class="go" type="button" id="desk-pomo-settings" aria-haspopup="dialog"
+          data-i18n="pomoSettingsButton" data-i18n-label="pomoSettings">Lengths</button>
+      </div>
       <p id="desk-pomo-status" class="muted" role="status"></p>
       <progress id="desk-pomodoro-progress" max="100" value="0" data-i18n-label="pomodoro"></progress>
       <div class="desk-widget-actions" id="desk-pomo-actions">
@@ -82,22 +86,18 @@
         <button class="go" type="button" id="desk-pomo-alternate"></button>
         <button class="go" type="button" id="desk-pomo-long"></button>
       </div>
-      <details class="widget-disclosure pomo-settings">
-        <summary data-i18n="pomoSettings">Pomodoro lengths</summary>
-        <div class="widget-fields" id="desk-pomo-lengths"></div>
-      </details>
     </fieldset>
-    <div class="desk-widget-actions">
+    <div class="desk-widget-actions desk-focus-actions">
       <button class="go" type="button" id="desk-focus-choose" data-i18n="chooseFocus">Choose task</button>
       <button class="go" type="button" id="desk-focus-clear" data-i18n="clearFocus" hidden>Clear task</button>
     </div>
     <div id="desk-focus-target"></div>
-    <fieldset class="desk-widget-fieldset">
+    <fieldset class="desk-widget-fieldset" id="desk-focus-timer" hidden>
       <legend data-i18n="sharedTimer">Shared work timer</legend>
       <div id="desk-timer-state" class="muted" aria-live="polite"></div>
       <div class="desk-widget-actions" id="desk-timer-actions"></div>
     </fieldset>
-    <fieldset class="desk-widget-fieldset">
+    <fieldset class="desk-widget-fieldset" id="desk-focus-subtasks" hidden>
       <legend data-i18n="subtasks">Subtasks</legend>
       <form id="desk-subtask-form" class="desk-widget-actions" hidden>
         <label class="sr" for="desk-subtask-title" data-i18n="subtaskTitle">Subtask title</label>

@@ -609,7 +609,18 @@ class DeskLayoutBrowserTests(unittest.TestCase):
                 localStorage.setItem('desk-saved-searches', JSON.stringify({
                   search1: {title: 'Private filter', values: {q: 'Desk sample'}}
                 }));
-                localStorage.setItem('desk-folded-widgets', JSON.stringify({desktop: ['tasks']}));
+                const profiles = JSON.parse(localStorage.getItem('desk-named-layouts'));
+                const alternate = structuredClone(profiles[0].layout);
+                const extra = 'deadlines~000000000009';
+                alternate.cols[0].push(extra);
+                alternate.deadlineCopies[extra] = 30;
+                alternate.heights[extra] = 248;
+                alternate.alwaysFold = {status: true};
+                profiles.push({name: 'Alternate layout', layout: alternate});
+                localStorage.setItem('desk-named-layouts', JSON.stringify(profiles));
+                localStorage.setItem('desk-folded-widgets', JSON.stringify({desktop: ['tasks', extra]}));
+                localStorage.setItem('desk-layout-editor', JSON.stringify('list'));
+                localStorage.setItem('desk-preview-guides', JSON.stringify({vertical: false, horizontal: true}));
             }""")
             page.reload()
             expect(page.locator("#desk-refresh")).to_be_enabled()
@@ -623,6 +634,10 @@ class DeskLayoutBrowserTests(unittest.TestCase):
             self.assertEqual(design["v"], 2)
             self.assertEqual(design["theme"], "dark")
             self.assertNotIn("countdowns", design["layout"]["clock"])
+            self.assertEqual(design["editor"], {"view": "list", "guides": {"vertical": False, "horizontal": True}})
+            self.assertEqual([entry["name"] for entry in design["profiles"]], ["Alternate layout"])
+            extra = "deadlines~000000000009"
+            self.assertEqual(design["profiles"][0]["layout"]["heights"][extra], 248)
             backup_button = page.locator('[data-key="export-backup"]')
             with page.expect_download() as default_download:
                 backup_button.click()
@@ -654,11 +669,17 @@ class DeskLayoutBrowserTests(unittest.TestCase):
                     }
                 )
                 expect(clean.locator('[data-key="apply-json"]')).to_be_enabled()
+                expect(clean.locator("p[role=status]").filter(has_text="1 additional saved layouts")).to_be_visible()
                 clean.locator('[data-key="apply-json"]').click()
+                expect(clean.locator('[data-key="list"]')).to_have_attribute("aria-pressed", "true")
                 expect(clean.locator("html")).to_have_attribute("data-theme", "dark")
                 expect(clean.locator("#tasks-zone")).to_have_attribute(
                     "data-folded", ""
                 )
+                clean.locator("#layout-close").click()
+                clean.locator("#desk-profiles").select_option("Alternate layout")
+                expect(clean.locator(f'[id="{extra}-zone"]')).to_have_attribute("data-folded", "")
+                expect(clean.locator("#status-zone")).to_have_attribute("data-folded", "")
                 clean.set_viewport_size({"width": 390, "height": 844})
                 clean.goto(url)
                 expect(clean.locator(f'[id="{key}"]')).to_be_visible()
@@ -667,6 +688,8 @@ class DeskLayoutBrowserTests(unittest.TestCase):
                 expect(clean.locator("#desk-refresh")).to_be_enabled()
                 clean.locator("#layout-open").click()
                 clean.locator('[data-key="jump-save"]').click()
+                del backup["design"]["profiles"]
+                del backup["design"]["editor"]
                 clean.locator("#desk-layout-file").set_input_files(
                     {
                         "name": "backup.json",

@@ -1897,7 +1897,7 @@ The day, week, month, and graphical day views show tasks (T), events (E), remind
 
 Use **Settings → Layout** to export a versioned JSON layout. Choose a file to preview its column and widget counts, then select **Apply imported layout**. JSON excludes per-clock settings and saved-search criteria and can carry layouts that are too large for a share URL. You can choose a named startup layout separately for Desktop and Mobile. Layouts and presets in the URL take precedence. Select a copy of Upcoming deadlines to set its own view and horizon.
 
-**Export design JSON** includes the current layout, theme, display mode, desktop/mobile folded state and startup layouts, and clock appearance. The import preview shows each device’s startup layout name, column count, and visible widget count. Earlier layout JSON remains readable. The design file excludes saved-search criteria, extra clock time zones, and countdowns.
+**Export design JSON** includes the current layout, all named layouts, theme, display mode, desktop/mobile folded state and startup layouts, clock appearance, and the layout editor’s view and grid guides. The import preview shows each device’s startup layout name, column count, visible widget count, and the number of additional saved layouts. Incoming layouts with a conflicting name get a numeric suffix. Earlier layout JSON remains readable. The design file excludes saved-search criteria, extra clock time zones, and countdowns.
 
 For Calendar, Upcoming deadlines, Summary, or Habits, select **Density → Small chart**. Automatic density uses charts in small summaries. Choose the text summary for a text-only display. Tap the card title or press Enter to open the full widget.
 

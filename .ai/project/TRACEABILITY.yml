@@ -5,6 +5,17 @@ traceability:
     - requirement_id: req-web-desk-v1
       capability_id: cap-web-desk
       epic: https://github.com/Eruhitsuji/lifetxt/issues/1829
+      task_issue: https://github.com/Eruhitsuji/lifetxt/issues/1979
+      pull_request: https://github.com/Eruhitsuji/lifetxt/pull/1980
+      changed_files_or_scope:
+        - Desk design JSON profiles, editor appearance and folded widget restoration
+      tests_or_evidence:
+        - Desk Chromium layout portability (current and startup layouts, additional layouts, copies, editor preferences and legacy backup)
+      status: in_review
+
+    - requirement_id: req-web-desk-v1
+      capability_id: cap-web-desk
+      epic: https://github.com/Eruhitsuji/lifetxt/issues/1829
       task_issue: https://github.com/Eruhitsuji/lifetxt/issues/1977
       pull_request: https://github.com/Eruhitsuji/lifetxt/pull/1978
       changed_files_or_scope:

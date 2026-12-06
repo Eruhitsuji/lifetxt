@@ -308,12 +308,14 @@
     layoutExport: "JSONを書き出す", layoutImport: "JSONを読み込む", layoutApply: "読み込んだ構成を適用",
     layoutInvalidFile: "DeskのレイアウトJSONを読み込めませんでした。",
     layoutImportReady: "{cols}列、表示ウィジェット{widgets}件",
+    designImportProfiles: "起動時構成以外の保存レイアウト {n}件",
     desktopDefault: "PC起動時のレイアウト", mobileDefault: "スマホ起動時のレイアウト", layoutLast: "直前の構成"
   } : {
     layoutTooLarge: "This layout does not fit in a share URL. Export it as JSON.",
     layoutExport: "Export JSON", layoutImport: "Read JSON file", layoutApply: "Apply imported layout",
     layoutInvalidFile: "Could not read the Desk layout JSON.",
     layoutImportReady: "{cols} columns, {widgets} visible widgets",
+    designImportProfiles: "{n} additional saved layouts",
     desktopDefault: "Desktop startup layout", mobileDefault: "Mobile startup layout", layoutLast: "Last layout"
   });
   Object.assign(t, lang === "ja" ? {
@@ -5910,8 +5912,13 @@
       const profile = namedLayouts.find(entry => entry.name === defaults?.[mode]);
       return [mode, profile ? {name: profile.name, layout: designLayout(profile.layout)} : null];
     }));
+    const startupNames = new Set(Object.values(startup).filter(Boolean).map(entry => entry.name));
+    const profiles = namedLayouts.filter(entry => !startupNames.has(entry.name))
+      .map(entry => ({name: entry.name, layout: designLayout(entry.layout)}));
     return {v: 2, kind: "desk-design", layout: designLayout({...layout, clock: clockView.getSettings()}),
-      theme, display: displayPreference, startup,
+      theme, display: displayPreference, startup, profiles,
+      editor: {view: visualLayout ? "preview" : "list",
+        guides: previewGuideSettings || readPreviewGuides(localJson(previewGridKey, null))},
       folded: Object.fromEntries(DESIGN_MODES.map(mode => [mode, [...foldedWidgets[mode]]]))};
   }
   function backupSnapshot(includeClock, includeSearch) {
@@ -5948,19 +5955,40 @@
         !THEMES.includes(data.theme) || !deskDisplayModes.includes(data.display)) return null;
     const current = designLayout(data.layout);
     if (!current) return null;
+    const readProfile = entry => {
+      if (typeof entry?.name !== "string" || !entry.name.trim() || entry.name.length > 48 ||
+          !entry.layout || typeof entry.layout !== "object") return null;
+      const settings = designLayout(entry.layout);
+      return settings ? {name: entry.name, layout: settings} : null;
+    };
+    const rawProfiles = Object.hasOwn(data, "profiles") ? data.profiles : [];
+    if (!Array.isArray(rawProfiles) || rawProfiles.length > 20) return null;
+    const profiles = rawProfiles.map(readProfile);
+    if (profiles.includes(null)) return null;
+    const names = new Set(profiles.map(entry => entry.name));
+    if (names.size !== profiles.length) return null;
+    let editor;
+    if (Object.hasOwn(data, "editor")) {
+      if (!["preview", "list"].includes(data.editor?.view) ||
+          typeof data.editor.guides?.horizontal !== "boolean" ||
+          typeof data.editor.guides?.vertical !== "boolean") return null;
+      editor = {view: data.editor.view, guides: readPreviewGuides(data.editor.guides)};
+    }
     const startup = {}, folded = {};
     for (const mode of DESIGN_MODES) {
-      const entry = data.startup?.[mode];
-      if (entry != null) {
-        if (typeof entry.name !== "string" || !entry.name.trim() || entry.name.length > 48 || !entry.layout) return null;
-        const profile = designLayout(entry.layout);
-        if (!profile) return null;
-        startup[mode] = {name: entry.name, layout: profile};
-      }
-      const ids = new Set([...current.cols.flat(), ...(startup[mode]?.layout.cols.flat() || [])]);
+      const raw = data.startup?.[mode];
+      if (raw == null) continue;
+      const entry = readProfile(raw);
+      if (!entry || names.has(entry.name)) return null;
+      startup[mode] = entry;
+    }
+    if (names.size + new Set(Object.values(startup).map(entry => entry.name)).size > 20) return null;
+    const ids = new Set([current, ...profiles.map(entry => entry.layout),
+      ...Object.values(startup).map(entry => entry.layout)].flatMap(settings => settings.cols.flat()));
+    for (const mode of DESIGN_MODES) {
       folded[mode] = Array.isArray(data.folded?.[mode]) ? [...new Set(data.folded[mode].filter(id => ids.has(id)))] : [];
     }
-    return {layout: current, startup, folded, theme: data.theme, display: data.display};
+    return {layout: current, startup, profiles, editor, folded, theme: data.theme, display: data.display};
   }
   function readBackup(data) {
     if (data.v !== 1) return null;
@@ -6008,9 +6036,7 @@
     const preserveClock = (settings, privateClock = clock) => settings.clock || design.privateClock ? {...settings, clock: {
       ...(settings.clock || clockView.getSettings()), zones: privateClock.zones, countdowns: privateClock.countdowns
     }} : settings;
-    for (const mode of DESIGN_MODES) {
-      const entry = design.startup[mode];
-      if (!entry) continue;
+    const mergeProfile = entry => {
       const settings = preserveClock(entry.layout, entry.privateClock);
       let name = entry.name, suffix = 1;
       let existing = profiles.find(candidate => candidate.name === name);
@@ -6019,8 +6045,12 @@
         existing = profiles.find(candidate => candidate.name === name);
       }
       if (!existing) profiles.push({name, layout: settings});
-      defaults[mode] = name;
+      return name;
+    };
+    for (const mode of DESIGN_MODES) {
+      if (design.startup[mode]) defaults[mode] = mergeProfile(design.startup[mode]);
     }
+    design.profiles.forEach(mergeProfile);
     if (profiles.length > 20) return false;
     const values = {
       "desk-theme": design.theme,
@@ -6030,6 +6060,10 @@
       "desk-startup-layouts": JSON.stringify(defaults),
       "desk-layout": JSON.stringify(preserveClock(design.layout))
     };
+    if (design.editor) {
+      values[layoutEditorKey] = JSON.stringify(design.editor.view);
+      values[previewGridKey] = JSON.stringify(design.editor.guides);
+    }
     if (design.searches) values[savedSearchKey] = JSON.stringify({...Object.fromEntries(savedSearches), ...design.searches});
     const before = new Map();
     try {
@@ -6047,6 +6081,10 @@
     namedLayouts = profiles;
     displayPreference = design.display;
     foldedWidgets = Object.fromEntries(DESIGN_MODES.map(mode => [mode, new Set(design.folded[mode])]));
+    if (design.editor) {
+      visualLayout = design.editor.view === "preview";
+      previewGuideSettings = design.editor.guides;
+    }
     applyTheme(design.theme);
     for (const [name, entry] of Object.entries(design.searches || {})) {
       savedSearches.set(name, entry);
@@ -6066,7 +6104,8 @@
     next.split = null;
     delete next.widths;
   }
-  let visualLayout = true, draggedWidget = null, selectedWidget = "";
+  const layoutEditorKey = "desk-layout-editor";
+  let visualLayout = localJson(layoutEditorKey, null) !== "list", draggedWidget = null, selectedWidget = "";
   function previewLines(source, selectors, count) {
     const lines = [];
     for (const row of source.querySelectorAll(selectors)) {
@@ -6342,6 +6381,7 @@
       width: rect.width * scale, height: rect.height * scale};
   }
   const previewGridKey = "desk-preview-guides";
+  const readPreviewGuides = value => ({vertical: value?.vertical !== false, horizontal: value?.horizontal === true});
   let previewGuideSettings;
   const viewportDrafts = new Map();
   let viewportFocus = null, restoringEditor = false;
@@ -6390,8 +6430,7 @@
     guides.setAttribute("role", "group");
     guides.setAttribute("aria-label", t.gridLabel);
     if (!previewGuideSettings) {
-      const stored = localJson(previewGridKey, null);
-      previewGuideSettings = {vertical: stored?.vertical !== false, horizontal: stored?.horizontal === true};
+      previewGuideSettings = readPreviewGuides(localJson(previewGridKey, null));
     }
     const guideSettings = previewGuideSettings;
     for (const [axis, label] of [["vertical", t.gridVertical], ["horizontal", t.gridHorizontal]]) {
@@ -6630,6 +6669,7 @@
     for (const [active, label, key] of [[true, t.previewMode, "visual"], [false, t.listMode, "list"]]) {
       const option = button(key, label, label, () => {
         visualLayout = active;
+        saveLocalJson(layoutEditorKey, active ? "preview" : "list");
         renderLayoutDialog(key);
       });
       option.setAttribute("aria-pressed", String(visualLayout === active));
@@ -7450,7 +7490,7 @@
       if (!chosen) { importStatus.textContent = ""; return; }
       let validated = null;
       try {
-        if (chosen.size <= 256 * 1024) {
+        if (chosen.size <= 2 * 1024 * 1024) {
           const data = JSON.parse(await chosen.text());
           if (data?.kind === "desk-backup") validated = readBackup(data);
           else if (data?.v === 1) {
@@ -7471,6 +7511,8 @@
         importStatus.append(document.createElement("br"), title + " · " +
           (entry ? entry.name + " · " + describe(entry.layout) : t.layoutLast));
       }
+      if (imported?.profiles?.length) importStatus.append(document.createElement("br"),
+        fmt(t.designImportProfiles, {n: imported.profiles.length}));
       if (imported?.layout.summaryProject !== undefined) importStatus.append(document.createElement("br"),
         t.miniProject + " · " + (imported.layout.summaryProject || t.noProject));
       if (imported?.privateClock) importStatus.append(document.createElement("br"), t.backupImportClock,

@@ -5,6 +5,17 @@ traceability:
     - requirement_id: req-web-desk-v1
       capability_id: cap-web-desk
       epic: https://github.com/Eruhitsuji/lifetxt/issues/1829
+      task_issue: https://github.com/Eruhitsuji/lifetxt/issues/1977
+      pull_request: https://github.com/Eruhitsuji/lifetxt/pull/1978
+      changed_files_or_scope:
+        - Shared Desk layout fold policy and folded-card spacing
+      tests_or_evidence:
+        - Desk layout Chromium suite (always collapsed, temporary expansion, keyboard focus, reload, mobile share and spacing)
+      status: in_review
+
+    - requirement_id: req-web-desk-v1
+      capability_id: cap-web-desk
+      epic: https://github.com/Eruhitsuji/lifetxt/issues/1829
       task_issue: https://github.com/Eruhitsuji/lifetxt/issues/1975
       pull_request: https://github.com/Eruhitsuji/lifetxt/pull/1976
       changed_files_or_scope:

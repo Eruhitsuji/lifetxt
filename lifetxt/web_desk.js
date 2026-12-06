@@ -5611,7 +5611,7 @@
   function freeWidgetHeight(settings, name) {
     const type = widgetType(name);
     const fallback = ["clock", "status", "next", "capture"].includes(type) ? minHeight(name) + 24 : Math.max(220, minHeight(name));
-    return widgetHeight(settings, name) ?? settings.free[name]?.h ?? fallback;
+    return widgetHeight(settings, name) ?? settings.free?.[name]?.h ?? fallback;
   }
   function mountFreeLayout(items, names, settings, gap) {
     const spots = settings.free, frame = $("cols");

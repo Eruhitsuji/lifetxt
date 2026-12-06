@@ -930,6 +930,7 @@ class DeskLayoutBrowserTests(unittest.TestCase):
             page.locator("#desk-expanded-close").press("Enter")
             expect(opener).to_be_focused()
             page.reload()
+            expect(page.locator("#desk-refresh")).to_be_enabled()
             expect(status).to_have_attribute("data-folded", "")
             phone = browser.new_page(viewport={"width": 390, "height": 844}, has_touch=True)
             try:
@@ -940,6 +941,7 @@ class DeskLayoutBrowserTests(unittest.TestCase):
                 phone.close()
             page.locator("#layout-open").click()
             page.locator('[data-preview-widget="status"] .layout-tile-title').click()
+            expect(page.locator("#desk-widget-inspector h3")).to_have_text("Editing Status")
             page.locator('[data-key="status-always-fold"]').uncheck()
             page.locator("#layout-close").click()
             expect(status).not_to_have_attribute("data-folded", "")

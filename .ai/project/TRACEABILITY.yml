@@ -5,6 +5,20 @@ traceability:
     - requirement_id: req-web-desk-v1
       capability_id: cap-web-desk
       epic: https://github.com/Eruhitsuji/lifetxt/issues/1829
+      task_issue: https://github.com/Eruhitsuji/lifetxt/issues/1981
+      pull_request: https://github.com/Eruhitsuji/lifetxt/pull/1982
+      changed_files_or_scope:
+        - Desk browser regression step in the Chromium CI job
+        - Desk mobile toolbar spacing on narrow phones
+      tests_or_evidence:
+        - Desk layout and cockpit regressions run using the workflow Chrome and Playwright
+        - Desk CI fails if the browser is unavailable, no tests run, or any test skips or fails
+        - Browser layout regression checks the widget viewport at 320 by 640 CSS pixels
+      status: in_review
+
+    - requirement_id: req-web-desk-v1
+      capability_id: cap-web-desk
+      epic: https://github.com/Eruhitsuji/lifetxt/issues/1829
       task_issue: https://github.com/Eruhitsuji/lifetxt/issues/1979
       pull_request: https://github.com/Eruhitsuji/lifetxt/pull/1980
       changed_files_or_scope:

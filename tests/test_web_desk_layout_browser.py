@@ -1842,7 +1842,15 @@ class DeskLayoutBrowserTests(unittest.TestCase):
         expect(tasks).not_to_have_attribute("data-folded", "")
         self.assertEqual(raw, page.evaluate("localStorage.getItem('desk-layout')"))
         viewport = page.locator("#cols").bounding_box()
-        self.assertGreater(viewport["height"], 480)
+        self.assertGreater(
+            viewport["height"],
+            480,
+            page.evaluate("""() => Object.fromEntries(
+                ['#desk', '.toolbar', '#desk-more-controls', '#cols', '#desk-jump']
+                    .map(selector => [selector, document.querySelector(selector)
+                        .getBoundingClientRect().toJSON()])
+            )"""),
+        )
         self.assertLessEqual(
             viewport["y"] + viewport["height"], shortcuts.bounding_box()["y"]
         )

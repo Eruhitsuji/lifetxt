@@ -6102,8 +6102,6 @@
         return primary("#next-title", "#next-eta");
       case "timer":
         return primary("[role=timer]", "[role=status]");
-      case "focuswork":
-        return primary("#desk-pomodoro", "#desk-pomo-status", "#desk-focus-target .tt", "#desk-timer-state");
       case "capture":
         return [line("#capture-text") || t.tileOpenCapture];
       case "scratch":
@@ -6173,6 +6171,22 @@
       period: ".desk-date-card-value", datecountdown: ".desk-date-card-value"};
     const tile = $(name + "-zone"), mode = tile?.dataset.widgetDisplay;
     const small = summary || mode === "summary";
+    if (type === "focuswork" && small) {
+      const time = zone.querySelector(".pomo-time")?.textContent;
+      if (!time) return content;
+      const row = document.createElement("span"), value = document.createElement("strong");
+      const caption = document.createElement("span");
+      row.className = "focus-summary-readout";
+      value.className = "focus-summary-time";
+      value.textContent = time;
+      caption.className = "focus-summary-caption";
+      caption.textContent = ["#desk-pomo-status", ".pomo-phase"]
+        .map(selector => zone.querySelector(selector)?.textContent).filter(Boolean).join(" · ");
+      caption.title = caption.textContent;
+      row.append(value, caption);
+      content.append(row);
+      return content;
+    }
     const density = layout.densities[name];
     const model = type === "deadlines" || DATE_CARD_TYPES.includes(type) || layout.copyViews?.[name]
       ? miniGraphs.get(name) : miniGraphs.get(type);

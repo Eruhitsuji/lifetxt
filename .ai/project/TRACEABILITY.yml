@@ -5,6 +5,17 @@ traceability:
     - requirement_id: req-web-desk-v1
       capability_id: cap-web-desk
       epic: https://github.com/Eruhitsuji/lifetxt/issues/1829
+      task_issue: https://github.com/Eruhitsuji/lifetxt/issues/1973
+      pull_request: https://github.com/Eruhitsuji/lifetxt/pull/1974
+      changed_files_or_scope:
+        - Desk focus timer and summary typography
+      tests_or_evidence:
+        - test_focus_pomodoro_controls (paused long duration in a narrow summary, keyboard expansion and live updates)
+      status: in_review
+
+    - requirement_id: req-web-desk-v1
+      capability_id: cap-web-desk
+      epic: https://github.com/Eruhitsuji/lifetxt/issues/1829
       task_issue: https://github.com/Eruhitsuji/lifetxt/issues/1971
       pull_request: https://github.com/Eruhitsuji/lifetxt/pull/1972
       changed_files_or_scope:

@@ -451,12 +451,56 @@ button,input{font:inherit;color:var(--ink)}button:focus-visible,a:focus-visible,
 .zone progress::-webkit-progress-value { background: var(--accent); }
 .zone progress::-moz-progress-bar { background: var(--accent); }
 .desk-habit-progress { margin: 0 0 7px; }
-#desk-pomodoro-progress { margin: 0 0 9px; }
-#desk-pomodoro { font-size: clamp(18px, 9cqi, 34px); font-weight: 650; line-height: 1.15; }
-.desk-pomo-panel { min-inline-size: 0; }
-#desk-pomo-status { margin: 4px 0 8px; }
-#desk-pomo-status:empty { margin: 0 0 8px; }
-#desk-pomo-actions .go { min-block-size: 44px; max-inline-size: 100%; white-space: normal; }
+/* Focus work: a calm, phase-coloured dial with one obvious next action. */
+.desk-pomo-panel {
+  --pomo-tone: var(--accent); --pomo-tint: var(--accent-bg);
+  min-inline-size: 0; display: grid; gap: 8px; padding: 10px 12px; border-radius: 14px;
+  background: linear-gradient(160deg, var(--pomo-tint), var(--raise) 72%);
+  border-color: color-mix(in srgb, var(--pomo-tone) 28%, var(--line));
+  transition: background-color .3s ease, border-color .3s ease;
+}
+.desk-pomo-panel:is([data-phase="break"], [data-phase="long"]) { --pomo-tone: var(--info); --pomo-tint: var(--info-soft); }
+.desk-pomo-panel legend {
+  padding-inline: 6px; color: var(--pomo-tone); letter-spacing: .06em; text-transform: uppercase;
+}
+#desk-pomodoro {
+  display: grid; justify-items: center; gap: 2px; text-align: center; padding: 4px 4px 0;
+  color: var(--ink); transition: opacity .2s ease;
+}
+#desk-pomodoro .pomo-phase { font-size: 13px; font-weight: 650; color: var(--pomo-tone); letter-spacing: .04em; }
+#desk-pomodoro .pomo-sep { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+#desk-pomodoro .pomo-time { font-size: clamp(30px, 12cqi, 46px); font-weight: 700; line-height: 1; letter-spacing: -.02em; }
+.desk-pomo-panel[data-state="paused"] #desk-pomodoro { opacity: .6; }
+.desk-pomo-panel[data-state="done"] #desk-pomodoro .pomo-time { color: var(--pomo-tone); }
+#desk-pomo-status {
+  display: flex; align-items: center; justify-content: center; gap: 6px;
+  margin: 0; font-size: 12px; min-block-size: 1.2em;
+}
+#desk-pomo-status:empty { display: none; }
+#desk-pomo-status::before {
+  content: ""; inline-size: 7px; block-size: 7px; border-radius: 50%;
+  background: var(--pomo-tone); flex: none;
+}
+.desk-pomo-panel[data-state="paused"] #desk-pomo-status::before { background: var(--warn); }
+.desk-pomo-panel[data-state="running"] #desk-pomo-status::before { animation: desk-pomo-pulse 1.6s ease-in-out infinite; }
+@keyframes desk-pomo-pulse { 50% { opacity: .25; transform: scale(.7); } }
+.zone #desk-pomodoro-progress { margin: 0; height: 8px; border-radius: 8px; background: color-mix(in srgb, var(--pomo-tone) 14%, var(--line)); }
+.zone #desk-pomodoro-progress::-webkit-progress-bar { background: color-mix(in srgb, var(--pomo-tone) 14%, var(--line)); }
+.zone #desk-pomodoro-progress::-webkit-progress-value { background: var(--pomo-tone); border-radius: 8px; transition: inline-size 1s linear; }
+.zone #desk-pomodoro-progress::-moz-progress-bar { background: var(--pomo-tone); border-radius: 8px; }
+#desk-pomo-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+#desk-pomo-actions .go { flex: 1 1 120px; }
+#desk-pomo-actions .go { min-block-size: 44px; max-inline-size: 100%; white-space: normal; border-radius: 10px; }
+#desk-pomo-actions .go-primary {
+  flex-basis: 100%; min-block-size: 44px; font-size: 14px;
+  background: var(--pomo-tone); border-color: var(--pomo-tone); color: var(--accent-ink);
+}
+#desk-pomo-actions .go:not(.go-primary) { background: transparent; }
+.pomo-settings { margin-top: 0; }
+@media (prefers-reduced-motion: reduce) {
+  .desk-pomo-panel, #desk-pomodoro, .zone #desk-pomodoro-progress::-webkit-progress-value { transition: none; }
+  .desk-pomo-panel[data-state="running"] #desk-pomo-status::before { animation: none; }
+}
 .desk-widget-fieldset { background: var(--raise); }
 .desk-widget-fieldset legend { font-size: 12px; font-weight: 650; }
 #desk-timer-state[data-timer-state="active"] { color: var(--ok); }
@@ -562,7 +606,6 @@ body[data-desk-mode="mobile"] .status-title { flex-basis: 100%; }
 }
 .layout-width-controls output { align-self: end; padding-bottom: 8px; color: var(--muted); font-size: 12px; }
 @media (pointer: coarse) { .desk-settings-nav .go { min-height: 40px; } }
-.pomo-settings { margin-top: 9px; }
 #desk-pomo-lengths { margin-top: 6px; }
 .elapsed-widget [role="timer"] {
   display: block;

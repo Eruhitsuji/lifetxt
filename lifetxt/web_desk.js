@@ -659,11 +659,23 @@
     const remaining = pomo.until ? Math.max(0, pomo.until - Date.now()) :
       (pomo.remaining || (pomo.completed ? 0 : pomoDuration(phase)));
     const seconds = Math.ceil(remaining / 1000);
-    const text = pomoPhase(phase) + " · " + pad(Math.floor(seconds / 60)) + ":" + pad(seconds % 60);
-    if ($("desk-pomodoro").textContent !== text) $("desk-pomodoro").textContent = text;
+    const time = pad(Math.floor(seconds / 60)) + ":" + pad(seconds % 60);
+    const timer = $("desk-pomodoro");
+    // The separator stays in the accessible text but the phase is shown as a caption.
+    if (timer.textContent !== pomoPhase(phase) + " · " + time) {
+      const part = (cls, value) => { const span = document.createElement("span"); span.className = cls; span.textContent = value; return span; };
+      timer.replaceChildren(part("pomo-phase", pomoPhase(phase)), part("pomo-sep", " · "), part("pomo-time", time));
+    }
     const meter = $("desk-pomodoro-progress");
     meter.hidden = !active;
     meter.value = Math.min(100, 100 * remaining / (pomo.duration || pomoDuration(pomo.phase)));
+    // Presentation hooks: phase colour and run state for styling.
+    const panel = meter.closest(".desk-pomo-panel");
+    if (panel) {
+      const state = pomo.until ? "running" : pomo.remaining ? "paused" : pomo.completed ? "done" : "idle";
+      if (panel.dataset.phase !== phase) panel.dataset.phase = phase;
+      if (panel.dataset.state !== state) panel.dataset.state = state;
+    }
   }
   function renderPomodoroControls() {
     const active = Boolean(pomo.until || pomo.remaining);

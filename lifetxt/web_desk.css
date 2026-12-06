@@ -470,8 +470,8 @@ button,input{font:inherit;color:var(--ink)}button:focus-visible,a:focus-visible,
 }
 #desk-pomodoro .pomo-phase { font-size: 13px; font-weight: 650; color: var(--pomo-tone); letter-spacing: .04em; }
 #desk-pomodoro .pomo-sep { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-#desk-pomodoro .pomo-time { font-size: clamp(24px, 9cqi, 34px); font-weight: 700; line-height: 1; letter-spacing: -.02em; }
-.desk-pomo-panel[data-state="paused"] #desk-pomodoro { opacity: .6; }
+#desk-pomodoro .pomo-time { font-size: clamp(24px, 9cqi, 34px); font-weight: 700; line-height: 1; letter-spacing: -.02em; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.desk-pomo-panel[data-state="paused"] #desk-pomodoro .pomo-phase { color: var(--warn); }
 .desk-pomo-panel[data-state="done"] #desk-pomodoro .pomo-time { color: var(--pomo-tone); }
 #desk-pomo-status {
   display: flex; align-items: center; justify-content: center; gap: 6px;
@@ -1142,6 +1142,11 @@ body[data-desk-mode="mobile"] .status-title { flex-basis: 100%; }
 .desk-widget-summary[data-short-summary] .layout-card-content > span:first-child {
   font-size: clamp(11px, 8cqi, 16px);
 }
+.layout-card-content > .focus-summary-readout { display: flex; align-items: baseline; gap: 5px; }
+.focus-summary-time { flex: none; color: var(--ink); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.desk-widget-summary .focus-summary-time { font-size: clamp(15px, 11cqi, 30px); line-height: 1.1; }
+.desk-widget-summary[data-short-summary] .focus-summary-time { font-size: clamp(15px, 10cqi, 24px); }
+.focus-summary-caption { min-inline-size: 0; color: var(--muted); font-size: .75em; }
 .desk-widget-summary[data-short-summary] .summary-timer-action { min-height: 20px; }
 
 .next-row {

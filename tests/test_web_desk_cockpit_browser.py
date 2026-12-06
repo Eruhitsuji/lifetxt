@@ -1,5 +1,6 @@
 """Exercise the Desk cockpit with data from the registered Web routes."""
 
+import re
 import tempfile
 import unittest
 from pathlib import Path
@@ -738,6 +739,48 @@ class DeskCockpitBrowserTests(unittest.TestCase):
         finally:
             page.close()
 
+    def check_focus_summary_time(self, browser, serve):
+        from playwright.sync_api import expect
+
+        page = browser.new_page(viewport={"width": 1100, "height": 750})
+        try:
+            page.route("http://desk.test/**", serve)
+            page.clock.install()
+            page.add_init_script("""localStorage.setItem('desk-layout', JSON.stringify({
+                cols: [['clock', 'status', 'next', 'calendar', 'tasks', 'capture', 'focuswork']],
+                ratio: 'balanced', font: 'm',
+                hidden: ['clock', 'status', 'next', 'calendar', 'tasks', 'capture'],
+                densities: {focuswork: 'summary'}
+            }));
+            localStorage.setItem('desk-pomodoro', JSON.stringify({
+                phase: 'focus', until: 0, remaining: 10800000, duration: 10800000
+            }));""")
+            page.goto("http://desk.test/desk?lang=en")
+            expect(page.locator("#desk-refresh")).to_be_enabled()
+            zone = page.locator("#focuswork-zone")
+            summary = zone.locator(".desk-widget-summary")
+            time = summary.locator(".focus-summary-time")
+            expect(time).to_have_text("180:00")
+            expect(time).to_have_css("font-variant-numeric", "tabular-nums")
+            expect(summary.locator(".focus-summary-caption")).to_have_text("Paused · Focus")
+            zone.evaluate("el => { el.style.maxWidth = '110px'; }")
+            self.assertTrue(time.evaluate("""el => {
+                const range = document.createRange();
+                range.selectNodeContents(el);
+                const digits = range.getBoundingClientRect();
+                const tile = el.closest('.zone').getBoundingClientRect();
+                return digits.right <= tile.right && digits.bottom <= tile.bottom;
+            }"""))
+            summary.get_by_role("button").press("Enter")
+            expect(page.locator("#desk-expanded-dialog")).to_be_visible()
+            page.locator("#desk-pomo-primary").press("Enter")
+            page.locator("#desk-expanded-close").click()
+            page.clock.fast_forward(10_000)
+            expect(time).to_have_text(re.compile(r"179:(?:4\d|50)"))
+            expect(summary.locator(".focus-summary-caption")).to_have_text("Running · Focus")
+        finally:
+            page.close()
+
     @staticmethod
     def focus_scroll_owners(zone):
         return zone.locator("#desk-pomodoro").evaluate("""timer => {
@@ -799,6 +842,7 @@ class DeskCockpitBrowserTests(unittest.TestCase):
                     )
 
                 self.check_focus_scroll_owners(browser, serve)
+                self.check_focus_summary_time(browser, serve)
                 phone = browser.new_page(
                     viewport={"width": 390, "height": 844},
                     is_mobile=True,

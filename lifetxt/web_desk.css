@@ -1081,6 +1081,11 @@ body[data-desk-mode="mobile"] .status-title { flex-basis: 100%; }
   #desk-more-controls { display: none; flex: 1 0 100%; flex-wrap: wrap; gap: 6px; }
   #desk-more[aria-expanded="true"] + #desk-more-controls { display: flex; }
 }
+@media (max-width: 360px) {
+  body[data-desk-mode="mobile"] .toolbar > .spacer { display: none; }
+  body[data-desk-mode="mobile"] .toolbar > h1 { margin-inline-end: auto; }
+  body[data-desk-mode="mobile"] .toolbar > .go { padding-inline: 7px; }
+}
 @media (max-width: 720px), (max-height: 599px) {
   .cols:not([data-free-layout]) .zone[data-fill-height] {
     flex: none;

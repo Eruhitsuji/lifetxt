@@ -695,6 +695,58 @@ class DeskCockpitBrowserTests(unittest.TestCase):
                 finally:
                     browser.close()
 
+    def check_focus_scroll_owners(self, browser, serve):
+        from playwright.sync_api import expect
+
+        page = browser.new_page(viewport={"width": 1100, "height": 510})
+        try:
+            page.route("http://desk.test/**", serve)
+            page.add_init_script("""localStorage.setItem('desk-layout', JSON.stringify({
+                cols: [['clock', 'status', 'next', 'calendar', 'tasks', 'capture',
+                        'focuswork', 'bookmarks']],
+                ratio: 'balanced', font: 'm',
+                hidden: ['clock', 'status', 'next', 'calendar', 'tasks', 'capture'],
+                heights: {bookmarks: 380}
+            }))""")
+            page.goto("http://desk.test/desk?lang=en")
+            expect(page.locator("#desk-refresh")).to_be_enabled()
+            page.locator(".pomo-settings summary").click()
+            zone = page.locator("#focuswork-zone")
+            self.assertEqual(self.focus_scroll_owners(zone), ["col-0"])
+            column = page.locator("#col-0")
+            page.locator("#desk-pomodoro").hover()
+            page.mouse.wheel(0, 180)
+            page.wait_for_function("document.querySelector('#col-0').scrollTop > 0")
+            self.assertEqual(zone.locator(".widget-body").evaluate("el => el.scrollTop"), 0)
+            page.locator("#desk-pomo-length-long").focus()
+            expect(page.locator("#desk-pomo-length-long")).to_be_in_viewport()
+            page.locator("#desk-focus-choose").focus()
+            expect(page.locator("#desk-focus-choose")).to_be_in_viewport()
+            page.locator("#desk-expand").select_option("focuswork")
+            expect(page.locator("#desk-expanded-content #focuswork-zone")).to_be_visible()
+            self.assertEqual(self.focus_scroll_owners(zone), ["desk-expanded-content"])
+            page.locator("#desk-pomo-length-long").focus()
+            expect(page.locator("#desk-pomo-length-long")).to_be_in_viewport()
+            expect(page.locator("#desk-expanded-close")).to_be_in_viewport()
+            page.locator("#desk-expanded-close").click()
+            expect(column.locator("#focuswork-zone")).to_be_visible()
+        finally:
+            page.close()
+
+    @staticmethod
+    def focus_scroll_owners(zone):
+        return zone.locator(".pomo-settings").evaluate("""settings => {
+            const owners = [];
+            for (let node = settings; node; node = node.parentElement) {
+                const styles = getComputedStyle(node);
+                if (['scroll', 'auto'].includes(styles.overflowY) &&
+                    node.scrollHeight > node.clientHeight + 1) {
+                    owners.push(node.id || node.className);
+                }
+            }
+            return owners;
+        }""")
+
     def test_focus_pomodoro_controls(self):
         try:
             from fastapi.testclient import TestClient
@@ -741,6 +793,7 @@ class DeskCockpitBrowserTests(unittest.TestCase):
                         body=response.content,
                     )
 
+                self.check_focus_scroll_owners(browser, serve)
                 phone = browser.new_page(
                     viewport={"width": 390, "height": 844},
                     is_mobile=True,
@@ -767,6 +820,10 @@ class DeskCockpitBrowserTests(unittest.TestCase):
                 expect(timer).to_have_attribute("aria-live", "off")
                 expect(meter).to_be_hidden()
                 phone.locator(".pomo-settings summary").tap()
+                self.assertEqual(
+                    self.focus_scroll_owners(phone.locator("#focuswork-zone")),
+                    ["cols"],
+                )
                 length = phone.locator("#desk-pomo-length-focus")
                 length.fill("1")
                 length.press("Tab")

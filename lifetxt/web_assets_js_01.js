@@ -228,6 +228,7 @@
         "Status · latest": "ステータス・最新",
         "All day": "終日",
         "Filters": "絞り込み",
+        "Advanced filters": "詳細フィルター",
         "Item filters": "アイテムの絞り込み",
         "More record actions": "その他の操作",
         // Chrome and navigation

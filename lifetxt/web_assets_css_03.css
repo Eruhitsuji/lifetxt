@@ -63,8 +63,13 @@
     .drawer-overflow > summary::-webkit-details-marker { display: none; }
     .drawer-overflow-menu { position: absolute; z-index: 1000; right: 0; top: calc(100% + .25rem); display: grid; gap: .25rem; min-width: 10rem; padding: .4rem; background: var(--panel); border: 1px solid var(--line-strong); border-radius: .45rem; box-shadow: 0 .35rem 1rem rgba(0,0,0,.18); }
     .drawer-overflow-menu button { text-align: left; white-space: nowrap; }
-    .items-filter-disclosure > summary { display: none; }
-    .items-filter-disclosure > .items-controls { display: flex; }
+    .items-filter-disclosure > summary {
+      width: fit-content;
+      margin: .25rem 1rem;
+      padding: .35rem .6rem;
+      min-height: var(--control-height);
+      cursor: pointer;
+    }
     .presence-dot {
       width: .72rem;
       height: .72rem;
@@ -556,10 +561,10 @@
     .kiosk-mode .item-section { overflow: hidden; background: transparent; border: none; box-shadow: none; }
     .kiosk-mode .item-section.page-active { display: flex; flex-direction: column; min-height: 0; }
     .kiosk-mode .item-section .section-head { display: none; }
-    .kiosk-mode .items-controls, .kiosk-mode .filter-bar,
+    .kiosk-mode .items-filter-disclosure, .kiosk-mode .filter-bar,
     .kiosk-mode .stats-summary, .kiosk-mode #items-result-count, .kiosk-mode .filter-chips,
     .kiosk-mode .bulk-toolbar { display: none; }
-    .display-mode .items-controls, .display-mode .filter-bar { display: none; }
+    .display-mode .items-filter-disclosure, .display-mode .filter-bar { display: none; }
     .kiosk-mode #items {
       display: grid;
       grid-template-columns: repeat(auto-fill, minmax(min(20rem, 100%), 1fr));

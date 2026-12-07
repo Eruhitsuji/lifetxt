@@ -13,10 +13,12 @@ from lifetxt.web_assets import HTML_PAGE
 
 
 class ItemsFilterFallbackTests(unittest.TestCase):
-    def test_filters_are_open_without_javascript(self):
+    def test_basic_types_are_outside_the_initially_closed_advanced_filters(self):
         tag = re.search(r'<details[^>]*id="items-filter-disclosure"[^>]*>', HTML_PAGE)
         self.assertIsNotNone(tag)
-        self.assertRegex(tag.group(), r"\sopen(?:\s|>)")
+        self.assertNotRegex(tag.group(), r"\sopen(?:\s|>)")
+        self.assertLess(HTML_PAGE.index('id="items-kind-filter"'), tag.start())
+        self.assertGreater(HTML_PAGE.index('id="saved-view-select"'), tag.end())
 
 
 @unittest.skipUnless(shutil.which("node"), "Node.js unavailable")
@@ -74,48 +76,6 @@ params = {status: "[ ],[/]"};
 syncStatusFilterBtns();
 assert.deepEqual(buttons.map(button => button.pressed), ["false", "true", "true", "true", "false", "false"]);
 assert.ok(buttons.every(button => button.textContent === "Label"));
-"""
-        result = subprocess.run(
-            ["node", "-e", source + harness],
-            capture_output=True,
-            text=True,
-            timeout=10,
-        )
-        self.assertEqual(0, result.returncode, result.stderr)
-
-
-@unittest.skipUnless(shutil.which("node"), "Node.js unavailable")
-class ItemsFilterResponsiveTests(unittest.TestCase):
-    def test_initial_state_and_breakpoint_changes_preserve_filter_values(self):
-        start = HTML_PAGE.index("    function setupItemsFilterDisclosure()")
-        end = HTML_PAGE.index("    setupItemsFilterDisclosure();", start)
-        source = HTML_PAGE[start:end]
-        harness = r"""
-const assert = require('node:assert/strict');
-let disclosure, media, listener;
-global.document = {getElementById: () => disclosure};
-global.window = {matchMedia: query => {
-  assert.equal(query, '(max-width: 680px)'); return media;
-}};
-function scenario(compact) {
-  disclosure = {open: true};
-  media = {matches: compact, addEventListener: (type, callback) => {
-    assert.equal(type, 'change'); listener = callback;
-  }};
-  setupItemsFilterDisclosure();
-  assert.equal(disclosure.open, !compact);
-  // The disclosure only owns open state, never the controls or URL.
-  disclosure.values = {kind: 'T', sort: 'title', order: 'desc', limit: '25'};
-  const before = JSON.stringify(disclosure.values);
-  disclosure.open = false;
-  media.matches = false; listener();
-  assert.equal(disclosure.open, true);
-  media.matches = true; listener();
-  assert.equal(disclosure.open, false);
-  assert.equal(JSON.stringify(disclosure.values), before);
-}
-scenario(false); scenario(true);
-disclosure = null; setupItemsFilterDisclosure();
 """
         result = subprocess.run(
             ["node", "-e", source + harness],

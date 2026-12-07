@@ -98,31 +98,30 @@ try {
       await delay(25);
     }
     const initial = await state();
-    assert.equal(initial.open, width > 680, `initial state at ${width}`);
-    assert.equal(initial.summaryVisible, width <= 680);
-    if (width <= 680) {
-      assert.equal(initial.visible.length, 0);
-      await evaluate('document.querySelector("#items-filter-disclosure > summary").focus()');
-      await key("Tab");
-      assert.equal(await evaluate('!!document.activeElement.closest(".items-controls")'), false);
-      await evaluate('document.querySelector("#items-filter-disclosure > summary").focus()');
-      await key("Enter");
-      assert.equal((await state()).open, true);
-      await key(" ");
-      assert.equal((await state()).open, false);
-      const point = await evaluate('(() => {const s = document.querySelector("#items-filter-disclosure > summary"); s.scrollIntoView(); const r = s.getBoundingClientRect(); return {x:r.x+r.width/2,y:r.y+r.height/2};})()');
-      await command("Input.dispatchMouseEvent", {type: "mousePressed", ...point, button: "left", clickCount: 1});
-      await command("Input.dispatchMouseEvent", {type: "mouseReleased", ...point, button: "left", clickCount: 1});
-      assert.equal((await state()).open, true);
-    }
+    const disclosure = 'document.querySelector("#items-filter-disclosure > summary")';
+    assert.equal(initial.open, false, `initial state at ${width}`);
+    assert.equal(initial.summaryVisible, true);
+    assert.deepEqual(initial.visible, ["items-kind-summary"]);
+    await evaluate('document.getElementById("search").focus()');
+    await key("Tab");
+    assert.equal(await evaluate("document.activeElement.id"), "items-kind-summary");
+    await evaluate(`${disclosure}.focus()`);
+    await key("Tab");
+    assert.equal(await evaluate('!!document.activeElement.closest(".items-controls")'), false);
+    await evaluate(`${disclosure}.focus()`);
+    await key("Enter");
+    assert.equal((await state()).open, true);
+    await key(" ");
+    assert.equal((await state()).open, false);
+    const point = await evaluate(`(() => {const s = ${disclosure}; s.scrollIntoView(); const r = s.getBoundingClientRect(); return {x:r.x+r.width/2,y:r.y+r.height/2};})()`);
+    await command("Input.dispatchMouseEvent", {type: "mousePressed", ...point, button: "left", clickCount: 1});
+    await command("Input.dispatchMouseEvent", {type: "mouseReleased", ...point, button: "left", clickCount: 1});
     assert.equal((await state()).visible.length, 8);
-    // Verify the native Tab order, rather than programmatically focusing hidden controls.
-    await evaluate('document.getElementById("items-export-life").focus()');
-    if (width <= 680) await key("Tab"); // summary precedes the controls on mobile
-    for (const id of ["items-kind-summary", "sort", "order", "group-by", "limit", "saved-view-select", "area-select", "export-select"]) {
+    for (const id of ["sort", "order", "group-by", "limit", "saved-view-select", "area-select", "export-select"]) {
       await key("Tab");
       assert.equal(await evaluate("document.activeElement.id"), id, `Tab target at ${width}`);
     }
+    await evaluate(`${disclosure}.click()`);
     // Existing change handlers must still forward selected values to URL and list API.
     const before = requests.length;
     await evaluate(`document.getElementById("sort").value="time";
@@ -138,12 +137,16 @@ try {
     }
     const saved = await state();
     await resize(width <= 680 ? 1280 : 390);
-    assert.equal((await state()).open, width <= 680);
+    assert.equal((await state()).open, false);
     await resize(width);
     const restored = await state();
-    assert.equal(restored.open, width > 680);
+    assert.equal(restored.open, false);
     assert.deepEqual(restored.values, saved.values);
     assert.equal(restored.url, saved.url);
+    await evaluate(`${disclosure}.click()`);
+    await resize(width <= 680 ? 1280 : 390);
+    assert.equal((await state()).open, true);
+    await resize(width);
     results.push({width, initial, restored});
   }
   const reset = 'document.getElementById("items-clear-filters")';
@@ -164,6 +167,7 @@ try {
   await open("view=items&items_layout=board&text=Example&kind=T&open_only=true&status=%5B+%5D&project=work&limit=5&sort=title&lang=ja");
   await waitFor('document.querySelector(".items-board-title")?.textContent === "Example task"');
   assert.equal((await state()).open, false);
+  assert.equal(await evaluate('document.querySelector("#items-filter-disclosure > summary").textContent.trim()'), "詳細フィルター");
   assert.equal(await evaluate(`${reset}.textContent.trim()`), "フィルタを解除");
   assert.equal(await evaluate(`${reset}.checkVisibility()`), true);
   const afterFilterRequest = requests.length;
@@ -206,6 +210,8 @@ try {
     await open(`mode=${mode}&kind=T`);
     await waitFor('!!document.querySelector("#items .item")');
     assert.equal(await evaluate(`${reset}.hidden`), true);
+    assert.equal((await state()).summaryVisible, false);
+    assert.equal(await evaluate('document.getElementById("items-kind-summary").checkVisibility()'), false);
   }
   assert.ok(requests.every(r => r.method === "GET"), "fixture never mutates data");
   process.stdout.write(JSON.stringify({viewports: results}));

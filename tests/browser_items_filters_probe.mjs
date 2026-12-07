@@ -8,11 +8,12 @@ import assert from "node:assert/strict";
 const [browserPath, htmlPath] = process.argv.slice(2);
 const html = await readFile(htmlPath);
 const requests = [];
+const task = {type: "T", status: "[ ]", line: 1, title: "Example task", source: "life.txt", details: {}};
 const server = http.createServer((request, response) => {
   requests.push({url: request.url, method: request.method});
   response.writeHead(200, {"content-type": request.url.startsWith("/api/") ? "application/json" : "text/html; charset=utf-8"});
   const payload = {
-    items: [], diagnostics: [], records: [],
+    items: [task], diagnostics: [], records: [],
     views: [{name: "Example view"}],
     areas: [{name: "Example area", task_done: 0, task_total: 0}],
   };
@@ -144,6 +145,67 @@ try {
     assert.deepEqual(restored.values, saved.values);
     assert.equal(restored.url, saved.url);
     results.push({width, initial, restored});
+  }
+  const reset = 'document.getElementById("items-clear-filters")';
+  const waitFor = async expression => {
+    for (let attempt = 0; attempt < 100; attempt++) {
+      if (await evaluate(expression)) return;
+      await delay(25);
+    }
+    assert.fail(`Timed out waiting for ${expression}`);
+  };
+  const open = search => command("Page.navigate", {url: `http://127.0.0.1:${port}/?${search}`});
+  const keyboardReset = async () => {
+    await evaluate(`${reset}.focus()`);
+    await key("Enter");
+    assert.equal(await evaluate("document.activeElement.id"), "search");
+    assert.equal(await evaluate(`${reset}.hidden`), true);
+  };
+  await open("view=items&items_layout=board&text=Example&kind=T&open_only=true&status=%5B+%5D&project=work&limit=5&sort=title&lang=ja");
+  await waitFor('document.querySelector(".items-board-title")?.textContent === "Example task"');
+  assert.equal((await state()).open, false);
+  assert.equal(await evaluate(`${reset}.textContent.trim()`), "フィルタを解除");
+  assert.equal(await evaluate(`${reset}.checkVisibility()`), true);
+  const afterFilterRequest = requests.length;
+  await keyboardReset();
+  await waitFor('!itemsLoading');
+  const cleared = new URLSearchParams((await state()).url);
+  for (const filter of ["text", "kind", "open_only", "status", "project", "limit"]) {
+    assert.equal(cleared.has(filter), false, filter);
+  }
+  assert.equal(cleared.get("items_layout"), "board");
+  assert.equal(cleared.get("sort"), "title");
+  assert.equal(await evaluate('document.getElementById("status-filter-bar").firstElementChild.getAttribute("aria-pressed")'), "true");
+  const listRequest = requests.slice(afterFilterRequest).find(r => r.url.startsWith("/api/items?"));
+  assert.deepEqual([...new URL(listRequest.url, "http://fixture").searchParams.keys()], ["sort", "order"]);
+
+  await resize(1280);
+  await open("view=items&sort=title&lang=en");
+  await waitFor('!!document.querySelector("#items .item") && !document.getElementById("saved-view-select").disabled && !document.getElementById("area-select").disabled');
+  assert.equal(await evaluate(`${reset}.hidden`), true, "sort alone is not a filter");
+  // Hold a scoped response until after the unfiltered result has arrived.
+  await evaluate(`const originalItemsApi = api;
+    let releaseScope, scopedLoad;
+    api = (url, ...args) => url.startsWith("/api/saved-views/") || url.startsWith("/api/areas/")
+      ? new Promise(resolve => { releaseScope = resolve; }) : originalItemsApi(url, ...args);`);
+  for (const [id, option, apply] of [
+    ["saved-view-select", "Example view", "applySavedView"],
+    ["area-select", "Example area", "applyArea"],
+  ]) {
+    await evaluate(`document.getElementById("${id}").value = "${option}";
+      scopedLoad = ${apply}("${option}"); void 0;`);
+    assert.equal(await evaluate(`${reset}.textContent.trim()`), "Clear filters");
+    assert.equal(await evaluate(`${reset}.checkVisibility()`), true);
+    await keyboardReset();
+    await waitFor('!itemsLoading');
+    await evaluate('releaseScope({items: [], open_items: []}); scopedLoad');
+    assert.equal(await evaluate(`document.getElementById("${id}").value`), "");
+    assert.equal(await evaluate('!!document.querySelector("#items .item")'), true);
+  }
+  for (const mode of ["display", "kiosk"]) {
+    await open(`mode=${mode}&kind=T`);
+    await waitFor('!!document.querySelector("#items .item")');
+    assert.equal(await evaluate(`${reset}.hidden`), true);
   }
   assert.ok(requests.every(r => r.method === "GET"), "fixture never mutates data");
   process.stdout.write(JSON.stringify({viewports: results}));

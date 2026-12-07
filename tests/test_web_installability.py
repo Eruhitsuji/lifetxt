@@ -184,6 +184,37 @@ class WebInstallabilityRouteTests(unittest.TestCase):
             self.assertEqual("image/png", icon_response.headers["content-type"])
             self.assertEqual("no-store", icon_response.headers["cache-control"])
 
+    def test_standalone_pages_use_the_top_tab_icon(self):
+        from fastapi.testclient import TestClient
+
+        def icon_links(response):
+            self.assertEqual(200, response.status_code)
+            return [
+                attrs
+                for tag, attrs in _Elements(response.text).elements
+                if tag == "link" and attrs.get("rel") == "icon"
+            ]
+
+        expected = icon_links(self.client.get("/"))
+        self.assertEqual(1, len(expected))
+        self.assertEqual("image/svg+xml", expected[0]["type"])
+        self.assertTrue(expected[0]["href"].startswith("data:image/svg+xml;base64,"))
+
+        app = webapp.create_app(
+            paths=[], read_only=True, config={"api": {"token": "install-test"}}
+        )
+        with TestClient(app) as protected:
+            auth = {"Authorization": "Bearer install-test"}
+            for route in ("/capture", "/desk", "/planner", "/state", "/procedures"):
+                with self.subTest(route=route):
+                    self.assertEqual(expected, icon_links(self.client.get(route)))
+                    response = protected.get(route, headers=auth)
+                    self.assertEqual(expected, icon_links(response))
+                    if route == "/procedures":
+                        directives = response.headers["content-security-policy"].split("; ")
+                        self.assertIn("img-src data:", directives)
+                        self.assertIn("default-src 'none'", directives)
+
     def test_state_manifest_and_icons_keep_auth_no_store_and_other_app_identities(self):
         from fastapi.testclient import TestClient
 

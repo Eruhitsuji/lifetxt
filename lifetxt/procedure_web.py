@@ -140,6 +140,8 @@ def register_procedure_routes(app):
     from fastapi import HTTPException, Response
     from fastapi.responses import HTMLResponse
 
+    from .web_assets import with_web_favicon
+
     def headers(response):
         response.headers["Cache-Control"] = "no-store"
         response.headers["X-Content-Type-Options"] = "nosniff"
@@ -158,12 +160,12 @@ def register_procedure_routes(app):
             package.joinpath("procedure_run_web.js").read_text(encoding="utf-8"),
         )
         return HTMLResponse(
-            text,
+            with_web_favicon(text),
             headers={
                 "Cache-Control": "no-store",
                 "X-Frame-Options": "DENY",
                 "Referrer-Policy": "no-referrer",
-                "Content-Security-Policy": "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'",
+                "Content-Security-Policy": "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'",
             },
         )
 

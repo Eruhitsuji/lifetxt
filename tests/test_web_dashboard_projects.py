@@ -32,6 +32,7 @@ function dashboardLimit(name,fallback){assert.equal(name,'projects');assert.equa
 let rendered='';
 const projectEl={set innerHTML(html){rendered=html;}};
 const controls={kind:{value:''},search:{value:'find'},limit:{value:'20'},sort:{value:'title'},order:{value:'asc'},'open-only':{checked:false},'group-by':{value:''}};
+controls['items-clear-filters']={hidden:true};
 const document={getElementById(id){return id==='dash-projects'?projectEl:controls[id]||null;},querySelector(){return null;}};
 const window={};
 const calls=[];
@@ -44,6 +45,7 @@ async function api(url,options){
 function firstParam(params,keys,fallback){for(const key of keys)if(params.has(key))return params.get(key);return fallback;}
 function boolParam(params,keys){return keys.some(key=>params.get(key)==='true');}
 function applyKioskFilterParams(){}
+function itemsLayoutAvailable(){return true;}
 function renderDiagnostics(){}
 function renderItems(){}
 function updateTagSuggestions(){}
@@ -73,6 +75,7 @@ const history={replaceState(_state,_title,path){href=new URL(path,'https://examp
   for(const key of ['view','mode','workspace','panel','id','line'])assert.equal(target.has(key),false);
   for(const [key,value] of Object.entries({tag:'keep',status:'[ ]',lang:'ja',theme:'dark',text:'find',limit:'20',sort:'title',order:'asc'}))assert.equal(target.get(key),value);
   await loadItems();
+  assert.equal(controls['items-clear-filters'].hidden,false);
   const request=new URL(calls.at(-1),'https://example.invalid');
   assert.equal(request.pathname,'/api/items');
   assert.equal(request.searchParams.get('project'),special);

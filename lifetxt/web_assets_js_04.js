@@ -57,6 +57,7 @@
         if (current.has(key)) next.set(key, current.get(key));
       }
       if (current.get("items_layout") === "board") next.set("items_layout", "board");
+      if (current.get("blocked") === "true") next.set("blocked", "true");
       const text = document.getElementById("search").value;
       const kind = document.getElementById("kind").value;
       const limit = document.getElementById("limit").value;

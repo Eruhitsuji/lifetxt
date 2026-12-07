@@ -184,6 +184,29 @@ try {
   assert.deepEqual([...new URL(listRequest.url, "http://fixture").searchParams.keys()], ["sort", "order"]);
 
   await resize(1280);
+  const blockedButton = 'document.querySelector(\'[data-status="__blocked__"]\')';
+  const expectBlocked = async enabled => {
+    await waitFor('document.readyState === "complete" && typeof itemsLoading !== "undefined" && !itemsLoading && !!document.querySelector("#items .item, .items-board-title")');
+    assert.equal(await evaluate(`new URL(location.href).searchParams.has("blocked")`), enabled);
+    assert.equal(await evaluate(`${blockedButton}.getAttribute("aria-pressed")`), String(enabled));
+    const request = requests.findLast(r => r.url.startsWith("/api/items?"));
+    assert.equal(new URL(request.url, "http://fixture").searchParams.has("blocked"), enabled);
+  };
+  await open("view=items&lang=en");
+  await expectBlocked(false);
+  await evaluate(`${blockedButton}.click()`);
+  await expectBlocked(true);
+  await evaluate(`document.getElementById("search").value = "Example"; loadItems()`);
+  await expectBlocked(true);
+  await evaluate(`${blockedButton}.click()`);
+  await expectBlocked(false);
+  await open("view=items&items_layout=board&blocked=true&lang=en");
+  await waitFor('!!document.querySelector(".items-board-title")');
+  await expectBlocked(true);
+  await keyboardReset();
+  await expectBlocked(false);
+  assert.equal(await evaluate('!!document.querySelector(".items-board-title")'), true);
+
   await open("view=items&sort=title&lang=en");
   await waitFor('!!document.querySelector("#items .item") && !document.getElementById("saved-view-select").disabled && !document.getElementById("area-select").disabled');
   assert.equal(await evaluate(`${reset}.hidden`), true, "sort alone is not a filter");

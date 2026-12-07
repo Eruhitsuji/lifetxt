@@ -81,6 +81,15 @@ async function scenario(url, expectedTarget) {
   for (const result of results) {
     if (result.api.length !== 2 || result.api.some(path => /[?&](?:id|line|items_layout)=/.test(path))) throw Error("UI state leaked to list API");
   }
+  location.href = "https://example.invalid/?view=items&items_layout=board&blocked=true&id=task-001";
+  await loadItems();
+  assert.equal(query().get("blocked"), "true");
+  assert.equal(query().get("id"), "task-001");
+  assert.equal(new URL(calls.at(-1), location.href).searchParams.get("blocked"), "true");
+  location.href = "https://example.invalid/?view=items&blocked=false";
+  await loadItems();
+  assert.equal(query().has("blocked"), false);
+  assert.equal(new URL(calls.at(-1), location.href).searchParams.has("blocked"), false);
   location.href = "https://example.invalid/?view=items&project=demo&id=task-001";
   const initialUrl = location.href;
   syncItemsLayoutFromUrl();

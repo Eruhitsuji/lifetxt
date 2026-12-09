@@ -6280,14 +6280,7 @@
     const count = small ? summaryLineCount(height, type, layout.summaryRows?.[name]) : mode === "compact" ? 2 : 5;
     let lines;
     if (type === "clock") {
-      const face = zone.querySelector("#clock");
-      const time = previewLines(zone, "#clock", 1)[0] || "";
-      const seconds = face.querySelector(".sec-part");
-      const suffix = seconds && !small && deskMode() !== "mobile" ? ":" + seconds.textContent : "";
-      const period = face.querySelector(".period")?.textContent || "";
-      const display = [time + suffix, period].filter(Boolean).join(" ");
-      lines = [small ? display : face.getAttribute("aria-label") || display,
-        ...previewLines(zone, "#clock-date", 1)];
+      lines = [clockView.getTimeText(small || deskMode() === "mobile"), ...previewLines(zone, "#clock-date", 1)];
     } else if (type === "commands") lines = [t.commandHint];
     else {
       lines = small ? narrowWidgetLines(zone, type, samples, count) :

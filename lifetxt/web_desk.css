@@ -217,6 +217,15 @@ button,input{font:inherit;color:var(--ink)}button:focus-visible,a:focus-visible,
 #clock-zone[data-style=large] .clock-main{flex-direction:column;justify-content:center;gap:10px;text-align:center}
 #clock-zone[data-style=large] .clock-time{font-size:min(calc(128px * var(--clock-scale,1)),22cqw)}
 .dial{display:block;width:min(calc(150px * var(--clock-scale,1)),55cqw);height:auto}.dial .face{fill:var(--raise);stroke:var(--line);stroke-width:1.5}.dial .mark{stroke:var(--muted);stroke-width:1.5}.dial .hand{stroke:var(--ink);stroke-linecap:round}.dial .hour{stroke-width:4}.dial .minute{stroke-width:2.5}.dial .second{stroke:var(--accent);stroke-width:1}
+.dial .minute-mark { stroke-width: .75; }
+.dial .dial-number { fill: var(--ink); font-size: 8px; }
+#clock-zone .clock-time[data-inline-seconds],
+#clock-zone[data-style="large"] .clock-time[data-inline-seconds] { font-size: min(calc(80px * var(--clock-scale, 1)), 12cqw); }
+.clock-time[data-custom-time] { min-width: 0; max-width: 100%; white-space: normal; overflow-wrap: anywhere; line-height: 1.1; }
+.clock-time[data-period-before] .period { margin: 0 .2em 0 0; }
+#clock-content .layout-col { min-inline-size: 0; }
+#clock-content .clock-preview { padding-block: 4px; font-size: calc(1.6rem * var(--clock-scale, 1)); }
+#clock-content .clock-preview .dial { width: calc(68px * var(--clock-scale, 1)); max-width: 100%; }
 .clock-extra{flex:none;padding:0 28px}.clock-extra>:last-child:not([hidden]){margin-bottom:14px}
 .clock-until{margin:0 0 6px;font-size:14px;font-weight:600;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 .clock-zones,.clock-bars{list-style:none;margin:0 0 8px;padding:0}

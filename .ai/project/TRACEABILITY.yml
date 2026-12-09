@@ -21859,6 +21859,16 @@ traceability:
         - Local Edge check of focus, Tab containment, Escape, arrow selection and prefill
       status: in_review
 
+    - requirement_id: req-web-desk-detailed-clock-controls
+      capability_id: cap-web-desk
+      epic: https://github.com/Eruhitsuji/lifetxt/issues/1829
+      task_issue: https://github.com/Eruhitsuji/lifetxt/issues/1992
+      pull_request: https://github.com/Eruhitsuji/lifetxt/pull/1993
+      tests_or_evidence:
+        - tests/test_web_desk_pending.py (clock configuration defaults and normalization)
+        - tests/test_web_desk_layout_browser.py (clock controls, narrow display, persistence, and design JSON)
+      status: in_review
+
   gap_policy:
     missing_link_action: create_follow_up_issue_or_approved_exception
 

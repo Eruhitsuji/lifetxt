@@ -560,7 +560,8 @@ class DeskLayoutBrowserTests(unittest.TestCase):
             panel.get_by_label("AM/PM position").select_option("before")
             expect(preview).to_contain_text("PM12:00:")
 
-            panel.get_by_label("Time format", exact=True).select_option("custom")
+            time_mode = panel.locator('[data-key="timeMode"]')
+            time_mode.select_option("custom")
             pattern = panel.get_by_label("Custom time format")
             pattern.fill("[Local time] HH:mm")
             pattern.press("Tab")
@@ -580,7 +581,8 @@ class DeskLayoutBrowserTests(unittest.TestCase):
 
             page.locator("#layout-open").click()
             page.locator("#clock-open").click()
-            panel.get_by_label("Style", exact=True).select_option("analog")
+            style = panel.locator('[data-key="style"]')
+            style.select_option("analog")
             panel.get_by_label("Dial markings").select_option("minutes")
             panel.get_by_label("Dial numbers").select_option("quarters")
             expect(preview.locator(".mark")).to_have_count(60)
@@ -588,10 +590,8 @@ class DeskLayoutBrowserTests(unittest.TestCase):
             panel.get_by_role("checkbox", name="Show seconds", exact=True).uncheck()
             expect(face.locator(".second")).to_have_count(0)
             panel.get_by_role("button", name="Reset clock").click()
-            expect(panel.get_by_label("Style", exact=True)).to_have_value("digital")
-            expect(panel.get_by_label("Time format", exact=True)).to_have_value(
-                "standard"
-            )
+            expect(style).to_have_value("digital")
+            expect(time_mode).to_have_value("standard")
         finally:
             page.close()
 

@@ -293,6 +293,13 @@ assert.deepEqual(DeskClock.read({progress: ["quarter", "month", "bad"]}).progres
 const old = DeskClock.read({target: "2030-06-01T14:00", label: "Legacy"});
 assert.deepEqual(old.countdowns, [{target: "2030-06-01T14:00", label: "Legacy"}]);
 assert.deepEqual(DeskClock.read(old), old);
+assert.equal(old.timeMode, "standard");
+assert.equal(old.secondStyle, "small");
+const customClock = DeskClock.read({timeMode: "custom", timeFormat: "[UTC] H:mm Z", marks: "minutes", numbers: "all"});
+assert.equal(customClock.timeFormat, "[UTC] H:mm Z");
+assert.deepEqual(DeskClock.read(customClock), customClock);
+assert.equal(DeskClock.read({timeFormat: "[no hour]", secondStyle: "invalid"}).timeFormat, "HH:mm:ss");
+assert.equal(DeskClock.read({secondStyle: "invalid"}).secondStyle, "small");
 assert.equal(DeskClock.read({countdowns: Array(10).fill({target: "invalid"})}).countdowns.length, 6);
 assert.equal(DeskClock.read({countdowns: [], target: "2030-06-01T14:00"}).countdowns.length, 0);
 """

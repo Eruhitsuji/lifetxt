@@ -94,6 +94,7 @@ class DeskLayoutBrowserTests(unittest.TestCase):
                             browser, port, noon, day, title
                         )
                         self.check_resize_focus(browser, port)
+                        self.check_clock_controls(browser, port, noon)
                         self.check_layout_portability(browser, port, noon)
                         self.check_date_cards(browser, port, noon, day, title)
                         self.check_anchored_stacks(browser, port)
@@ -541,6 +542,59 @@ class DeskLayoutBrowserTests(unittest.TestCase):
         finally:
             page.close()
 
+    def check_clock_controls(self, browser, port, noon):
+        from playwright.sync_api import expect
+
+        page = browser.new_page(viewport={"width": 390, "height": 740}, has_touch=True)
+        try:
+            page.route("**/api/config", noon)
+            page.goto(f"http://127.0.0.1:{port}/desk?lang=en&preset=clock")
+            expect(page.locator("#desk-refresh")).to_be_enabled()
+            page.locator("#layout-open").click()
+            page.locator("#clock-open").click()
+            panel = page.locator("#clock-content")
+            preview = panel.locator(".clock-preview")
+            panel.get_by_label("Seconds style").select_option("inline")
+            expect(preview).to_contain_text("12:00:")
+            panel.get_by_label("Hour format").select_option("12")
+            panel.get_by_label("AM/PM position").select_option("before")
+            expect(preview).to_contain_text("PM12:00:")
+
+            time_mode = panel.locator('[data-key="timeMode"]')
+            time_mode.select_option("custom")
+            pattern = panel.get_by_label("Custom time format")
+            pattern.fill("[Local time] HH:mm")
+            pattern.press("Tab")
+            expect(preview).to_have_text("Local time 12:00")
+            pattern.fill("[invalid]")
+            pattern.press("Tab")
+            expect(panel.get_by_role("alert")).to_contain_text("not valid")
+            expect(preview).to_have_text("Local time 12:00")
+            pattern.fill("[" + "ABCDEFGHIJ" * 8 + "] HH:mm")
+            pattern.press("Tab")
+            page.locator("#layout-close").click()
+            face = page.locator("#clock")
+            expect(face).to_contain_text("ABCDEFGHIJ" * 8)
+            self.assertTrue(face.evaluate("el => el.scrollWidth <= el.clientWidth"))
+            page.reload()
+            expect(face).to_contain_text("ABCDEFGHIJ" * 8)
+
+            page.locator("#layout-open").click()
+            page.locator("#clock-open").click()
+            style = panel.locator('[data-key="style"]')
+            style.select_option("analog")
+            panel.get_by_label("Dial markings").select_option("minutes")
+            panel.get_by_label("Dial numbers").select_option("quarters")
+            expect(preview.locator(".mark")).to_have_count(60)
+            expect(face.locator(".dial-number")).to_have_text(["12", "9", "6", "3"])
+            panel.get_by_role("checkbox", name="Show seconds", exact=True).uncheck()
+            expect(face.locator(".second")).to_have_count(0)
+            panel.get_by_role("button", name="Reset clock").click()
+            expect(style).to_have_value("digital")
+            expect(time_mode).to_have_value("standard")
+        finally:
+            page.close()
+
     def check_layout_portability(self, browser, port, noon):
         from playwright.sync_api import expect
 
@@ -604,6 +658,7 @@ class DeskLayoutBrowserTests(unittest.TestCase):
             page.evaluate("""() => {
                 localStorage.setItem('desk-theme', 'dark');
                 localStorage.setItem('desk-clock', JSON.stringify({
+                  timeMode: 'custom', timeFormat: 'HH[ hours] mm',
                   zones: ['Asia/Tokyo'], countdowns: [{target: '2030-01-01T12:00', label: 'Private reminder'}]
                 }));
                 localStorage.setItem('desk-saved-searches', JSON.stringify({
@@ -633,6 +688,8 @@ class DeskLayoutBrowserTests(unittest.TestCase):
             )
             self.assertEqual(design["v"], 2)
             self.assertEqual(design["theme"], "dark")
+            self.assertEqual(design["layout"]["clock"]["timeMode"], "custom")
+            self.assertEqual(design["layout"]["clock"]["timeFormat"], "HH[ hours] mm")
             self.assertNotIn("countdowns", design["layout"]["clock"])
             self.assertEqual(design["editor"], {"view": "list", "guides": {"vertical": False, "horizontal": True}})
             self.assertEqual([entry["name"] for entry in design["profiles"]], ["Alternate layout"])
@@ -673,6 +730,7 @@ class DeskLayoutBrowserTests(unittest.TestCase):
                 clean.locator('[data-key="apply-json"]').click()
                 expect(clean.locator('[data-key="list"]')).to_have_attribute("aria-pressed", "true")
                 expect(clean.locator("html")).to_have_attribute("data-theme", "dark")
+                expect(clean.locator("#clock")).to_contain_text(" hours ")
                 expect(clean.locator("#tasks-zone")).to_have_attribute(
                     "data-folded", ""
                 )

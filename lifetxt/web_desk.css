@@ -1310,6 +1310,10 @@ body[data-desk-mode="mobile"]:not([data-desk-keyboard]):has(#desk:not([data-priv
 }
 
 [data-desk-display-current] { margin: 6px 0 12px; }
+#desk-widget-filter { min-height: 44px; }
+#desk-widget-list { margin-block-start: 8px; }
+#desk-widget-filter-status { margin: 8px 0 0; }
+#desk-widget-filter-status:empty { margin: 0; }
 .desk-fold-settings {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));

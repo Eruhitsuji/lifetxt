@@ -1793,6 +1793,26 @@ class DeskLayoutBrowserTests(unittest.TestCase):
         shortcut.tap()
         expect(panel).to_be_visible()
         expect(panel.get_by_role("button", name="Go to Commands")).to_have_count(0)
+        widget_filter = panel.get_by_role("searchbox", name="Filter by widget name")
+        status = panel.get_by_role("status")
+        expect(
+            panel.get_by_role("button", name="Go to Tasks", exact=True)
+        ).to_be_visible()
+        widget_filter.fill("no matching title")
+        expect(status).to_have_text("No matching widgets.")
+        expect(
+            panel.get_by_role("button", name="Go to Tasks", exact=True)
+        ).to_have_count(0)
+        widget_filter.fill("")
+        expect(status).to_be_empty()
+        expect(
+            panel.get_by_role("button", name="Go to Tasks", exact=True)
+        ).to_be_visible()
+        widget_filter.fill("  ＩＴＥＭ sear  ")
+        expect(
+            panel.get_by_role("button", name="Go to Tasks", exact=True)
+        ).to_have_count(0)
+        expect(widget_filter).to_be_focused()
         panel.get_by_label("Item search", exact=True).check()
         expect(search).to_have_attribute("data-folded", "")
         panel.get_by_role("button", name="Go to Item search", exact=True).tap()
@@ -1802,10 +1822,19 @@ class DeskLayoutBrowserTests(unittest.TestCase):
         expect(search.locator('input[name="q"]')).to_be_in_viewport()
 
         shortcut.tap()
+        expect(widget_filter).to_have_value("")
         expect(mode).to_have_value("auto")
+        widget_filter.fill("Item search")
         mode.focus()
         mode.select_option("desktop")
         expect(mode).to_be_focused()
+        expect(widget_filter).to_have_value("Item search")
+        expect(
+            panel.get_by_role("button", name="Go to Item search", exact=True)
+        ).to_be_visible()
+        expect(
+            panel.get_by_role("button", name="Go to Tasks", exact=True)
+        ).to_have_count(0)
         expect(panel.locator("[data-desk-display-current]")).to_have_text(
             "Current display: Desktop"
         )
@@ -1820,6 +1849,18 @@ class DeskLayoutBrowserTests(unittest.TestCase):
         expect(mode).to_have_value("auto")
         page.keyboard.press("Escape")
         expect(shortcut).to_be_visible()
+
+        page.set_viewport_size({"width": 1280, "height": 800})
+        page.goto(f"http://127.0.0.1:{port}/desk?lang=ja&preset=workday")
+        expect(page.locator("body")).to_have_attribute("data-desk-mode", "desktop")
+        expect(page.locator("#desk-refresh")).to_be_enabled()
+        page.locator("#layout-open").click()
+        page.locator("#desk-widgets-open").click()
+        panel.get_by_role("searchbox", name="ウィジェット名で絞り込む").fill(
+            "アイテム検"
+        )
+        expect(panel.get_by_role("button", name="アイテム検索へ移動")).to_be_visible()
+        expect(panel.get_by_role("button", name="タスクへ移動")).to_have_count(0)
 
     def check_display_modes(self, page, port):
         from playwright.sync_api import expect

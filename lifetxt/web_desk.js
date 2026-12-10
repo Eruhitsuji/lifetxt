@@ -216,10 +216,12 @@
   Object.assign(t, lang === "ja" ? {
     displayMode: "表示モード", modeAuto: "自動", modeDesktop: "PC", modeMobile: "スマホ",
     currentDisplayMode: "現在の表示: {mode}", widgetsPanel: "ウィジェット",
+    noMatchingWidgets: "一致するウィジェットはありません。",
     collapseWidget: "{title}を折りたたむ", foldedWidgets: "折りたたむウィジェット", moveToWidget: "移動", goToWidget: "{title}へ移動", expandFolded: "{title}を展開", noVisibleWidgets: "表示中のウィジェットはありません。"
   } : {
     displayMode: "Display mode", modeAuto: "Automatic", modeDesktop: "Desktop", modeMobile: "Mobile",
     currentDisplayMode: "Current display: {mode}", widgetsPanel: "Widgets",
+    noMatchingWidgets: "No matching widgets.",
     collapseWidget: "Collapse {title}", foldedWidgets: "Widgets to collapse", moveToWidget: "Go to", goToWidget: "Go to {title}", expandFolded: "Expand {title}", noVisibleWidgets: "No visible widgets."
   });
   Object.assign(t, lang === "ja" ? {
@@ -4809,6 +4811,7 @@
     const copies = layout.cols.flat().filter(id => widgetType(id) === type && isCopy(id));
     return t.blockNames[type] + " " + (copies.indexOf(name) + 2);
   }
+  const normalizeWidgetQuery = value => value.normalize("NFKC").trim().toLocaleLowerCase();
   const minHeight = name => MIN_HEIGHTS[widgetType(name)] ?? 132;
   const clamp = (v, low, high) => Math.min(high, Math.max(low, Math.round(v)));
   // Information blocks start hidden at the end of the right column.
@@ -7052,12 +7055,12 @@
       filter.focus();
     };
     const renderChoices = () => {
-      const needle = filter.value.trim().normalize("NFKC").toLocaleLowerCase();
+      const needle = normalizeWidgetQuery(filter.value);
       const rows = [[t.unusedWidgets, layout.cols.flat().filter(name => blockAvailable(name) && layout.hidden.includes(name)), false],
         [t.duplicateWidgets, canCopy ? BLOCKS.filter(name => blockAvailable(name) && widgetVisible(name)) : [], true]];
       choices.replaceChildren();
       for (const [label, names, copy] of rows) {
-        const matches = names.filter(name => widgetTitle(name).normalize("NFKC").toLocaleLowerCase().includes(needle));
+        const matches = names.filter(name => normalizeWidgetQuery(widgetTitle(name)).includes(needle));
         if (!matches.length) continue;
         const group = document.createElement("fieldset"), heading = document.createElement("legend"), grid = document.createElement("div");
         heading.textContent = label;
@@ -7633,7 +7636,10 @@
         field.dispatchEvent(new Event("change", {bubbles: true}));
       }
     });
-    $("layout-dialog").addEventListener("close", () => {
+    const widgetFilter = $("desk-widget-filter");
+    widgetFilter.addEventListener("input", filterWidgetList);
+    dialog.addEventListener("close", () => {
+      widgetFilter.value = "";
       viewportDrafts.clear();
       viewportFocus = null;
       clearLayoutPreview();
@@ -7676,7 +7682,6 @@
     list.className = "desk-fold-settings";
     heading.textContent = t.foldedWidgets;
     list.append(heading);
-    if (!names.length) list.append(t.noVisibleWidgets);
     for (const name of names) {
       const input = document.createElement("input");
       input.type = "checkbox";
@@ -7697,6 +7702,22 @@
       list.append(row);
     }
     box.replaceChildren(list);
+    filterWidgetList();
+  }
+  function filterWidgetList() {
+    const box = $("desk-widget-list");
+    const query = normalizeWidgetQuery($("desk-widget-filter").value);
+    const rows = box.querySelectorAll(".desk-widget-setting");
+    let hasMatch = false;
+    for (const row of rows) {
+      const title = normalizeWidgetQuery(row.querySelector("label").textContent);
+      row.hidden = !title.includes(query);
+      hasMatch ||= !row.hidden;
+    }
+    box.hidden = !hasMatch;
+    const status = $("desk-widget-filter-status");
+    const message = hasMatch ? "" : rows.length ? t.noMatchingWidgets : t.noVisibleWidgets;
+    if (status.textContent !== message) status.textContent = message;
   }
   function displayModeControls(id) {
     const mode = document.createElement("select");

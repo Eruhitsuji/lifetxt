@@ -14,6 +14,8 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod alerts;
+mod desktop_menu;
+mod preferences;
 mod server_url;
 
 use std::net::TcpListener;
@@ -208,14 +210,34 @@ fn main() {
         ])
         .manage(ServerProcess(Mutex::new(None)))
         .setup(|app| {
-            match server_url::parse(std::env::args_os().skip(1)) {
+            let server = server_url::parse(std::env::args_os().skip(1));
+            let preferences = preferences::Preferences::new(
+                app.path()
+                    .app_config_dir()
+                    .ok()
+                    .map(|path| path.join("desktop")),
+            );
+            let startup_page = preferences.startup_page();
+            let always_on_top = preferences.always_on_top();
+            if server.is_ok() {
+                desktop_menu::install(
+                    app.handle(),
+                    preferences,
+                    matches!(&server, Ok(None)).then_some(startup_page),
+                    always_on_top,
+                )?;
+            }
+
+            match server {
                 Ok(Some(url)) => {
                     let mut config = app.config().app.windows[0].clone();
                     // Keep this window outside the companion alerts capability,
                     // including if a remote page navigates to another origin.
                     config.label = "remote".into();
                     config.url = tauri::WebviewUrl::External(url);
-                    tauri::WebviewWindowBuilder::from_config(app, &config)?.build()?;
+                    tauri::WebviewWindowBuilder::from_config(app, &config)?
+                        .always_on_top(always_on_top)
+                        .build()?;
                     return Ok(());
                 }
                 Err(message) => {
@@ -237,6 +259,7 @@ fn main() {
             let window =
                 tauri::WebviewWindowBuilder::from_config(app, &app.config().app.windows[0])?
                     .initialization_script(script)
+                    .always_on_top(always_on_top)
                     .build()?;
             app.manage(alerts::DesktopAlerts::new(
                 app.path().app_config_dir()?.join("automatic-alerts"),
@@ -279,7 +302,9 @@ fn main() {
                         kill_server(&app_handle);
                         return;
                     }
-                    let url = origin.parse().expect("valid companion origin");
+                    let url = format!("{origin}{}", startup_page.path())
+                        .parse()
+                        .expect("valid companion startup URL");
                     let _ = window.navigate(url);
                 } else {
                     show_error(

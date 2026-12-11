@@ -1383,6 +1383,24 @@ class DeskCockpitBrowserTests(unittest.TestCase):
                     source.read_text(encoding="utf-8").count("Posted note"), 1
                 )
 
+                page.evaluate("""() => {
+                  const layout = JSON.parse(localStorage.getItem("desk-layout"));
+                  const copy = "postitem~0123456789ab";
+                  layout.cols.at(-1).push(copy);
+                  layout.widgetOptions = {postitem: {postType: "J"}, [copy]: {postType: "E"}};
+                  localStorage.setItem("desk-layout", JSON.stringify(layout));
+                }""")
+                page.reload()
+                expect(page.locator("#desk-refresh")).to_be_enabled()
+                opener.tap()
+                expect(type_select).to_have_value("J")
+                expect(status).to_have_value("[N]")
+                page.keyboard.press("Escape")
+                page.locator('[id="postitem~0123456789ab-zone"] [data-post-item]').tap()
+                expect(type_select).to_have_value("E")
+                expect(status).to_have_value("[ ]")
+                page.keyboard.press("Escape")
+
                 app.state.read_only = True
                 page.goto("http://desk.test/desk?lang=en")
                 expect(page.locator("#desk-refresh")).to_be_enabled()

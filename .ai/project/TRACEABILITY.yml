@@ -5,6 +5,17 @@ traceability:
     - requirement_id: req-web-desk-v1
       capability_id: cap-web-desk
       epic: https://github.com/Eruhitsuji/lifetxt/issues/1829
+      task_issue: https://github.com/Eruhitsuji/lifetxt/issues/2000
+      pull_request: https://github.com/Eruhitsuji/lifetxt/pull/2001
+      tests_or_evidence:
+        - tests/test_web_desk_layout_browser.py (per-widget settings, mobile sharing and reset)
+        - tests/test_web_desk_cockpit_browser.py (independent posting defaults)
+        - tests/test_web_layout_url.py (settings validation and legacy layouts)
+      status: in_review
+
+    - requirement_id: req-web-desk-v1
+      capability_id: cap-web-desk
+      epic: https://github.com/Eruhitsuji/lifetxt/issues/1829
       task_issue: https://github.com/Eruhitsuji/lifetxt/issues/1998
       pull_request: https://github.com/Eruhitsuji/lifetxt/pull/1999
       tests_or_evidence:

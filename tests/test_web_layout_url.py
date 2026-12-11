@@ -129,6 +129,20 @@ assert.equal(viewOf(viewed, "calendar~0123456789ab", "calendarView"), "clock");
 assert.equal(viewOf(viewed, "calendar", "calendarView"), undefined);
 setView(viewed, "habits~0123456789ab", "habitWeeks", undefined);
 assert.equal(viewOf({...viewed, habitWeeks: 12}, "habits~0123456789ab", "habitWeeks"), undefined);
+
+const customized = readLayout({...legacy, widgetOptions: {
+  "tasks": {title: "  Work notes  ", accent: "purple", inset: "roomy", postType: "J"},
+  "postitem": {postType: "J"},
+  "clock": {title: "x".repeat(49), accent: "url(invalid)", inset: "none"},
+  "status": {title: "two\nlines"},
+  "unknown": {title: "Ignored"},
+}});
+assert.deepEqual(customized.widgetOptions, {
+  tasks: {title: "Work notes", accent: "purple", inset: "roomy"},
+  postitem: {postType: "J"},
+});
+assert.deepEqual(readLayout(JSON.parse(JSON.stringify(customized))), customized);
+assert.equal(expanded.widgetOptions, undefined);
 assert.equal(expanded.split, 62);
 assert.deepEqual(expanded.heights, {tasks: 240});
 assert.deepEqual(expanded.fonts, {clock: "l"});

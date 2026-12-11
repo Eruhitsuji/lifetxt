@@ -97,6 +97,7 @@ class DeskLayoutBrowserTests(unittest.TestCase):
                         self.check_resize_focus(browser, port)
                         self.check_clock_controls(browser, port, noon)
                         self.check_layout_portability(browser, port, noon)
+                        self.check_widget_customization(browser, port)
                         self.check_date_cards(browser, port, noon, day, title)
                         self.check_anchored_stacks(browser, port)
                         self.check_always_fold(browser, port)
@@ -594,6 +595,98 @@ class DeskLayoutBrowserTests(unittest.TestCase):
             expect(style).to_have_value("digital")
             expect(time_mode).to_have_value("standard")
         finally:
+            page.close()
+
+    def check_widget_customization(self, browser, port):
+        from playwright.sync_api import expect
+
+        url = f"http://127.0.0.1:{port}/desk?lang=en"
+        page = browser.new_page(viewport={"width": 1440, "height": 900})
+        phone = browser.new_page(viewport={"width": 390, "height": 844}, has_touch=True)
+
+        def key(name):
+            return page.locator(f'[data-key="{name}"]')
+
+        def choose(name):
+            page.locator(f'[data-preview-widget="{name}"] .layout-tile-title').click()
+            key(f"section-{name}-customization").click()
+
+        try:
+            page.goto(url)
+            expect(page.locator("#desk-refresh")).to_be_enabled()
+            page.locator("#layout-open").click()
+            choose("tasks")
+            key("tasks-title").fill("Work & <desk>")
+            key("tasks-title").dispatch_event("change")
+            key("tasks-accent").select_option("purple")
+            key("tasks-inset").select_option("roomy")
+            expect(page.locator("#tasks-heading")).to_have_text("Work & <desk>")
+            expect(page.locator('[data-preview-widget="tasks"]')).to_have_attribute(
+                "data-widget-accent", "purple"
+            )
+            expect(page.locator("#tasks-zone")).to_have_attribute(
+                "data-widget-inset", "roomy"
+            )
+
+            choose("clock")
+            key("clock-title").fill("Workspace time")
+            key("clock-title").dispatch_event("change")
+            expect(page.locator("#clock-zone > h2")).to_have_text("Workspace time")
+            expect(page.locator("#clock-heading")).to_have_text("Desk")
+
+            key("add-widget").click()
+            page.locator("#layout-widget-query").fill("Item posting")
+            key("pick-postitem").click()
+            key("section-postitem-customization").click()
+            key("postitem-postType").select_option("J")
+            key("postitem-title").fill("Daily journal")
+            key("postitem-title").dispatch_event("change")
+            key("postitem-copy").click()
+            copy = page.locator('[data-preview-widget^="postitem~"]').get_attribute(
+                "data-preview-widget"
+            )
+            key(f"section-{copy}-customization").click()
+            expect(key(f"{copy}-postType")).to_have_value("J")
+            key(f"{copy}-postType").select_option("T")
+            key(f"{copy}-title").fill("New task")
+            key(f"{copy}-title").dispatch_event("change")
+            expect(page.locator("#postitem-heading")).to_have_text("Daily journal")
+            expect(page.locator(f'[id="{copy}-zone"] h2')).to_have_text("New task")
+            key("jump-save").click()
+            with page.expect_download() as json_file:
+                key("export-json").click()
+            exported = json.loads(Path(json_file.value.path()).read_text(encoding="utf-8"))
+            self.assertEqual(exported["widgetOptions"]["postitem"]["postType"], "J")
+            self.assertEqual(exported["widgetOptions"][copy], {"title": "New task"})
+            key("share").click()
+            phone.goto(page.url)
+            expect(phone.locator("#desk-refresh")).to_be_enabled()
+            expect(phone.locator("#tasks-heading")).to_have_text("Work & <desk>")
+            expect(phone.locator("#tasks-zone")).to_have_attribute(
+                "data-widget-accent", "purple"
+            )
+            phone.locator("#desk-jump-widgets").tap()
+            expect(
+                phone.get_by_role("button", name="Go to Work & <desk>", exact=True)
+            ).to_be_visible()
+            phone.locator("#layout-close").tap()
+            phone.locator("#desk-more").tap()
+            phone.locator("#desk-privacy").tap()
+            expect(phone.locator("#clock-zone > h2")).to_be_hidden()
+
+            page.locator("#layout-close").click()
+            page.locator("#layout-open").click()
+            choose("tasks")
+            key("tasks-reset-customization").click()
+            expect(page.locator("#tasks-heading")).to_have_text("Tasks")
+            expect(page.locator("#tasks-zone")).not_to_have_attribute(
+                "data-widget-accent", "purple"
+            )
+            expect(page.locator("#tasks-zone")).not_to_have_attribute(
+                "data-widget-inset", "roomy"
+            )
+        finally:
+            phone.close()
             page.close()
 
     def check_layout_portability(self, browser, port, noon):

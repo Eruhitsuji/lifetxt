@@ -113,8 +113,24 @@ def web_resource_bytes(name: str) -> bytes:
     return resources.files(__package__).joinpath(name).read_bytes()
 
 
+def with_web_favicon(template: str) -> str:
+    """Add the shared tab icon to a packaged Web page."""
+    head, head_end, body = template.partition("</head>")
+    title_end = "</title>"
+    if not head_end or head.count(title_end) != 1:
+        raise RuntimeError("A Web page head must contain exactly one closing title tag")
+    payload = base64.b64encode(_BRAND_FAVICON_SVG.encode("utf-8")).decode("ascii")
+    head = head.replace(
+        title_end,
+        title_end
+        + '\n  <link data-lifetxt-brand="favicon" rel="icon" '
+        + f'type="image/svg+xml" href="data:image/svg+xml;base64,{payload}">',
+    )
+    return head + head_end + body
+
+
 def _assemble_planner_html() -> str:
-    template = _read_resource("web_planner.html")
+    template = with_web_favicon(_read_resource("web_planner.html"))
     template = template.replace(
         "__PLANNER_CSS__", _read_resource("web_tokens.css")
         + _read_resource("web_tokens_auto.css")
@@ -131,7 +147,7 @@ PLANNER_HTML_PAGE = _assemble_planner_html()
 
 
 def _assemble_desk_html() -> str:
-    template = _read_resource("web_desk.html")
+    template = with_web_favicon(_read_resource("web_desk.html"))
     template = template.replace(
         "__DESK_CSS__", _read_resource("web_tokens.css")
         + _read_resource("web_tokens_auto.css")
@@ -155,7 +171,7 @@ DESK_HTML_PAGE = _assemble_desk_html()
 
 
 def _assemble_state_html() -> str:
-    template = _read_resource("web_state.html")
+    template = with_web_favicon(_read_resource("web_state.html"))
     if template.count("__STATE_CSS__") != 1 or template.count("__STATE_JS__") != 1:
         raise RuntimeError("web_state.html must contain one CSS and JS marker")
     template = template.replace(
@@ -174,23 +190,12 @@ def _assemble_state_html() -> str:
 STATE_HTML_PAGE = _assemble_state_html()
 
 
-def _svg_data_uri(svg: str) -> str:
-    payload = base64.b64encode(svg.encode("utf-8")).decode("ascii")
-    return f"data:image/svg+xml;base64,{payload}"
-
-
 def _apply_brand_assets(template: str) -> str:
-    favicon = _svg_data_uri(_BRAND_FAVICON_SVG)
     title = "<title>life.txt</title>"
     brand_mark = '<span class="brand-mark" aria-hidden="true">✓</span>'
     if template.count(title) != 1 or template.count(brand_mark) != 1:
         raise RuntimeError("web_assets.html brand anchors must each occur exactly once")
-    template = template.replace(
-        title,
-        title
-        + '\n  <link data-lifetxt-brand="favicon" rel="icon" '
-        + f'type="image/svg+xml" href="{favicon}">',
-    )
+    template = with_web_favicon(template)
     return template.replace(
         brand_mark,
         '<span class="brand-mark" data-lifetxt-brand="mark" aria-hidden="true">'

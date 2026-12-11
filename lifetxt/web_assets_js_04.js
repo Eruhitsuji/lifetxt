@@ -57,6 +57,7 @@
         if (current.has(key)) next.set(key, current.get(key));
       }
       if (current.get("items_layout") === "board") next.set("items_layout", "board");
+      if (current.get("blocked") === "true") next.set("blocked", "true");
       const text = document.getElementById("search").value;
       const kind = document.getElementById("kind").value;
       const limit = document.getElementById("limit").value;
@@ -75,6 +76,10 @@
     let itemsLoading = false;
     let itemsEmptyKind = "unknown";
     let itemsReadOnly = null;
+    function syncItemsClearFilters(hasFilters) {
+      document.getElementById("items-clear-filters").hidden = !hasFilters || !itemsLayoutAvailable();
+    }
+
     function replaceCurrentItems(items) {
       if (bulkSelectedLines.size) {
         const previous = new Map(currentItems.map(item => [itemBulkKey(item), item]));
@@ -96,6 +101,8 @@
       itemsLoading = true;
       updateUrlFromControls();
       const params = itemQueryParams();
+      const hasFilters = [...params.keys()].some(key => key !== "sort" && key !== "order");
+      syncItemsClearFilters(hasFilters);
       if (!currentItems.length) {
         const root = document.getElementById("items");
         if (root && !root.querySelector(".item, .items-board-columns")) {
@@ -115,7 +122,6 @@
       }
       if (generation !== itemsLoadGeneration) return;
       itemsLoading = false;
-      const hasFilters = [...params.keys()].some(key => key !== "sort" && key !== "order");
       itemsEmptyKind = hasFilters ? "filtered" : data.diagnostics?.length ? "unknown" : "unfiltered";
       replaceCurrentItems(data.items);
       renderDiagnostics(data.diagnostics);
@@ -219,12 +225,14 @@
     async function reloadItemsBoard() {
       const saved = document.getElementById("saved-view-select").value;
       const area = document.getElementById("area-select").value;
+      const generation = itemsLoadGeneration;
       try {
         if (saved) await applySavedView(saved);
         else if (area) await applyArea(area);
         else return await loadItems();
         return true;
       } catch (error) {
+        if (generation !== itemsLoadGeneration) return;
         itemsEmptyKind = "error";
         renderSummary(null);
         renderActionableError(document.getElementById("items"),
@@ -235,7 +243,10 @@
       const areaSel = document.getElementById("area-select");
       if (areaSel) areaSel.value = "";
       if (!name) { loadItems(); return; }
+      syncItemsClearFilters(true);
+      const generation = itemsLoadGeneration;
       const data = await api(`/api/saved-views/${encodeURIComponent(name)}`);
+      if (generation !== itemsLoadGeneration || document.getElementById("saved-view-select").value !== name) return;
       itemsEmptyKind = "scoped";
       replaceCurrentItems(data.items);
       renderDiagnostics(data.query_diagnostics || []);
@@ -247,10 +258,13 @@
       const viewSel = document.getElementById("saved-view-select");
       if (viewSel) viewSel.value = "";
       if (!name) { loadItems(); return; }
+      syncItemsClearFilters(true);
+      const generation = itemsLoadGeneration;
       const [area, full] = await Promise.all([
         api(`/api/areas/${encodeURIComponent(name)}`),
         api("/api/items?"),
       ]);
+      if (generation !== itemsLoadGeneration || document.getElementById("area-select").value !== name) return;
       const keys = new Set((area.open_items || []).map(ref => `${ref.source}\u0000${ref.line}`));
       const filtered = full.items.filter(item => keys.has(`${item.source}\u0000${item.line}`));
       itemsEmptyKind = "scoped";

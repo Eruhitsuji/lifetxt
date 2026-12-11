@@ -8,11 +8,12 @@ import assert from "node:assert/strict";
 const [browserPath, htmlPath] = process.argv.slice(2);
 const html = await readFile(htmlPath);
 const requests = [];
+const task = {type: "T", status: "[ ]", line: 1, title: "Example task", source: "life.txt", details: {}};
 const server = http.createServer((request, response) => {
   requests.push({url: request.url, method: request.method});
   response.writeHead(200, {"content-type": request.url.startsWith("/api/") ? "application/json" : "text/html; charset=utf-8"});
   const payload = {
-    items: [], diagnostics: [], records: [],
+    items: [task], diagnostics: [], records: [],
     views: [{name: "Example view"}],
     areas: [{name: "Example area", task_done: 0, task_total: 0}],
   };
@@ -97,31 +98,30 @@ try {
       await delay(25);
     }
     const initial = await state();
-    assert.equal(initial.open, width > 680, `initial state at ${width}`);
-    assert.equal(initial.summaryVisible, width <= 680);
-    if (width <= 680) {
-      assert.equal(initial.visible.length, 0);
-      await evaluate('document.querySelector("#items-filter-disclosure > summary").focus()');
-      await key("Tab");
-      assert.equal(await evaluate('!!document.activeElement.closest(".items-controls")'), false);
-      await evaluate('document.querySelector("#items-filter-disclosure > summary").focus()');
-      await key("Enter");
-      assert.equal((await state()).open, true);
-      await key(" ");
-      assert.equal((await state()).open, false);
-      const point = await evaluate('(() => {const s = document.querySelector("#items-filter-disclosure > summary"); s.scrollIntoView(); const r = s.getBoundingClientRect(); return {x:r.x+r.width/2,y:r.y+r.height/2};})()');
-      await command("Input.dispatchMouseEvent", {type: "mousePressed", ...point, button: "left", clickCount: 1});
-      await command("Input.dispatchMouseEvent", {type: "mouseReleased", ...point, button: "left", clickCount: 1});
-      assert.equal((await state()).open, true);
-    }
+    const disclosure = 'document.querySelector("#items-filter-disclosure > summary")';
+    assert.equal(initial.open, false, `initial state at ${width}`);
+    assert.equal(initial.summaryVisible, true);
+    assert.deepEqual(initial.visible, ["items-kind-summary"]);
+    await evaluate('document.getElementById("search").focus()');
+    await key("Tab");
+    assert.equal(await evaluate("document.activeElement.id"), "items-kind-summary");
+    await evaluate(`${disclosure}.focus()`);
+    await key("Tab");
+    assert.equal(await evaluate('!!document.activeElement.closest(".items-controls")'), false);
+    await evaluate(`${disclosure}.focus()`);
+    await key("Enter");
+    assert.equal((await state()).open, true);
+    await key(" ");
+    assert.equal((await state()).open, false);
+    const point = await evaluate(`(() => {const s = ${disclosure}; s.scrollIntoView(); const r = s.getBoundingClientRect(); return {x:r.x+r.width/2,y:r.y+r.height/2};})()`);
+    await command("Input.dispatchMouseEvent", {type: "mousePressed", ...point, button: "left", clickCount: 1});
+    await command("Input.dispatchMouseEvent", {type: "mouseReleased", ...point, button: "left", clickCount: 1});
     assert.equal((await state()).visible.length, 8);
-    // Verify the native Tab order, rather than programmatically focusing hidden controls.
-    await evaluate('document.getElementById("items-export-life").focus()');
-    if (width <= 680) await key("Tab"); // summary precedes the controls on mobile
-    for (const id of ["items-kind-summary", "sort", "order", "group-by", "limit", "saved-view-select", "area-select", "export-select"]) {
+    for (const id of ["sort", "order", "group-by", "limit", "saved-view-select", "area-select", "export-select"]) {
       await key("Tab");
       assert.equal(await evaluate("document.activeElement.id"), id, `Tab target at ${width}`);
     }
+    await evaluate(`${disclosure}.click()`);
     // Existing change handlers must still forward selected values to URL and list API.
     const before = requests.length;
     await evaluate(`document.getElementById("sort").value="time";
@@ -137,13 +137,104 @@ try {
     }
     const saved = await state();
     await resize(width <= 680 ? 1280 : 390);
-    assert.equal((await state()).open, width <= 680);
+    assert.equal((await state()).open, false);
     await resize(width);
     const restored = await state();
-    assert.equal(restored.open, width > 680);
+    assert.equal(restored.open, false);
     assert.deepEqual(restored.values, saved.values);
     assert.equal(restored.url, saved.url);
+    await evaluate(`${disclosure}.click()`);
+    await resize(width <= 680 ? 1280 : 390);
+    assert.equal((await state()).open, true);
+    await resize(width);
     results.push({width, initial, restored});
+  }
+  const reset = 'document.getElementById("items-clear-filters")';
+  const waitFor = async expression => {
+    for (let attempt = 0; attempt < 100; attempt++) {
+      if (await evaluate(expression)) return;
+      await delay(25);
+    }
+    assert.fail(`Timed out waiting for ${expression}`);
+  };
+  const open = search => command("Page.navigate", {url: `http://127.0.0.1:${port}/?${search}`});
+  const keyboardReset = async () => {
+    await evaluate(`${reset}.focus()`);
+    await key("Enter");
+    assert.equal(await evaluate("document.activeElement.id"), "search");
+    assert.equal(await evaluate(`${reset}.hidden`), true);
+  };
+  await open("view=items&items_layout=board&text=Example&kind=T&open_only=true&status=%5B+%5D&project=work&limit=5&sort=title&lang=ja");
+  await waitFor('document.querySelector(".items-board-title")?.textContent === "Example task"');
+  assert.equal((await state()).open, false);
+  assert.equal(await evaluate('document.querySelector("#items-filter-disclosure > summary").textContent.trim()'), "詳細フィルター");
+  assert.equal(await evaluate(`${reset}.textContent.trim()`), "フィルタを解除");
+  assert.equal(await evaluate(`${reset}.checkVisibility()`), true);
+  const afterFilterRequest = requests.length;
+  await keyboardReset();
+  await waitFor('!itemsLoading');
+  const cleared = new URLSearchParams((await state()).url);
+  for (const filter of ["text", "kind", "open_only", "status", "project", "limit"]) {
+    assert.equal(cleared.has(filter), false, filter);
+  }
+  assert.equal(cleared.get("items_layout"), "board");
+  assert.equal(cleared.get("sort"), "title");
+  assert.equal(await evaluate('document.getElementById("status-filter-bar").firstElementChild.getAttribute("aria-pressed")'), "true");
+  const listRequest = requests.slice(afterFilterRequest).find(r => r.url.startsWith("/api/items?"));
+  assert.deepEqual([...new URL(listRequest.url, "http://fixture").searchParams.keys()], ["sort", "order"]);
+
+  await resize(1280);
+  const blockedButton = 'document.querySelector(\'[data-status="__blocked__"]\')';
+  const expectBlocked = async enabled => {
+    await waitFor('document.readyState === "complete" && typeof itemsLoading !== "undefined" && !itemsLoading && !!document.querySelector("#items .item, .items-board-title")');
+    assert.equal(await evaluate(`new URL(location.href).searchParams.has("blocked")`), enabled);
+    assert.equal(await evaluate(`${blockedButton}.getAttribute("aria-pressed")`), String(enabled));
+    const request = requests.findLast(r => r.url.startsWith("/api/items?"));
+    assert.equal(new URL(request.url, "http://fixture").searchParams.has("blocked"), enabled);
+  };
+  await open("view=items&lang=en");
+  await expectBlocked(false);
+  await evaluate(`${blockedButton}.click()`);
+  await expectBlocked(true);
+  await evaluate(`document.getElementById("search").value = "Example"; loadItems()`);
+  await expectBlocked(true);
+  await evaluate(`${blockedButton}.click()`);
+  await expectBlocked(false);
+  await open("view=items&items_layout=board&blocked=true&lang=en");
+  await waitFor('!!document.querySelector(".items-board-title")');
+  await expectBlocked(true);
+  await keyboardReset();
+  await expectBlocked(false);
+  assert.equal(await evaluate('!!document.querySelector(".items-board-title")'), true);
+
+  await open("view=items&sort=title&lang=en");
+  await waitFor('!!document.querySelector("#items .item") && !document.getElementById("saved-view-select").disabled && !document.getElementById("area-select").disabled');
+  assert.equal(await evaluate(`${reset}.hidden`), true, "sort alone is not a filter");
+  // Hold a scoped response until after the unfiltered result has arrived.
+  await evaluate(`const originalItemsApi = api;
+    let releaseScope, scopedLoad;
+    api = (url, ...args) => url.startsWith("/api/saved-views/") || url.startsWith("/api/areas/")
+      ? new Promise(resolve => { releaseScope = resolve; }) : originalItemsApi(url, ...args);`);
+  for (const [id, option, apply] of [
+    ["saved-view-select", "Example view", "applySavedView"],
+    ["area-select", "Example area", "applyArea"],
+  ]) {
+    await evaluate(`document.getElementById("${id}").value = "${option}";
+      scopedLoad = ${apply}("${option}"); void 0;`);
+    assert.equal(await evaluate(`${reset}.textContent.trim()`), "Clear filters");
+    assert.equal(await evaluate(`${reset}.checkVisibility()`), true);
+    await keyboardReset();
+    await waitFor('!itemsLoading');
+    await evaluate('releaseScope({items: [], open_items: []}); scopedLoad');
+    assert.equal(await evaluate(`document.getElementById("${id}").value`), "");
+    assert.equal(await evaluate('!!document.querySelector("#items .item")'), true);
+  }
+  for (const mode of ["display", "kiosk"]) {
+    await open(`mode=${mode}&kind=T`);
+    await waitFor('!!document.querySelector("#items .item")');
+    assert.equal(await evaluate(`${reset}.hidden`), true);
+    assert.equal((await state()).summaryVisible, false);
+    assert.equal(await evaluate('document.getElementById("items-kind-summary").checkVisibility()'), false);
   }
   assert.ok(requests.every(r => r.method === "GET"), "fixture never mutates data");
   process.stdout.write(JSON.stringify({viewports: results}));

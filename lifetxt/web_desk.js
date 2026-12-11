@@ -216,10 +216,12 @@
   Object.assign(t, lang === "ja" ? {
     displayMode: "表示モード", modeAuto: "自動", modeDesktop: "PC", modeMobile: "スマホ",
     currentDisplayMode: "現在の表示: {mode}", widgetsPanel: "ウィジェット",
+    noMatchingWidgets: "一致するウィジェットはありません。",
     collapseWidget: "{title}を折りたたむ", foldedWidgets: "折りたたむウィジェット", moveToWidget: "移動", goToWidget: "{title}へ移動", expandFolded: "{title}を展開", noVisibleWidgets: "表示中のウィジェットはありません。"
   } : {
     displayMode: "Display mode", modeAuto: "Automatic", modeDesktop: "Desktop", modeMobile: "Mobile",
     currentDisplayMode: "Current display: {mode}", widgetsPanel: "Widgets",
+    noMatchingWidgets: "No matching widgets.",
     collapseWidget: "Collapse {title}", foldedWidgets: "Widgets to collapse", moveToWidget: "Go to", goToWidget: "Go to {title}", expandFolded: "Expand {title}", noVisibleWidgets: "No visible widgets."
   });
   Object.assign(t, lang === "ja" ? {
@@ -490,6 +492,34 @@
     analytics: "活動分析", ambient: "常時表示",
   } : {
     daily: "Daily", "life-dashboard": "Life dashboard", balance: "Balance", analytics: "Analytics", ambient: "Ambient",
+  });
+
+  Object.assign(t, lang === "ja" ? {
+    postItemWidget: "アイテムの投稿", postItemOpen: "新規アイテム", postItemSubmit: "投稿",
+    postItemPlanned: "実行予定日時", postItemAt: "リマインダー日時", postItemRepeat: "繰り返し",
+    postItemSender: "送信者", postItemRecipient: "宛先", postItemNotify: "通知日時",
+    postItemPerson: "対象者", postItemState: "状態の値", postItemTimeRequired: "開始時刻を入力してください。",
+    postItemUnknown: "投稿結果を確認できません。新しく投稿する前にアイテム一覧を確認してください。",
+    postItemStatuses: ["未着手", "進行中", "完了", "取消", "保留", "確認待ち", "記録"],
+  } : {
+    postItemWidget: "Item posting", postItemOpen: "New item", postItemSubmit: "Post item",
+    postItemPlanned: "Scheduled time", postItemAt: "Reminder time", postItemRepeat: "Repeat",
+    postItemSender: "Sender", postItemRecipient: "Recipient", postItemNotify: "Notification time",
+    postItemPerson: "Person", postItemState: "State value", postItemTimeRequired: "Enter a start time.",
+    postItemUnknown: "The posting result is unknown. Check the item list before starting a new post.",
+    postItemStatuses: ["Open", "In progress", "Done", "Cancelled", "Deferred", "Pending", "Record"],
+  });
+  t.blockNames.postitem = t.postItemWidget;
+  Object.assign(t, lang === "ja" ? {
+    widgetCustomization: "個別設定", widgetDisplayName: "表示名", widgetAccent: "アクセント色",
+    widgetInset: "左右の余白", widgetInsetTight: "狭い", widgetInsetRoomy: "広い",
+    widgetPostingType: "投稿フォームの初期種類", widgetResetOptions: "個別設定を初期化",
+    widgetAccentNames: ["青", "緑", "黄", "赤", "紫"],
+  } : {
+    widgetCustomization: "Customization", widgetDisplayName: "Display name", widgetAccent: "Accent color",
+    widgetInset: "Horizontal padding", widgetInsetTight: "Narrow", widgetInsetRoomy: "Wide",
+    widgetPostingType: "Initial posting type", widgetResetOptions: "Reset customization",
+    widgetAccentNames: ["Blue", "Green", "Amber", "Red", "Purple"],
   });
 
   const workspaceButton = (label, action) => {
@@ -1242,13 +1272,13 @@
   const calendarRange = (view = mode, day = selectedDate()) => view === "month" ? monthRange() :
     {from: day, to: view === "week" ? addDays(day, 6) : day};
   const calendarKey = (view, {from, to}) => view + ":" + from + ":" + to;
-  function loadCalendarPanel() {
+  function loadCalendarPanel(readAgenda = api) {
     const wanted = mode, day = selectedDate(), range = calendarRange(wanted, day);
     const key = calendarKey(wanted, range);
     preparePanelView("calendar", key);
     failedCalendar = "";
     if (shownCalendar !== key) renderTimeline();
-    const agenda = (from, to) => scoped("/api/agenda?from=" + from + "&to=" + to);
+    const agenda = (from, to) => () => readAgenda(scoped("/api/agenda?from=" + from + "&to=" + to));
     const paths = [agenda(range.from, range.to), scopedList("/api/items?type=E,T")];
     if (today < range.from || today > range.to) paths.push(agenda(today, today));
     return loadPanel("calendar", paths, (calendar, elist, agendaToday = calendar) => {
@@ -1863,6 +1893,7 @@
     items = []; events = []; loaded = false; shownCalendar = ""; failedCalendar = ""; nextFailed = false; attentionData = null;
     delete $("attention-feedback").dataset.lastUpdated;
     for (const name of new Set(["tasks", "attention", ...INFORMATION, ...deadlineWidgets()])) note(name, t.loading);
+    for (const name of RECORD_WIDGET_NAMES) $("count-" + name).hidden = true;
     for (const name of ["overdue", "today", "next", "habits", "messages", "deadlines"]) $("count-" + name).textContent = "";
     renderTimeline();
     updateNext(wallNow());
@@ -2145,6 +2176,138 @@
     error.scrollIntoView({block: "nearest"});
   }
 
+  function initPostItemButton(button, name = "postitem") {
+    button.disabled = !writable;
+    if (!writable) button.title = t.readonly;
+    button.onclick = () => openPostItemDialog(layout.widgetOptions?.[name]?.postType);
+  }
+
+  function openPostItemDialog(initialType = "T") {
+    if (!writable || busy()) return;
+    const dialog = $("detail-dialog"), close = $("detail-close");
+    const form = document.createElement("form"), fields = document.createElement("fieldset");
+    const title = detailInput("post-item-title", "text", ""), type = document.createElement("select");
+    const status = document.createElement("select"), kindFields = detailFields();
+    const project = detailInput("post-item-project", "text", ""), tag = detailInput("post-item-tag", "text", "");
+    const body = document.createElement("textarea"), submit = document.createElement("button");
+    const groups = new Map();
+    const date = selectedDate(), start = nowStamp().slice(0, 16);
+    // The controls use workspace wall time, as in the Desk calendar.
+    const definitions = {
+      T: [["due", t.dueDate, "date"], ["do", t.postItemPlanned, "datetime-local"]],
+      E: [["on", t.evDate, "date", date, true], ["start", t.evStart, "time"], ["end", t.evEnd, "time"]],
+      D: [["due", t.dueDate, "date", date, true]],
+      R: [["at", t.postItemAt, "datetime-local", "", true]],
+      H: [["repeat", t.postItemRepeat, "text"]],
+      N: [],
+      S: [["state", t.postItemState, "text", "", true], ["person", t.postItemPerson, "text", "self"],
+        ["from", t.evStart, "datetime-local", start, true], ["to", t.evEnd, "datetime-local"]],
+      M: [["sender", t.postItemSender, "text", "self", true], ["recipient", t.postItemRecipient, "text", "", true],
+        ["notify_at", t.postItemNotify, "datetime-local"]],
+      J: [["on", t.evDate, "date", date]],
+    };
+
+    type.append(...POST_ITEM_KINDS.map(kind => new Option(postItemKindLabel(kind), kind)));
+    type.value = initialType;
+    status.append(...searchStatuses.map((value, index) => new Option(t.postItemStatuses[index], value)));
+    const showType = () => {
+      const kind = type.value;
+      status.value = kind === "N" || kind === "J" ? "[N]" : kind === "S" ? "[/]" : "[ ]";
+      if (!groups.has(kind)) groups.set(kind, definitions[kind].map(([key, label, inputType, value = "", required = false]) => {
+        const input = detailInput("post-item-" + key, inputType, value);
+        input.name = key;
+        input.required = required;
+        return detailField(label, input);
+      }));
+      kindFields.replaceChildren(...groups.get(kind));
+      kindFields.hidden = !kindFields.childElementCount;
+    };
+    type.onchange = showType;
+    showType();
+    title.required = true;
+    type.id = "post-item-type";
+    status.id = "post-item-status";
+    body.id = "post-item-body";
+    body.rows = 3;
+    form.id = "desk-post-item-form";
+    fields.append(detailField(t.evTitle, title), detailFields(detailField(t.type, type), detailField(t.statusLabel, status)),
+      kindFields, detailFields(detailField(t.searchProject, project), detailField(t.searchTag, tag)), detailField(t.scratchBody, body));
+    form.append(fields);
+    submit.type = "submit";
+    submit.setAttribute("form", form.id);
+    submit.className = "go go-primary";
+    submit.textContent = t.postItemSubmit;
+    let saving = false, unknown = false;
+    const preventCancel = event => { if (saving) event.preventDefault(); };
+    dialog.addEventListener("cancel", preventCancel);
+    dialog.addEventListener("close", () => dialog.removeEventListener("cancel", preventCancel), {once: true});
+
+    form.onsubmit = async event => {
+      event.preventDefault();
+      if (saving || unknown || dialogBlocked()) return;
+      if (!title.value.trim()) { showDetailError(t.requiredTitle); title.focus(); return; }
+      const values = Object.fromEntries([...new FormData(form)].map(([key, value]) => [key, value.trim()]));
+      const kind = type.value;
+      for (const control of kindFields.querySelectorAll("input[required]")) {
+        if (!values[control.name]) { showDetailError(t.requiredFields); control.focus(); return; }
+      }
+      if (kind === "E") {
+        const {on, start, end} = values;
+        if (end && !start) { showDetailError(t.postItemTimeRequired); form.elements.start.focus(); return; }
+        if (end && end <= start) { showDetailError(t.badRange); form.elements.end.focus(); return; }
+        delete values.start;
+        delete values.end;
+        if (start) {
+          delete values.on;
+          if (end) {
+            values.from = on + "T" + start;
+            values.to = on + "T" + end;
+          } else values.at = on + "T" + start;
+        }
+      }
+      if (values.to && values.from && values.to <= values.from) {
+        showDetailError(t.badRange);
+        form.elements.to.focus();
+        return;
+      }
+      if (status.value === "[x]" && kind !== "S") values.done = nowStamp();
+      const details = Object.fromEntries(Object.entries({...values, project: project.value.trim(), tag: tag.value.trim(),
+        body: body.value.trim() ? body.value : ""}).filter(([, value]) => value).map(([key, value]) => [key, [value]]));
+      const payload = {type: kind, status: status.value, title: title.value.trim(), details};
+      saving = pending = true;
+      fields.disabled = submit.disabled = close.disabled = true;
+      submit.textContent = t.saving;
+      $("detail-error").textContent = "";
+      let sent = false;
+      try {
+        const snapshot = await api("/api/revision");
+        const expected = recordRevisions.get(snapshot);
+        if (!expected) throw Error(t.noRevision);
+        sent = true;
+        const result = await api("/api/items", jsonWrite("POST", payload, expected));
+        if (!result.item) throw Error(t.requestFailed);
+      } catch (error) {
+        unknown = sent && (!error.status || error.status >= 500);
+        showDetailError(unknown ? t.postItemUnknown : error.message);
+        return;
+      } finally {
+        saving = pending = false;
+        fields.disabled = close.disabled = false;
+        submit.disabled = unknown;
+        submit.textContent = t.postItemSubmit;
+      }
+      dialog.close();
+      const fresh = await load().catch(() => false);
+      say(fresh ? t.captured : t.captured + " " + t.staleView, !fresh);
+    };
+
+    $("detail-heading").textContent = t.postItemOpen;
+    $("detail-error").textContent = "";
+    $("detail-content").replaceChildren(form);
+    $("detail-actions").replaceChildren(submit);
+    openDetailDialog(title);
+  }
+
   function detailField(label, control) {
     const field = document.createElement("label");
     field.className = "fld";
@@ -2168,15 +2331,19 @@
     return group;
   }
 
+  function detailHttpUrl(text) {
+    if (!/^https?:\/\//i.test(text)) return null;
+    try {
+      const url = new URL(text);
+      return ["http:", "https:"].includes(url.protocol) ? url : null;
+    } catch (_) { return null; }
+  }
   function appendDetailUrls(container, value) {
     for (const [index, entry] of [value].flat().entries()) {
       if (index) container.append(document.createElement("br"));
       const text = String(entry);
-      let url;
-      if (/^https?:\/\//i.test(text)) {
-        try { url = new URL(text); } catch (_) {}
-      }
-      if (!url || !["http:", "https:"].includes(url.protocol)) {
+      const url = detailHttpUrl(text);
+      if (!url) {
         container.append(document.createTextNode(text));
         continue;
       }
@@ -3900,6 +4067,7 @@
   const searchFields = ["q", "type", "status", "tag", "project"];
   const searchKinds = ["T", "E", "D", "R", "H", "ordinary-notes", "N", "S", "M", "J"];
   const searchStatuses = ["[ ]", "[/]", "[x]", "[-]", "[>]", "[?]", "[N]"];
+  const postItemKindLabel = kind => t.kinds[searchKinds.indexOf(kind === "N" ? "ordinary-notes" : kind)];
   const savedSearchKey = "desk-saved-searches";
   const savedSearches = new Map(), searchRequests = new Map();
   let searchQuery = null, editingSearch = "", attentionRequest = 0, attentionData = null;
@@ -3929,8 +4097,8 @@
     }
     text.append(list);
   }
-  function widgetItem(item, description, ref = item) {
-    const row = infoRow(ref.title, description, null, item || ref, ref.due || "", item);
+  function widgetItem(item, description, ref = item, day = "") {
+    const row = infoRow(ref.title, description, null, item || ref, ref.due || day, item, day);
     cardTags(row.querySelector(".tt"), item || ref);
     if (item?.status) row.dataset.status = item.status;
     if ((item || ref)?.type) row.dataset.kind = (item || ref).type;
@@ -4003,7 +4171,9 @@
   function refreshSearchHeading(name) {
     const title = savedSearches.get(name)?.title || t.savedSearchTitle;
     t.blockNames[name] = title;
-    $(name + "-heading").textContent = title;
+    const heading = $(name + "-heading");
+    if (heading.hasAttribute("data-default-widget-title")) heading.dataset.defaultWidgetTitle = title;
+    else heading.textContent = title;
     const criteria = $(name + "-zone").querySelector(".saved-search-criteria");
     const values = savedSearches.get(name)?.values || {};
     const labels = {q: t.searchText, type: t.type, status: t.statusLabel, tag: t.searchTag, project: t.searchProject};
@@ -4015,7 +4185,7 @@
       return chip;
     }));
     for (const [action, label] of [["refresh", t.refresh], ["edit", t.editBtn]]) {
-      $(name + "-zone").querySelector('[data-action="' + action + '"]').setAttribute("aria-label", label + ": " + title);
+      $(name + "-zone").querySelector('[data-action="' + action + '"]').setAttribute("aria-label", label + ": " + widgetTitle(name));
     }
   }
   function openSavedSearch(name, values) {
@@ -4673,8 +4843,112 @@
       }
     }, fail);
   }
-  function loadInfoPanel(name, readCommandCenter = api) {
+  function initRecordWidgets() {
+    for (const [name, [ja, en]] of Object.entries(RECORD_WIDGETS)) {
+      const title = t.blockNames[name] = lang === "ja" ? ja : en;
+      const zone = document.createElement("section"), header = document.createElement("div");
+      const heading = document.createElement("h2"), count = document.createElement("span");
+      const body = document.createElement("div");
+      zone.id = name + "-zone";
+      zone.className = "zone widget-zone";
+      zone.hidden = true;
+      zone.setAttribute("aria-labelledby", name + "-heading");
+      header.className = "zh";
+      heading.id = name + "-heading";
+      heading.textContent = title;
+      count.id = "count-" + name;
+      count.className = "pill pill-info";
+      count.hidden = true;
+      header.append(heading, count);
+      body.id = name;
+      body.className = "zb widget-body";
+      body.tabIndex = 0;
+      body.setAttribute("aria-live", "polite");
+      zone.append(header, body);
+      $("col-0").append(zone);
+    }
+  }
+
+  const recordWidgetStatuses = {doingtasks: "[/]", deferredtasks: "[>]", pendingtasks: "[?]"};
+  const recordWidgetPaths = {
+    tasks: "/api/items?type=T",
+    blocked: "/api/items?type=T&blocked=true",
+    notes: "/api/items?type=N,ordinary-notes",
+    journals: "/api/items?type=J",
+    reminders: "/api/items?type=R",
+  };
+  const recordValues = (item, key) => [item.details?.[key] || []].flat().filter(Boolean);
+  function recordDate(value) {
+    if (validDay(value)) return value;
+    if (!/^\d{4}-\d\d-\d\dT\d\d:\d\d/.test(value) || !Number.isFinite(Date.parse(value))) return "";
+    return deskWallStamp(value, clock?.offset ?? -new Date().getTimezoneOffset(), workspaceDayFormatter);
+  }
+  function newestRecordDate(item, keys, day = "") {
+    return keys.flatMap(key => recordValues(item, key)).map(recordDate)
+      .filter(date => date && (!day || date.slice(0, 10) === day)).sort().at(-1) || "";
+  }
+  function recordWidgetRows(name, records) {
+    const status = recordWidgetStatuses[name];
+    if (status) return records.filter(item => item.status === status).map(item => ({item}));
+    if (name === "unscheduledtasks" || name === "undatedtasks") {
+      const keys = name === "unscheduledtasks" ? ["do", "at", "on", "from", "moved_to"] : ["due"];
+      return records.filter(item => openDeskTask(item) && !keys.some(key => recordValues(item, key).length))
+        .map(item => ({item}));
+    }
+    if (name === "blockedtasks") return records.map(item => ({item}));
+    const completed = name === "donetasks";
+    return records.flatMap(item => {
+      if (item.status === "[-]" || completed && item.status !== "[x]") return [];
+      if (name === "notelinks" && !recordValues(item, "url").some(detailHttpUrl)) return [];
+      const diaryDate = name === "recentjournals" ? newestRecordDate(item, ["on", "at", "from"]) : "";
+      const date = completed ? newestRecordDate(item, ["done"], today) :
+        diaryDate || newestRecordDate(item, ["updated", "created"]);
+      return completed && !date ? [] : [{item, date}];
+    }).sort((a, b) => b.date.localeCompare(a.date) || (b.item.line || 0) - (a.item.line || 0));
+  }
+  function scheduledWidgetRows(name, agenda, records, from, to) {
+    const type = name === "scheduledtasks" ? "T" : "R";
+    const byLocation = new Map(records.map(item => [itemLocation(item), item]));
+    const seen = new Set();
+    return buildWeek(agenda.records || [], from, to, clock?.offset ?? -new Date().getTimezoneOffset(), workspaceDayFormatter)
+      .flatMap(entry => {
+        if (entry.kind !== type || !openDeskTask(entry.record) || !calendarScheduleKeys.has(entry.key)) return [];
+        const location = itemLocation(entry.record);
+        const key = JSON.stringify([location, entry.record.source_id, entry.day, entry.time]);
+        if (seen.has(key)) return [];
+        seen.add(key);
+        return [{item: byLocation.get(location), ref: entry.record, date: [entry.day, entry.time].filter(Boolean).join(" "), day: entry.day}];
+      });
+  }
+  function renderRecordWidget(name, rows) {
+    const limit = 30, shown = rows.slice(0, limit), count = $("count-" + name);
+    count.hidden = !rows.length;
+    count.textContent = rows.length > limit ? limit + " / " + rows.length : String(rows.length);
+    fill(name, shown.map(({item, ref = item, date = "", day = ""}) => {
+      const description = [date.replace("T", " ").slice(0, 16), first(item || ref, "project")].filter(Boolean).join(" · ");
+      return widgetItem(item, description, ref, day);
+    }), lang === "ja" ? "該当する項目はありません。" : "No matching records.");
+  }
+  function loadRecordWidget(name, readList = path => readPath(scopedList(path)), readAgenda = api) {
+    const group = RECORD_WIDGETS[name][2], from = today;
+    const reset = message => {
+      $("count-" + name).hidden = true;
+      note(name, message);
+    };
+    preparePanelView(name, from, () => reset(t.loading));
+    const failure = () => reset(t.loadFailed);
+    if (group === "agenda") {
+      const to = addDays(from, 6), path = scoped("/api/agenda?from=" + from + "&to=" + to);
+      const source = name === "scheduledtasks" ? recordWidgetPaths.tasks : recordWidgetPaths.reminders;
+      return loadPanel(name, [() => readAgenda(path), () => readList(source)], (agenda, list) =>
+        renderRecordWidget(name, scheduledWidgetRows(name, agenda, list.items || [], from, to)), failure);
+    }
+    return loadPanel(name, [() => readList(recordWidgetPaths[group])], list =>
+      renderRecordWidget(name, recordWidgetRows(name, list.items || [])), failure);
+  }
+  function loadInfoPanel(name, readCommandCenter = api, readList, readAgenda) {
     if (!widgetVisible(name)) return;
+    if (Object.hasOwn(RECORD_WIDGETS, name)) return loadRecordWidget(name, readList, readAgenda);
     if (name === "deadlines") return loadDeadlineWidgets(readCommandCenter).then(results => !results.includes(false));
     const onFirstFailure = () => fill(name, [], t.loadFailed);
     if (name === "matrix") {
@@ -4716,18 +4990,20 @@
     const mine = ++generation;
     // Share only identical reads in this refresh. A panel retry or a load
     // after a write must fetch a fresh snapshot, even if this load is pending.
-    const commandCenterReads = new Map();
-    const readCommandCenter = path => {
-      if (!commandCenterReads.has(path)) commandCenterReads.set(path, api(path));
-      return commandCenterReads.get(path);
+    const apiReads = new Map(), listReads = new Map();
+    const readOnce = (cache, path, read) => {
+      if (!cache.has(path)) cache.set(path, read(path));
+      return cache.get(path);
     };
+    const readApi = path => readOnce(apiReads, path, api);
+    const readList = path => readOnce(listReads, path, path => readPath(scopedList(path)));
     $("desk-date").value = selectedDate();
     $("open-top").href = "/?lang=" + lang;
     updatePlannerLink();
     const results = await Promise.all([
-      loadSearch(), ...SAVED_SEARCH_SLOTS.map(loadSavedSearch), loadAttention(readCommandCenter),
-      loadFocus(), loadBookmarks(), loadStatusPanel(), loadTasksPanel(readCommandCenter), loadCalendarPanel(),
-      ...INFORMATION.map(name => loadInfoPanel(name, readCommandCenter)), loadDateTargets()
+      loadSearch(), ...SAVED_SEARCH_SLOTS.map(loadSavedSearch), loadAttention(readApi),
+      loadFocus(), loadBookmarks(), loadStatusPanel(), loadTasksPanel(readApi), loadCalendarPanel(readApi),
+      ...INFORMATION.map(name => loadInfoPanel(name, readApi, readList, readApi)), loadDateTargets()
     ]);
     return mine === generation ? !results.includes(false) : latestLoad;
   }
@@ -4867,10 +5143,25 @@
     scheduleRefresh();
   }
   // ---- Layout: per-browser arrangement of the screen blocks ----
-  const INFORMATION = ["habits", "messages", "deadlines", "summary", "inbox", "review", "statistics", "mood", "matrix", "balance", "focushistory", "lifecalendar", "relations", "activity"];
+  const RECORD_WIDGETS = {
+    doingtasks: ["進行中タスク", "In-progress tasks", "tasks"],
+    deferredtasks: ["保留タスク", "Deferred tasks", "tasks"],
+    pendingtasks: ["確認待ちタスク", "Pending tasks", "tasks"],
+    blockedtasks: ["依存関係で停止中", "Blocked tasks", "blocked"],
+    unscheduledtasks: ["予定未設定タスク", "Unscheduled tasks", "tasks"],
+    undatedtasks: ["期限未設定タスク", "Tasks without deadlines", "tasks"],
+    scheduledtasks: ["予定タスク（7日間）", "Scheduled tasks (7 days)", "agenda"],
+    donetasks: ["今日完了したタスク", "Tasks completed today", "tasks"],
+    reminders: ["リマインダー（7日間）", "Reminders (7 days)", "agenda"],
+    recentnotes: ["最近のノート", "Recent notes", "notes"],
+    notelinks: ["リンク付きノート", "Notes with links", "notes"],
+    recentjournals: ["最近の日誌", "Recent journals", "journals"],
+  };
+  const RECORD_WIDGET_NAMES = Object.keys(RECORD_WIDGETS);
+  const INFORMATION = [...RECORD_WIDGET_NAMES, "habits", "messages", "deadlines", "summary", "inbox", "review", "statistics", "mood", "matrix", "balance", "focushistory", "lifecalendar", "relations", "activity"];
   const SAVED_SEARCH_SLOTS = ["search1", "search2", "search3"];
   const DATE_CARD_TYPES = ["period", "datecountdown"];
-  const WIDGETS = [...DATE_CARD_TYPES, "commands", "search", "attention", "scratch", "focuswork", "bookmarks", "timer", ...SAVED_SEARCH_SLOTS];
+  const WIDGETS = [...DATE_CARD_TYPES, "commands", "search", "attention", "scratch", "postitem", "focuswork", "bookmarks", "timer", ...SAVED_SEARCH_SLOTS];
   const EXTRAS = [...INFORMATION, ...WIDGETS];
   // Widgets whose rows can be shown as a list (default) or as visual cards.
   const VIEW_TYPES = ["tasks", "search", ...SAVED_SEARCH_SLOTS], VIEW_MODES = ["cards", "board"], CARD_TYPES = ["attention", "bookmarks"];
@@ -4885,18 +5176,25 @@
   const WIDGET_SIZES = {s: [1, 32], m: [1, 104], l: [2, 196], xl: [3, 308]};
   const MAX_HEIGHT = 2000, MIN_SPLIT = 25, MAX_SPLIT = 75, MIN_TRACK = 15;
   const MIN_HEIGHTS = {clock: 96, status: 48, next: 48, capture: 76, calendar: 168, tasks: 140,
-    search: 200, attention: 168, scratch: 180, period: 98, datecountdown: 98};
+    search: 200, attention: 168, scratch: 180, postitem: 84, period: 98, datecountdown: 98};
   const AUTO_HEIGHTS = {clock: 124, status: 92, next: 56, capture: 88, calendar: 420, tasks: 400,
-    commands: 200, search: 400, focuswork: 240, timer: 400, statistics: 400, period: 144, datecountdown: 144};
+    commands: 200, search: 400, focuswork: 240, timer: 400, statistics: 400, postitem: 100, period: 144, datecountdown: 144};
+  const WIDGET_ACCENTS = ["blue", "green", "amber", "red", "purple"];
+  const WIDGET_INSETS = ["tight", "roomy"];
+  const WIDGET_TITLE_LIMIT = 48;
+  const POST_ITEM_KINDS = ["T", "E", "D", "R", "H", "N", "S", "M", "J"];
   const widgetType = name => name.split("~")[0];
   const isCopy = name => name.includes("~");
   const copyLimit = 32;
   function widgetTitle(name) {
+    const custom = layout.widgetOptions?.[name]?.title;
+    if (custom) return custom;
     const type = widgetType(name);
     if (!isCopy(name)) return t.blockNames[type];
     const copies = layout.cols.flat().filter(id => widgetType(id) === type && isCopy(id));
     return t.blockNames[type] + " " + (copies.indexOf(name) + 2);
   }
+  const normalizeWidgetQuery = value => value.normalize("NFKC").trim().toLocaleLowerCase();
   const minHeight = name => MIN_HEIGHTS[widgetType(name)] ?? 132;
   const clamp = (v, low, high) => Math.min(high, Math.max(low, Math.round(v)));
   // Information blocks start hidden at the end of the right column.
@@ -4952,6 +5250,8 @@
     ...(validTrackWidths(v.widths, v.cols.length) ? {widths: [...v.widths]} : {}),
     ...(Object.keys(v.sizes || {}).length ? {sizes: {...v.sizes}} : {}),
     ...(Object.keys(v.summaryRows || {}).length ? {summaryRows: {...v.summaryRows}} : {}),
+    ...(Object.keys(v.widgetOptions || {}).length ? {widgetOptions: Object.fromEntries(
+      Object.entries(v.widgetOptions).map(([name, options]) => [name, {...options}]))} : {}),
     ...(Object.keys(v.views || {}).length ? {views: {...v.views}} : {}),
     ...(Object.keys(v.stackPosition || {}).length ? {stackPosition: {...v.stackPosition}} : {}),
     ...(Object.keys(v.collapseToFit || {}).length ? {collapseToFit: {...v.collapseToFit}} : {}),
@@ -5047,6 +5347,22 @@
     if (valid(value.end)) setting.end = value.end;
     return Object.keys(setting).length ? setting : null;
   }
+  function readWidgetTitle(value) {
+    if (typeof value !== "string") return "";
+    const text = value.trim();
+    return text.length <= WIDGET_TITLE_LIMIT && !/[\x00-\x1f\x7f]/.test(text) ? text : "";
+  }
+  function readWidgetOptions(value, name) {
+    const options = {};
+    const title = readWidgetTitle(value?.title);
+    if (title) options.title = title;
+    if (WIDGET_ACCENTS.includes(value?.accent)) options.accent = value.accent;
+    if (WIDGET_INSETS.includes(value?.inset)) options.inset = value.inset;
+    if (widgetType(name) === "postitem" && POST_ITEM_KINDS.includes(value?.postType) && value.postType !== "T") {
+      options.postType = value.postType;
+    }
+    return Object.keys(options).length ? options : null;
+  }
   function readLayout(saved) {
     const v = addMissing(saved);
     if (!validLayout(v)) return null;
@@ -5069,6 +5385,7 @@
       heightGrowth: entries(v.heightGrowth, value => value === "fill" || value === "none" ? value : null),
       summaryRows: entries(v.summaryRows, n => Number.isInteger(n) && n >= 1 && n <= 5 ? n : null),
       views: entries(v.views, (mode, name) => viewModesFor(widgetType(name)).includes(mode) ? mode : null),
+      widgetOptions: entries(v.widgetOptions, readWidgetOptions),
       spans: entries(v.spans, (n, name) => {
         const start = v.cols.findIndex(col => col.includes(name));
         const size = number(n, 1, v.cols.length - start);
@@ -5347,6 +5664,10 @@
     } else if (type === "commands") {
       body.replaceWith(source.querySelector(".widget-body").cloneNode(true));
       initCommandWidget(zone);
+    } else if (type === "postitem") {
+      const button = source.querySelector("[data-post-item]").cloneNode(true);
+      initPostItemButton(button, name);
+      body.append(button);
     } else {
       head.append(workspaceButton(t.openWidget, () => showExpandedWidget(type, true)));
       const projection = document.createElement("div");
@@ -5361,7 +5682,7 @@
           text.textContent = fields[index].value;
           field.replaceWith(text);
         });
-        snapshot.querySelectorAll("input, select, textarea, [hidden], .zh, .desk-date-controls, .desk-panel-refresh, .desk-widget-actions, .habit-actions, .desk-widget-summary, .desk-folded-widget, .desk-collapse-widget, #desk-pomo-settings")
+        snapshot.querySelectorAll("input, select, textarea, [hidden], .zh, .desk-custom-widget-heading, .desk-date-controls, .desk-panel-refresh, .desk-widget-actions, .habit-actions, .desk-widget-summary, .desk-folded-widget, .desk-collapse-widget, #desk-pomo-settings")
           .forEach(node => node.remove());
         for (const control of snapshot.querySelectorAll("button, a")) {
           const text = document.createElement("span");
@@ -5803,6 +6124,50 @@
     setWidths(initialWidths);
     return {setWidths, disconnect() { observer.disconnect(); cancelAnimationFrame(frame); }};
   }
+  function applyWidgetDecoration(element, {accent, inset} = {}) {
+    if (accent) element.dataset.widgetAccent = accent;
+    else element.removeAttribute("data-widget-accent");
+    if (inset) element.dataset.widgetInset = inset;
+    else element.removeAttribute("data-widget-inset");
+  }
+  function applyWidgetHeading(zone, name, title) {
+    const header = zone.querySelector(":scope > .zh > h2, :scope > .status-card > .status-label");
+    if (header) {
+      if (title) {
+        if (!header.hasAttribute("data-default-widget-title")) header.dataset.defaultWidgetTitle = header.textContent;
+        if (header.textContent !== title) header.textContent = title;
+      } else if (header.hasAttribute("data-default-widget-title")) {
+        header.textContent = header.dataset.defaultWidgetTitle;
+        delete header.dataset.defaultWidgetTitle;
+      }
+      return;
+    }
+    // The clock, next event and quick add have no local heading in the default layout.
+    let heading = zone.querySelector(":scope > .desk-custom-widget-heading");
+    if (!title) {
+      if (!heading) return;
+      heading.remove();
+      if (name !== "clock") {
+        const fallback = zone.dataset.defaultWidgetLabel;
+        if (fallback) zone.setAttribute("aria-labelledby", fallback);
+        else zone.removeAttribute("aria-labelledby");
+        delete zone.dataset.defaultWidgetLabel;
+      }
+      return;
+    }
+    if (!heading) {
+      heading = document.createElement("h2");
+      heading.className = "desk-custom-widget-heading";
+      heading.id = name + "-custom-title";
+      if (name !== "clock") {
+        zone.dataset.defaultWidgetLabel = zone.getAttribute("aria-labelledby") || "";
+        zone.setAttribute("aria-labelledby", heading.id);
+      }
+      zone.prepend(heading);
+    }
+    if (heading.textContent !== title) heading.textContent = title;
+  }
+
   function applyLayout() {
     const active = document.activeElement.closest("#cols") ? document.activeElement : null;
     const block = active?.dataset.block;
@@ -5859,8 +6224,10 @@
         if (isCopy(name)) {
           zone.dataset.widgetCopy = name;
           zone.setAttribute("aria-label", widgetTitle(name));
-          zone.querySelector(".zh > h2").textContent = widgetTitle(name);
-        }
+          const heading = zone.querySelector(".zh > h2"), title = widgetTitle(name);
+          if (heading.textContent !== title) heading.textContent = title;
+        } else applyWidgetHeading(zone, name, layout.widgetOptions?.[name]?.title);
+        applyWidgetDecoration(zone, layout.widgetOptions?.[name]);
         zone.hidden = name !== expanded && !shown.includes(name);
         if (name === expanded) continue;
         renderFoldedWidget(zone, name);
@@ -6368,14 +6735,7 @@
     const count = small ? summaryLineCount(height, type, layout.summaryRows?.[name]) : mode === "compact" ? 2 : 5;
     let lines;
     if (type === "clock") {
-      const face = zone.querySelector("#clock");
-      const time = previewLines(zone, "#clock", 1)[0] || "";
-      const seconds = face.querySelector(".sec-part");
-      const suffix = seconds && !small && deskMode() !== "mobile" ? ":" + seconds.textContent : "";
-      const period = face.querySelector(".period")?.textContent || "";
-      const display = [time + suffix, period].filter(Boolean).join(" ");
-      lines = [small ? display : face.getAttribute("aria-label") || display,
-        ...previewLines(zone, "#clock-date", 1)];
+      lines = [clockView.getTimeText(small || deskMode() === "mobile"), ...previewLines(zone, "#clock-date", 1)];
     } else if (type === "commands") lines = [t.commandHint];
     else {
       lines = small ? narrowWidgetLines(zone, type, samples, count) :
@@ -6550,6 +6910,7 @@
       const widget = document.createElement("div");
       const column = layout.cols.findIndex(col => col.includes(name));
       widget.className = "layout-display-widget";
+      applyWidgetDecoration(widget, layout.widgetOptions?.[name]);
       widget.dataset.previewWidget = name;
       widget.dataset.widget = name;
       widget.dataset.dropColumn = String(column);
@@ -6890,6 +7251,7 @@
           if (Object.hasOwn(next[key] || {}, sourceName)) next[key][name] = next[key][sourceName];
         }
         if (next.dateCards?.[sourceName]) (next.dateCards ??= {})[name] = {...next.dateCards[sourceName]};
+        if (next.widgetOptions?.[sourceName]) (next.widgetOptions ??= {})[name] = {...next.widgetOptions[sourceName]};
         if (widgetType(sourceName) === "deadlines") {
           (next.deadlineCopies ??= {})[name] = deadlineHorizonOf(next, sourceName) || 0;
         }
@@ -7147,12 +7509,12 @@
       filter.focus();
     };
     const renderChoices = () => {
-      const needle = filter.value.trim().normalize("NFKC").toLocaleLowerCase();
+      const needle = normalizeWidgetQuery(filter.value);
       const rows = [[t.unusedWidgets, layout.cols.flat().filter(name => blockAvailable(name) && layout.hidden.includes(name)), false],
         [t.duplicateWidgets, canCopy ? BLOCKS.filter(name => blockAvailable(name) && widgetVisible(name)) : [], true]];
       choices.replaceChildren();
       for (const [label, names, copy] of rows) {
-        const matches = names.filter(name => widgetTitle(name).normalize("NFKC").toLocaleLowerCase().includes(needle));
+        const matches = names.filter(name => normalizeWidgetQuery(widgetTitle(name)).includes(needle));
         if (!matches.length) continue;
         const group = document.createElement("fieldset"), heading = document.createElement("legend"), grid = document.createElement("div");
         heading.textContent = label;
@@ -7274,6 +7636,31 @@
         summaryRows.querySelector("select").setAttribute("aria-label", widgetTitle(name) + ": " + t.summaryRows);
         const sizing = document.createElement("div");
         sizing.className = "layout-widget-sizing";
+        const custom = layout.widgetOptions?.[name] || {};
+        const customField = (key, value) => edit(name + "-" + key, next => {
+          const updated = readWidgetOptions({...custom, [key]: value}, name);
+          if (updated) (next.widgetOptions ??= {})[name] = updated;
+          else if (next.widgetOptions) delete next.widgetOptions[name];
+        });
+        const customTitle = detailInput("layout-title-" + name, "text", custom.title || "");
+        customTitle.dataset.key = name + "-title";
+        customTitle.maxLength = WIDGET_TITLE_LIMIT;
+        customTitle.placeholder = t.blockNames[widgetType(name)];
+        customTitle.onchange = () => customField("title", customTitle.value);
+        const choices = detailFields(
+          detailField(t.widgetDisplayName, customTitle),
+          select(name + "-accent", t.widgetAccent, [["", t.fontDefault], ...WIDGET_ACCENTS.map((value, i) =>
+            [value, t.widgetAccentNames[i]])], custom.accent || "", value => customField("accent", value)),
+          select(name + "-inset", t.widgetInset, [["", t.automatic], ["tight", t.widgetInsetTight], ["roomy", t.widgetInsetRoomy]],
+            custom.inset || "", value => customField("inset", value))
+        );
+        if (widgetType(name) === "postitem") choices.append(select(name + "-postType", t.widgetPostingType,
+          POST_ITEM_KINDS.map(kind => [kind, postItemKindLabel(kind)]), custom.postType || "T", value => customField("postType", value)));
+        const restore = button(name + "-reset-customization", t.widgetResetOptions, t.widgetResetOptions, () =>
+          edit(name + "-title", next => { if (next.widgetOptions) delete next.widgetOptions[name]; }), !Object.keys(custom).length);
+        const customization = sections(name + "-customization", t.widgetCustomization, choices, restore);
+        customization.classList.add("layout-widget-customization");
+        sizing.append(customization);
         if (visualLayout) {
           const sizes = [["auto", t.widgetAuto], ["fill", t.widgetFill], ["s", t.fontNames.s], ["m", t.fontNames.m],
             ["l", t.fontNames.l], ["xl", t.fontXl]];
@@ -7728,7 +8115,10 @@
         field.dispatchEvent(new Event("change", {bubbles: true}));
       }
     });
-    $("layout-dialog").addEventListener("close", () => {
+    const widgetFilter = $("desk-widget-filter");
+    widgetFilter.addEventListener("input", filterWidgetList);
+    dialog.addEventListener("close", () => {
+      widgetFilter.value = "";
       viewportDrafts.clear();
       viewportFocus = null;
       clearLayoutPreview();
@@ -7771,7 +8161,6 @@
     list.className = "desk-fold-settings";
     heading.textContent = t.foldedWidgets;
     list.append(heading);
-    if (!names.length) list.append(t.noVisibleWidgets);
     for (const name of names) {
       const input = document.createElement("input");
       input.type = "checkbox";
@@ -7792,6 +8181,22 @@
       list.append(row);
     }
     box.replaceChildren(list);
+    filterWidgetList();
+  }
+  function filterWidgetList() {
+    const box = $("desk-widget-list");
+    const query = normalizeWidgetQuery($("desk-widget-filter").value);
+    const rows = box.querySelectorAll(".desk-widget-setting");
+    let hasMatch = false;
+    for (const row of rows) {
+      const title = normalizeWidgetQuery(row.querySelector("label").textContent);
+      row.hidden = !title.includes(query);
+      hasMatch ||= !row.hidden;
+    }
+    box.hidden = !hasMatch;
+    const status = $("desk-widget-filter-status");
+    const message = hasMatch ? "" : rows.length ? t.noMatchingWidgets : t.noVisibleWidgets;
+    if (status.textContent !== message) status.textContent = message;
   }
   function displayModeControls(id) {
     const mode = document.createElement("select");
@@ -7907,6 +8312,8 @@
     initFullscreen();
     initDeskMore();
     initWidgets();
+    initPostItemButton(document.querySelector("[data-post-item]"));
+    initRecordWidgets();
     initAlerts();
     await initScope();
     clockView = DeskClock.create({lang, field: detailField,

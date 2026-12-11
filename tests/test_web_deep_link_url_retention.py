@@ -29,6 +29,7 @@ const controls = {
   kind: {value: ""}, search: {value: ""}, limit: {value: ""},
   sort: {value: "line"}, order: {value: "desc"},
   "open-only": {checked: false}, "group-by": {value: ""}, "items-layout-control": {},
+  "items-clear-filters": {hidden: true},
   "items-layout-list": {setAttribute(name, value) {this[name] = value;}},
   "items-layout-board": {setAttribute(name, value) {this[name] = value;}},
 };
@@ -57,15 +58,18 @@ function selectItem() {}
 let fixtureItems = [];
 async function api(path) { calls.push(path); return {items: fixtureItems, diagnostics: []}; }
 const calls = [], results = [];
+const assert = require("node:assert/strict");
 async function scenario(url, expectedTarget) {
   location.href = "https://example.invalid/" + url;
   Object.assign(controls.search, {value: ""});
   await loadItems();
+  assert.equal(controls["items-clear-filters"].hidden, true);
   const afterLoad = location.href;
   const target = query().get("id") || query().get("line");
   if (target !== expectedTarget) throw Error("initial deep-link target lost: " + afterLoad);
   controls.search.value = "fixture";
   await loadItems();
+  assert.equal(controls["items-clear-filters"].hidden, currentView() === "messages");
   const afterFilter = location.href;
   if ((query().get("id") || query().get("line")) !== expectedTarget) throw Error("filter lost target");
   results.push({afterLoad, afterFilter, api: calls.splice(0)});
@@ -77,7 +81,15 @@ async function scenario(url, expectedTarget) {
   for (const result of results) {
     if (result.api.length !== 2 || result.api.some(path => /[?&](?:id|line|items_layout)=/.test(path))) throw Error("UI state leaked to list API");
   }
-  const assert = require("node:assert/strict");
+  location.href = "https://example.invalid/?view=items&items_layout=board&blocked=true&id=task-001";
+  await loadItems();
+  assert.equal(query().get("blocked"), "true");
+  assert.equal(query().get("id"), "task-001");
+  assert.equal(new URL(calls.at(-1), location.href).searchParams.get("blocked"), "true");
+  location.href = "https://example.invalid/?view=items&blocked=false";
+  await loadItems();
+  assert.equal(query().has("blocked"), false);
+  assert.equal(new URL(calls.at(-1), location.href).searchParams.has("blocked"), false);
   location.href = "https://example.invalid/?view=items&project=demo&id=task-001";
   const initialUrl = location.href;
   syncItemsLayoutFromUrl();

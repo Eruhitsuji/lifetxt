@@ -9,7 +9,7 @@ import unittest
 from collections import Counter
 from datetime import date, timedelta
 from pathlib import Path
-from urllib.parse import parse_qs, urlsplit
+from urllib.parse import parse_qs, quote, urlsplit
 
 from tests.test_web_planner_browser import browser_path
 
@@ -89,12 +89,15 @@ class DeskLayoutBrowserTests(unittest.TestCase):
                             route.fulfill(response=response, json=config)
 
                         self.check_shared_refresh_requests(browser, port, noon, source, day)
+                        self.check_record_widgets(browser, port, noon, source, day)
                         self.check_independent_widget_copies(browser, port, noon)
                         self.check_calendar_view_recovery(
                             browser, port, noon, day, title
                         )
                         self.check_resize_focus(browser, port)
+                        self.check_clock_controls(browser, port, noon)
                         self.check_layout_portability(browser, port, noon)
+                        self.check_widget_customization(browser, port)
                         self.check_date_cards(browser, port, noon, day, title)
                         self.check_anchored_stacks(browser, port)
                         self.check_always_fold(browser, port)
@@ -541,6 +544,151 @@ class DeskLayoutBrowserTests(unittest.TestCase):
         finally:
             page.close()
 
+    def check_clock_controls(self, browser, port, noon):
+        from playwright.sync_api import expect
+
+        page = browser.new_page(viewport={"width": 390, "height": 740}, has_touch=True)
+        try:
+            page.route("**/api/config", noon)
+            page.goto(f"http://127.0.0.1:{port}/desk?lang=en&preset=clock")
+            expect(page.locator("#desk-refresh")).to_be_enabled()
+            page.locator("#layout-open").click()
+            page.locator("#clock-open").click()
+            panel = page.locator("#clock-content")
+            preview = panel.locator(".clock-preview")
+            panel.get_by_label("Seconds style").select_option("inline")
+            expect(preview).to_contain_text("12:00:")
+            panel.get_by_label("Hour format").select_option("12")
+            panel.get_by_label("AM/PM position").select_option("before")
+            expect(preview).to_contain_text("PM12:00:")
+
+            time_mode = panel.locator('[data-key="timeMode"]')
+            time_mode.select_option("custom")
+            pattern = panel.get_by_label("Custom time format")
+            pattern.fill("[Local time] HH:mm")
+            pattern.press("Tab")
+            expect(preview).to_have_text("Local time 12:00")
+            pattern.fill("[invalid]")
+            pattern.press("Tab")
+            expect(panel.get_by_role("alert")).to_contain_text("not valid")
+            expect(preview).to_have_text("Local time 12:00")
+            pattern.fill("[" + "ABCDEFGHIJ" * 8 + "] HH:mm")
+            pattern.press("Tab")
+            page.locator("#layout-close").click()
+            face = page.locator("#clock")
+            expect(face).to_contain_text("ABCDEFGHIJ" * 8)
+            self.assertTrue(face.evaluate("el => el.scrollWidth <= el.clientWidth"))
+            page.reload()
+            expect(face).to_contain_text("ABCDEFGHIJ" * 8)
+
+            page.locator("#layout-open").click()
+            page.locator("#clock-open").click()
+            style = panel.locator('[data-key="style"]')
+            style.select_option("analog")
+            panel.get_by_label("Dial markings").select_option("minutes")
+            panel.get_by_label("Dial numbers").select_option("quarters")
+            expect(preview.locator(".mark")).to_have_count(60)
+            expect(face.locator(".dial-number")).to_have_text(["12", "9", "6", "3"])
+            panel.get_by_role("checkbox", name="Show seconds", exact=True).uncheck()
+            expect(face.locator(".second")).to_have_count(0)
+            panel.get_by_role("button", name="Reset clock").click()
+            expect(style).to_have_value("digital")
+            expect(time_mode).to_have_value("standard")
+        finally:
+            page.close()
+
+    def check_widget_customization(self, browser, port):
+        from playwright.sync_api import expect
+
+        url = f"http://127.0.0.1:{port}/desk?lang=en"
+        page = browser.new_page(viewport={"width": 1440, "height": 900})
+        phone = browser.new_page(viewport={"width": 390, "height": 844}, has_touch=True)
+
+        def key(name):
+            return page.locator(f'[data-key="{name}"]')
+
+        def choose(name):
+            page.locator(f'[data-preview-widget="{name}"] .layout-tile-title').click()
+            key(f"section-{name}-customization").click()
+
+        try:
+            page.goto(url)
+            expect(page.locator("#desk-refresh")).to_be_enabled()
+            page.locator("#layout-open").click()
+            choose("tasks")
+            key("tasks-title").fill("Work & <desk>")
+            key("tasks-title").dispatch_event("change")
+            key("tasks-accent").select_option("purple")
+            key("tasks-inset").select_option("roomy")
+            expect(page.locator("#tasks-heading")).to_have_text("Work & <desk>")
+            expect(page.locator('[data-preview-widget="tasks"]')).to_have_attribute(
+                "data-widget-accent", "purple"
+            )
+            expect(page.locator("#tasks-zone")).to_have_attribute(
+                "data-widget-inset", "roomy"
+            )
+
+            choose("clock")
+            key("clock-title").fill("Workspace time")
+            key("clock-title").dispatch_event("change")
+            expect(page.locator("#clock-zone > h2")).to_have_text("Workspace time")
+            expect(page.locator("#clock-heading")).to_have_text("Desk")
+
+            key("add-widget").click()
+            page.locator("#layout-widget-query").fill("Item posting")
+            key("pick-postitem").click()
+            key("section-postitem-customization").click()
+            key("postitem-postType").select_option("J")
+            key("postitem-title").fill("Daily journal")
+            key("postitem-title").dispatch_event("change")
+            key("postitem-copy").click()
+            copy = page.locator('[data-preview-widget^="postitem~"]').get_attribute(
+                "data-preview-widget"
+            )
+            key(f"section-{copy}-customization").click()
+            expect(key(f"{copy}-postType")).to_have_value("J")
+            key(f"{copy}-postType").select_option("T")
+            key(f"{copy}-title").fill("New task")
+            key(f"{copy}-title").dispatch_event("change")
+            expect(page.locator("#postitem-heading")).to_have_text("Daily journal")
+            expect(page.locator(f'[id="{copy}-zone"] h2')).to_have_text("New task")
+            key("jump-save").click()
+            with page.expect_download() as json_file:
+                key("export-json").click()
+            exported = json.loads(Path(json_file.value.path()).read_text(encoding="utf-8"))
+            self.assertEqual(exported["widgetOptions"]["postitem"]["postType"], "J")
+            self.assertEqual(exported["widgetOptions"][copy], {"title": "New task"})
+            key("share").click()
+            phone.goto(page.url)
+            expect(phone.locator("#desk-refresh")).to_be_enabled()
+            expect(phone.locator("#tasks-heading")).to_have_text("Work & <desk>")
+            expect(phone.locator("#tasks-zone")).to_have_attribute(
+                "data-widget-accent", "purple"
+            )
+            phone.locator("#desk-jump-widgets").tap()
+            expect(
+                phone.get_by_role("button", name="Go to Work & <desk>", exact=True)
+            ).to_be_visible()
+            phone.locator("#layout-close").tap()
+            phone.locator("#desk-more").tap()
+            phone.locator("#desk-privacy").tap()
+            expect(phone.locator("#clock-zone > h2")).to_be_hidden()
+
+            page.locator("#layout-close").click()
+            page.locator("#layout-open").click()
+            choose("tasks")
+            key("tasks-reset-customization").click()
+            expect(page.locator("#tasks-heading")).to_have_text("Tasks")
+            expect(page.locator("#tasks-zone")).not_to_have_attribute(
+                "data-widget-accent", "purple"
+            )
+            expect(page.locator("#tasks-zone")).not_to_have_attribute(
+                "data-widget-inset", "roomy"
+            )
+        finally:
+            phone.close()
+            page.close()
+
     def check_layout_portability(self, browser, port, noon):
         from playwright.sync_api import expect
 
@@ -604,6 +752,7 @@ class DeskLayoutBrowserTests(unittest.TestCase):
             page.evaluate("""() => {
                 localStorage.setItem('desk-theme', 'dark');
                 localStorage.setItem('desk-clock', JSON.stringify({
+                  timeMode: 'custom', timeFormat: 'HH[ hours] mm',
                   zones: ['Asia/Tokyo'], countdowns: [{target: '2030-01-01T12:00', label: 'Private reminder'}]
                 }));
                 localStorage.setItem('desk-saved-searches', JSON.stringify({
@@ -633,6 +782,8 @@ class DeskLayoutBrowserTests(unittest.TestCase):
             )
             self.assertEqual(design["v"], 2)
             self.assertEqual(design["theme"], "dark")
+            self.assertEqual(design["layout"]["clock"]["timeMode"], "custom")
+            self.assertEqual(design["layout"]["clock"]["timeFormat"], "HH[ hours] mm")
             self.assertNotIn("countdowns", design["layout"]["clock"])
             self.assertEqual(design["editor"], {"view": "list", "guides": {"vertical": False, "horizontal": True}})
             self.assertEqual([entry["name"] for entry in design["profiles"]], ["Alternate layout"])
@@ -673,6 +824,7 @@ class DeskLayoutBrowserTests(unittest.TestCase):
                 clean.locator('[data-key="apply-json"]').click()
                 expect(clean.locator('[data-key="list"]')).to_have_attribute("aria-pressed", "true")
                 expect(clean.locator("html")).to_have_attribute("data-theme", "dark")
+                expect(clean.locator("#clock")).to_contain_text(" hours ")
                 expect(clean.locator("#tasks-zone")).to_have_attribute(
                     "data-folded", ""
                 )
@@ -1385,6 +1537,143 @@ class DeskLayoutBrowserTests(unittest.TestCase):
             if source.read_bytes() != original:
                 source.write_bytes(original)
 
+    def check_record_widgets(self, browser, port, noon, source, day):
+        from playwright.sync_api import expect
+
+        tomorrow = (date.fromisoformat(day) + timedelta(days=1)).isoformat()
+        too_far = (date.fromisoformat(day) + timedelta(days=7)).isoformat()
+        previous = (date.fromisoformat(day) - timedelta(days=1)).isoformat()
+        original = source.read_bytes()
+        records = {
+            "doingtasks": "Queue in progress",
+            "deferredtasks": "Queue deferred",
+            "pendingtasks": "Queue pending",
+            "blockedtasks": "Queue blocked",
+            "unscheduledtasks": "Queue unscheduled",
+            "undatedtasks": "Queue no deadline",
+            "scheduledtasks": "Queue scheduled",
+            "donetasks": "Queue finished today",
+            "reminders": "Queue reminder",
+            "recentnotes": "Queue latest note",
+            "notelinks": "Queue link note",
+            "recentjournals": "Queue diary",
+        }
+        settings = {
+            "cols": [
+                ["clock", "status", "next", "calendar", "tasks", "capture"],
+                list(records),
+            ],
+            "hidden": ["clock", "status", "next", "calendar", "tasks", "capture"],
+            "ratio": "balanced",
+            "font": "m",
+        }
+        page = browser.new_page(
+            viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True
+        )
+        url = f"http://127.0.0.1:{port}/desk?lang=en"
+        calls = Counter()
+
+        def count_request(route):
+            request = urlsplit(route.request.url)
+            calls[(request.path, request.query)] += 1
+            route.continue_()
+
+        try:
+            source.write_bytes(
+                (
+                    '[/] T "Queue in progress" area:queue-area\n'
+                    '[>] T "Queue deferred"\n'
+                    '[?] T "Queue pending"\n'
+                    '[ ] T "Queue prerequisite" id:queue-prerequisite\n'
+                    '[ ] T "Queue blocked" depends_on:queue-prerequisite\n'
+                    f'[ ] T "Queue unscheduled" due:{tomorrow}\n'
+                    '[ ] T "Queue no deadline"\n'
+                    f'[ ] T "Queue scheduled" do:{tomorrow}T10:00\n'
+                    f'[ ] T "Queue beyond window" do:{too_far}T10:00\n'
+                    f'[x] T "Queue finished today" done:{day}T08:00\n'
+                    f'[x] T "Queue finished yesterday" done:{previous}T08:00\n'
+                    f'[ ] R "Queue reminder" on:{tomorrow} at:14:00\n'
+                    f'[-] R "Queue cancelled reminder" at:{tomorrow}T15:00\n'
+                    f'[N] N "Queue latest note" updated:{day}T10:00\n'
+                    f'[N] N "Queue link note" created:{previous} url:https://example.com/desk\n'
+                    '[N] N "Queue unsafe link" url:javascript:alert(1)\n'
+                    f'[N] J "Queue diary" on:{day}\n'
+                    + "".join(
+                        f'[ ] T "Queue excess {number}" do:{too_far}\n'
+                        for number in range(35)
+                    )
+                ).encode()
+            )
+            page.route("**/api/config", noon)
+            page.route(
+                "**/api/areas",
+                lambda route: route.fulfill(json={"areas": [{"name": "queue-area"}]}),
+            )
+            page.goto(url)
+            expect(page.locator("#desk-refresh")).to_be_enabled()
+            for name in records:
+                expect(page.locator(f"#{name}-zone")).to_be_hidden()
+            page.locator("#layout-open").tap()
+            page.locator('[data-key="add-widget"]').tap()
+            page.locator("#layout-widget-query").fill("In-progress tasks")
+            page.locator('[data-key="pick-doingtasks"]').tap()
+            page.locator("#layout-close").tap()
+            expect(page.locator("#doingtasks")).to_contain_text("Queue in progress")
+            page.reload()
+            expect(page.locator("#doingtasks")).to_contain_text("Queue in progress")
+
+            page.route("**/api/items?*", count_request)
+            page.route("**/api/agenda?*", count_request)
+            page.goto(url + "&layout=" + quote(json.dumps({"v": 1, **settings})))
+            expect(page.locator("#desk-refresh")).to_be_enabled()
+            for name, title in records.items():
+                expect(page.locator(f"#{name}")).to_contain_text(title)
+            self.assertEqual(calls[("/api/items", "type=T")], 1)
+            self.assertEqual(calls[("/api/items", "type=N,ordinary-notes")], 1)
+            week_end = (date.fromisoformat(day) + timedelta(days=6)).isoformat()
+            self.assertEqual(calls[("/api/agenda", f"from={day}&to={week_end}")], 1)
+            expect(page.locator("#scheduledtasks")).not_to_contain_text(
+                "Queue beyond window"
+            )
+            expect(page.locator("#donetasks")).not_to_contain_text("finished yesterday")
+            expect(page.locator("#reminders")).to_contain_text("14:00")
+            expect(page.locator("#reminders")).not_to_contain_text("cancelled reminder")
+            expect(page.locator("#notelinks")).not_to_contain_text("unsafe link")
+            expect(page.locator("#doingtasks .task button")).to_have_count(0)
+            expect(page.locator("#undatedtasks .task")).to_have_count(30)
+            expect(page.locator("#count-undatedtasks")).to_contain_text("30 / ")
+
+            page.locator("#notelinks .task [role=button]").tap()
+            expect(page.locator("#detail-heading")).to_have_text("Queue link note")
+            expect(page.locator("#detail-content a")).to_have_attribute(
+                "href", "https://example.com/desk"
+            )
+            page.locator("#detail-close").tap()
+            page.locator("#desk-more").tap()
+            page.locator("#desk-privacy").tap()
+            expect(page.locator("#notelinks-zone")).to_be_hidden()
+            page.locator("#desk-privacy").tap()
+
+            scope = page.locator("#desk-scope")
+            scope.select_option(label="queue-area")
+            expect(page.locator("#notelinks")).to_have_text("No matching records.")
+            expect(page.locator("#doingtasks")).to_contain_text("Queue in progress")
+            scope.select_option(value="")
+            expect(page.locator("#notelinks")).to_contain_text("Queue link note")
+
+            source.write_bytes(original)
+            page.locator("#desk-refresh").tap()
+            expect(page.locator("#notelinks")).to_have_text("No matching records.")
+            expect(page.locator("#count-notelinks")).to_be_hidden()
+            page.goto(page.url.replace("lang=en", "lang=ja"))
+            expect(page.locator("#doingtasks-heading")).to_have_text("進行中タスク")
+            expect(page.locator("#notelinks")).to_have_text(
+                "該当する項目はありません。"
+            )
+        finally:
+            page.close()
+            source.write_bytes(original)
+
     def check_deadline_horizon(self, browser, port, noon, day):
         from playwright.sync_api import expect
 
@@ -1735,6 +2024,26 @@ class DeskLayoutBrowserTests(unittest.TestCase):
         shortcut.tap()
         expect(panel).to_be_visible()
         expect(panel.get_by_role("button", name="Go to Commands")).to_have_count(0)
+        widget_filter = panel.get_by_role("searchbox", name="Filter by widget name")
+        status = panel.get_by_role("status")
+        expect(
+            panel.get_by_role("button", name="Go to Tasks", exact=True)
+        ).to_be_visible()
+        widget_filter.fill("no matching title")
+        expect(status).to_have_text("No matching widgets.")
+        expect(
+            panel.get_by_role("button", name="Go to Tasks", exact=True)
+        ).to_have_count(0)
+        widget_filter.fill("")
+        expect(status).to_be_empty()
+        expect(
+            panel.get_by_role("button", name="Go to Tasks", exact=True)
+        ).to_be_visible()
+        widget_filter.fill("  ＩＴＥＭ sear  ")
+        expect(
+            panel.get_by_role("button", name="Go to Tasks", exact=True)
+        ).to_have_count(0)
+        expect(widget_filter).to_be_focused()
         panel.get_by_label("Item search", exact=True).check()
         expect(search).to_have_attribute("data-folded", "")
         panel.get_by_role("button", name="Go to Item search", exact=True).tap()
@@ -1744,10 +2053,19 @@ class DeskLayoutBrowserTests(unittest.TestCase):
         expect(search.locator('input[name="q"]')).to_be_in_viewport()
 
         shortcut.tap()
+        expect(widget_filter).to_have_value("")
         expect(mode).to_have_value("auto")
+        widget_filter.fill("Item search")
         mode.focus()
         mode.select_option("desktop")
         expect(mode).to_be_focused()
+        expect(widget_filter).to_have_value("Item search")
+        expect(
+            panel.get_by_role("button", name="Go to Item search", exact=True)
+        ).to_be_visible()
+        expect(
+            panel.get_by_role("button", name="Go to Tasks", exact=True)
+        ).to_have_count(0)
         expect(panel.locator("[data-desk-display-current]")).to_have_text(
             "Current display: Desktop"
         )
@@ -1762,6 +2080,18 @@ class DeskLayoutBrowserTests(unittest.TestCase):
         expect(mode).to_have_value("auto")
         page.keyboard.press("Escape")
         expect(shortcut).to_be_visible()
+
+        page.set_viewport_size({"width": 1280, "height": 800})
+        page.goto(f"http://127.0.0.1:{port}/desk?lang=ja&preset=workday")
+        expect(page.locator("body")).to_have_attribute("data-desk-mode", "desktop")
+        expect(page.locator("#desk-refresh")).to_be_enabled()
+        page.locator("#layout-open").click()
+        page.locator("#desk-widgets-open").click()
+        panel.get_by_role("searchbox", name="ウィジェット名で絞り込む").fill(
+            "アイテム検"
+        )
+        expect(panel.get_by_role("button", name="アイテム検索へ移動")).to_be_visible()
+        expect(panel.get_by_role("button", name="タスクへ移動")).to_have_count(0)
 
     def check_display_modes(self, page, port):
         from playwright.sync_api import expect
@@ -1842,7 +2172,15 @@ class DeskLayoutBrowserTests(unittest.TestCase):
         expect(tasks).not_to_have_attribute("data-folded", "")
         self.assertEqual(raw, page.evaluate("localStorage.getItem('desk-layout')"))
         viewport = page.locator("#cols").bounding_box()
-        self.assertGreater(viewport["height"], 480)
+        self.assertGreater(
+            viewport["height"],
+            480,
+            page.evaluate("""() => Object.fromEntries(
+                ['#desk', '.toolbar', '#desk-more-controls', '#cols', '#desk-jump']
+                    .map(selector => [selector, document.querySelector(selector)
+                        .getBoundingClientRect().toJSON()])
+            )"""),
+        )
         self.assertLessEqual(
             viewport["y"] + viewport["height"], shortcuts.bounding_box()["y"]
         )

@@ -1185,3 +1185,224 @@ class DeskCockpitBrowserTests(unittest.TestCase):
                     }"""
                 )
                 expect(phone.locator("#desk-jump")).to_be_visible()
+
+    def test_item_posting_dialog(self):
+        try:
+            from fastapi.testclient import TestClient
+            from playwright.sync_api import expect, sync_playwright
+        except ImportError:
+            self.skipTest("Optional Web/Playwright dependencies unavailable")
+
+        from lifetxt import bootstrap_legacy_surfaces
+
+        bootstrap_legacy_surfaces()
+        from lifetxt.webapp import create_app
+
+        with (
+            tempfile.TemporaryDirectory() as directory,
+            sync_playwright() as playwright,
+        ):
+            executable = browser_path() or playwright.chromium.executable_path
+            if not Path(executable).is_file():
+                self.skipTest("Optional Chromium unavailable")
+            source = Path(directory, "life.txt")
+            source.write_text('[ ] T "Original task"\n', encoding="utf-8")
+            app = create_app(
+                paths=[str(source)], config={"web": {"revision_mode": "required"}}
+            )
+            with (
+                TestClient(app) as client,
+                playwright.chromium.launch(
+                    executable_path=executable, headless=True, args=["--no-sandbox"]
+                ) as browser,
+            ):
+                fault = None
+                posts = []
+
+                def serve(route):
+                    nonlocal fault
+                    request = route.request
+                    url = urlsplit(request.url)
+                    posting = url.path == "/api/items" and request.method == "POST"
+                    if posting:
+                        posts.append(request.post_data_json)
+                        self.assertTrue(request.headers.get("if-match"))
+                        if fault == "concurrent":
+                            with source.open("a", encoding="utf-8") as handle:
+                                handle.write('[ ] T "Concurrent update"\n')
+                    response = client.request(
+                        request.method,
+                        url.path + ("?" + url.query if url.query else ""),
+                        content=request.post_data_buffer,
+                        headers={
+                            name: value
+                            for name, value in request.headers.items()
+                            if name in {"content-type", "if-match"}
+                        },
+                    )
+                    if posting and fault == "unknown":
+                        self.assertEqual(response.status_code, 201)
+                        route.fulfill(status=503, json={"detail": "Response lost"})
+                    else:
+                        route.fulfill(
+                            status=response.status_code,
+                            headers=dict(response.headers),
+                            body=response.content,
+                        )
+
+                page = browser.new_page(
+                    viewport={"width": 390, "height": 844},
+                    is_mobile=True,
+                    has_touch=True,
+                )
+                page.route("http://desk.test/**", serve)
+                page.goto("http://desk.test/desk?lang=ja")
+                expect(page.locator("#desk-refresh")).to_be_enabled()
+                zone = page.locator("#postitem-zone")
+                expect(zone).to_be_hidden()
+                page.locator("#layout-open").tap()
+                page.locator('[data-key="add-widget"]').tap()
+                page.locator("#layout-widget-query").fill("アイテムの投稿")
+                page.locator('[data-key="pick-postitem"]').tap()
+                page.locator("#layout-close").tap()
+                opener = zone.get_by_role("button", name="新規アイテム")
+                opener.tap()
+                dialog = page.locator("#detail-dialog")
+                title = dialog.locator("#post-item-title")
+                form = dialog.locator("#desk-post-item-form")
+                type_select = form.locator("#post-item-type")
+                status = form.locator("#post-item-status")
+                submit = dialog.get_by_role("button", name="投稿", exact=True)
+                expect(title).to_be_focused()
+                expect(type_select.locator("option")).to_have_count(9)
+                expect(status).to_have_value("[ ]")
+                page.keyboard.press("Escape")
+                expect(dialog).to_be_hidden()
+                expect(opener).to_be_focused()
+                self.assertEqual(posts, [])
+
+                opener.tap()
+                title.fill("Posted task")
+                dialog.locator("#post-item-due").fill("2030-01-02")
+                dialog.locator("#post-item-project").fill("Desk project")
+                dialog.locator("#post-item-tag").fill("planning")
+                form.locator("textarea").fill("First line\nSecond line")
+                fault = "concurrent"
+                with page.expect_response(
+                    lambda response: (
+                        response.url.endswith("/api/items")
+                        and response.request.method == "POST"
+                    )
+                ) as conflict:
+                    submit.tap()
+                self.assertEqual(conflict.value.status, 409)
+                expect(dialog.locator("#detail-error")).to_contain_text("更新")
+                expect(title).to_have_value("Posted task")
+                expect(form.locator("textarea")).to_have_value(
+                    "First line\nSecond line"
+                )
+                self.assertNotIn("Posted task", source.read_text(encoding="utf-8"))
+                fault = None
+                submit.tap()
+                expect(dialog).to_be_hidden()
+                expect(opener).to_be_focused()
+                self.assertEqual(
+                    posts[-1]["details"],
+                    {
+                        "due": ["2030-01-02"],
+                        "project": ["Desk project"],
+                        "tag": ["planning"],
+                        "body": ["First line\nSecond line"],
+                    },
+                )
+                self.assertEqual(
+                    source.read_text(encoding="utf-8").count("Posted task"), 1
+                )
+
+                opener.tap()
+                title.fill("Posted event")
+                type_select.select_option("E")
+                dialog.locator("#post-item-on").fill("2030-01-03")
+                dialog.locator("#post-item-start").fill("15:00")
+                dialog.locator("#post-item-end").fill("14:00")
+                submit.tap()
+                expect(dialog.locator("#detail-error")).not_to_be_empty()
+                self.assertEqual(len(posts), 2)
+                dialog.locator("#post-item-end").fill("16:00")
+                submit.tap()
+                expect(dialog).to_be_hidden()
+                self.assertEqual(
+                    posts[-1]["details"],
+                    {"from": ["2030-01-03T15:00"], "to": ["2030-01-03T16:00"]},
+                )
+
+                opener.tap()
+                title.fill("Posted message")
+                type_select.select_option("M")
+                expect(dialog.locator("#post-item-sender")).to_have_value("self")
+                submit.tap()
+                expect(dialog).to_be_visible()
+                self.assertEqual(len(posts), 3)
+                dialog.locator("#post-item-recipient").fill("teammate")
+                submit.tap()
+                expect(dialog).to_be_hidden()
+                self.assertEqual(
+                    posts[-1]["details"],
+                    {"sender": ["self"], "recipient": ["teammate"]},
+                )
+
+                opener.tap()
+                title.fill("Posted status")
+                type_select.select_option("S")
+                expect(status).to_have_value("[/]")
+                dialog.locator("#post-item-state").fill("working")
+                dialog.locator("#post-item-from").fill("2030-01-03T14:00")
+                submit.tap()
+                expect(dialog).to_be_hidden()
+                self.assertEqual(
+                    posts[-1]["details"],
+                    {
+                        "state": ["working"],
+                        "person": ["self"],
+                        "from": ["2030-01-03T14:00"],
+                    },
+                )
+
+                opener.tap()
+                title.fill("Posted note")
+                type_select.select_option("N")
+                expect(status).to_have_value("[N]")
+                fault = "unknown"
+                submit.tap()
+                expect(dialog.locator("#detail-error")).to_contain_text("投稿結果")
+                expect(submit).to_be_disabled()
+                expect(title).to_have_value("Posted note")
+                title.press("Enter")
+                self.assertEqual(len(posts), 6)
+                self.assertEqual(
+                    source.read_text(encoding="utf-8").count("Posted note"), 1
+                )
+
+                page.evaluate("""() => {
+                  const layout = JSON.parse(localStorage.getItem("desk-layout"));
+                  const copy = "postitem~0123456789ab";
+                  layout.cols.at(-1).push(copy);
+                  layout.widgetOptions = {postitem: {postType: "J"}, [copy]: {postType: "E"}};
+                  localStorage.setItem("desk-layout", JSON.stringify(layout));
+                }""")
+                page.reload()
+                expect(page.locator("#desk-refresh")).to_be_enabled()
+                opener.tap()
+                expect(type_select).to_have_value("J")
+                expect(status).to_have_value("[N]")
+                page.keyboard.press("Escape")
+                page.locator('[id="postitem~0123456789ab-zone"] [data-post-item]').tap()
+                expect(type_select).to_have_value("E")
+                expect(status).to_have_value("[ ]")
+                page.keyboard.press("Escape")
+
+                app.state.read_only = True
+                page.goto("http://desk.test/desk?lang=en")
+                expect(page.locator("#desk-refresh")).to_be_enabled()
+                expect(zone.get_by_role("heading", name="Item posting")).to_be_visible()
+                expect(zone.get_by_role("button", name="New item")).to_be_disabled()

@@ -1909,6 +1909,19 @@ Add **Priority matrix** from **Screen layout → Add widget**. The four quadrant
 
 Mood uses a small line chart for the last 14 days with breaks where records are missing. In **Summary → Project progress**, choose the project to show in the small chart. Automatic selection uses the project with the most tasks.
 
+Select a widget and open **Customization** to set its display name, accent color, or horizontal padding. The display name also appears in the preview and the widget navigation list. Item posting also offers **Initial posting type**. For example, use the original for tasks and a copy for journal entries. Settings are saved per widget and included in layout URLs and JSON. **Reset customization** restores these settings for the selected widget.
+
+Add **Item posting** from **Settings → Screen layout → Add widget**. Select **New item**, then enter the type, status, and title. The form shows fields for the selected type, such as a deadline, scheduled time, or recipient. You can also enter a project, tag, and multiline body. For an event, enter a date for an all-day event, add a start time for a timed event, or enter start and end times for a same-day range. Select **Post item** to save to the workspace. If the form reports an unknown result, check the item list before creating a new post.
+
+**Task and record widgets**
+
+In **Settings → Screen layout → Add widget**, choose a list to place on Desk.
+
+- **Tasks** — In-progress tasks, Deferred tasks, Pending tasks, Blocked tasks, Unscheduled tasks, Tasks without deadlines, Scheduled tasks (7 days), and Tasks completed today.
+- **Other records** — Reminders (7 days), Recent notes, Notes with links, and Recent journals.
+
+The seven-day lists cover today and the following six days, using the workspace calendar. Scheduled tasks use planning dates, while Tasks without deadlines checks for `due`. Tasks completed today uses `done`. Notes with links shows notes with HTTP or HTTPS `url` values. Select a title for details. Each list follows the Desk scope and shows up to 30 rows. The header shows both the number shown and total when more rows match.
+
 **Export personal backup** optionally includes extra time zones and countdowns, saved-search criteria, and the small-chart project. Both options start unchecked. The import preview identifies the settings to replace. Only saved-search slots present in the backup are replaced. Share URLs and design JSON exclude these personal settings.
 
 Under **Settings → Layout → Add widget**, add **Period progress** or **Date countdown**. Set the start and end of a period, or choose a fixed target, the next timed event (up to 30 days ahead), or the next open deadline. Date-only deadlines use the end of their date. Linked targets follow the current scope, and the workspace clock determines the time. Copies can use different targets, and **Density → Small chart** shows the compact view. Select the clock-settings option in a personal backup to carry fixed dates to another browser.
@@ -1950,6 +1963,8 @@ When the calendar's day view is set to a graphical view (24-hour clock or timeli
 Add **Upcoming deadlines** and select it in the layout preview. Set **Deadline view** to **Timeline** and choose a **Time horizon** of 7, 14, 30, or 90 days. Deadlines are grouped by date from today through the selected horizon, with longer bars for busier days. Overdue items appear in a separate group at the end. Select an item to open its details. When linked to a Calendar date other than today, the widget shows only deadlines for that day. Choose **List** to switch back. Timeline settings are saved and shared with the layout.
 
 **Settings → Clock** and the Clock card in the layout editor both open the clock options. Choose from digital, large digital or analog; size; 12- or 24-hour; seconds; the date format (including a custom format that uses the same tokens as the top-bar clock); weekday, week number and day of year; up to six other time zones; progress bars for today, this week (starting Monday) and this year; up to six named countdowns to chosen dates and times, with optional seconds; and the time until today's next event. All times use the workspace clock. The settings are saved only in this browser; an unusable saved value falls back to its default.
+
+In **Time display**, use **Standard** to set the hour’s leading zero, the AM/PM position in 12-hour mode, and whether seconds are small or the same size as hours and minutes. Small seconds are omitted in the mobile widget. Choose **Custom** and enter a format such as `HH:mm:ss` or `A h:mm` to control exactly what the digital clock displays. In analog mode, choose hour marks, minute marks, or no marks, and choose which numbers to show. The preview updates when you change an option or leave the custom format field. Use **Reset clock** to restore the defaults.
 
 The **Status** widget shows your current state, activity, start time, and elapsed time. Select **Change**, pick a standard state or **Custom…**, and optionally enter an activity. Select **Set** or press Enter in a text field to record it and close the previous state in one step, as in Quick Status. **End current status** closes the active state. Setting the same state keeps its start time and title unless **Restart even if this status is already current** is checked. The form keeps your input if saving fails. If the data changed elsewhere, close and reopen the form to review the latest state before saving again.
 

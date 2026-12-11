@@ -9,7 +9,7 @@ import unittest
 from collections import Counter
 from datetime import date, timedelta
 from pathlib import Path
-from urllib.parse import parse_qs, urlsplit
+from urllib.parse import parse_qs, quote, urlsplit
 
 from tests.test_web_planner_browser import browser_path
 
@@ -89,6 +89,7 @@ class DeskLayoutBrowserTests(unittest.TestCase):
                             route.fulfill(response=response, json=config)
 
                         self.check_shared_refresh_requests(browser, port, noon, source, day)
+                        self.check_record_widgets(browser, port, noon, source, day)
                         self.check_independent_widget_copies(browser, port, noon)
                         self.check_calendar_view_recovery(
                             browser, port, noon, day, title
@@ -1442,6 +1443,143 @@ class DeskLayoutBrowserTests(unittest.TestCase):
             page.close()
             if source.read_bytes() != original:
                 source.write_bytes(original)
+
+    def check_record_widgets(self, browser, port, noon, source, day):
+        from playwright.sync_api import expect
+
+        tomorrow = (date.fromisoformat(day) + timedelta(days=1)).isoformat()
+        too_far = (date.fromisoformat(day) + timedelta(days=7)).isoformat()
+        previous = (date.fromisoformat(day) - timedelta(days=1)).isoformat()
+        original = source.read_bytes()
+        records = {
+            "doingtasks": "Queue in progress",
+            "deferredtasks": "Queue deferred",
+            "pendingtasks": "Queue pending",
+            "blockedtasks": "Queue blocked",
+            "unscheduledtasks": "Queue unscheduled",
+            "undatedtasks": "Queue no deadline",
+            "scheduledtasks": "Queue scheduled",
+            "donetasks": "Queue finished today",
+            "reminders": "Queue reminder",
+            "recentnotes": "Queue latest note",
+            "notelinks": "Queue link note",
+            "recentjournals": "Queue diary",
+        }
+        settings = {
+            "cols": [
+                ["clock", "status", "next", "calendar", "tasks", "capture"],
+                list(records),
+            ],
+            "hidden": ["clock", "status", "next", "calendar", "tasks", "capture"],
+            "ratio": "balanced",
+            "font": "m",
+        }
+        page = browser.new_page(
+            viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True
+        )
+        url = f"http://127.0.0.1:{port}/desk?lang=en"
+        calls = Counter()
+
+        def count_request(route):
+            request = urlsplit(route.request.url)
+            calls[(request.path, request.query)] += 1
+            route.continue_()
+
+        try:
+            source.write_bytes(
+                (
+                    '[/] T "Queue in progress" area:queue-area\n'
+                    '[>] T "Queue deferred"\n'
+                    '[?] T "Queue pending"\n'
+                    '[ ] T "Queue prerequisite" id:queue-prerequisite\n'
+                    '[ ] T "Queue blocked" depends_on:queue-prerequisite\n'
+                    f'[ ] T "Queue unscheduled" due:{tomorrow}\n'
+                    '[ ] T "Queue no deadline"\n'
+                    f'[ ] T "Queue scheduled" do:{tomorrow}T10:00\n'
+                    f'[ ] T "Queue beyond window" do:{too_far}T10:00\n'
+                    f'[x] T "Queue finished today" done:{day}T08:00\n'
+                    f'[x] T "Queue finished yesterday" done:{previous}T08:00\n'
+                    f'[ ] R "Queue reminder" on:{tomorrow} at:14:00\n'
+                    f'[-] R "Queue cancelled reminder" at:{tomorrow}T15:00\n'
+                    f'[N] N "Queue latest note" updated:{day}T10:00\n'
+                    f'[N] N "Queue link note" created:{previous} url:https://example.com/desk\n'
+                    '[N] N "Queue unsafe link" url:javascript:alert(1)\n'
+                    f'[N] J "Queue diary" on:{day}\n'
+                    + "".join(
+                        f'[ ] T "Queue excess {number}" do:{too_far}\n'
+                        for number in range(35)
+                    )
+                ).encode()
+            )
+            page.route("**/api/config", noon)
+            page.route(
+                "**/api/areas",
+                lambda route: route.fulfill(json={"areas": [{"name": "queue-area"}]}),
+            )
+            page.goto(url)
+            expect(page.locator("#desk-refresh")).to_be_enabled()
+            for name in records:
+                expect(page.locator(f"#{name}-zone")).to_be_hidden()
+            page.locator("#layout-open").tap()
+            page.locator('[data-key="add-widget"]').tap()
+            page.locator("#layout-widget-query").fill("In-progress tasks")
+            page.locator('[data-key="pick-doingtasks"]').tap()
+            page.locator("#layout-close").tap()
+            expect(page.locator("#doingtasks")).to_contain_text("Queue in progress")
+            page.reload()
+            expect(page.locator("#doingtasks")).to_contain_text("Queue in progress")
+
+            page.route("**/api/items?*", count_request)
+            page.route("**/api/agenda?*", count_request)
+            page.goto(url + "&layout=" + quote(json.dumps({"v": 1, **settings})))
+            expect(page.locator("#desk-refresh")).to_be_enabled()
+            for name, title in records.items():
+                expect(page.locator(f"#{name}")).to_contain_text(title)
+            self.assertEqual(calls[("/api/items", "type=T")], 1)
+            self.assertEqual(calls[("/api/items", "type=N,ordinary-notes")], 1)
+            week_end = (date.fromisoformat(day) + timedelta(days=6)).isoformat()
+            self.assertEqual(calls[("/api/agenda", f"from={day}&to={week_end}")], 1)
+            expect(page.locator("#scheduledtasks")).not_to_contain_text(
+                "Queue beyond window"
+            )
+            expect(page.locator("#donetasks")).not_to_contain_text("finished yesterday")
+            expect(page.locator("#reminders")).to_contain_text("14:00")
+            expect(page.locator("#reminders")).not_to_contain_text("cancelled reminder")
+            expect(page.locator("#notelinks")).not_to_contain_text("unsafe link")
+            expect(page.locator("#doingtasks .task button")).to_have_count(0)
+            expect(page.locator("#undatedtasks .task")).to_have_count(30)
+            expect(page.locator("#count-undatedtasks")).to_contain_text("30 / ")
+
+            page.locator("#notelinks .task [role=button]").tap()
+            expect(page.locator("#detail-heading")).to_have_text("Queue link note")
+            expect(page.locator("#detail-content a")).to_have_attribute(
+                "href", "https://example.com/desk"
+            )
+            page.locator("#detail-close").tap()
+            page.locator("#desk-more").tap()
+            page.locator("#desk-privacy").tap()
+            expect(page.locator("#notelinks-zone")).to_be_hidden()
+            page.locator("#desk-privacy").tap()
+
+            scope = page.locator("#desk-scope")
+            scope.select_option(label="queue-area")
+            expect(page.locator("#notelinks")).to_have_text("No matching records.")
+            expect(page.locator("#doingtasks")).to_contain_text("Queue in progress")
+            scope.select_option(value="")
+            expect(page.locator("#notelinks")).to_contain_text("Queue link note")
+
+            source.write_bytes(original)
+            page.locator("#desk-refresh").tap()
+            expect(page.locator("#notelinks")).to_have_text("No matching records.")
+            expect(page.locator("#count-notelinks")).to_be_hidden()
+            page.goto(page.url.replace("lang=en", "lang=ja"))
+            expect(page.locator("#doingtasks-heading")).to_have_text("進行中タスク")
+            expect(page.locator("#notelinks")).to_have_text(
+                "該当する項目はありません。"
+            )
+        finally:
+            page.close()
+            source.write_bytes(original)
 
     def check_deadline_horizon(self, browser, port, noon, day):
         from playwright.sync_api import expect

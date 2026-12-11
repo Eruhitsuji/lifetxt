@@ -1909,6 +1909,15 @@ Add **Priority matrix** from **Screen layout → Add widget**. The four quadrant
 
 Mood uses a small line chart for the last 14 days with breaks where records are missing. In **Summary → Project progress**, choose the project to show in the small chart. Automatic selection uses the project with the most tasks.
 
+**Task and record widgets**
+
+In **Settings → Screen layout → Add widget**, choose a list to place on Desk.
+
+- **Tasks** — In-progress tasks, Deferred tasks, Pending tasks, Blocked tasks, Unscheduled tasks, Tasks without deadlines, Scheduled tasks (7 days), and Tasks completed today.
+- **Other records** — Reminders (7 days), Recent notes, Notes with links, and Recent journals.
+
+The seven-day lists cover today and the following six days, using the workspace calendar. Scheduled tasks use planning dates, while Tasks without deadlines checks for `due`. Tasks completed today uses `done`. Notes with links shows notes with HTTP or HTTPS `url` values. Select a title for details. Each list follows the Desk scope and shows up to 30 rows. The header shows both the number shown and total when more rows match.
+
 **Export personal backup** optionally includes extra time zones and countdowns, saved-search criteria, and the small-chart project. Both options start unchecked. The import preview identifies the settings to replace. Only saved-search slots present in the backup are replaced. Share URLs and design JSON exclude these personal settings.
 
 Under **Settings → Layout → Add widget**, add **Period progress** or **Date countdown**. Set the start and end of a period, or choose a fixed target, the next timed event (up to 30 days ahead), or the next open deadline. Date-only deadlines use the end of their date. Linked targets follow the current scope, and the workspace clock determines the time. Copies can use different targets, and **Density → Small chart** shows the compact view. Select the clock-settings option in a personal backup to carry fixed dates to another browser.

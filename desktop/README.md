@@ -101,6 +101,21 @@ the desktop app's native notification controls. Closing it leaves the
 server running. Start the app without `--server-url` to open the local
 companion server.
 
+## Desktop window settings
+
+Use the native **Desktop** menu. It appears in the system menu bar on
+macOS and inside the app window on Windows and Linux.
+
+- **Always on Top** pins or unpins the current window immediately. The app
+  restores this preference on the next launch, including when you connect
+  to an existing server.
+- **Startup Page (Next Launch)** selects **Home**, **Desk**, **Planner**,
+  or **Capture** for the next local launch. Home is the default. When you
+  pass `--server-url`, the supplied URL determines the initial page.
+
+The app saves these settings on the current device, separately from
+lifetxt's workspace configuration.
+
 ## Local runtime behavior (both build modes)
 
 The window shows a "Starting lifetxt…" placeholder, then navigates to the
@@ -120,8 +135,10 @@ default.
 
 Open **Notifications**, switch on **Automatic alerts**, and use **Send test
 notification** to check the OS notification settings. The switch is saved in
-the app's configuration directory across restarts. Minimizing the app keeps
-the Web UI running. Closing the app stops its notification checks.
+the app's configuration directory across restarts. Automatic OS alerts are
+checked while the main Web UI is open, including when the window is minimized.
+If the app starts on Desk or Planner, open the main Web UI to run those checks.
+Closing the app stops its notification checks.
 
 The desktop uses the same recipients and notification times as the Web UI.
 OS banners show a generic message. Open the Notifications view to read the
@@ -161,7 +178,7 @@ Recorded as explicit follow-up candidates rather than gaps:
   SmartScreen and macOS Gatekeeper warnings, matching #570's own recorded
   limitation for the underlying binaries).
 - Auto-update.
-- System tray icon, native menu bar, auto-launch-on-login.
+- System tray icon and auto-launch-on-login.
 - A first-run file picker / "create or open life.txt" UI in the Tauri
   shell itself -- the served Web UI already owns that flow; this shell
   does not duplicate it.

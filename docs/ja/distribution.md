@@ -558,6 +558,11 @@ installer を download -> lifetxt Desktop を install -> 起動 -> app が表示
 
 事前の Python・pip・uv・Rust・lifetxt CLI の install は不要です。
 
+ネイティブの **Desktop** メニューから、**Always on Top** でウィンドウを
+常に手前に表示できます。**Startup Page (Next Launch)** では、次回の
+ローカル起動時に開く画面を Home・Desk・Planner・Capture から選べます。
+設定は端末ごとに保存され、`--server-url` で起動した場合は指定した URL を開きます。
+
 ### 構成：引き続き companion process、bundle された runtime を追加
 
 lifetxt Desktop（[`desktop/`](../../desktop/)、issue #233 の元の design）は、
@@ -652,8 +657,7 @@ clean な runner 上の CI には影響しないと考えられる理由につ�
   standalone binary についての制限と同じです。
 - macOS/Linux の desktop installer build は CI 上に組み込まれていますが、
   この project 自身の（Windows のみの）開発 sandbox では検証していません。
-- auto-update・system tray icon・native menu bar は、issue 自体の scope
-  に従い、明示的な未実装の follow-up のままです。
+- 自動更新とシステムトレイ対応はデスクトップ版の改善計画（#2005）で追跡します。
 
 ### contributor 向け install と end-user 向け install の違い
 

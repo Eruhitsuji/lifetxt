@@ -549,6 +549,11 @@ download installer -> install lifetxt Desktop -> launch -> the app appears
 
 No prior Python, pip, uv, Rust, or lifetxt CLI install required.
 
+In the native **Desktop** menu, **Always on Top** pins the window right
+away, and **Startup Page (Next Launch)** chooses Home, Desk, Planner, or
+Capture for future local launches. Both preferences are saved on this
+device. A launch with `--server-url` opens the supplied URL.
+
 ### Architecture: still a companion process, now with a bundled runtime
 
 lifetxt Desktop ([`desktop/`](../../desktop/), issue #233's original design)
@@ -643,8 +648,8 @@ not claimed as tested.
   own recorded limitation for the underlying standalone binaries.
 - macOS/Linux desktop-installer builds are wired in CI but have not been
   verified on this project's own (Windows-only) development sandbox.
-- Auto-update, a system tray icon, and native menu bar remain explicit,
-  unimplemented follow-ups per the issue's own scope.
+- Auto-update and system tray support are tracked in the desktop
+  improvement plan (#2005).
 
 ### Contributor vs. end-user installs
 

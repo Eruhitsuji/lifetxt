@@ -5610,10 +5610,13 @@ capabilities:
       Python code added or changed; no standalone Python-bundled
       distributable in this slice. An explicit --server-url can also open an
       existing HTTP(S) Web UI without spawning a child or granting native alerts.
+      The Desktop menu stores a local startup page and an always-on-top
+      preference on the device.
     status: active
     owner: Eruhitsuji
     source_requirements:
       - req-desktop-app-server-url
+      - req-desktop-app-window-preferences
       - req-desktop-native-notification-delivery
       - req-desktop-app-backend-locator
       - req-desktop-app-server-spawn
@@ -5624,6 +5627,8 @@ capabilities:
       - desktop/src-tauri/build.rs
       - desktop/src-tauri/tauri.conf.json
       - desktop/src-tauri/src/main.rs
+      - desktop/src-tauri/src/desktop_menu.rs
+      - desktop/src-tauri/src/preferences.rs
       - desktop/src-tauri/src/server_url.rs
       - desktop/src-tauri/dist/index.html
       - desktop/src-tauri/icons/icon.png
@@ -5634,7 +5639,9 @@ capabilities:
     public_interfaces:
       - desktop/src-tauri (cargo build / cargo run)
       - lifetxt_desktop --server-url <http-or-https-url>
+      - Desktop > Always on Top / Startup Page (Next Launch)
     tests_or_evidence:
+      - Rust tests in desktop/src-tauri/src/preferences.rs cover defaults, persistence, and unsupported startup values.
       - 'cargo build and cargo build --release both succeed on this session''s environment (Rust GNU toolchain, installed via scoop, since MSVC Build Tools are not present; existing MinGW-w64 gcc from MSYS2 used as the linker)'
       - 'live: real built lifetxt_desktop.exe (debug) launched with the venv on PATH -- Get-CimInstance confirmed a real lifetxt.exe child process spawned as "lifetxt" serve --host 127.0.0.1 --port <port> with the app as its parent; curl against that exact port''s /api/health returned 200/ok:true'
       - 'live: window-region screenshot confirmed the window actually navigated to and rendered the real served lifetxt Web UI (Items view, life.txt title, dashboard tabs), not the static loading placeholder'
@@ -5648,6 +5655,7 @@ capabilities:
       - 'live: re-verified the happy path after the fix -- the spawned child''s CommandLine now shows the full resolved absolute path rather than the bare name; /api/health and graceful-close cleanup both still confirmed working'
       - 'live: the health-check timeout branch specifically -- a minimal locally-compiled decoy answering --version but never responding to serve was placed ahead of the real install on PATH; after the 15s bound, the window showed the exact designed timeout message, and the decoy process was confirmed killed afterward, showing cleanup also fires on this error path'
     related_issues:
+      - https://github.com/Eruhitsuji/lifetxt/issues/2003
       - https://github.com/Eruhitsuji/lifetxt/issues/233
       - https://github.com/Eruhitsuji/lifetxt/issues/1652
     related_pull_requests:

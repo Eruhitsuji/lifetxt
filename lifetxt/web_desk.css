@@ -1840,11 +1840,11 @@ body[data-desk-mode="desktop"] #cols:not([data-flow])
 .widget-body > .task:first-of-type, .widget-body > :is(#search, #attention, .saved-search-results) > .task:first-child { margin-top: 2px; }
 @media (pointer: coarse) { .zone { --desk-field-h: 40px; } }
 
-[data-widget-accent="blue"] { --widget-accent: #4385dc; }
-[data-widget-accent="green"] { --widget-accent: #2e9b73; }
-[data-widget-accent="amber"] { --widget-accent: #bc831f; }
-[data-widget-accent="red"] { --widget-accent: #dc6273; }
-[data-widget-accent="purple"] { --widget-accent: #9270d6; }
+[data-widget-accent="blue"] { --widget-accent: var(--info); }
+[data-widget-accent="green"] { --widget-accent: var(--ok); }
+[data-widget-accent="amber"] { --widget-accent: var(--warn); }
+[data-widget-accent="red"] { --widget-accent: var(--danger); }
+[data-widget-accent="purple"] { --widget-accent: var(--violet); }
 :is(.zone, .layout-display-widget)[data-widget-accent] { border-block-start: 3px solid var(--widget-accent); }
 .zone[data-widget-inset="tight"] { --widget-inset: 8px; }
 .zone[data-widget-inset="roomy"] { --widget-inset: clamp(12px, 7cqi, 28px); }

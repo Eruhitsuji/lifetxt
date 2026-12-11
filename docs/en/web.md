@@ -1909,6 +1909,8 @@ Add **Priority matrix** from **Screen layout → Add widget**. The four quadrant
 
 Mood uses a small line chart for the last 14 days with breaks where records are missing. In **Summary → Project progress**, choose the project to show in the small chart. Automatic selection uses the project with the most tasks.
 
+Select a widget and open **Customization** to set its display name, accent color, or horizontal padding. The display name also appears in the preview and the widget navigation list. Item posting also offers **Initial posting type**. For example, use the original for tasks and a copy for journal entries. Settings are saved per widget and included in layout URLs and JSON. **Reset customization** restores these settings for the selected widget.
+
 Add **Item posting** from **Settings → Screen layout → Add widget**. Select **New item**, then enter the type, status, and title. The form shows fields for the selected type, such as a deadline, scheduled time, or recipient. You can also enter a project, tag, and multiline body. For an event, enter a date for an all-day event, add a start time for a timed event, or enter start and end times for a same-day range. Select **Post item** to save to the workspace. If the form reports an unknown result, check the item list before creating a new post.
 
 **Task and record widgets**

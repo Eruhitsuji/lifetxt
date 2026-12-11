@@ -504,6 +504,17 @@
     postItemStatuses: ["Open", "In progress", "Done", "Cancelled", "Deferred", "Pending", "Record"],
   });
   t.blockNames.postitem = t.postItemWidget;
+  Object.assign(t, lang === "ja" ? {
+    widgetCustomization: "個別設定", widgetDisplayName: "表示名", widgetAccent: "アクセント色",
+    widgetInset: "左右の余白", widgetInsetTight: "狭い", widgetInsetRoomy: "広い",
+    widgetPostingType: "投稿フォームの初期種類", widgetResetOptions: "個別設定を初期化",
+    widgetAccentNames: ["青", "緑", "黄", "赤", "紫"],
+  } : {
+    widgetCustomization: "Customization", widgetDisplayName: "Display name", widgetAccent: "Accent color",
+    widgetInset: "Horizontal padding", widgetInsetTight: "Narrow", widgetInsetRoomy: "Wide",
+    widgetPostingType: "Initial posting type", widgetResetOptions: "Reset customization",
+    widgetAccentNames: ["Blue", "Green", "Amber", "Red", "Purple"],
+  });
 
   const workspaceButton = (label, action) => {
     const button = document.createElement("button");
@@ -2159,13 +2170,13 @@
     error.scrollIntoView({block: "nearest"});
   }
 
-  function initPostItemButton(button) {
+  function initPostItemButton(button, name = "postitem") {
     button.disabled = !writable;
     if (!writable) button.title = t.readonly;
-    button.onclick = openPostItemDialog;
+    button.onclick = () => openPostItemDialog(layout.widgetOptions?.[name]?.postType);
   }
 
-  function openPostItemDialog() {
+  function openPostItemDialog(initialType = "T") {
     if (!writable || busy()) return;
     const dialog = $("detail-dialog"), close = $("detail-close");
     const form = document.createElement("form"), fields = document.createElement("fieldset");
@@ -2190,10 +2201,8 @@
       J: [["on", t.evDate, "date", date]],
     };
 
-    type.append(...searchKinds.flatMap((kind, index) => {
-      if (!Object.hasOwn(definitions, kind)) return [];
-      return [new Option(kind === "N" ? t.kinds[searchKinds.indexOf("ordinary-notes")] : t.kinds[index], kind)];
-    }));
+    type.append(...POST_ITEM_KINDS.map(kind => new Option(postItemKindLabel(kind), kind)));
+    type.value = initialType;
     status.append(...searchStatuses.map((value, index) => new Option(t.postItemStatuses[index], value)));
     const showType = () => {
       const kind = type.value;
@@ -4051,6 +4060,7 @@
   const searchFields = ["q", "type", "status", "tag", "project"];
   const searchKinds = ["T", "E", "D", "R", "H", "ordinary-notes", "N", "S", "M", "J"];
   const searchStatuses = ["[ ]", "[/]", "[x]", "[-]", "[>]", "[?]", "[N]"];
+  const postItemKindLabel = kind => t.kinds[searchKinds.indexOf(kind === "N" ? "ordinary-notes" : kind)];
   const savedSearchKey = "desk-saved-searches";
   const savedSearches = new Map(), searchRequests = new Map();
   let searchQuery = null, editingSearch = "", attentionRequest = 0, attentionData = null;
@@ -4154,7 +4164,9 @@
   function refreshSearchHeading(name) {
     const title = savedSearches.get(name)?.title || t.savedSearchTitle;
     t.blockNames[name] = title;
-    $(name + "-heading").textContent = title;
+    const heading = $(name + "-heading");
+    if (heading.hasAttribute("data-default-widget-title")) heading.dataset.defaultWidgetTitle = title;
+    else heading.textContent = title;
     const criteria = $(name + "-zone").querySelector(".saved-search-criteria");
     const values = savedSearches.get(name)?.values || {};
     const labels = {q: t.searchText, type: t.type, status: t.statusLabel, tag: t.searchTag, project: t.searchProject};
@@ -4166,7 +4178,7 @@
       return chip;
     }));
     for (const [action, label] of [["refresh", t.refresh], ["edit", t.editBtn]]) {
-      $(name + "-zone").querySelector('[data-action="' + action + '"]').setAttribute("aria-label", label + ": " + title);
+      $(name + "-zone").querySelector('[data-action="' + action + '"]').setAttribute("aria-label", label + ": " + widgetTitle(name));
     }
   }
   function openSavedSearch(name, values) {
@@ -5079,10 +5091,16 @@
     search: 200, attention: 168, scratch: 180, postitem: 84, period: 98, datecountdown: 98};
   const AUTO_HEIGHTS = {clock: 124, status: 92, next: 56, capture: 88, calendar: 420, tasks: 400,
     commands: 200, search: 400, focuswork: 240, timer: 400, statistics: 400, postitem: 100, period: 144, datecountdown: 144};
+  const WIDGET_ACCENTS = ["blue", "green", "amber", "red", "purple"];
+  const WIDGET_INSETS = ["tight", "roomy"];
+  const WIDGET_TITLE_LIMIT = 48;
+  const POST_ITEM_KINDS = ["T", "E", "D", "R", "H", "N", "S", "M", "J"];
   const widgetType = name => name.split("~")[0];
   const isCopy = name => name.includes("~");
   const copyLimit = 32;
   function widgetTitle(name) {
+    const custom = layout.widgetOptions?.[name]?.title;
+    if (custom) return custom;
     const type = widgetType(name);
     if (!isCopy(name)) return t.blockNames[type];
     const copies = layout.cols.flat().filter(id => widgetType(id) === type && isCopy(id));
@@ -5144,6 +5162,8 @@
     ...(validTrackWidths(v.widths, v.cols.length) ? {widths: [...v.widths]} : {}),
     ...(Object.keys(v.sizes || {}).length ? {sizes: {...v.sizes}} : {}),
     ...(Object.keys(v.summaryRows || {}).length ? {summaryRows: {...v.summaryRows}} : {}),
+    ...(Object.keys(v.widgetOptions || {}).length ? {widgetOptions: Object.fromEntries(
+      Object.entries(v.widgetOptions).map(([name, options]) => [name, {...options}]))} : {}),
     ...(Object.keys(v.views || {}).length ? {views: {...v.views}} : {}),
     ...(Object.keys(v.stackPosition || {}).length ? {stackPosition: {...v.stackPosition}} : {}),
     ...(Object.keys(v.collapseToFit || {}).length ? {collapseToFit: {...v.collapseToFit}} : {}),
@@ -5239,6 +5259,22 @@
     if (valid(value.end)) setting.end = value.end;
     return Object.keys(setting).length ? setting : null;
   }
+  function readWidgetTitle(value) {
+    if (typeof value !== "string") return "";
+    const text = value.trim();
+    return text.length <= WIDGET_TITLE_LIMIT && !/[\x00-\x1f\x7f]/.test(text) ? text : "";
+  }
+  function readWidgetOptions(value, name) {
+    const options = {};
+    const title = readWidgetTitle(value?.title);
+    if (title) options.title = title;
+    if (WIDGET_ACCENTS.includes(value?.accent)) options.accent = value.accent;
+    if (WIDGET_INSETS.includes(value?.inset)) options.inset = value.inset;
+    if (widgetType(name) === "postitem" && POST_ITEM_KINDS.includes(value?.postType) && value.postType !== "T") {
+      options.postType = value.postType;
+    }
+    return Object.keys(options).length ? options : null;
+  }
   function readLayout(saved) {
     const v = addMissing(saved);
     if (!validLayout(v)) return null;
@@ -5261,6 +5297,7 @@
       heightGrowth: entries(v.heightGrowth, value => value === "fill" || value === "none" ? value : null),
       summaryRows: entries(v.summaryRows, n => Number.isInteger(n) && n >= 1 && n <= 5 ? n : null),
       views: entries(v.views, (mode, name) => viewModesFor(widgetType(name)).includes(mode) ? mode : null),
+      widgetOptions: entries(v.widgetOptions, readWidgetOptions),
       spans: entries(v.spans, (n, name) => {
         const start = v.cols.findIndex(col => col.includes(name));
         const size = number(n, 1, v.cols.length - start);
@@ -5541,7 +5578,7 @@
       initCommandWidget(zone);
     } else if (type === "postitem") {
       const button = source.querySelector("[data-post-item]").cloneNode(true);
-      initPostItemButton(button);
+      initPostItemButton(button, name);
       body.append(button);
     } else {
       head.append(workspaceButton(t.openWidget, () => showExpandedWidget(type, true)));
@@ -5557,7 +5594,7 @@
           text.textContent = fields[index].value;
           field.replaceWith(text);
         });
-        snapshot.querySelectorAll("input, select, textarea, [hidden], .zh, .desk-date-controls, .desk-panel-refresh, .desk-widget-actions, .habit-actions, .desk-widget-summary, .desk-folded-widget, .desk-collapse-widget, #desk-pomo-settings")
+        snapshot.querySelectorAll("input, select, textarea, [hidden], .zh, .desk-custom-widget-heading, .desk-date-controls, .desk-panel-refresh, .desk-widget-actions, .habit-actions, .desk-widget-summary, .desk-folded-widget, .desk-collapse-widget, #desk-pomo-settings")
           .forEach(node => node.remove());
         for (const control of snapshot.querySelectorAll("button, a")) {
           const text = document.createElement("span");
@@ -5999,6 +6036,50 @@
     setWidths(initialWidths);
     return {setWidths, disconnect() { observer.disconnect(); cancelAnimationFrame(frame); }};
   }
+  function applyWidgetDecoration(element, {accent, inset} = {}) {
+    if (accent) element.dataset.widgetAccent = accent;
+    else element.removeAttribute("data-widget-accent");
+    if (inset) element.dataset.widgetInset = inset;
+    else element.removeAttribute("data-widget-inset");
+  }
+  function applyWidgetHeading(zone, name, title) {
+    const header = zone.querySelector(":scope > .zh > h2, :scope > .status-card > .status-label");
+    if (header) {
+      if (title) {
+        if (!header.hasAttribute("data-default-widget-title")) header.dataset.defaultWidgetTitle = header.textContent;
+        if (header.textContent !== title) header.textContent = title;
+      } else if (header.hasAttribute("data-default-widget-title")) {
+        header.textContent = header.dataset.defaultWidgetTitle;
+        delete header.dataset.defaultWidgetTitle;
+      }
+      return;
+    }
+    // The clock, next event and quick add have no local heading in the default layout.
+    let heading = zone.querySelector(":scope > .desk-custom-widget-heading");
+    if (!title) {
+      if (!heading) return;
+      heading.remove();
+      if (name !== "clock") {
+        const fallback = zone.dataset.defaultWidgetLabel;
+        if (fallback) zone.setAttribute("aria-labelledby", fallback);
+        else zone.removeAttribute("aria-labelledby");
+        delete zone.dataset.defaultWidgetLabel;
+      }
+      return;
+    }
+    if (!heading) {
+      heading = document.createElement("h2");
+      heading.className = "desk-custom-widget-heading";
+      heading.id = name + "-custom-title";
+      if (name !== "clock") {
+        zone.dataset.defaultWidgetLabel = zone.getAttribute("aria-labelledby") || "";
+        zone.setAttribute("aria-labelledby", heading.id);
+      }
+      zone.prepend(heading);
+    }
+    if (heading.textContent !== title) heading.textContent = title;
+  }
+
   function applyLayout() {
     const active = document.activeElement.closest("#cols") ? document.activeElement : null;
     const block = active?.dataset.block;
@@ -6055,8 +6136,10 @@
         if (isCopy(name)) {
           zone.dataset.widgetCopy = name;
           zone.setAttribute("aria-label", widgetTitle(name));
-          zone.querySelector(".zh > h2").textContent = widgetTitle(name);
-        }
+          const heading = zone.querySelector(".zh > h2"), title = widgetTitle(name);
+          if (heading.textContent !== title) heading.textContent = title;
+        } else applyWidgetHeading(zone, name, layout.widgetOptions?.[name]?.title);
+        applyWidgetDecoration(zone, layout.widgetOptions?.[name]);
         zone.hidden = name !== expanded && !shown.includes(name);
         if (name === expanded) continue;
         renderFoldedWidget(zone, name);
@@ -6739,6 +6822,7 @@
       const widget = document.createElement("div");
       const column = layout.cols.findIndex(col => col.includes(name));
       widget.className = "layout-display-widget";
+      applyWidgetDecoration(widget, layout.widgetOptions?.[name]);
       widget.dataset.previewWidget = name;
       widget.dataset.widget = name;
       widget.dataset.dropColumn = String(column);
@@ -7079,6 +7163,7 @@
           if (Object.hasOwn(next[key] || {}, sourceName)) next[key][name] = next[key][sourceName];
         }
         if (next.dateCards?.[sourceName]) (next.dateCards ??= {})[name] = {...next.dateCards[sourceName]};
+        if (next.widgetOptions?.[sourceName]) (next.widgetOptions ??= {})[name] = {...next.widgetOptions[sourceName]};
         if (widgetType(sourceName) === "deadlines") {
           (next.deadlineCopies ??= {})[name] = deadlineHorizonOf(next, sourceName) || 0;
         }
@@ -7463,6 +7548,31 @@
         summaryRows.querySelector("select").setAttribute("aria-label", widgetTitle(name) + ": " + t.summaryRows);
         const sizing = document.createElement("div");
         sizing.className = "layout-widget-sizing";
+        const custom = layout.widgetOptions?.[name] || {};
+        const customField = (key, value) => edit(name + "-" + key, next => {
+          const updated = readWidgetOptions({...custom, [key]: value}, name);
+          if (updated) (next.widgetOptions ??= {})[name] = updated;
+          else if (next.widgetOptions) delete next.widgetOptions[name];
+        });
+        const customTitle = detailInput("layout-title-" + name, "text", custom.title || "");
+        customTitle.dataset.key = name + "-title";
+        customTitle.maxLength = WIDGET_TITLE_LIMIT;
+        customTitle.placeholder = t.blockNames[widgetType(name)];
+        customTitle.onchange = () => customField("title", customTitle.value);
+        const choices = detailFields(
+          detailField(t.widgetDisplayName, customTitle),
+          select(name + "-accent", t.widgetAccent, [["", t.fontDefault], ...WIDGET_ACCENTS.map((value, i) =>
+            [value, t.widgetAccentNames[i]])], custom.accent || "", value => customField("accent", value)),
+          select(name + "-inset", t.widgetInset, [["", t.automatic], ["tight", t.widgetInsetTight], ["roomy", t.widgetInsetRoomy]],
+            custom.inset || "", value => customField("inset", value))
+        );
+        if (widgetType(name) === "postitem") choices.append(select(name + "-postType", t.widgetPostingType,
+          POST_ITEM_KINDS.map(kind => [kind, postItemKindLabel(kind)]), custom.postType || "T", value => customField("postType", value)));
+        const restore = button(name + "-reset-customization", t.widgetResetOptions, t.widgetResetOptions, () =>
+          edit(name + "-title", next => { if (next.widgetOptions) delete next.widgetOptions[name]; }), !Object.keys(custom).length);
+        const customization = sections(name + "-customization", t.widgetCustomization, choices, restore);
+        customization.classList.add("layout-widget-customization");
+        sizing.append(customization);
         if (visualLayout) {
           const sizes = [["auto", t.widgetAuto], ["fill", t.widgetFill], ["s", t.fontNames.s], ["m", t.fontNames.m],
             ["l", t.fontNames.l], ["xl", t.fontXl]];

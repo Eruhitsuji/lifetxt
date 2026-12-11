@@ -10,6 +10,9 @@ from pathlib import Path
 from lifetxt.web_assets import DESK_HTML_PAGE, PLANNER_HTML_PAGE
 
 
+DESK_LAYOUT_START = "  // ---- Layout:"
+
+
 @unittest.skipUnless(shutil.which("node"), "Node.js unavailable")
 class LayoutUrlTests(unittest.TestCase):
     def test_versioned_layout_round_trips_without_losing_url_context(self):
@@ -75,7 +78,7 @@ assert.equal(layoutUrl.read(longer, 6144).ignored.length, 2200);
             Path(__file__).resolve().parents[1] / "lifetxt/web_desk.js"
         ).read_text(encoding="utf-8")
         settings = script[
-            script.index("  const INFORMATION") : script.index("  let layout =")
+            script.index(DESK_LAYOUT_START) : script.index("  let layout =")
         ]
         resize_start = script.index("  function setColumnCount")
         resize_end = script.index("\n  }\n", resize_start) + len("\n  }\n")
@@ -94,6 +97,7 @@ const expanded = readLayout(legacy);
 assert.deepEqual(expanded.cols, [legacy.cols[0], [...legacy.cols[1], ...EXTRAS]]);
 assert.deepEqual(expanded.hidden, EXTRAS);
 assert.ok(expanded.hidden.includes("commands"));
+for (const widget of RECORD_WIDGET_NAMES) assert.ok(expanded.hidden.includes(widget), widget);
 assert.equal(expanded.deadlineHorizon, undefined);
 assert.equal(expanded.calendarView, undefined);
 assert.equal(expanded.summaryView, undefined);
@@ -180,7 +184,7 @@ assert.equal(layout.clock.countdowns[0].label, "Private");
             Path(__file__).resolve().parents[1] / "lifetxt/web_desk.js"
         ).read_text(encoding="utf-8")
         settings = script[
-            script.index("  const INFORMATION") : script.index("  let layout =")
+            script.index(DESK_LAYOUT_START) : script.index("  let layout =")
         ]
         grid = script[
             script.index("  function widgetFlow") : script.index(
@@ -245,7 +249,7 @@ assert.equal(mobile.tasks.top, 274);
             Path(__file__).resolve().parents[1] / "lifetxt/web_desk.js"
         ).read_text(encoding="utf-8")
         sections = (
-            ("  const INFORMATION", "  let layout ="),
+            (DESK_LAYOUT_START, "  let layout ="),
             ("  function freeWidgetPositions", "  function mountFreeLayout"),
         )
         code = (
@@ -430,7 +434,7 @@ assert.equal(nextPreviewTile(tall, [
             Path(__file__).resolve().parents[1] / "lifetxt/web_desk.js"
         ).read_text(encoding="utf-8")
         sections = (
-            ("  const INFORMATION", "  let layout ="),
+            (DESK_LAYOUT_START, "  let layout ="),
             ("  function widgetHeight", "  function sizeZone"),
             ("  function widgetFlow", "  const landscapeWidths"),
             ("  function fillFlowHeights", "  function mountFlow"),
@@ -530,7 +534,7 @@ assert.deepEqual(Object.values(placed).map(spot => spot.height), [284, 400, 120]
         script = (
             Path(__file__).resolve().parents[1] / "lifetxt/web_desk.js"
         ).read_text(encoding="utf-8")
-        start = script.index("  const INFORMATION")
+        start = script.index(DESK_LAYOUT_START)
         settings = script[start : script.index("  let layout =", start)]
         code = (
             settings
@@ -576,7 +580,7 @@ assert.deepEqual(readLayout({...old, spans: {search2: 9, tasks: 2, unknown: 4}})
             Path(__file__).resolve().parents[1] / "lifetxt/web_desk.js"
         ).read_text(encoding="utf-8")
         settings = script[
-            script.index("  const INFORMATION") : script.index("  let layout =")
+            script.index(DESK_LAYOUT_START) : script.index("  let layout =")
         ]
         code = (
             settings

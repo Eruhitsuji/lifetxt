@@ -1238,13 +1238,13 @@
   const calendarRange = (view = mode, day = selectedDate()) => view === "month" ? monthRange() :
     {from: day, to: view === "week" ? addDays(day, 6) : day};
   const calendarKey = (view, {from, to}) => view + ":" + from + ":" + to;
-  function loadCalendarPanel() {
+  function loadCalendarPanel(readAgenda = api) {
     const wanted = mode, day = selectedDate(), range = calendarRange(wanted, day);
     const key = calendarKey(wanted, range);
     preparePanelView("calendar", key);
     failedCalendar = "";
     if (shownCalendar !== key) renderTimeline();
-    const agenda = (from, to) => scoped("/api/agenda?from=" + from + "&to=" + to);
+    const agenda = (from, to) => () => readAgenda(scoped("/api/agenda?from=" + from + "&to=" + to));
     const paths = [agenda(range.from, range.to), scopedList("/api/items?type=E,T")];
     if (today < range.from || today > range.to) paths.push(agenda(today, today));
     return loadPanel("calendar", paths, (calendar, elist, agendaToday = calendar) => {
@@ -1859,6 +1859,7 @@
     items = []; events = []; loaded = false; shownCalendar = ""; failedCalendar = ""; nextFailed = false; attentionData = null;
     delete $("attention-feedback").dataset.lastUpdated;
     for (const name of new Set(["tasks", "attention", ...INFORMATION, ...deadlineWidgets()])) note(name, t.loading);
+    for (const name of RECORD_WIDGET_NAMES) $("count-" + name).hidden = true;
     for (const name of ["overdue", "today", "next", "habits", "messages", "deadlines"]) $("count-" + name).textContent = "";
     renderTimeline();
     updateNext(wallNow());
@@ -2164,15 +2165,19 @@
     return group;
   }
 
+  function detailHttpUrl(text) {
+    if (!/^https?:\/\//i.test(text)) return null;
+    try {
+      const url = new URL(text);
+      return ["http:", "https:"].includes(url.protocol) ? url : null;
+    } catch (_) { return null; }
+  }
   function appendDetailUrls(container, value) {
     for (const [index, entry] of [value].flat().entries()) {
       if (index) container.append(document.createElement("br"));
       const text = String(entry);
-      let url;
-      if (/^https?:\/\//i.test(text)) {
-        try { url = new URL(text); } catch (_) {}
-      }
-      if (!url || !["http:", "https:"].includes(url.protocol)) {
+      const url = detailHttpUrl(text);
+      if (!url) {
         container.append(document.createTextNode(text));
         continue;
       }
@@ -3924,8 +3929,8 @@
     }
     text.append(list);
   }
-  function widgetItem(item, description, ref = item) {
-    const row = infoRow(ref.title, description, null, item || ref, ref.due || "", item);
+  function widgetItem(item, description, ref = item, day = "") {
+    const row = infoRow(ref.title, description, null, item || ref, ref.due || day, item, day);
     cardTags(row.querySelector(".tt"), item || ref);
     if (item?.status) row.dataset.status = item.status;
     if ((item || ref)?.type) row.dataset.kind = (item || ref).type;
@@ -4589,8 +4594,112 @@
       }
     }, fail);
   }
-  function loadInfoPanel(name, readCommandCenter = api) {
+  function initRecordWidgets() {
+    for (const [name, [ja, en]] of Object.entries(RECORD_WIDGETS)) {
+      const title = t.blockNames[name] = lang === "ja" ? ja : en;
+      const zone = document.createElement("section"), header = document.createElement("div");
+      const heading = document.createElement("h2"), count = document.createElement("span");
+      const body = document.createElement("div");
+      zone.id = name + "-zone";
+      zone.className = "zone widget-zone";
+      zone.hidden = true;
+      zone.setAttribute("aria-labelledby", name + "-heading");
+      header.className = "zh";
+      heading.id = name + "-heading";
+      heading.textContent = title;
+      count.id = "count-" + name;
+      count.className = "pill pill-info";
+      count.hidden = true;
+      header.append(heading, count);
+      body.id = name;
+      body.className = "zb widget-body";
+      body.tabIndex = 0;
+      body.setAttribute("aria-live", "polite");
+      zone.append(header, body);
+      $("col-0").append(zone);
+    }
+  }
+
+  const recordWidgetStatuses = {doingtasks: "[/]", deferredtasks: "[>]", pendingtasks: "[?]"};
+  const recordWidgetPaths = {
+    tasks: "/api/items?type=T",
+    blocked: "/api/items?type=T&blocked=true",
+    notes: "/api/items?type=N,ordinary-notes",
+    journals: "/api/items?type=J",
+    reminders: "/api/items?type=R",
+  };
+  const recordValues = (item, key) => [item.details?.[key] || []].flat().filter(Boolean);
+  function recordDate(value) {
+    if (validDay(value)) return value;
+    if (!/^\d{4}-\d\d-\d\dT\d\d:\d\d/.test(value) || !Number.isFinite(Date.parse(value))) return "";
+    return deskWallStamp(value, clock?.offset ?? -new Date().getTimezoneOffset(), workspaceDayFormatter);
+  }
+  function newestRecordDate(item, keys, day = "") {
+    return keys.flatMap(key => recordValues(item, key)).map(recordDate)
+      .filter(date => date && (!day || date.slice(0, 10) === day)).sort().at(-1) || "";
+  }
+  function recordWidgetRows(name, records) {
+    const status = recordWidgetStatuses[name];
+    if (status) return records.filter(item => item.status === status).map(item => ({item}));
+    if (name === "unscheduledtasks" || name === "undatedtasks") {
+      const keys = name === "unscheduledtasks" ? ["do", "at", "on", "from", "moved_to"] : ["due"];
+      return records.filter(item => openDeskTask(item) && !keys.some(key => recordValues(item, key).length))
+        .map(item => ({item}));
+    }
+    if (name === "blockedtasks") return records.map(item => ({item}));
+    const completed = name === "donetasks";
+    return records.flatMap(item => {
+      if (item.status === "[-]" || completed && item.status !== "[x]") return [];
+      if (name === "notelinks" && !recordValues(item, "url").some(detailHttpUrl)) return [];
+      const diaryDate = name === "recentjournals" ? newestRecordDate(item, ["on", "at", "from"]) : "";
+      const date = completed ? newestRecordDate(item, ["done"], today) :
+        diaryDate || newestRecordDate(item, ["updated", "created"]);
+      return completed && !date ? [] : [{item, date}];
+    }).sort((a, b) => b.date.localeCompare(a.date) || (b.item.line || 0) - (a.item.line || 0));
+  }
+  function scheduledWidgetRows(name, agenda, records, from, to) {
+    const type = name === "scheduledtasks" ? "T" : "R";
+    const byLocation = new Map(records.map(item => [itemLocation(item), item]));
+    const seen = new Set();
+    return buildWeek(agenda.records || [], from, to, clock?.offset ?? -new Date().getTimezoneOffset(), workspaceDayFormatter)
+      .flatMap(entry => {
+        if (entry.kind !== type || !openDeskTask(entry.record) || !calendarScheduleKeys.has(entry.key)) return [];
+        const location = itemLocation(entry.record);
+        const key = JSON.stringify([location, entry.record.source_id, entry.day, entry.time]);
+        if (seen.has(key)) return [];
+        seen.add(key);
+        return [{item: byLocation.get(location), ref: entry.record, date: [entry.day, entry.time].filter(Boolean).join(" "), day: entry.day}];
+      });
+  }
+  function renderRecordWidget(name, rows) {
+    const limit = 30, shown = rows.slice(0, limit), count = $("count-" + name);
+    count.hidden = !rows.length;
+    count.textContent = rows.length > limit ? limit + " / " + rows.length : String(rows.length);
+    fill(name, shown.map(({item, ref = item, date = "", day = ""}) => {
+      const description = [date.replace("T", " ").slice(0, 16), first(item || ref, "project")].filter(Boolean).join(" · ");
+      return widgetItem(item, description, ref, day);
+    }), lang === "ja" ? "該当する項目はありません。" : "No matching records.");
+  }
+  function loadRecordWidget(name, readList = path => readPath(scopedList(path)), readAgenda = api) {
+    const group = RECORD_WIDGETS[name][2], from = today;
+    const reset = message => {
+      $("count-" + name).hidden = true;
+      note(name, message);
+    };
+    preparePanelView(name, from, () => reset(t.loading));
+    const failure = () => reset(t.loadFailed);
+    if (group === "agenda") {
+      const to = addDays(from, 6), path = scoped("/api/agenda?from=" + from + "&to=" + to);
+      const source = name === "scheduledtasks" ? recordWidgetPaths.tasks : recordWidgetPaths.reminders;
+      return loadPanel(name, [() => readAgenda(path), () => readList(source)], (agenda, list) =>
+        renderRecordWidget(name, scheduledWidgetRows(name, agenda, list.items || [], from, to)), failure);
+    }
+    return loadPanel(name, [() => readList(recordWidgetPaths[group])], list =>
+      renderRecordWidget(name, recordWidgetRows(name, list.items || [])), failure);
+  }
+  function loadInfoPanel(name, readCommandCenter = api, readList, readAgenda) {
     if (!widgetVisible(name)) return;
+    if (Object.hasOwn(RECORD_WIDGETS, name)) return loadRecordWidget(name, readList, readAgenda);
     if (name === "deadlines") return loadDeadlineWidgets(readCommandCenter).then(results => !results.includes(false));
     const onFirstFailure = () => fill(name, [], t.loadFailed);
     if (name === "matrix") {
@@ -4630,18 +4739,20 @@
     const mine = ++generation;
     // Share only identical reads in this refresh. A panel retry or a load
     // after a write must fetch a fresh snapshot, even if this load is pending.
-    const commandCenterReads = new Map();
-    const readCommandCenter = path => {
-      if (!commandCenterReads.has(path)) commandCenterReads.set(path, api(path));
-      return commandCenterReads.get(path);
+    const apiReads = new Map(), listReads = new Map();
+    const readOnce = (cache, path, read) => {
+      if (!cache.has(path)) cache.set(path, read(path));
+      return cache.get(path);
     };
+    const readApi = path => readOnce(apiReads, path, api);
+    const readList = path => readOnce(listReads, path, path => readPath(scopedList(path)));
     $("desk-date").value = selectedDate();
     $("open-top").href = "/?lang=" + lang;
     updatePlannerLink();
     const results = await Promise.all([
-      loadSearch(), ...SAVED_SEARCH_SLOTS.map(loadSavedSearch), loadAttention(readCommandCenter),
-      loadFocus(), loadBookmarks(), loadStatusPanel(), loadTasksPanel(readCommandCenter), loadCalendarPanel(),
-      ...INFORMATION.map(name => loadInfoPanel(name, readCommandCenter)), loadDateTargets()
+      loadSearch(), ...SAVED_SEARCH_SLOTS.map(loadSavedSearch), loadAttention(readApi),
+      loadFocus(), loadBookmarks(), loadStatusPanel(), loadTasksPanel(readApi), loadCalendarPanel(readApi),
+      ...INFORMATION.map(name => loadInfoPanel(name, readApi, readList, readApi)), loadDateTargets()
     ]);
     return mine === generation ? !results.includes(false) : latestLoad;
   }
@@ -4781,7 +4892,22 @@
     scheduleRefresh();
   }
   // ---- Layout: per-browser arrangement of the screen blocks ----
-  const INFORMATION = ["habits", "messages", "deadlines", "summary", "inbox", "review", "statistics", "mood", "matrix", "balance", "focushistory", "lifecalendar"];
+  const RECORD_WIDGETS = {
+    doingtasks: ["進行中タスク", "In-progress tasks", "tasks"],
+    deferredtasks: ["保留タスク", "Deferred tasks", "tasks"],
+    pendingtasks: ["確認待ちタスク", "Pending tasks", "tasks"],
+    blockedtasks: ["依存関係で停止中", "Blocked tasks", "blocked"],
+    unscheduledtasks: ["予定未設定タスク", "Unscheduled tasks", "tasks"],
+    undatedtasks: ["期限未設定タスク", "Tasks without deadlines", "tasks"],
+    scheduledtasks: ["予定タスク（7日間）", "Scheduled tasks (7 days)", "agenda"],
+    donetasks: ["今日完了したタスク", "Tasks completed today", "tasks"],
+    reminders: ["リマインダー（7日間）", "Reminders (7 days)", "agenda"],
+    recentnotes: ["最近のノート", "Recent notes", "notes"],
+    notelinks: ["リンク付きノート", "Notes with links", "notes"],
+    recentjournals: ["最近の日誌", "Recent journals", "journals"],
+  };
+  const RECORD_WIDGET_NAMES = Object.keys(RECORD_WIDGETS);
+  const INFORMATION = [...RECORD_WIDGET_NAMES, "habits", "messages", "deadlines", "summary", "inbox", "review", "statistics", "mood", "matrix", "balance", "focushistory", "lifecalendar"];
   const SAVED_SEARCH_SLOTS = ["search1", "search2", "search3"];
   const DATE_CARD_TYPES = ["period", "datecountdown"];
   const WIDGETS = [...DATE_CARD_TYPES, "commands", "search", "attention", "scratch", "focuswork", "bookmarks", "timer", ...SAVED_SEARCH_SLOTS];
@@ -7833,6 +7959,7 @@
     initFullscreen();
     initDeskMore();
     initWidgets();
+    initRecordWidgets();
     initAlerts();
     await initScope();
     clockView = DeskClock.create({lang, field: detailField,

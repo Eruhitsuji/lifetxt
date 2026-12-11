@@ -37,6 +37,15 @@ class DeskPageTests(unittest.TestCase):
         self.assertIn("detail-dialog", r.text)
         self.assertNotIn("__DESK_", r.text)
 
+    def test_relationship_map_widget_is_served_and_wired(self):
+        r = self.client.get("/desk")
+        self.assertIn('id="relations-zone"', r.text)
+        self.assertIn('"relations"', r.text)
+        self.assertIn("renderRelations", r.text)
+        self.assertIn("desk-relation-map", r.text)
+        self.assertIn('id="activity-zone"', r.text)
+        self.assertIn("renderActivity", r.text)
+
     def test_week_toggle_present(self):
         r = self.client.get("/desk")
         self.assertIn('id="mode-week"', r.text)

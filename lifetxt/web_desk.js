@@ -470,6 +470,9 @@
     focusHistoryTitle: "集中履歴", focusHistoryEmpty: "直近7日の集中記録はありません。", focusToday: "今日", focusWeek: "7日間", task: "タスク",
     lifeCalendarTitle: "人生カレンダー", lifeCalendarSetup: "レイアウト設定で生年月日を入力してください（このブラウザーにのみ保存）。",
     lifeCalendarSummary: "{total}週のうち{lived}週", lifeBirth: "生年月日（共有されません）", lifeYears: "想定年数",
+    relationsTitle: "関係マップ", relationsEmpty: "アイテム間の関係（parent/depends_on など）はありません。",
+    relationsSummary: "{nodes}件 · {edges}本の関係",
+    activityTitle: "完了ヒートマップ", activityEmpty: "直近12週間に完了したタスクはありません。", activitySummary: "12週間で{n}件完了",
   } : {
     balanceTitle: "Time balance", balanceEmpty: "No status records.", balanceUnrecorded: "Unrecorded", balanceNoState: "(no state)", balanceUnit: "Grouping",
     balanceSplit: "{recorded} recorded · {unrecorded} unrecorded",
@@ -477,9 +480,12 @@
     focusHistoryTitle: "Focus history", focusHistoryEmpty: "No focus sessions in the last 7 days.", focusToday: "Today", focusWeek: "7 days", task: "Task",
     lifeCalendarTitle: "Life calendar", lifeCalendarSetup: "Enter a birth date in the layout settings (stored only in this browser).",
     lifeCalendarSummary: "{lived} of {total} weeks", lifeBirth: "Birth date (never shared)", lifeYears: "Years",
+    relationsTitle: "Relationship map", relationsEmpty: "No relations between items (parent, depends_on, ...).",
+    relationsSummary: "{nodes} items · {edges} relations",
+    activityTitle: "Completion heatmap", activityEmpty: "No tasks completed in the last 12 weeks.", activitySummary: "{n} completed in 12 weeks",
   });
   Object.assign(t.blockNames, {mood: t.moodTrend, matrix: t.matrixTitle, balance: t.balanceTitle,
-    focushistory: t.focusHistoryTitle, lifecalendar: t.lifeCalendarTitle});
+    focushistory: t.focusHistoryTitle, lifecalendar: t.lifeCalendarTitle, relations: t.relationsTitle, activity: t.activityTitle});
   t.presetNames.focus = t.focusPreset;
   Object.assign(t.presetNames, lang === "ja" ? {
     daily: "日常", "life-dashboard": "生活ダッシュボード", balance: "生活バランス",
@@ -3800,7 +3806,8 @@
     const item = record.kind === "T" ? findItem(record) : null;
     const mark = left < 0 ? ["pill-bad", t.overdue] : left === 0 ? ["pill-warn", t.daysToday]
       : ["pill-info", fmt(t.daysLeft, {n: left})];
-    return infoRow(record.title, [date, record.project].filter(Boolean).join(" · "),
+    const dueTime = /T(\d{2}:\d{2})/.exec(String(record.due || ""))?.[1] || "";
+    return infoRow(record.title, [date + (dueTime ? " " + dueTime : ""), record.project].filter(Boolean).join(" · "),
       Number.isFinite(left) ? mark : null, item ? Object.assign({}, record, item) : record, date, item);
   }
   function updateDeadlineGraph(name, refs, day = today) {
@@ -4714,6 +4721,85 @@
     grid.append(cells);
     fill("lifecalendar", [heading(label), grid], "");
   }
+  // Completion heatmap: tasks completed per day over 12 weeks, shaded in four levels.
+  function activityCounts(items, start, end) {
+    const counts = new Map();
+    for (const item of items) {
+      if (item.status !== "[x]") continue;
+      const day = first(item, "done").slice(0, 10);
+      if (day >= start && day <= end) counts.set(day, (counts.get(day) || 0) + 1);
+    }
+    return counts;
+  }
+  function renderActivity(list) {
+    miniGraphs.delete("activity");
+    const start = addDays(today, -83), counts = activityCounts(list.items || [], start, today);
+    const total = [...counts.values()].reduce((sum, n) => sum + n, 0);
+    if (!total) { fill("activity", [], t.activityEmpty); return; }
+    const label = fmt(t.activitySummary, {n: total}), peak = Math.max(...counts.values());
+    miniGraphs.set("activity", {bars: Array.from({length: 12}, (_, w) =>
+      Array.from({length: 7}, (_, d) => counts.get(addDays(start, w * 7 + d)) || 0).reduce((a, b) => a + b, 0)), label});
+    const grid = document.createElement("div");
+    grid.className = "desk-activity-grid";
+    grid.setAttribute("role", "img");
+    grid.setAttribute("aria-label", label);
+    for (let i = 0; i < 84; i++) {
+      const day = addDays(start, i), n = counts.get(day) || 0, cell = document.createElement("span");
+      cell.dataset.level = String(n ? Math.min(4, Math.ceil(n / peak * 4)) : 0);
+      cell.title = day + " · " + n;
+      grid.append(cell);
+    }
+    fill("activity", [heading(label), grid], "");
+  }
+  // Relationship Map: the most-connected items on a ring, joined by their authored relations.
+  const RELATION_NODE_LIMIT = 12;
+  function relationLayout(graph, limit = RELATION_NODE_LIMIT) {
+    const edges = (graph.edges || []).filter(edge => edge.source && edge.target && edge.source !== edge.target);
+    const degree = new Map();
+    for (const {source, target} of edges) {
+      degree.set(source, (degree.get(source) || 0) + 1);
+      degree.set(target, (degree.get(target) || 0) + 1);
+    }
+    const byId = new Map((graph.nodes || []).map(node => [node.id, node]));
+    const ids = [...degree.keys()].filter(id => byId.has(id))
+      .sort((a, b) => degree.get(b) - degree.get(a) || String(a).localeCompare(String(b))).slice(0, limit);
+    const chosen = new Set(ids);
+    const nodes = ids.map((id, index) => {
+      const angle = -Math.PI / 2 + 2 * Math.PI * index / Math.max(1, ids.length);
+      return {...byId.get(id), degree: degree.get(id), x: 150 + 110 * Math.cos(angle), y: 130 + 100 * Math.sin(angle)};
+    });
+    return {nodes, edges: edges.filter(edge => chosen.has(edge.source) && chosen.has(edge.target)),
+      total: {nodes: degree.size, edges: edges.length}};
+  }
+  function renderRelations(graph) {
+    miniGraphs.delete("relations");
+    const map = relationLayout(graph || {});
+    if (!map.nodes.length) { fill("relations", [], t.relationsEmpty); return; }
+    const label = fmt(t.relationsSummary, {nodes: map.total.nodes, edges: map.total.edges});
+    miniGraphs.set("relations", {ratio: map.edges.length / Math.max(1, map.total.edges), label});
+    const svg = svgShape("svg", {viewBox: "0 0 300 260", class: "desk-relation-map", role: "img", "aria-label": label});
+    const at = new Map(map.nodes.map(node => [node.id, node]));
+    for (const edge of map.edges) {
+      const a = at.get(edge.source), b = at.get(edge.target);
+      const line = svgShape("line", {x1: a.x, y1: a.y, x2: b.x, y2: b.y, class: "rel-edge", "data-relation": edge.relation});
+      const tip = svgShape("title", {});
+      tip.textContent = edge.relation;
+      line.append(tip);
+      svg.append(line);
+    }
+    const rows = [];
+    for (const node of map.nodes) {
+      const done = /\[x\]|\[-\]/.test(node.status || "");
+      const dot = svgShape("circle", {cx: node.x, cy: node.y, r: 5 + Math.min(6, node.degree), class: "rel-node" + (done ? " done" : ""),
+        "data-id": node.id});
+      const tip = svgShape("title", {});
+      tip.textContent = node.title || node.id;
+      dot.append(tip);
+      svg.append(dot);
+      rows.push(widgetItem(null, node.degree + " · " + (node.id), {title: node.title || node.id, type: node.type, status: node.status}));
+    }
+    fill("relations", [heading(label), svg, ...rows], "");
+  }
   function reviewQuery() {
     if ($("desk-review-period").value === "month") return "month=" + today.slice(0, 7);
     const weekday = new Date(today + "T00:00:00Z").getUTCDay();
@@ -4874,6 +4960,8 @@
     }
     if (name === "balance") return loadPanel(name, [scopedList("/api/items?type=S")], renderBalance, onFirstFailure);
     if (name === "focushistory") return loadPanel(name, [scopedList("/api/items?type=N")], renderFocusHistory, onFirstFailure);
+    if (name === "activity") return loadPanel(name, [scopedList("/api/items?type=T")], renderActivity, onFirstFailure);
+    if (name === "relations") return loadPanel(name, [scoped("/api/graph")], renderRelations, onFirstFailure);
     if (name === "lifecalendar") { renderLifeCalendar(); return Promise.resolve(true); }
     if (name === "review") return loadPanel(name, ["/api/review?" + reviewQuery()], renderReview, onFirstFailure);
     const date = "/api/command-center?date=" + today;
@@ -5070,7 +5158,7 @@
     recentjournals: ["最近の日誌", "Recent journals", "journals"],
   };
   const RECORD_WIDGET_NAMES = Object.keys(RECORD_WIDGETS);
-  const INFORMATION = [...RECORD_WIDGET_NAMES, "habits", "messages", "deadlines", "summary", "inbox", "review", "statistics", "mood", "matrix", "balance", "focushistory", "lifecalendar"];
+  const INFORMATION = [...RECORD_WIDGET_NAMES, "habits", "messages", "deadlines", "summary", "inbox", "review", "statistics", "mood", "matrix", "balance", "focushistory", "lifecalendar", "relations", "activity"];
   const SAVED_SEARCH_SLOTS = ["search1", "search2", "search3"];
   const DATE_CARD_TYPES = ["period", "datecountdown"];
   const WIDGETS = [...DATE_CARD_TYPES, "commands", "search", "attention", "scratch", "postitem", "focuswork", "bookmarks", "timer", ...SAVED_SEARCH_SLOTS];
@@ -6554,7 +6642,7 @@
     }
   }
   const MINI_GRAPH_TYPES = ["calendar", "deadlines", "summary", "habits", "mood", "focuswork",
-    "tasks", "matrix", "balance", "focushistory", "lifecalendar", ...DATE_CARD_TYPES];
+    "tasks", "matrix", "balance", "focushistory", "lifecalendar", "relations", "activity", ...DATE_CARD_TYPES];
   const miniGraphs = new Map();
   function miniGraphPreview(content, model) {
     content.dataset.miniGraph = JSON.stringify(model);

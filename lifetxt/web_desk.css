@@ -1785,6 +1785,10 @@ body[data-desk-mode="desktop"] #cols:not([data-flow])
 .desk-life-grid span{aspect-ratio:1;background:var(--line);border-radius:1px}
 .desk-life-grid span.lived{background:var(--accent)}
 .desk-life-grid span.now{background:var(--warn)}
+.desk-relation-map{width:100%;max-height:16rem;margin:.3rem 0}
+.desk-relation-map .rel-edge{stroke:var(--line);stroke-width:1.5}
+.desk-relation-map .rel-node{fill:var(--accent);stroke:var(--bg,#fff);stroke-width:1.5}
+.desk-relation-map .rel-node.done{fill:var(--line)}
 
 /* Design refinement (#1829 improvement candidates 2 and 6): one control height,
    radius and inset rhythm for fields inside widgets and the layout dialog, so
@@ -1810,3 +1814,10 @@ body[data-desk-mode="desktop"] #cols:not([data-flow])
 .widget-body > [role="status"]:not(:empty), #scratch-feedback:not(:empty) { font-size: 12px; color: var(--muted); }
 .widget-body > .task:first-of-type, .widget-body > :is(#search, #attention, .saved-search-results) > .task:first-child { margin-top: 2px; }
 @media (pointer: coarse) { .zone { --desk-field-h: 40px; } }
+
+.desk-activity-grid{display:grid;grid-auto-flow:column;grid-template-rows:repeat(7,1fr);gap:2px;margin-top:.4rem}
+.desk-activity-grid span{aspect-ratio:1;min-width:.5rem;background:var(--line);border-radius:2px}
+.desk-activity-grid span:not([data-level="0"]){background:var(--accent)}
+.desk-activity-grid span[data-level="1"]{opacity:.35}
+.desk-activity-grid span[data-level="2"]{opacity:.55}
+.desk-activity-grid span[data-level="3"]{opacity:.8}

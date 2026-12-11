@@ -73,6 +73,7 @@ pub fn show(app: &AppHandle) -> tauri::Result<()> {
         WebviewUrl::App("settings.html".into()),
     )
     .title("lifetxt Desktop Settings")
+    .always_on_top(app.state::<Preferences>().always_on_top())
     .inner_size(720.0, 780.0)
     .min_inner_size(390.0, 450.0)
     .build()?;

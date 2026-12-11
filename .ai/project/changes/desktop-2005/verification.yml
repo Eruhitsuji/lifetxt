@@ -12,7 +12,7 @@ verification:
   - type: native
     command: Linux Tauri binary with WebKitGTK, Xvfb, and a local lifetxt child
     status: passed
-    result: Native Settings opened and rendered from the Desktop menu alongside the actual Desk page
+    result: Native Settings opened alongside Desk, the local backend polled notifications while Desk was open, and a saved remote profile opened its exact URL. After relaunch on another port, Desk restored the theme. Another local workspace had its own design. Explicit close stopped the local child.
   - type: installer
     status: not_run
     reason: Signing, notarization, and actual Windows, macOS, and Linux installer upgrades require native distribution verification

@@ -7,7 +7,35 @@ const RELEASES: &str = "https://github.com/Eruhitsuji/lifetxt/releases";
 const LATEST_API: &str = "https://api.github.com/repos/Eruhitsuji/lifetxt/releases/latest";
 
 pub fn json_response(url: &str, limit: u64, redirect_count: u32) -> Result<Value, String> {
+    let target: ureq::http::Uri = url.parse().map_err(|_| "Invalid connection URL")?;
+    let mut proxy = ureq::Proxy::try_from_env();
+    let loopback = target.host().is_some_and(|host| {
+        host.eq_ignore_ascii_case("localhost")
+            || host
+                .trim_matches(['[', ']'])
+                .parse::<std::net::IpAddr>()
+                .is_ok_and(|ip| ip.is_loopback())
+    });
+    if loopback
+        || proxy
+            .as_ref()
+            .is_some_and(|proxy| proxy.is_no_proxy(&target))
+    {
+        proxy = None;
+    } else if target.scheme_str() == Some("https") {
+        // Use a protocol-specific HTTPS proxy before a generic ALL_PROXY.
+        proxy = ["https_proxy", "HTTPS_PROXY"]
+            .into_iter()
+            .filter_map(|name| std::env::var(name).ok())
+            .find_map(|value| ureq::Proxy::new(&value).ok())
+            .or(proxy);
+    }
+    let tls = ureq::tls::TlsConfig::builder()
+        .root_certs(ureq::tls::RootCerts::PlatformVerifier)
+        .build();
     let agent: ureq::Agent = ureq::Agent::config_builder()
+        .proxy(proxy)
+        .tls_config(tls)
         .timeout_global(Some(Duration::from_secs(5)))
         .max_redirects(redirect_count)
         .build()
@@ -38,9 +66,9 @@ pub fn check(app: &AppHandle) -> Result<Value, String> {
         "latest": tag,
         "available": published > installed,
         "installer": match std::env::consts::OS {
-            "windows" => "MSI / NSIS",
+            "windows" => "MSI / setup.exe",
             "macos" => "DMG",
-            "linux" => "DEB / AppImage",
+            "linux" => "DEB / RPM / AppImage",
             _ => "Desktop installer",
         },
     }))

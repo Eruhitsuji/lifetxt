@@ -488,6 +488,23 @@
     daily: "Daily", "life-dashboard": "Life dashboard", balance: "Balance", analytics: "Analytics", ambient: "Ambient",
   });
 
+  Object.assign(t, lang === "ja" ? {
+    postItemWidget: "アイテムの投稿", postItemOpen: "新規アイテム", postItemSubmit: "投稿",
+    postItemPlanned: "実行予定日時", postItemAt: "リマインダー日時", postItemRepeat: "繰り返し",
+    postItemSender: "送信者", postItemRecipient: "宛先", postItemNotify: "通知日時",
+    postItemPerson: "対象者", postItemState: "状態の値", postItemTimeRequired: "開始時刻を入力してください。",
+    postItemUnknown: "投稿結果を確認できません。新しく投稿する前にアイテム一覧を確認してください。",
+    postItemStatuses: ["未着手", "進行中", "完了", "取消", "保留", "確認待ち", "記録"],
+  } : {
+    postItemWidget: "Item posting", postItemOpen: "New item", postItemSubmit: "Post item",
+    postItemPlanned: "Scheduled time", postItemAt: "Reminder time", postItemRepeat: "Repeat",
+    postItemSender: "Sender", postItemRecipient: "Recipient", postItemNotify: "Notification time",
+    postItemPerson: "Person", postItemState: "State value", postItemTimeRequired: "Enter a start time.",
+    postItemUnknown: "The posting result is unknown. Check the item list before starting a new post.",
+    postItemStatuses: ["Open", "In progress", "Done", "Cancelled", "Deferred", "Pending", "Record"],
+  });
+  t.blockNames.postitem = t.postItemWidget;
+
   const workspaceButton = (label, action) => {
     const button = document.createElement("button");
     button.type = "button";
@@ -2140,6 +2157,140 @@
     const error = $("detail-error");
     error.textContent = message;
     error.scrollIntoView({block: "nearest"});
+  }
+
+  function initPostItemButton(button) {
+    button.disabled = !writable;
+    if (!writable) button.title = t.readonly;
+    button.onclick = openPostItemDialog;
+  }
+
+  function openPostItemDialog() {
+    if (!writable || busy()) return;
+    const dialog = $("detail-dialog"), close = $("detail-close");
+    const form = document.createElement("form"), fields = document.createElement("fieldset");
+    const title = detailInput("post-item-title", "text", ""), type = document.createElement("select");
+    const status = document.createElement("select"), kindFields = detailFields();
+    const project = detailInput("post-item-project", "text", ""), tag = detailInput("post-item-tag", "text", "");
+    const body = document.createElement("textarea"), submit = document.createElement("button");
+    const groups = new Map();
+    const date = selectedDate(), start = nowStamp().slice(0, 16);
+    // The controls use workspace wall time, as in the Desk calendar.
+    const definitions = {
+      T: [["due", t.dueDate, "date"], ["do", t.postItemPlanned, "datetime-local"]],
+      E: [["on", t.evDate, "date", date, true], ["start", t.evStart, "time"], ["end", t.evEnd, "time"]],
+      D: [["due", t.dueDate, "date", date, true]],
+      R: [["at", t.postItemAt, "datetime-local", "", true]],
+      H: [["repeat", t.postItemRepeat, "text"]],
+      N: [],
+      S: [["state", t.postItemState, "text", "", true], ["person", t.postItemPerson, "text", "self"],
+        ["from", t.evStart, "datetime-local", start, true], ["to", t.evEnd, "datetime-local"]],
+      M: [["sender", t.postItemSender, "text", "self", true], ["recipient", t.postItemRecipient, "text", "", true],
+        ["notify_at", t.postItemNotify, "datetime-local"]],
+      J: [["on", t.evDate, "date", date]],
+    };
+
+    type.append(...searchKinds.flatMap((kind, index) => {
+      if (!Object.hasOwn(definitions, kind)) return [];
+      return [new Option(kind === "N" ? t.kinds[searchKinds.indexOf("ordinary-notes")] : t.kinds[index], kind)];
+    }));
+    status.append(...searchStatuses.map((value, index) => new Option(t.postItemStatuses[index], value)));
+    const showType = () => {
+      const kind = type.value;
+      status.value = kind === "N" || kind === "J" ? "[N]" : kind === "S" ? "[/]" : "[ ]";
+      if (!groups.has(kind)) groups.set(kind, definitions[kind].map(([key, label, inputType, value = "", required = false]) => {
+        const input = detailInput("post-item-" + key, inputType, value);
+        input.name = key;
+        input.required = required;
+        return detailField(label, input);
+      }));
+      kindFields.replaceChildren(...groups.get(kind));
+      kindFields.hidden = !kindFields.childElementCount;
+    };
+    type.onchange = showType;
+    showType();
+    title.required = true;
+    type.id = "post-item-type";
+    status.id = "post-item-status";
+    body.id = "post-item-body";
+    body.rows = 3;
+    form.id = "desk-post-item-form";
+    fields.append(detailField(t.evTitle, title), detailFields(detailField(t.type, type), detailField(t.statusLabel, status)),
+      kindFields, detailFields(detailField(t.searchProject, project), detailField(t.searchTag, tag)), detailField(t.scratchBody, body));
+    form.append(fields);
+    submit.type = "submit";
+    submit.setAttribute("form", form.id);
+    submit.className = "go go-primary";
+    submit.textContent = t.postItemSubmit;
+    let saving = false, unknown = false;
+    const preventCancel = event => { if (saving) event.preventDefault(); };
+    dialog.addEventListener("cancel", preventCancel);
+    dialog.addEventListener("close", () => dialog.removeEventListener("cancel", preventCancel), {once: true});
+
+    form.onsubmit = async event => {
+      event.preventDefault();
+      if (saving || unknown || dialogBlocked()) return;
+      if (!title.value.trim()) { showDetailError(t.requiredTitle); title.focus(); return; }
+      const values = Object.fromEntries([...new FormData(form)].map(([key, value]) => [key, value.trim()]));
+      const kind = type.value;
+      for (const control of kindFields.querySelectorAll("input[required]")) {
+        if (!values[control.name]) { showDetailError(t.requiredFields); control.focus(); return; }
+      }
+      if (kind === "E") {
+        const {on, start, end} = values;
+        if (end && !start) { showDetailError(t.postItemTimeRequired); form.elements.start.focus(); return; }
+        if (end && end <= start) { showDetailError(t.badRange); form.elements.end.focus(); return; }
+        delete values.start;
+        delete values.end;
+        if (start) {
+          delete values.on;
+          if (end) {
+            values.from = on + "T" + start;
+            values.to = on + "T" + end;
+          } else values.at = on + "T" + start;
+        }
+      }
+      if (values.to && values.from && values.to <= values.from) {
+        showDetailError(t.badRange);
+        form.elements.to.focus();
+        return;
+      }
+      if (status.value === "[x]" && kind !== "S") values.done = nowStamp();
+      const details = Object.fromEntries(Object.entries({...values, project: project.value.trim(), tag: tag.value.trim(),
+        body: body.value.trim() ? body.value : ""}).filter(([, value]) => value).map(([key, value]) => [key, [value]]));
+      const payload = {type: kind, status: status.value, title: title.value.trim(), details};
+      saving = pending = true;
+      fields.disabled = submit.disabled = close.disabled = true;
+      submit.textContent = t.saving;
+      $("detail-error").textContent = "";
+      let sent = false;
+      try {
+        const snapshot = await api("/api/revision");
+        const expected = recordRevisions.get(snapshot);
+        if (!expected) throw Error(t.noRevision);
+        sent = true;
+        const result = await api("/api/items", jsonWrite("POST", payload, expected));
+        if (!result.item) throw Error(t.requestFailed);
+      } catch (error) {
+        unknown = sent && (!error.status || error.status >= 500);
+        showDetailError(unknown ? t.postItemUnknown : error.message);
+        return;
+      } finally {
+        saving = pending = false;
+        fields.disabled = close.disabled = false;
+        submit.disabled = unknown;
+        submit.textContent = t.postItemSubmit;
+      }
+      dialog.close();
+      const fresh = await load().catch(() => false);
+      say(fresh ? t.captured : t.captured + " " + t.staleView, !fresh);
+    };
+
+    $("detail-heading").textContent = t.postItemOpen;
+    $("detail-error").textContent = "";
+    $("detail-content").replaceChildren(form);
+    $("detail-actions").replaceChildren(submit);
+    openDetailDialog(title);
   }
 
   function detailField(label, control) {
@@ -4910,7 +5061,7 @@
   const INFORMATION = [...RECORD_WIDGET_NAMES, "habits", "messages", "deadlines", "summary", "inbox", "review", "statistics", "mood", "matrix", "balance", "focushistory", "lifecalendar"];
   const SAVED_SEARCH_SLOTS = ["search1", "search2", "search3"];
   const DATE_CARD_TYPES = ["period", "datecountdown"];
-  const WIDGETS = [...DATE_CARD_TYPES, "commands", "search", "attention", "scratch", "focuswork", "bookmarks", "timer", ...SAVED_SEARCH_SLOTS];
+  const WIDGETS = [...DATE_CARD_TYPES, "commands", "search", "attention", "scratch", "postitem", "focuswork", "bookmarks", "timer", ...SAVED_SEARCH_SLOTS];
   const EXTRAS = [...INFORMATION, ...WIDGETS];
   // Widgets whose rows can be shown as a list (default) or as visual cards.
   const VIEW_TYPES = ["tasks", "search", ...SAVED_SEARCH_SLOTS], VIEW_MODES = ["cards", "board"], CARD_TYPES = ["attention", "bookmarks"];
@@ -4925,9 +5076,9 @@
   const WIDGET_SIZES = {s: [1, 32], m: [1, 104], l: [2, 196], xl: [3, 308]};
   const MAX_HEIGHT = 2000, MIN_SPLIT = 25, MAX_SPLIT = 75, MIN_TRACK = 15;
   const MIN_HEIGHTS = {clock: 96, status: 48, next: 48, capture: 76, calendar: 168, tasks: 140,
-    search: 200, attention: 168, scratch: 180, period: 98, datecountdown: 98};
+    search: 200, attention: 168, scratch: 180, postitem: 84, period: 98, datecountdown: 98};
   const AUTO_HEIGHTS = {clock: 124, status: 92, next: 56, capture: 88, calendar: 420, tasks: 400,
-    commands: 200, search: 400, focuswork: 240, timer: 400, statistics: 400, period: 144, datecountdown: 144};
+    commands: 200, search: 400, focuswork: 240, timer: 400, statistics: 400, postitem: 100, period: 144, datecountdown: 144};
   const widgetType = name => name.split("~")[0];
   const isCopy = name => name.includes("~");
   const copyLimit = 32;
@@ -5388,6 +5539,10 @@
     } else if (type === "commands") {
       body.replaceWith(source.querySelector(".widget-body").cloneNode(true));
       initCommandWidget(zone);
+    } else if (type === "postitem") {
+      const button = source.querySelector("[data-post-item]").cloneNode(true);
+      initPostItemButton(button);
+      body.append(button);
     } else {
       head.append(workspaceButton(t.openWidget, () => showExpandedWidget(type, true)));
       const projection = document.createElement("div");
@@ -7959,6 +8114,7 @@
     initFullscreen();
     initDeskMore();
     initWidgets();
+    initPostItemButton(document.querySelector("[data-post-item]"));
     initRecordWidgets();
     initAlerts();
     await initScope();

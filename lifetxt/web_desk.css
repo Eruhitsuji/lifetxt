@@ -201,6 +201,17 @@ button,input{font:inherit;color:var(--ink)}button:focus-visible,a:focus-visible,
 .status-edit { margin-inline-start: auto; color: var(--accent); font-size: 12px; font-weight: 700; }
 #desk-status-form { display: grid; gap: 12px; }
 #desk-status-form .fld.check { margin-top: 0; }
+#desk-post-item-form fieldset {
+  display: grid;
+  gap: 12px;
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+#desk-post-item-form .detail-fields { margin: 0; }
+#desk-post-item-form .fld :is(input, select, textarea), [data-post-item], [form="desk-post-item-form"] { min-height: 44px; }
+body[data-desk-mode="mobile"] #desk-post-item-form .fld :is(input, select, textarea) { font-size: 16px; }
 #desk-status-form .fld :is(select, input[type=text]), #detail-actions:has([form=desk-status-form]) .go { min-height: 44px; }
 .detail-body .fld.check{flex-direction:row-reverse;justify-content:flex-end;align-items:center;margin-top:12px}.detail-body .fld.check input{width:auto;min-height:0}
 .layout-col{margin:12px 0 0;border:1px solid var(--line);border-radius:10px;padding:4px 12px 8px}.layout-col legend{font-size:12px;font-weight:700;color:var(--muted)}

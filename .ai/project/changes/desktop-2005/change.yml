@@ -1,0 +1,28 @@
+schema_version: 1
+change:
+  id: desktop-2005
+  title: Native Desktop settings and integrations
+  status: in_progress
+  change_type: Feature
+  assurance_level: High
+  owner: Eruhitsuji
+  accountable_owner: Eruhitsuji
+  related_issue: https://github.com/Eruhitsuji/lifetxt/issues/2005
+  related_pull_request: https://github.com/Eruhitsuji/lifetxt/pull/2011
+  base_commit: 06e2062e8c4f414f295a53cc0f4ee612d9e1be73
+scope:
+  write_scope:
+  - desktop/src-tauri
+  - desktop/README.md
+  - docs/en/distribution.md
+  - docs/ja/distribution.md
+  - lifetxt/web_desk.js
+  - lifetxt/webapp.py
+  - lifetxt/web_assets_js_08.js
+  - targeted tests and traceability
+  forbidden_scope:
+  - .ai/managed/**
+  - release publication and signing credentials
+human_approvals_required:
+- Independent implementation and integration reviews
+- Human merge approval

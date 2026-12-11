@@ -40,7 +40,9 @@ impl Profiles {
             return Err("A profile with that name already exists".into());
         }
         if let Some(previous) = previous {
-            self.entries.remove(&previous);
+            if self.entries.remove(&previous).is_none() {
+                return Err("The original profile no longer exists".into());
+            }
             if self.startup.as_deref() == Some(&previous) {
                 self.startup = Some(name.clone());
             }

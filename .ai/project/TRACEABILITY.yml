@@ -21840,6 +21840,61 @@ traceability:
         - tests/browser_items_board_probe.mjs (Chromium execution pending)
       status: in_review
 
+    - requirement_id: req-desktop-window-settings
+      capability_id: cap-desktop-app-companion-shell
+      epic: https://github.com/Eruhitsuji/lifetxt/issues/2005
+      task_issue: https://github.com/Eruhitsuji/lifetxt/issues/2009
+      pull_request: https://github.com/Eruhitsuji/lifetxt/pull/2011
+      changed_files_or_scope:
+        - desktop/src-tauri/src/window_state.rs; desktop_menu.rs; settings.rs
+      tests_or_evidence:
+        - Rust preference and window integration checks.
+      status: in_review
+
+    - requirement_id: req-desktop-desk-design
+      capability_id: cap-desktop-app-companion-shell
+      epic: https://github.com/Eruhitsuji/lifetxt/issues/2005
+      task_issue: https://github.com/Eruhitsuji/lifetxt/issues/2010
+      pull_request: https://github.com/Eruhitsuji/lifetxt/pull/2011
+      changed_files_or_scope:
+        - desktop/src-tauri/src/desk_design.rs; lifetxt/web_desk.js; lifetxt/webapp.py
+      tests_or_evidence:
+        - Rust scope tests and Desk browser-side regression tests.
+      status: in_review
+
+    - requirement_id: req-desktop-background-alerts
+      capability_id: cap-desktop-app-companion-shell
+      epic: https://github.com/Eruhitsuji/lifetxt/issues/2005
+      task_issue: https://github.com/Eruhitsuji/lifetxt/issues/2006
+      pull_request: https://github.com/Eruhitsuji/lifetxt/pull/2011
+      changed_files_or_scope:
+        - desktop/src-tauri/src/alerts.rs; lifetxt/web_assets_js_08.js
+      tests_or_evidence:
+        - Rust quiet hours and occurrence tests; Web notification compatibility test.
+      status: in_review
+
+    - requirement_id: req-desktop-remote-profiles
+      capability_id: cap-desktop-app-companion-shell
+      epic: https://github.com/Eruhitsuji/lifetxt/issues/2005
+      task_issue: https://github.com/Eruhitsuji/lifetxt/issues/2007
+      pull_request: https://github.com/Eruhitsuji/lifetxt/pull/2011
+      changed_files_or_scope:
+        - desktop/src-tauri/src/connections.rs; server_url.rs; settings.rs
+      tests_or_evidence:
+        - Rust profile and URL validation tests.
+      status: in_review
+
+    - requirement_id: req-desktop-update-discovery
+      capability_id: cap-desktop-app-companion-shell
+      epic: https://github.com/Eruhitsuji/lifetxt/issues/2005
+      task_issue: https://github.com/Eruhitsuji/lifetxt/issues/2008
+      pull_request: https://github.com/Eruhitsuji/lifetxt/pull/2011
+      changed_files_or_scope:
+        - desktop/src-tauri/src/updates.rs; desktop/README.md; desktop/src-tauri/tauri.conf.json
+      tests_or_evidence:
+        - Rust release subversion tests and Python Desktop preflight regression tests.
+      status: in_review
+
     - requirement_id: req-desktop-app-window-preferences
       capability_id: cap-desktop-app-companion-shell
       epic: https://github.com/Eruhitsuji/lifetxt/issues/2005

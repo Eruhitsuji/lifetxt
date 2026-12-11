@@ -1,0 +1,32 @@
+schema_version: 1
+requirements:
+- id: req-desktop-window-settings
+  kind: ADDED
+  statement: Restore a visible window and provide tray, login launch, and reset controls.
+  acceptance_criteria:
+  - Rust preference and window integration checks.
+  owner: Eruhitsuji
+- id: req-desktop-desk-design
+  kind: ADDED
+  statement: Restore Desk design by workspace independently of the companion port.
+  acceptance_criteria:
+  - Rust scope tests and Desk browser-side regression tests.
+  owner: Eruhitsuji
+- id: req-desktop-background-alerts
+  kind: ADDED
+  statement: Check local notifications off-page, with quiet hours, sounds, and same-instance deduplication.
+  acceptance_criteria:
+  - Rust quiet hours and occurrence tests; Web notification compatibility test.
+  owner: Eruhitsuji
+- id: req-desktop-remote-profiles
+  kind: ADDED
+  statement: Manage server profiles and switch connections without granting remote native access.
+  acceptance_criteria:
+  - Rust profile and URL validation tests.
+  owner: Eruhitsuji
+- id: req-desktop-update-discovery
+  kind: ADDED
+  statement: Compare official release versions and direct users to matching Desktop installers.
+  acceptance_criteria:
+  - Rust release subversion tests and Python Desktop preflight regression tests.
+  owner: Eruhitsuji

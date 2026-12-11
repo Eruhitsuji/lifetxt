@@ -53,6 +53,9 @@ fn show_main(app: &AppHandle) {
 
 #[cfg(target_os = "linux")]
 fn tray_supported() -> bool {
+    if std::env::var_os("DBUS_SESSION_BUS_ADDRESS").is_none() {
+        return false;
+    }
     // tray-icon delegates to libappindicator, which panics when none of
     // these platform libraries can be loaded. Probe the same fixed names
     // so older Linux desktop installations can still open the main window.

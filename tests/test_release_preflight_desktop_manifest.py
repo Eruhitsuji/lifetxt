@@ -96,7 +96,8 @@ class DesktopManifestTests(unittest.TestCase):
                 "features = []", 'features = [], path = "../injected"'
             ),
             self.rewrite().replace(
-                'features = ["wry", "tray-icon"]', 'features = ["wry", "tray-icon", "devtools"]'
+                'features = ["wry", "tray-icon"]',
+                'features = ["wry", "tray-icon", "devtools"]',
             ),
             self.rewrite().replace('version = "3.4.0"', 'version = "3.5.0"'),
             self.rewrite().replace('version = "0.1.0"', 'version = "1.0.4+2"'),

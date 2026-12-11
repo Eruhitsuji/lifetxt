@@ -84,8 +84,12 @@
       return false;
     }
     async function sendNotificationToDevice(test, tag, title, body, manual = false) {
-      if (window.lifetxtDesktopAlerts) {
-        await window.lifetxtDesktopAlerts.send(test, manual, document.documentElement.lang === "ja");
+      const desktopAlerts = window.lifetxtDesktopAlerts;
+      const japanese = document.documentElement.lang === "ja";
+      if (desktopAlerts?.sendOccurrence) {
+        await desktopAlerts.sendOccurrence(test, manual, japanese, tag);
+      } else if (desktopAlerts) {
+        await desktopAlerts.send(test, manual, japanese);
       } else {
         const notification = new window.Notification(title, {body, tag});
         notification.onclick = () => {

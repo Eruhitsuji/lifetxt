@@ -1,0 +1,40 @@
+:root {
+  color-scheme: light dark;
+  --surface: light-dark(#fff, #222a31);
+  --canvas: light-dark(#f2f5f7, #151c22);
+  --text: light-dark(#202b33, #eaf0f3);
+  --secondary-text: light-dark(#4a5c67, #b3c1c9);
+  --line: light-dark(#cdd7dd, #4b5a65);
+  --accent: light-dark(#145b6a, #90d8e2);
+  --accent-label: light-dark(white, #112a32);
+  --error: light-dark(#a22434, #ffa9ae);
+  font: 15px/1.45 system-ui, sans-serif;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; background: var(--canvas); color: var(--text); }
+main { max-width: 760px; padding: 22px 24px 35px; margin: auto; }
+header, .row, .buttons { display: flex; gap: 9px 12px; flex-wrap: wrap; align-items: center; }
+header { justify-content: space-between; margin-bottom: 13px; }
+h1 { font-size: 23px; margin: 0; }
+h2 { font-size: 16px; margin: 0 0 14px; }
+section { background: var(--surface); border: 1px solid var(--line); border-radius: 9px; padding: 16px 18px; margin-bottom: 12px; }
+.field { display: block; margin: 10px 0 4px; font-weight: 550; }
+.check { display: flex; align-items: baseline; gap: 8px; margin: 9px 0; }
+input, button, select { font: inherit; }
+input:not([type=checkbox]), select { min-height: 35px; border: 1px solid var(--line); border-radius: 5px; padding: 4px 8px; max-width: 100%; background: var(--surface); color: var(--text); }
+input[type=checkbox] { accent-color: var(--accent); }
+button { min-height: 35px; padding: 5px 10px; border-radius: 5px; background: var(--accent); color: var(--accent-label); border: 1px solid var(--accent); cursor: pointer; }
+button.secondary { background: transparent; color: var(--accent); border-color: var(--line); }
+button:disabled { opacity: .5; cursor: default; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.buttons { margin-top: 11px; }
+.profile-fields { margin-top: 10px; align-items: stretch; }
+.profile-fields label { flex: 1 1 135px; }
+.profile-fields label:last-child { flex: 2 1 235px; }
+.profile-fields input { display: block; width: 100%; margin-top: 3px; }
+.status, #version, #active-connection { color: var(--secondary-text); overflow-wrap: anywhere; }
+.status { margin: 6px 0 0; }
+.status:empty { display: none; }
+.status.error, #startup-error { color: var(--error); }
+@media (max-width: 450px) { main { padding: 15px 10px; } section { padding: 12px; } }

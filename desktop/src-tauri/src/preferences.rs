@@ -1,6 +1,9 @@
 use std::fs;
 use std::io;
 use std::path::PathBuf;
+use std::sync::{Arc, Mutex};
+
+use serde::{Deserialize, Serialize, de::DeserializeOwned};
 
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub enum StartupPage {
@@ -45,11 +48,15 @@ impl StartupPage {
 #[derive(Clone)]
 pub struct Preferences {
     directory: Option<PathBuf>,
+    writes: Arc<Mutex<()>>,
 }
 
 impl Preferences {
     pub fn new(directory: Option<PathBuf>) -> Self {
-        Self { directory }
+        Self {
+            directory,
+            writes: Arc::default(),
+        }
     }
 
     pub fn startup_page(&self) -> StartupPage {
@@ -72,6 +79,18 @@ impl Preferences {
         self.write("always-on-top", if enabled { "true" } else { "false" })
     }
 
+    pub fn read_json<T: DeserializeOwned + Default>(&self, name: &str) -> T {
+        serde_json::from_str(&self.read(name)).unwrap_or_default()
+    }
+
+    pub fn write_json(&self, name: &str, value: &impl Serialize) -> io::Result<()> {
+        self.write(name, &serde_json::to_string(value)?)
+    }
+
+    pub fn reset_window_geometry(&self) -> io::Result<()> {
+        self.write("window-geometry.json", "null")
+    }
+
     fn read(&self, name: &str) -> String {
         self.directory
             .as_ref()
@@ -80,6 +99,7 @@ impl Preferences {
     }
 
     fn write(&self, name: &str, value: &str) -> io::Result<()> {
+        let _write = self.writes.lock().unwrap();
         let directory = self.directory.as_ref().ok_or_else(|| {
             io::Error::new(
                 io::ErrorKind::NotFound,
@@ -98,10 +118,64 @@ impl Preferences {
     }
 }
 
+#[derive(Clone, Debug, Default, Deserialize, Serialize)]
+#[serde(default)]
+pub struct DesktopOptions {
+    pub keep_in_tray: bool,
+    pub alert_sound: bool,
+    pub quiet_hours: Option<QuietHours>,
+}
+
+#[derive(Clone, Debug, Deserialize, Serialize)]
+pub struct QuietHours {
+    pub start: u16,
+    pub end: u16,
+}
+
+impl QuietHours {
+    pub fn valid(&self) -> bool {
+        self.start < 1440 && self.end < 1440 && self.start != self.end
+    }
+
+    pub fn contains(&self, minute: u16) -> bool {
+        self.valid()
+            && if self.start < self.end {
+                (self.start..self.end).contains(&minute)
+            } else {
+                minute >= self.start || minute < self.end
+            }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use std::time::{SystemTime, UNIX_EPOCH};
+
+    #[test]
+    fn quiet_hours_include_start_and_support_midnight() {
+        let overnight = QuietHours {
+            start: 1320,
+            end: 420,
+        };
+        assert!(overnight.contains(0));
+        assert!(overnight.contains(1320));
+        assert!(!overnight.contains(420));
+        assert!(!overnight.contains(600));
+        let daytime = QuietHours {
+            start: 480,
+            end: 540,
+        };
+        assert!(daytime.contains(480));
+        assert!(!daytime.contains(540));
+        assert!(
+            !QuietHours {
+                start: 600,
+                end: 600
+            }
+            .valid()
+        );
+    }
 
     #[test]
     fn defaults_when_the_settings_directory_is_unavailable() {

@@ -554,6 +554,12 @@ away, and **Startup Page (Next Launch)** chooses Home, Desk, Planner, or
 Capture for future local launches. Both preferences are saved on this
 device. A launch with `--server-url` opens the supplied URL.
 
+**Desktop → Settings** manages tray behavior, launch at login, local
+notifications, and saved server connections. **Updates → Check for updates**
+compares the installed version with the latest official release. Use
+**Open official downloads** to select the matching installer. Settings
+are stored outside the installation directory.
+
 ### Architecture: still a companion process, now with a bundled runtime
 
 lifetxt Desktop ([`desktop/`](../../desktop/), issue #233's original design)
@@ -648,8 +654,8 @@ not claimed as tested.
   own recorded limitation for the underlying standalone binaries.
 - macOS/Linux desktop-installer builds are wired in CI but have not been
   verified on this project's own (Windows-only) development sandbox.
-- Auto-update and system tray support are tracked in the desktop
-  improvement plan (#2005).
+- Signed automatic updates and installer upgrade verification are tracked
+  in the desktop improvement plan (#2005).
 
 ### Contributor vs. end-user installs
 

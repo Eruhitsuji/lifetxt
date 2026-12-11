@@ -461,6 +461,13 @@ def create_app(paths=None, writable_path=None, config=None, read_only=False):
         )
         return "admin" in principal.get("scopes", ()), writable
 
+    desktop_nonce = os.environ.get("LIFETXT_DESKTOP_INSTANCE")
+    desktop_instance = None
+    if desktop_nonce:
+        import hashlib
+
+        desktop_instance = hashlib.sha256(desktop_nonce.encode()).hexdigest()
+
     @app.get("/api/health")
     def health(request: Request):
         access = _workspace_startup_access(request)
@@ -479,6 +486,7 @@ def create_app(paths=None, writable_path=None, config=None, read_only=False):
             "user": config_user_name(app.state.config),
             "read_only": app.state.read_only if access is None else not access[1],
             "source_revision": source_revision,
+            **({"desktop_instance": desktop_instance} if desktop_instance else {}),
         }
 
     @app.get("/api/backup/status")

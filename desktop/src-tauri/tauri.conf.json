@@ -25,6 +25,11 @@
     "active": true,
     "targets": "all",
     "icon": ["icons/icon.png", "icons/icon.ico"],
+    "linux": {
+      "deb": {
+        "depends": ["libayatana-appindicator3-1 | libappindicator3-1"]
+      }
+    },
     "resources": {
       "resources/bin/*": "bin/"
     }

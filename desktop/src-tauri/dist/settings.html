@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="script-src 'self'; style-src 'self'; object-src 'none'; frame-src 'none'; base-uri 'none'">
+  <title>lifetxt Desktop Settings</title>
+  <link rel="stylesheet" href="settings.css">
+  <script src="settings.js" defer></script>
+</head>
+<body>
+<main>
+  <header><h1>Desktop settings</h1><span id="version"></span></header>
+  <p id="startup-error" role="alert" hidden></p>
+  <div id="settings" hidden>
+    <section aria-labelledby="window-heading">
+      <h2 id="window-heading">Window and tray</h2>
+      <form id="window-form">
+        <label class="field" for="startup-page">Local startup page</label>
+        <select id="startup-page"><option value="home">Home</option><option value="desk">Desk</option><option value="planner">Planner</option><option value="capture">Capture</option></select>
+        <label class="check"><input type="checkbox" id="always-on-top"> Always on top</label>
+        <label class="check"><input type="checkbox" id="keep-in-tray"> Keep running in the tray when the window closes</label>
+        <label class="check"><input type="checkbox" id="login-launch"> Launch at login</label>
+        <div class="buttons"><button type="submit">Save window settings</button><button type="button" class="secondary" id="reset-window">Reset window settings</button></div>
+        <p id="window-status" class="status" role="status"></p>
+      </form>
+    </section>
+    <section aria-labelledby="alerts-heading">
+      <h2 id="alerts-heading">Notifications</h2>
+      <form id="alerts-form">
+        <label class="check"><input type="checkbox" id="alerts-enabled"> Check local notifications in the background</label>
+        <label class="check"><input type="checkbox" id="alert-sound"> Play a notification sound</label>
+        <label class="check"><input type="checkbox" id="quiet-hours"> Pause automatic notifications during quiet hours</label>
+        <div id="quiet-range" class="row" hidden>
+          <label>From <input type="time" id="quiet-start" value="22:00"></label>
+          <label>Until <input type="time" id="quiet-end" value="07:00"></label>
+        </div>
+        <div class="buttons"><button type="submit">Save notifications</button><button type="button" class="secondary" id="test-alert">Send test</button><button type="button" class="secondary" id="open-notifications">Open notifications</button></div>
+        <p id="alerts-status" class="status" role="status"></p>
+      </form>
+    </section>
+    <section aria-labelledby="connection-heading">
+      <h2 id="connection-heading">Connections</h2>
+      <p id="active-connection"></p>
+      <div class="buttons"><button type="button" class="secondary" id="use-local">Use local workspace</button><button type="button" class="secondary" id="reconnect">Reconnect</button></div>
+      <label class="field" for="profiles">Saved server</label>
+      <select id="profiles"><option value="">New connection</option></select>
+      <form id="profile-form">
+        <div class="row profile-fields">
+          <label>Name<input id="profile-name" maxlength="80" required></label>
+          <label>Server URL<input id="profile-url" type="url" placeholder="https://lifetxt.example.com/" maxlength="4096" required></label>
+        </div>
+        <div class="buttons">
+          <button type="submit">Save server</button><button type="button" class="secondary" id="connect">Connect</button><button type="button" class="secondary" id="check-server">Check server</button><button type="button" class="secondary" id="delete-server">Remove</button>
+        </div>
+      </form>
+      <label class="field" for="startup-profile">Use at startup</label>
+      <div class="row"><select id="startup-profile"><option value="">Local workspace</option></select><button type="button" class="secondary" id="save-startup-profile">Save startup connection</button></div>
+      <p id="connection-status" class="status" role="status"></p>
+    </section>
+    <section aria-labelledby="update-heading">
+      <h2 id="update-heading">Updates</h2>
+      <div class="buttons"><button type="button" id="check-updates">Check for updates</button><button type="button" class="secondary" id="open-releases">Open official downloads</button></div>
+      <p id="update-status" class="status" role="status"></p>
+    </section>
+  </div>
+</main>
+</body>
+</html>

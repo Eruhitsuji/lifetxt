@@ -1,0 +1,159 @@
+"use strict";
+
+const byId = id => document.getElementById(id);
+const invoke = action => window.__TAURI_INTERNALS__.invoke("desktop_settings_action", {action});
+let profiles = {};
+let busy = false;
+
+function status(id, text, error = false) {
+  const node = byId(id);
+  node.textContent = text;
+  node.classList.toggle("error", error);
+}
+
+async function perform(button, statusId, action, onSuccess, message = "Saved.") {
+  if (busy) return;
+  busy = true;
+  button.disabled = true;
+  status(statusId, "");
+  try {
+    const result = await invoke(action);
+    onSuccess?.(result);
+    status(statusId, typeof message === "function" ? message(result) : message);
+  } catch (error) {
+    status(statusId, String(error), true);
+  } finally {
+    button.disabled = false;
+    busy = false;
+    syncProfileButtons();
+  }
+}
+
+function timeText(minute) {
+  return [Math.floor(minute / 60), minute % 60].map(value => String(value).padStart(2, "0")).join(":");
+}
+
+function minute(time) {
+  if (!/^\d{2}:\d{2}$/.test(time)) return null;
+  const [hour, minute] = time.split(":").map(Number);
+  return hour * 60 + minute;
+}
+
+function renderWindow(data) {
+  byId("startup-page").value = data.startup_page;
+  byId("always-on-top").checked = data.always_on_top;
+  byId("keep-in-tray").checked = data.tray_available && data.options.keep_in_tray;
+  byId("keep-in-tray").disabled = !data.tray_available;
+  byId("login-launch").checked = data.login_launch === true;
+  byId("login-launch").disabled = data.login_launch === null;
+}
+
+function renderAlerts(data) {
+  byId("alerts-enabled").checked = data.alerts_enabled;
+  byId("alert-sound").checked = data.options.alert_sound;
+  const range = data.options.quiet_hours;
+  byId("quiet-hours").checked = Boolean(range);
+  byId("quiet-range").hidden = !range;
+  if (range) {
+    byId("quiet-start").value = timeText(range.start);
+    byId("quiet-end").value = timeText(range.end);
+  }
+}
+
+function syncProfileButtons() {
+  const hasProfile = Boolean(byId("profiles").value);
+  for (const id of ["connect", "check-server", "delete-server"]) byId(id).disabled = !hasProfile;
+  byId("reconnect").disabled = !byId("active-connection").dataset.remote;
+}
+
+function selectProfile(name) {
+  byId("profiles").value = name;
+  byId("profile-name").value = name;
+  byId("profile-url").value = Object.hasOwn(profiles, name) ? profiles[name] : "";
+  syncProfileButtons();
+}
+
+function renderConnections(data, selected = "") {
+  profiles = data.profiles.entries;
+  const serverList = byId("profiles");
+  const startupList = byId("startup-profile");
+  serverList.replaceChildren(new Option("New connection", ""));
+  startupList.replaceChildren(new Option("Local workspace", ""));
+  for (const name of Object.keys(profiles)) {
+    serverList.add(new Option(name, name));
+    startupList.add(new Option(name, name));
+  }
+  startupList.value = data.profiles.startup || "";
+  const current = byId("active-connection");
+  current.dataset.remote = data.active_remote || "";
+  current.textContent = data.active_remote || "Local workspace";
+  selectProfile(Object.hasOwn(profiles, selected) ? selected : "");
+}
+
+function onClick(id, state, action, onSuccess, message) {
+  const button = byId(id);
+  button.addEventListener("click", () => perform(button, state, action(), onSuccess, message));
+}
+
+byId("window-form").addEventListener("submit", event => {
+  event.preventDefault();
+  perform(event.submitter, "window-status", {
+    type: "set_window", startup_page: byId("startup-page").value,
+    always_on_top: byId("always-on-top").checked, keep_in_tray: byId("keep-in-tray").checked,
+  }, renderWindow);
+});
+onClick("reset-window", "window-status", () => ({type: "reset_window"}), renderWindow, "Window settings reset.");
+byId("login-launch").addEventListener("change", event => {
+  const checkbox = event.currentTarget;
+  perform(checkbox, "window-status", {type: "set_login_launch", enabled: checkbox.checked}, renderWindow,
+    data => data.login_launch ? "Launch at login enabled." : "Launch at login disabled.");
+});
+
+byId("quiet-hours").addEventListener("change", event => {
+  byId("quiet-range").hidden = !event.currentTarget.checked;
+});
+byId("alerts-form").addEventListener("submit", event => {
+  event.preventDefault();
+  const start = minute(byId("quiet-start").value), end = minute(byId("quiet-end").value);
+  const quiet = byId("quiet-hours").checked;
+  if (quiet && (start === null || end === null || start === end)) {
+    status("alerts-status", "Choose two distinct valid times.", true);
+    return;
+  }
+  perform(event.submitter, "alerts-status", {
+    type: "set_alerts", enabled: byId("alerts-enabled").checked,
+    sound: byId("alert-sound").checked, quiet_hours: quiet ? {start, end} : null,
+  }, renderAlerts);
+});
+onClick("test-alert", "alerts-status", () => ({type: "test_alert"}), null, "Test notification sent.");
+onClick("open-notifications", "alerts-status", () => ({type: "open_notifications"}), null, "");
+
+byId("profiles").addEventListener("change", event => selectProfile(event.currentTarget.value));
+byId("profile-form").addEventListener("submit", event => {
+  event.preventDefault();
+  const name = byId("profile-name").value.trim();
+  perform(event.submitter, "connection-status", {
+    type: "save_profile", previous: byId("profiles").value || null,
+    name, address: byId("profile-url").value,
+  }, data => renderConnections(data, name));
+});
+onClick("delete-server", "connection-status", () => ({type: "delete_profile", name: byId("profiles").value}), renderConnections, "Server removed.");
+onClick("connect", "connection-status", () => ({type: "connect", name: byId("profiles").value}), data => renderConnections(data, byId("profiles").value), "Opened the selected server.");
+onClick("reconnect", "connection-status", () => ({type: "reconnect"}), data => renderConnections(data, byId("profiles").value), "Opened the server again.");
+onClick("use-local", "connection-status", () => ({type: "use_local"}), renderConnections, "Opened the local workspace.");
+onClick("check-server", "connection-status", () => ({type: "check_connection", name: byId("profiles").value}), null, "The server responded to a lifetxt health check.");
+onClick("save-startup-profile", "connection-status", () => ({type: "set_startup_profile", name: byId("startup-profile").value || null}), data => renderConnections(data, byId("profiles").value));
+onClick("check-updates", "update-status", () => ({type: "check_for_updates"}), null,
+  result => result.available ? `${result.latest} is available. Choose the ${result.installer} installer for this device.` : `Up to date. Latest release: ${result.latest}.`);
+onClick("open-releases", "update-status", () => ({type: "open_releases"}), null, "Opened the official release page.");
+
+invoke({type: "read"}).then(data => {
+  byId("version").textContent = data.version;
+  renderWindow(data);
+  renderAlerts(data);
+  renderConnections(data);
+  byId("settings").hidden = false;
+}).catch(error => {
+  byId("startup-error").textContent = String(error);
+  byId("startup-error").hidden = false;
+});

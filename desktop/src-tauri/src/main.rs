@@ -9,25 +9,46 @@
 // for developer/source builds that do not bundle one -- spawns
 // `lifetxt serve` as a child process on a freshly reserved local port,
 // waits for it to answer /api/health, then points the window at it.
-// Closing the window or exiting the app kills the spawned server so no
-// orphaned process or bound port survives.
+// Explicit app exit stops the companion server. Closing can instead hide
+// the window when the user enables tray mode.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod alerts;
+mod connections;
+mod desk_design;
 mod desktop_menu;
 mod preferences;
 mod server_url;
+mod settings;
+mod updates;
+mod window_state;
 
 use std::net::TcpListener;
 use std::path::PathBuf;
 use std::process::{Child, Command, Stdio};
-use std::sync::Mutex;
+use std::sync::{
+    Mutex,
+    atomic::{AtomicBool, Ordering},
+};
 use std::time::{Duration, Instant};
 
+use sha2::{Digest, Sha256};
 use tauri::webview::PageLoadEvent;
-use tauri::{Manager, RunEvent, WindowEvent};
+use tauri::{AppHandle, Manager, RunEvent, Url, WindowEvent};
 
-struct ServerProcess(Mutex<Option<Child>>);
+use preferences::{DesktopOptions, Preferences};
+
+#[derive(Default)]
+struct ServerProcess {
+    child: Option<Child>,
+    exiting: bool,
+}
+
+#[derive(Default)]
+struct CompanionOrigin {
+    url: Mutex<Option<Url>>,
+    show_notifications: AtomicBool,
+}
 
 /// Candidates tried, in order, to locate an installed lifetxt. The first
 /// whose `--version` invocation exits successfully wins (Requirement 1.1).
@@ -77,13 +98,15 @@ fn resolve_on_path(program: &str) -> Option<PathBuf> {
 }
 
 fn command_with_no_window(program: impl AsRef<std::ffi::OsStr>) -> Command {
-    let mut command = Command::new(program);
+    let command = Command::new(program);
     #[cfg(windows)]
-    {
+    let command = {
         use std::os::windows::process::CommandExt;
         const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+        let mut command = command;
         command.creation_flags(CREATE_NO_WINDOW);
-    }
+        command
+    };
     command
 }
 
@@ -149,184 +172,288 @@ fn reserve_port() -> std::io::Result<u16> {
     Ok(port)
 }
 
-fn spawn_server(backend: &[String], port: u16) -> std::io::Result<Child> {
+fn spawn_server(backend: &[String], port: u16, nonce: &str) -> std::io::Result<Child> {
     let (program, prefix_args) = backend.split_first().expect("backend is non-empty");
     let mut cmd = command_with_no_window(program);
     cmd.args(prefix_args)
         .args(["serve", "--host", "127.0.0.1", "--port"])
         .arg(port.to_string())
+        .env("LIFETXT_DESKTOP_INSTANCE", nonce)
         .stdout(Stdio::null())
         .stderr(Stdio::null());
     cmd.spawn()
 }
 
-fn wait_for_health(port: u16, timeout: Duration) -> bool {
-    let url = format!("http://127.0.0.1:{port}/api/health");
+fn wait_for_health(app: &AppHandle, origin: &Url, timeout: Duration) -> Option<serde_json::Value> {
+    let url = origin.join("api/health").ok()?;
     let deadline = Instant::now() + timeout;
-    while Instant::now() < deadline {
-        if let Ok(response) = ureq::get(&url).call() {
-            if response.status().is_success() {
-                return true;
+    while Instant::now() < deadline
+        && !app
+            .state::<alerts::DesktopAlerts>()
+            .stopped
+            .load(Ordering::Acquire)
+    {
+        if let Ok(health) = updates::json_response(url.as_str(), 1_048_576, 0) {
+            if health["ok"] == true {
+                return Some(health);
             }
         }
         std::thread::sleep(Duration::from_millis(200));
     }
-    false
-}
-
-fn escape_js_string(text: &str) -> String {
-    text.replace('\\', "\\\\")
-        .replace('\'', "\\'")
-        .replace('\n', "\\n")
+    None
 }
 
 fn show_error(window: &tauri::WebviewWindow, message: &str) {
-    let script = format!(
-        "document.body.innerHTML = '<pre style=\"font-family:sans-serif;padding:2rem;white-space:pre-wrap;\">{}</pre>';",
-        escape_js_string(message)
-    );
+    let message = serde_json::to_string(message).expect("string serialization");
+    let script = format!("document.body.textContent = {message};");
     let _ = window.eval(&script);
 }
 
-fn take_child(app_handle: &tauri::AppHandle) -> Option<Child> {
-    app_handle
-        .try_state::<ServerProcess>()
-        .and_then(|state| state.0.lock().unwrap().take())
+fn stop_child(mut child: Child) {
+    let _ = child.kill();
+    let _ = child.wait();
 }
 
-fn kill_server(app_handle: &tauri::AppHandle) {
-    if let Some(mut child) = take_child(app_handle) {
-        let _ = child.kill();
-        let _ = child.wait();
+fn kill_server(app: &AppHandle, exiting: bool) {
+    let state = app.state::<Mutex<ServerProcess>>();
+    let child = {
+        let mut state = state.lock().unwrap();
+        state.exiting |= exiting;
+        state.child.take()
+    };
+    if let Some(child) = child {
+        stop_child(child);
     }
+}
+
+pub fn open_local(app: &AppHandle) -> tauri::Result<()> {
+    let preferences = app.state::<Preferences>();
+    let window = if let Some(window) = app.get_webview_window("main") {
+        window
+    } else {
+        let port = reserve_port()?;
+        let origin: Url = format!("http://127.0.0.1:{port}/")
+            .parse()
+            .expect("valid companion URL");
+        let script = include_str!("alerts-init.js")
+            .replace("__LIFETXT_ORIGIN__", &origin.origin().ascii_serialization());
+        let window = tauri::WebviewWindowBuilder::from_config(app, &app.config().app.windows[0])?
+            .initialization_script(script)
+            .always_on_top(preferences.always_on_top())
+            .visible(false)
+            .build()?;
+        window_state::restore(&window, &preferences);
+        let page = preferences.startup_page();
+        let handle = app.clone();
+        let local_window = window.clone();
+        std::thread::spawn(move || {
+            start_companion(handle, local_window, origin, port, page);
+        });
+        window
+    };
+    window.show()?;
+    let _ = window.unminimize();
+    *app.state::<connections::ActiveRemote>().0.lock().unwrap() = None;
+    if let Some(remote) = app.get_webview_window("remote") {
+        let _ = remote.hide();
+    }
+    let _ = window.set_focus();
+    Ok(())
+}
+
+fn start_companion(
+    app: AppHandle,
+    window: tauri::WebviewWindow,
+    origin: Url,
+    port: u16,
+    page: preferences::StartupPage,
+) {
+    let Some(backend) = find_backend(&app) else {
+        show_error(
+            &window,
+            "Could not find a usable lifetxt runtime. Reinstall the standalone app, or install lifetxt and confirm that lifetxt --version works from a terminal.",
+        );
+        return;
+    };
+    let nonce = uuid::Uuid::new_v4().to_string();
+    let child = match spawn_server(&backend, port, &nonce) {
+        Ok(child) => child,
+        Err(error) => {
+            show_error(&window, &format!("Could not start lifetxt serve: {error}"));
+            return;
+        }
+    };
+
+    {
+        let state = app.state::<Mutex<ServerProcess>>();
+        let mut state = state.lock().unwrap();
+        if state.exiting {
+            stop_child(child);
+            return;
+        }
+        state.child = Some(child);
+    }
+
+    let Some(health) = wait_for_health(&app, &origin, Duration::from_secs(15)) else {
+        show_error(
+            &window,
+            "lifetxt serve did not become ready. Try running lifetxt serve from a terminal to check the error.",
+        );
+        kill_server(&app, false);
+        return;
+    };
+
+    let proof = format!("{:x}", Sha256::digest(nonce.as_bytes()));
+    let verified = health["desktop_instance"].as_str() == Some(&proof);
+    if health.get("desktop_instance").is_some() && !verified {
+        show_error(
+            &window,
+            "The local lifetxt server identity changed. Restart the desktop app.",
+        );
+        kill_server(&app, false);
+        return;
+    }
+
+    if let Err(error) =
+        alerts::grant_webview_access(&app, &origin.origin().ascii_serialization(), verified)
+    {
+        show_error(
+            &window,
+            &format!("Could not initialize desktop integration: {error}"),
+        );
+        kill_server(&app, false);
+        return;
+    }
+
+    if verified {
+        *app.state::<desk_design::DeskDesign>().0.lock().unwrap() = std::env::current_dir()
+            .ok()
+            .and_then(|directory| desk_design::workspace_file(&health, &directory));
+    }
+    let companion = app.state::<CompanionOrigin>();
+    let mut current_origin = companion.url.lock().unwrap();
+    *current_origin = Some(origin.clone());
+    let path = if companion.show_notifications.swap(false, Ordering::AcqRel) {
+        "/?workspace=notifications"
+    } else {
+        page.path()
+    };
+    drop(current_origin);
+    let url = origin.join(path).expect("valid local startup page");
+    let _ = window.navigate(url);
+    if verified {
+        alerts::poll(app, origin);
+    }
+}
+
+pub fn show_notifications(app: &AppHandle) {
+    let companion = app.state::<CompanionOrigin>();
+    let origin = {
+        let origin = companion.url.lock().unwrap();
+        if origin.is_none() {
+            companion.show_notifications.store(true, Ordering::Release);
+        }
+        origin.clone()
+    };
+    let app = app.clone();
+    tauri::async_runtime::spawn(async move {
+        if open_local(&app).is_ok() {
+            if let (Some(origin), Some(window)) = (origin, app.get_webview_window("main")) {
+                let url = origin
+                    .join("/?workspace=notifications")
+                    .expect("valid notifications URL");
+                let _ = window.navigate(url);
+            }
+        }
+    });
 }
 
 fn main() {
     tauri::Builder::default()
+        .plugin(tauri_plugin_autostart::init(
+            tauri_plugin_autostart::MacosLauncher::LaunchAgent,
+            None,
+        ))
         .invoke_handler(tauri::generate_handler![
             alerts::desktop_alerts_enabled,
             alerts::set_desktop_alerts_enabled,
             alerts::send_desktop_alert,
+            desk_design::load_desktop_desk_design,
+            desk_design::save_desktop_desk_design,
+            settings::desktop_settings_action,
         ])
-        .manage(ServerProcess(Mutex::new(None)))
+        .manage(Mutex::new(ServerProcess::default()))
+        .manage(CompanionOrigin::default())
+        .manage(connections::ActiveRemote::default())
+        .manage(desk_design::DeskDesign::default())
         .setup(|app| {
-            let server = server_url::parse(std::env::args_os().skip(1));
-            let preferences = preferences::Preferences::new(
-                app.path()
-                    .app_config_dir()
-                    .ok()
-                    .map(|path| path.join("desktop")),
-            );
-            let startup_page = preferences.startup_page();
-            let always_on_top = preferences.always_on_top();
-            if server.is_ok() {
-                desktop_menu::install(
-                    app.handle(),
-                    preferences,
-                    matches!(&server, Ok(None)).then_some(startup_page),
-                    always_on_top,
-                )?;
-            }
-
-            match server {
-                Ok(Some(url)) => {
-                    let mut config = app.config().app.windows[0].clone();
-                    // Keep this window outside the companion alerts capability,
-                    // including if a remote page navigates to another origin.
-                    config.label = "remote".into();
-                    config.url = tauri::WebviewUrl::External(url);
-                    tauri::WebviewWindowBuilder::from_config(app, &config)?
-                        .always_on_top(always_on_top)
-                        .build()?;
-                    return Ok(());
+            let config_dir = app.path().app_config_dir().ok();
+            let preferences =
+                Preferences::new(config_dir.as_ref().map(|path| path.join("desktop")));
+            app.manage(alerts::DesktopAlerts::new(
+                config_dir.map(|path| path.join("automatic-alerts")),
+            ));
+            app.manage(preferences.clone());
+            settings::grant(app.handle())?;
+            desktop_menu::install(app.handle(), &preferences)?;
+            let handle = app.handle();
+            let profiles: connections::Profiles = preferences.read_json("profiles.json");
+            match server_url::parse(std::env::args_os().skip(1)) {
+                Ok(Some(url)) => connections::open_remote(handle, url, &preferences)?,
+                Ok(None) => {
+                    if let Some(url) = profiles.startup_url() {
+                        connections::open_remote(handle, url, &preferences)?;
+                    } else {
+                        open_local(handle)?;
+                    }
                 }
                 Err(message) => {
-                    tauri::WebviewWindowBuilder::from_config(app, &app.config().app.windows[0])?
+                    let mut config = app.config().app.windows[0].clone();
+                    config.label = "launch-error".into();
+                    tauri::WebviewWindowBuilder::from_config(app, &config)?
                         .on_page_load(move |window, payload| {
                             if payload.event() == PageLoadEvent::Finished {
                                 show_error(&window, message);
                             }
                         })
                         .build()?;
-                    return Ok(());
                 }
-                Ok(None) => {}
             }
-
-            let port = reserve_port()?;
-            let origin = format!("http://127.0.0.1:{port}");
-            let script = include_str!("alerts-init.js").replace("__LIFETXT_ORIGIN__", &origin);
-            let window =
-                tauri::WebviewWindowBuilder::from_config(app, &app.config().app.windows[0])?
-                    .initialization_script(script)
-                    .always_on_top(always_on_top)
-                    .build()?;
-            app.manage(alerts::DesktopAlerts::new(
-                app.path().app_config_dir()?.join("automatic-alerts"),
-            ));
-            let app_handle = app.handle().clone();
-            std::thread::spawn(move || {
-                let Some(backend) = find_backend(&app_handle) else {
-                    show_error(
-                        &window,
-                        "Could not find a usable lifetxt runtime.\n\n\
-                         Tried the bundled runtime (if this build packages one) and: \
-                         lifetxt, python -m lifetxt, python3 -m lifetxt, py -m lifetxt.\n\n\
-                         If this is a standalone install, the app's bundled lifetxt may be \
-                         missing or corrupted -- try reinstalling. If you built this app \
-                         yourself without bundling a runtime, install lifetxt \
-                         (pip install -e .) and confirm `lifetxt --version` works from a \
-                         terminal, then restart this app.",
-                    );
-                    return;
-                };
-
-                let child = match spawn_server(&backend, port) {
-                    Ok(child) => child,
-                    Err(err) => {
-                        show_error(&window, &format!("Could not start lifetxt serve: {err}"));
-                        return;
-                    }
-                };
-
-                if let Some(state) = app_handle.try_state::<ServerProcess>() {
-                    *state.0.lock().unwrap() = Some(child);
-                }
-
-                if wait_for_health(port, Duration::from_secs(15)) {
-                    if let Err(error) = alerts::grant_webview_access(&app_handle, &origin) {
-                        show_error(
-                            &window,
-                            &format!("Could not initialize desktop alerts: {error}"),
-                        );
-                        kill_server(&app_handle);
-                        return;
-                    }
-                    let url = format!("{origin}{}", startup_page.path())
-                        .parse()
-                        .expect("valid companion startup URL");
-                    let _ = window.navigate(url);
-                } else {
-                    show_error(
-                        &window,
-                        "lifetxt serve did not become ready within 15 seconds.\n\n\
-                         Try running `lifetxt serve` from a terminal to see the actual error.",
-                    );
-                    kill_server(&app_handle);
-                }
-            });
             Ok(())
         })
         .on_window_event(|window, event| {
-            if let WindowEvent::CloseRequested { .. } = event {
-                kill_server(&window.app_handle().clone());
+            if !matches!(window.label(), "main" | "remote" | "launch-error") {
+                return;
+            }
+            if let WindowEvent::CloseRequested { api, .. } = event {
+                let app = window.app_handle();
+                let preferences = app.state::<Preferences>();
+                if let Some(webview) = app.get_webview_window(window.label()) {
+                    window_state::save(&webview, &preferences);
+                }
+                let options: DesktopOptions = preferences.read_json("options.json");
+                if options.keep_in_tray
+                    && app.tray_by_id("lifetxt").is_some()
+                    && window.label() != "launch-error"
+                {
+                    api.prevent_close();
+                    let _ = window.hide();
+                } else {
+                    app.exit(0);
+                }
             }
         })
         .build(tauri::generate_context!())
         .expect("error while building tauri application")
-        .run(|app_handle, event| {
+        .run(|app, event| {
             if let RunEvent::ExitRequested { .. } = event {
-                kill_server(app_handle);
+                if let Some(window) = connections::main_window(app) {
+                    window_state::save(&window, &app.state::<Preferences>());
+                }
+                app.state::<alerts::DesktopAlerts>()
+                    .stopped
+                    .store(true, Ordering::Release);
+                kill_server(app, true);
             }
         });
 }

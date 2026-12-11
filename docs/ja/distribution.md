@@ -563,6 +563,11 @@ installer を download -> lifetxt Desktop を install -> 起動 -> app が表示
 ローカル起動時に開く画面を Home・Desk・Planner・Capture から選べます。
 設定は端末ごとに保存され、`--server-url` で起動した場合は指定した URL を開きます。
 
+**Desktop → Settings** から、常駐・ログイン時の起動・ローカル通知・接続先を
+設定できます。**Updates → Check for updates** では、インストール済みの版と
+最新の公式リリースを比較できます。**Open official downloads** から OS に
+合う配布物を選んでください。設定はインストール先と別の場所に保存されます。
+
 ### 構成：引き続き companion process、bundle された runtime を追加
 
 lifetxt Desktop（[`desktop/`](../../desktop/)、issue #233 の元の design）は、
@@ -657,7 +662,7 @@ clean な runner 上の CI には影響しないと考えられる理由につ�
   standalone binary についての制限と同じです。
 - macOS/Linux の desktop installer build は CI 上に組み込まれていますが、
   この project 自身の（Windows のみの）開発 sandbox では検証していません。
-- 自動更新とシステムトレイ対応はデスクトップ版の改善計画（#2005）で追跡します。
+- 署名付きの自動更新と、上書きインストールの実機検証は改善計画（#2005）で追跡します。
 
 ### contributor 向け install と end-user 向け install の違い
 

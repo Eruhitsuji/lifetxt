@@ -121,9 +121,13 @@ function fixture(storage = new Map(), lang = "en") {
   desktop.sandbox.record.notification_id = "another occurrence";
   assert.equal(await desktop.run("showBrowserNotification(record)"), true);
   assert.deepEqual(desktop.calls, [[true, false, false], [false, true, false], "refresh", [false, false, false]]);
+  bridge.sendOccurrence = async (...args) => desktop.calls.push(args);
+  desktop.sandbox.record.notification_id = "native:notify_at:t2";
+  assert.equal(await desktop.run("showBrowserNotification(record)"), true);
+  assert.deepEqual(desktop.calls.at(-1), [false, false, false, '["native:notify_at:t2",[]]']);
   desktop.sandbox.appConfig.notifications = {web: false};
   await desktop.run("sendTestNotification()");
-  assert.equal(desktop.calls.length, 4);
+  assert.equal(desktop.calls.length, 5);
 })().catch(error => { console.error(error); process.exitCode = 1; });
 """
         result = subprocess.run(

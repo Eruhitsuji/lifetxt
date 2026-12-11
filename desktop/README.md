@@ -135,8 +135,10 @@ default.
 
 Open **Notifications**, switch on **Automatic alerts**, and use **Send test
 notification** to check the OS notification settings. The switch is saved in
-the app's configuration directory across restarts. Minimizing the app keeps
-the Web UI running. Closing the app stops its notification checks.
+the app's configuration directory across restarts. Automatic OS alerts are
+checked while the main Web UI is open, including when the window is minimized.
+If the app starts on Desk or Planner, open the main Web UI to run those checks.
+Closing the app stops its notification checks.
 
 The desktop uses the same recipients and notification times as the Web UI.
 OS banners show a generic message. Open the Notifications view to read the

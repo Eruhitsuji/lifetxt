@@ -657,8 +657,7 @@ clean な runner 上の CI には影響しないと考えられる理由につ�
   standalone binary についての制限と同じです。
 - macOS/Linux の desktop installer build は CI 上に組み込まれていますが、
   この project 自身の（Windows のみの）開発 sandbox では検証していません。
-- auto-update・system tray icon・native menu bar は、issue 自体の scope
-  に従い、明示的な未実装の follow-up のままです。
+- 自動更新とシステムトレイ対応はデスクトップ版の改善計画（#2005）で追跡します。
 
 ### contributor 向け install と end-user 向け install の違い
 

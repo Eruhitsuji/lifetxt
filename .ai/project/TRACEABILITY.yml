@@ -21830,6 +21830,21 @@ traceability:
         - tests/browser_items_board_probe.mjs (Chromium execution pending)
       status: in_review
 
+    - requirement_id: req-desktop-app-window-preferences
+      capability_id: cap-desktop-app-companion-shell
+      epic: https://github.com/Eruhitsuji/lifetxt/issues/2005
+      task_issue: https://github.com/Eruhitsuji/lifetxt/issues/2003
+      pull_request: https://github.com/Eruhitsuji/lifetxt/pull/2004
+      changed_files_or_scope:
+        - desktop/src-tauri/src/main.rs
+        - desktop/src-tauri/src/desktop_menu.rs
+        - desktop/src-tauri/src/preferences.rs
+        - desktop/README.md and bilingual distribution guides
+      tests_or_evidence:
+        - cargo fmt -- --check, cargo test --locked, and cargo build --locked passed on Linux; preference tests cover startup routes, defaults, and independent persistence.
+        - The remote startup branch continues to open the exact command-line URL without registering the companion alerts capability.
+      status: in_review
+
     - requirement_id: req-desktop-app-server-url
       capability_id: cap-desktop-app-companion-shell
       task_issue: https://github.com/Eruhitsuji/lifetxt/issues/1652

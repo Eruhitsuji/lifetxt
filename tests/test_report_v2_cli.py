@@ -5,6 +5,7 @@ import json
 import os
 import tempfile
 import unittest
+from email import message_from_string, policy
 from unittest import mock
 
 from lifetxt import report_cli
@@ -374,6 +375,109 @@ class ReportV2CliEndToEndTests(unittest.TestCase):
 
 
 class ReportSendTests(unittest.TestCase):
+    def test_unknown_email_layout_is_rejected(self):
+        with self.assertRaisesRegex(ValueError, "email.layout"):
+            report_cli._validate_profile(
+                "weekly",
+                {
+                    "period": "weekly",
+                    "email": {"to": "me@example.com", "layout": "json"},
+                },
+            )
+
+    def test_structured_v2_email_uses_scoped_markdown_and_leaves_run_as_json(self):
+        with _TempWorkspace() as ws:
+            output_path = os.path.join(ws.tmp.name, "weekly.json")
+            config_path = ws.write_config(
+                {
+                    "weekly": {
+                        "period": "weekly",
+                        "format": "json",
+                        "output": output_path,
+                        "scope": {"project": "home"},
+                        "sections": [{"type": "review"}],
+                        "email": {"to": "me@example.com", "layout": "structured"},
+                    }
+                }
+            )
+            period = ["weekly", "--date", "2026-08-26"]
+            with mock.patch("smtplib.SMTP") as smtp:
+                out, code = _run(["send", *period, "--dry-run"], config_path)
+            self.assertEqual(code, 0)
+            smtp.assert_not_called()
+            self.assertFalse(os.path.exists(output_path))
+            self.assertIn("lifetxt report: weekly | 2026-08-24 - 2026-08-30", out)
+            self.assertIn('report: "weekly"\nperiod: weekly', out)
+            self.assertIn("period_start: 2026-08-24\nperiod_end: 2026-08-30", out)
+            self.assertIn("- Completed tasks: 1", out)
+            self.assertIn("- Open tasks: 0", out)
+            _, code = _run(["run", *period], config_path)
+            self.assertEqual(code, 0)
+            with open(output_path, encoding="utf-8") as handle:
+                self.assertEqual(json.load(handle)["report"], "weekly")
+
+    def test_structured_external_email_keeps_audience_and_custom_subject_on_wire(self):
+        with _TempWorkspace() as ws:
+            config_path = ws.write_config(
+                {
+                    "weekly": {
+                        "period": "weekly",
+                        "audience": "external",
+                        "sections": [{"type": "stats"}],
+                        "email": {
+                            "to": "me@example.com",
+                            "layout": "structured",
+                            "subject": "週報 {report} {period_end}",
+                        },
+                    }
+                }
+            )
+            credentials = {
+                "LIFETXT_SMTP_HOST": "smtp.example.com",
+                "LIFETXT_SMTP_USER": "sender@example.com",
+                "LIFETXT_SMTP_PASS": "test-only",
+            }
+            with (
+                mock.patch.dict(os.environ, credentials),
+                mock.patch("smtplib.SMTP") as smtp,
+            ):
+                with mock.patch(
+                    "lifetxt.report_cli.timezone_today",
+                    return_value=datetime.date(2026, 8, 31),
+                ):
+                    out, code = _run(["send", "weekly", "--previous"], config_path)
+        self.assertEqual(code, 0)
+        sent = smtp.return_value.__enter__.return_value.sendmail.call_args.args
+        self.assertEqual(sent[:2], ("sender@example.com", ["me@example.com"]))
+        message = message_from_string(sent[2], policy=policy.default)
+        self.assertEqual(message["Subject"], "週報 weekly 2026-08-30")
+        self.assertEqual(message.get_content_type(), "text/plain")
+        body = message.get_content()
+        self.assertIn("period_start: 2026-08-24\nperiod_end: 2026-08-30", body)
+        self.assertIn("audience: external", body)
+        self.assertNotIn("Buy_milk", body)
+        self.assertNotIn("Overdue_task", body)
+        self.assertNotIn("test-only", out + body)
+
+    def test_structured_v1_email_includes_metadata_with_frontmatter_disabled(self):
+        with _TempWorkspace() as ws:
+            config_path = ws.write_config(
+                {
+                    "weekly": {
+                        "period": "weekly",
+                        "frontmatter": False,
+                        "email": {"to": "me@example.com", "layout": "structured"},
+                    }
+                }
+            )
+            period = ["weekly", "--date", "2026-08-26"]
+            out, code = _run(["send", *period, "--dry-run"], config_path)
+            self.assertEqual(code, 0)
+            self.assertIn("report_schema: lifetxt-report-v1", out)
+            out, code = _run(["preview", *period], config_path)
+            self.assertEqual(code, 0)
+            self.assertNotIn("report_schema:", out)
+
     def test_send_requires_email_config(self):
         with _TempWorkspace() as ws:
             config_path = ws.write_config(
@@ -418,6 +522,7 @@ class ReportSendTests(unittest.TestCase):
         self.assertEqual(code, 0)
         smtp_cls.assert_not_called()
         self.assertIn("[dry-run]", out)
+        self.assertIn("'lifetxt report: weekly'", out)
 
     def test_send_passes_configured_smtp_port_to_smtplib(self):
         with _TempWorkspace() as ws:

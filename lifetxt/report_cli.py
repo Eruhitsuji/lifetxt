@@ -58,8 +58,17 @@ _LEGACY_SCOPE_ALIASES = (
 PROFILE_KEYS = V1_PROFILE_KEYS | V2_ONLY_KEYS
 OUTPUT_FIELDS = frozenset(("date", "year", "month", "iso_year", "iso_week"))
 EMAIL_CONFIG_KEYS = frozenset(
-    ("to", "subject", "smtp_host_env", "smtp_port", "smtp_user_env", "smtp_pass_env")
+    (
+        "to",
+        "subject",
+        "layout",
+        "smtp_host_env",
+        "smtp_port",
+        "smtp_user_env",
+        "smtp_pass_env",
+    )
 )
+EMAIL_LAYOUTS = ("default", "structured")
 # A fixed, arbitrary anchor date used only to exercise `output` placeholder
 # substitution during `report validate`/`report inspect`'s output-template
 # check. Any date works equally well for that check (it only rejects unknown
@@ -221,6 +230,11 @@ def _validate_email_config(name, value):
             raise ValueError(
                 "Report profile %s email.%s must be a non-empty string." % (name, key)
             )
+    if value.get("layout", "default") not in EMAIL_LAYOUTS:
+        raise ValueError(
+            "Report profile %s email.layout must be one of: %s."
+            % (name, ", ".join(EMAIL_LAYOUTS))
+        )
     if "smtp_port" in value:
         from . import mail_delivery
 
@@ -673,9 +687,15 @@ def _command_list(args, config_data, config_path=None, workspace_name=None):
 
 
 def _render_named_report(
-    args, config_data, config_path=None, workspace_name=None, format_override=None
+    args,
+    config_data,
+    config_path=None,
+    workspace_name=None,
+    format_override=None,
+    profile=None,
 ):
-    profile = _profile_named(config_data, args.name)
+    if profile is None:
+        profile = _profile_named(config_data, args.name)
     date_override = getattr(args, "date", None)
     previous = getattr(args, "previous", False)
     if "sections" in profile:
@@ -730,11 +750,14 @@ def _command_run(args, config_data, config_path=None, workspace_name=None):
 
 def _resolve_email_subject(template, name, start, end):
     try:
-        return template.format(
+        subject = template.format(
             period_start=start.isoformat(), period_end=end.isoformat(), report=name
         )
     except (KeyError, IndexError, ValueError) as exc:
         raise ValueError("Invalid report email subject template: %s" % exc)
+    if "\r" in subject or "\n" in subject:
+        raise ValueError("Report email subject must fit on one line.")
+    return subject
 
 
 def _command_send(args, config_data, config_path=None, workspace_name=None):
@@ -745,18 +768,27 @@ def _command_send(args, config_data, config_path=None, workspace_name=None):
             "Report profile %s has no `email` configuration for `report send`."
             % args.name
         )
+    structured = email_config.get("layout") == "structured"
+    if structured:
+        # V2 Markdown already includes report metadata. V1 makes it optional.
+        profile = dict(profile, frontmatter=True)
     _profile, text, start, end = _render_named_report(
-        args, config_data, config_path=config_path, workspace_name=workspace_name
+        args,
+        config_data,
+        config_path=config_path,
+        workspace_name=workspace_name,
+        format_override="markdown" if structured and "sections" in profile else None,
+        profile=profile,
     )
 
     from .mail_delivery import send_smtp_text
 
-    subject = _resolve_email_subject(
-        email_config.get("subject") or "lifetxt report: %s" % args.name,
-        args.name,
-        start,
-        end,
-    )
+    subject_template = email_config.get("subject")
+    if not subject_template:
+        subject_template = "lifetxt report: {report}"
+        if structured:
+            subject_template += " | {period_start} - {period_end}"
+    subject = _resolve_email_subject(subject_template, args.name, start, end)
     send_smtp_text(
         subject,
         text,

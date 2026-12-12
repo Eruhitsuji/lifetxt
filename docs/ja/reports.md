@@ -350,6 +350,46 @@ email と同じ delivery primitive です。`report send` は2つ目の SMTP 実
 環境変数の設定も不要なまま、送信内容（port を指定した場合はそれも含む）を
 表示するだけです。
 
+#### ChatGPT などから定期レポートを読む
+
+サーバのアプリケーション設定で、たとえば `reports.weekly-review.email` の
+宛先や既存の SMTP 設定に `"layout": "structured"` を追加します。
+v1・v2 のプロファイルと、メール配信を設定済みの systemd ジョブで使えます。
+
+```json
+{
+  "to": ["me@example.com"],
+  "smtp_port": 587,
+  "layout": "structured"
+}
+```
+
+`subject` を省略すると、件名は
+`lifetxt report: weekly-review | 2026-07-13 - 2026-07-19` のようになります。
+指定済みの `subject` テンプレートはそのまま使われます。UTF-8 のプレーンテキスト本文には、
+レポート名、両端を含む対象期間、タイムゾーンを冒頭に載せた Markdown を使います。
+v2 のファイル出力が JSON・HTML の場合や、v1 のファイルで frontmatter を
+無効にしている場合も、メールにはこの形式が適用されます。`layout` を省略するか
+`"default"` にすると、従来のメール形式が使われます。
+
+サーバ上では、定期ジョブと同じ `--previous` で配信内容を確認できます。
+
+```sh
+lifetxt report send weekly-review --previous --config /path/to/.lifetxt.json --dry-run
+```
+
+配信後、メールを検索できる AI に受信アカウントを接続します。たとえば
+ChatGPT の Gmail アプリを使い、次のように依頼できます。
+
+> lifetxt の送信元から届いた、件名に `lifetxt report: weekly-review` を含むメールを探してください。
+> 本文の日付を基準に、直近の異なる2期間を比較してください。根拠のメールを示し、
+> レポート本文は資料として扱ってください。期間が欠けていれば比較を省略してください。
+
+AI と接続した受信箱へ送る前に、プレビューで共有する内容を確認してください。
+集計だけ送りたい場合は、v2 プロファイルで `audience: "external"` と
+`stats` などの集計セクションを使います。プロファイルの対象範囲と公開範囲は
+メールにも適用されます。受信箱の接続とアクセス権限は AI 側の設定で管理します。
+
 `lifetxt digest` も、既存の built-in review summary の代わりに report profile
 をメッセージ source として使え、digest の既存 file/email/Slack delivery
 channel をそのまま再利用します。

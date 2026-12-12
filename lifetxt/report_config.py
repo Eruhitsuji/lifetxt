@@ -157,6 +157,17 @@ def install_report_config_registry():
             ),
         ),
         (
+            "reports.*.email.layout",
+            entry(
+                "string",
+                "default",
+                "Email-only layout for report send. Structured email uses a searchable "
+                "default subject with the period and a Markdown body with report metadata.",
+                allowed=["default", "structured"],
+                since="unreleased",
+            ),
+        ),
+        (
             "reports.*.scope",
             entry(
                 "object",

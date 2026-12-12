@@ -9,7 +9,7 @@ change:
   complexity: 4
   owner: Eruhitsuji
   related_issue: https://github.com/Eruhitsuji/lifetxt/issues/2023
-  related_pull_request: null
+  related_pull_request: https://github.com/Eruhitsuji/lifetxt/pull/2024
   base_commit: 3e5b36662142d2f60cffa20ea9395d6d83d2351d
 scope:
   in_scope:

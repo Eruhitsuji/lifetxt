@@ -19,7 +19,8 @@
         <label class="field" for="startup-page">Local startup page</label>
         <select id="startup-page"><option value="home">Home</option><option value="desk">Desk</option><option value="planner">Planner</option><option value="capture">Capture</option></select>
         <label class="check"><input type="checkbox" id="always-on-top"> Always on top</label>
-        <label class="check"><input type="checkbox" id="keep-in-tray"> Keep running in the tray when the window closes</label>
+        <label class="check"><input type="checkbox" id="keep-in-tray" aria-describedby="tray-unavailable"> Keep running in the tray when the window closes</label>
+        <p id="tray-unavailable" class="status" hidden>No system tray is available in this session.</p>
         <label class="check"><input type="checkbox" id="login-launch"> Launch at login</label>
         <div class="buttons"><button type="submit">Save window settings</button><button type="button" class="secondary" id="reset-window">Reset window settings</button></div>
         <p id="window-status" class="status" role="status"></p>

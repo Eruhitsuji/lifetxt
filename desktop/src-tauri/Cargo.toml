@@ -17,6 +17,7 @@ uuid = { version = "1", features = ["v4"] }
 
 [target.'cfg(target_os = "linux")'.dependencies]
 libloading = "0.7"
+zbus = { version = "6.3", default-features = false, features = ["default-rt"] }
 
 [build-dependencies]
 tauri-build = "2.6.3"

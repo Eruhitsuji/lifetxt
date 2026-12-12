@@ -42,8 +42,9 @@ function minute(time) {
 function renderWindow(data) {
   byId("startup-page").value = data.startup_page;
   byId("always-on-top").checked = data.always_on_top;
-  byId("keep-in-tray").checked = data.tray_available && data.options.keep_in_tray;
+  byId("keep-in-tray").checked = data.options.keep_in_tray;
   byId("keep-in-tray").disabled = !data.tray_available;
+  byId("tray-unavailable").hidden = data.tray_available;
   byId("login-launch").checked = data.login_launch === true;
   byId("login-launch").disabled = data.login_launch === null;
 }
@@ -99,7 +100,8 @@ byId("window-form").addEventListener("submit", event => {
   event.preventDefault();
   perform(event.submitter, "window-status", {
     type: "set_window", startup_page: byId("startup-page").value,
-    always_on_top: byId("always-on-top").checked, keep_in_tray: byId("keep-in-tray").checked,
+    always_on_top: byId("always-on-top").checked,
+    keep_in_tray: byId("keep-in-tray").disabled ? null : byId("keep-in-tray").checked,
   }, renderWindow);
 });
 onClick("reset-window", "window-status", () => ({type: "reset_window"}), renderWindow, "Window settings reset.");

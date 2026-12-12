@@ -18,7 +18,7 @@ pub enum Action {
     SetWindow {
         startup_page: String,
         always_on_top: bool,
-        keep_in_tray: bool,
+        keep_in_tray: Option<bool>,
     },
     ResetWindow,
     SetLoginLaunch {
@@ -91,7 +91,7 @@ fn read(app: &AppHandle, preferences: &Preferences) -> Value {
         "profiles": profiles,
         "active_remote": remote.0.lock().unwrap().as_ref().map(|url| url.as_str()),
         "login_launch": app.autolaunch().is_enabled().ok(),
-        "tray_available": app.tray_by_id("lifetxt").is_some(),
+        "tray_available": desktop_menu::tray_available(app),
         "alerts_enabled": app.state::<DesktopAlerts>().enabled(),
         "version": app.package_info().version.to_string(),
     })
@@ -102,17 +102,19 @@ fn set_window(
     preferences: &Preferences,
     page: &str,
     top: bool,
-    tray: bool,
+    tray: Option<bool>,
 ) -> Result<(), String> {
     let page = StartupPage::ALL
         .into_iter()
         .find(|value| value.key() == page)
         .ok_or("Select a local startup page")?;
-    if tray && app.tray_by_id("lifetxt").is_none() {
-        return Err("The system tray is unavailable".into());
-    }
     let mut options: DesktopOptions = preferences.read_json("options.json");
-    options.keep_in_tray = tray;
+    if let Some(tray) = tray {
+        if tray && !desktop_menu::tray_available(app) {
+            return Err("The system tray is unavailable".into());
+        }
+        options.keep_in_tray = tray;
+    }
     preferences
         .set_startup_page(page)
         .map_err(|err| err.to_string())?;
@@ -149,7 +151,7 @@ pub async fn desktop_settings_action(app: AppHandle, action: Action) -> Result<V
             )?;
         }
         Action::ResetWindow => {
-            set_window(&app, &preferences, "home", false, false)?;
+            set_window(&app, &preferences, "home", false, Some(false))?;
             preferences
                 .reset_window_geometry()
                 .map_err(|err| err.to_string())?;

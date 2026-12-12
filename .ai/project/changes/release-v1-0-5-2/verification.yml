@@ -1,0 +1,23 @@
+schema_version: 1
+verification:
+  checks:
+  - type: baseline
+    result: Exact base main dab0a33b902983326d988afe48395256d9941faf push CI succeeded (run 48909755213). This is not evidence for the version PR.
+    status: passed
+  - type: metadata
+    result: Core and Mini source metadata replacements inspected via GitHub; local tag check, wheel build/install and runtime checks not executed (checkout unavailable).
+    status: not_run
+  - type: policy
+    result: Strict release policy, CLI safety release gate, release documentation validation and traceability checks await CI; not run locally.
+    status: not_run
+  - type: integration
+    result: PR CI, exact-source main CI and 14-target preflight remain pending.
+    status: not_run
+  reviews:
+  - reviewer: Independent audit and merge authority
+    result: pending
+  - reviewer: Release Authority
+    result: pending
+release_evidence:
+  publication: not_run
+  recovery: Revert unpublished preparation or follow immutable retry and correction rules after publication.

@@ -5611,12 +5611,20 @@ capabilities:
       distributable in this slice. An explicit --server-url can also open an
       existing HTTP(S) Web UI without spawning a child or granting native alerts.
       The Desktop menu stores a local startup page and an always-on-top
-      preference on the device.
+      preference on the device. Desktop Settings also manages window placement,
+      tray and login behavior, local alerts, saved remote profiles, and official
+      update discovery. A proved companion workspace can restore Desk designs
+      independently of the assigned port.
     status: active
     owner: Eruhitsuji
     source_requirements:
       - req-desktop-app-server-url
       - req-desktop-app-window-preferences
+      - req-desktop-window-settings
+      - req-desktop-desk-design
+      - req-desktop-background-alerts
+      - req-desktop-remote-profiles
+      - req-desktop-update-discovery
       - req-desktop-native-notification-delivery
       - req-desktop-app-backend-locator
       - req-desktop-app-server-spawn
@@ -5629,6 +5637,13 @@ capabilities:
       - desktop/src-tauri/src/main.rs
       - desktop/src-tauri/src/desktop_menu.rs
       - desktop/src-tauri/src/preferences.rs
+      - desktop/src-tauri/src/settings.rs
+      - desktop/src-tauri/src/window_state.rs
+      - desktop/src-tauri/src/connections.rs
+      - desktop/src-tauri/src/alerts.rs
+      - desktop/src-tauri/src/desk_design.rs
+      - desktop/src-tauri/src/updates.rs
+      - desktop/src-tauri/dist/settings.html
       - desktop/src-tauri/src/server_url.rs
       - desktop/src-tauri/dist/index.html
       - desktop/src-tauri/icons/icon.png
@@ -5655,6 +5670,12 @@ capabilities:
       - 'live: re-verified the happy path after the fix -- the spawned child''s CommandLine now shows the full resolved absolute path rather than the bare name; /api/health and graceful-close cleanup both still confirmed working'
       - 'live: the health-check timeout branch specifically -- a minimal locally-compiled decoy answering --version but never responding to serve was placed ahead of the real install on PATH; after the 15s bound, the window showed the exact designed timeout message, and the decoy process was confirmed killed afterward, showing cleanup also fires on this error path'
     related_issues:
+      - https://github.com/Eruhitsuji/lifetxt/issues/2005
+      - https://github.com/Eruhitsuji/lifetxt/issues/2009
+      - https://github.com/Eruhitsuji/lifetxt/issues/2010
+      - https://github.com/Eruhitsuji/lifetxt/issues/2006
+      - https://github.com/Eruhitsuji/lifetxt/issues/2007
+      - https://github.com/Eruhitsuji/lifetxt/issues/2008
       - https://github.com/Eruhitsuji/lifetxt/issues/2003
       - https://github.com/Eruhitsuji/lifetxt/issues/233
       - https://github.com/Eruhitsuji/lifetxt/issues/1652

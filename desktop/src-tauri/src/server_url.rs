@@ -17,7 +17,14 @@ pub fn parse(mut args: impl Iterator<Item = OsString>) -> Result<Option<Url>, &'
         .next()
         .and_then(|arg| arg.into_string().ok())
         .ok_or(USAGE)?;
-    if args.next().is_some() || address.contains(['\\', '\n', '\r', '\t']) {
+    if args.next().is_some() {
+        return Err(USAGE);
+    }
+    validate(&address).map(Some)
+}
+
+pub fn validate(address: &str) -> Result<Url, &'static str> {
+    if address.contains(['\\', '\n', '\r', '\t']) {
         return Err(USAGE);
     }
 
@@ -30,8 +37,7 @@ pub fn parse(mut args: impl Iterator<Item = OsString>) -> Result<Option<Url>, &'
         return Err(USAGE);
     }
 
-    let url = Url::parse(&address).map_err(|_| USAGE)?;
-    Ok(Some(url))
+    Url::parse(address).map_err(|_| USAGE)
 }
 
 #[cfg(test)]

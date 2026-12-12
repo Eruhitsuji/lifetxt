@@ -19,9 +19,51 @@
         enabled = value;
       },
       async send(test, manual, japanese) {
+        return this.sendOccurrence(test, manual, japanese, null);
+      },
+      async sendOccurrence(test, manual, japanese, occurrence) {
         await ready;
-        return invoke("send_desktop_alert", {test, manual, japanese});
+        return invoke("send_desktop_alert", {test, manual, japanese, occurrence});
       },
     };
   }
+})();
+
+(() => {
+  if (window.top !== window || location.origin !== "__LIFETXT_ORIGIN__" || location.pathname !== "/desk") return;
+  const keys = new Set([
+    "desk-layout", "desk-theme", "desk-display-mode", "desk-named-layouts",
+    "desk-startup-layouts", "desk-folded-widgets", "desk-layout-editor",
+    "desk-preview-guides", "desk-refresh-interval",
+  ]);
+  const invoke = (command, args) => window.__TAURI_INTERNALS__.invoke(command, args);
+  const pending = new Map();
+  let active = false, scheduled = false;
+  let saves = Promise.resolve();
+  const ready = invoke("load_desktop_desk_design").then(values => {
+    if (!values) return;
+    for (const key of keys) {
+      if (Object.hasOwn(values, key)) localStorage.setItem(key, values[key]);
+      else localStorage.removeItem(key);
+    }
+    active = true;
+  }).catch(error => console.warn("Could not restore desktop Desk preferences", error));
+  window.lifetxtDesktopDesk = {
+    ready,
+    changed(key, value) {
+      if (!active || !keys.has(key)) return;
+      pending.set(key, value);
+      if (scheduled) return;
+      scheduled = true;
+      queueMicrotask(() => {
+        scheduled = false;
+        const changes = Object.fromEntries(pending);
+        pending.clear();
+        saves = saves.then(() => invoke("save_desktop_desk_design", {changes})).catch(error => {
+          console.warn("Could not save desktop Desk preferences", error);
+          window.dispatchEvent(new Event("lifetxt-desktop-save-failed"));
+        });
+      });
+    },
+  };
 })();

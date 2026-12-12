@@ -1,0 +1,37 @@
+schema_version: 1
+links:
+- requirement_id: req-desktop-window-settings
+  capability_id: cap-desktop-app-companion-shell
+  task_issue: https://github.com/Eruhitsuji/lifetxt/issues/2009
+  pull_request: https://github.com/Eruhitsuji/lifetxt/pull/2011
+  tests_or_evidence:
+  - Rust preference and window integration checks.
+  status: in_review
+- requirement_id: req-desktop-desk-design
+  capability_id: cap-desktop-app-companion-shell
+  task_issue: https://github.com/Eruhitsuji/lifetxt/issues/2010
+  pull_request: https://github.com/Eruhitsuji/lifetxt/pull/2011
+  tests_or_evidence:
+  - Rust scope tests and Desk browser-side regression tests.
+  status: in_review
+- requirement_id: req-desktop-background-alerts
+  capability_id: cap-desktop-app-companion-shell
+  task_issue: https://github.com/Eruhitsuji/lifetxt/issues/2006
+  pull_request: https://github.com/Eruhitsuji/lifetxt/pull/2011
+  tests_or_evidence:
+  - Rust quiet hours and occurrence tests; Web notification compatibility test.
+  status: in_review
+- requirement_id: req-desktop-remote-profiles
+  capability_id: cap-desktop-app-companion-shell
+  task_issue: https://github.com/Eruhitsuji/lifetxt/issues/2007
+  pull_request: https://github.com/Eruhitsuji/lifetxt/pull/2011
+  tests_or_evidence:
+  - Rust profile and URL validation tests.
+  status: in_review
+- requirement_id: req-desktop-update-discovery
+  capability_id: cap-desktop-app-companion-shell
+  task_issue: https://github.com/Eruhitsuji/lifetxt/issues/2008
+  pull_request: https://github.com/Eruhitsuji/lifetxt/pull/2011
+  tests_or_evidence:
+  - Rust release subversion tests and Python Desktop preflight regression tests.
+  status: in_review

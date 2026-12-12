@@ -96,9 +96,10 @@ class DesktopManifestTests(unittest.TestCase):
                 "features = []", 'features = [], path = "../injected"'
             ),
             self.rewrite().replace(
-                'features = ["wry"]', 'features = ["wry", "devtools"]'
+                'features = ["wry", "tray-icon"]',
+                'features = ["wry", "tray-icon", "devtools"]',
             ),
-            self.rewrite().replace('ureq = "3.4.0"', 'ureq = "3.5.0"'),
+            self.rewrite().replace('version = "3.4.0"', 'version = "3.5.0"'),
             self.rewrite().replace('version = "0.1.0"', 'version = "1.0.4+2"'),
             self.rewrite() + "\n[profile.release]\nopt-level = 0\n",
         ):
@@ -135,7 +136,7 @@ class DesktopManifestTests(unittest.TestCase):
 
     def test_changed_baseline_is_not_taken_from_worktree_or_index(self):
         self.manifest.write_text(
-            self.rewrite().replace('ureq = "3.4.0"', 'ureq = "3.5.0"')
+            self.rewrite().replace('version = "3.4.0"', 'version = "3.5.0"')
         )
         self.git("add", desktop.CARGO)
         with self.assertRaisesRegex(ValueError, "semantic mismatch"):

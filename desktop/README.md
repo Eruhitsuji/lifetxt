@@ -41,9 +41,8 @@ project's dependency-light design principle (see `.ai/project/RULES.md`).
 - On Windows, the Microsoft Edge WebView2 Runtime (pre-installed on
   Windows 10 22H2+ and Windows 11; Tauri's own installer bundles it for
   older systems).
-- No `npm install` is required. The only bundled frontend asset is one
-  static loading/error page (`src-tauri/dist/index.html`); there is no
-  JS build step.
+- No `npm install` is required. The bundled loading and settings pages are static assets in
+  `src-tauri/dist/`. There is no JS build step.
 - For a real installer build only: `lifetxt[web,tui]` and `pyinstaller`
   installed (to build the bundled runtime) and `tauri-cli`
   (`cargo install tauri-cli --version "^2" --locked`).
@@ -97,9 +96,14 @@ the same option after `cargo run --`.
 
 HTTP and HTTPS are supported. Use HTTPS when it is available for your
 server, and sign in through the Web UI. The remote window does not expose
-the desktop app's native notification controls. Closing it leaves the
-server running. Start the app without `--server-url` to open the local
-companion server.
+native WebView permissions. Closing the app leaves the remote server
+running. In **Desktop → Settings → Connections**, save a name and an HTTP or
+HTTPS URL for each server. Select a profile and use **Connect** or **Check
+server**, or set it under **Use at startup**. **Reconnect** opens the current
+URL again, and **Use local workspace** starts or shows the local companion.
+An explicit `--server-url` overrides the saved startup connection. The
+health check queries `/api/health` on the server origin. Sign-in remains in
+the server's Web UI.
 
 ## Desktop window settings
 
@@ -113,8 +117,21 @@ macOS and inside the app window on Windows and Linux.
   or **Capture** for the next local launch. Home is the default. When you
   pass `--server-url`, the supplied URL determines the initial page.
 
-The app saves these settings on the current device, separately from
-lifetxt's workspace configuration.
+**Desktop → Settings** also controls window placement, **Keep running in
+the tray when the window closes**, and **Launch at login**. Enable tray mode
+only on a desktop session that displays tray icons. Use **Show lifetxt** to
+restore the window or **Quit lifetxt** to exit and stop the local server.
+**Reset window settings** restores Home, normal window layering, ordinary
+close behavior, and the default window size and position. Login launch is
+independent of the reset.
+
+The app stores window and connection settings in the device's app
+configuration directory. Local Desk stores its theme, active layout,
+named layouts, startup layouts, and presentation settings by workspace.
+The app restores them even when the local server port changes. Existing
+Desk design JSON import and export can move a design between workspaces
+or devices. Drafts and saved searches continue to use the Web UI's
+existing storage.
 
 ## Local runtime behavior (both build modes)
 
@@ -124,7 +141,8 @@ If no usable runtime is found (bundled or on PATH), or the server does not
 become healthy within 15 seconds, the window shows a plain-language error
 explaining what was tried instead of staying blank or frozen indefinitely.
 
-Closing the window (or exiting the app) terminates the spawned server;
+Exiting the app terminates the spawned server. When tray mode is disabled,
+closing the main window also exits;
 no orphaned process or bound port is left behind. This uses Tauri's
 graceful-exit event, so a hard kill (Task Manager "End task", or `taskkill
 /F`) bypasses it, same as it would for any other application -- Windows
@@ -133,18 +151,29 @@ default.
 
 ## Desktop alerts
 
-Open **Notifications**, switch on **Automatic alerts**, and use **Send test
-notification** to check the OS notification settings. The switch is saved in
-the app's configuration directory across restarts. Automatic OS alerts are
-checked while the main Web UI is open, including when the window is minimized.
-If the app starts on Desk or Planner, open the main Web UI to run those checks.
-Closing the app stops its notification checks.
+In **Desktop → Settings → Notifications**, enable background checks, then
+choose whether to play a sound and whether to pause automatic alerts during
+local quiet hours. Use **Send test** to check OS delivery. Quiet hours use
+the device clock, can cross midnight, and apply to automatic alerts only.
+A notification banner carries a generic message. Opening it where supported,
+or choosing **Desktop → Notifications**, opens the local notification list.
 
-The desktop uses the same recipients and notification times as the Web UI.
-OS banners show a generic message. Open the Notifications view to read the
-record and use **Ack**, **Snooze**, or **Retry**. On Windows, use the installed
-application so the OS can identify the app correctly. Linux requires a
-notification service in the desktop session.
+Background checks run with the bundled local backend even when Desk or
+Planner is open or the app is in the tray. They use the workspace's default
+recipient and notification configuration. The native check does not acquire
+credentials. With a local backend that requires a Web session, or an older
+backend without the Desktop instance proof, use the signed-in main Web UI
+for automatic delivery. Closing the app stops its checks. Linux requires a
+notification service, and notification sound and click support vary by OS.
+
+## Check for an update
+
+In **Desktop → Settings → Updates**, select **Check for updates** and
+then **Open official downloads** for the installer listed for your OS.
+Quit the app before running an installer. Use the same installation
+channel and application identity when upgrading. Device settings live
+outside the installation directory. The existing release preflight builds
+and verifies the installer artifacts.
 
 ## Verification performed for the bundled-runtime path (#574)
 
@@ -177,8 +206,7 @@ Recorded as explicit follow-up candidates rather than gaps:
 - Code signing / notarization (unsigned installers trigger Windows
   SmartScreen and macOS Gatekeeper warnings, matching #570's own recorded
   limitation for the underlying binaries).
-- Auto-update.
-- System tray icon and auto-launch-on-login.
+- Automatic installation of verified updates.
 - A first-run file picker / "create or open life.txt" UI in the Tauri
   shell itself -- the served Web UI already owns that flow; this shell
   does not duplicate it.

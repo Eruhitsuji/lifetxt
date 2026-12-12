@@ -1,5 +1,17 @@
-(() => {
+(startDesk => {
+  const desktop = window.lifetxtDesktopDesk;
+  if (desktop) desktop.ready.then(startDesk, startDesk);
+  else startDesk();
+})(() => {
   "use strict";
+  function storeDeskPreference(key, value) {
+    localStorage.setItem(key, value);
+    window.lifetxtDesktopDesk?.changed(key, value);
+  }
+  function removeDeskPreference(key) {
+    localStorage.removeItem(key);
+    window.lifetxtDesktopDesk?.changed(key, null);
+  }
   const copy = {
     en: {layout: "Layout", layoutTitle: "Screen layout", layoutPreset: "Preset", layoutCustom: "Custom", presetNames: {standard: "Standard", clock: "Clock", tasks: "Tasks", calendar: "Calendar"}, blockNames: {clock: "Clock", status: "Status", next: "Next event", calendar: "Calendar", tasks: "Tasks", capture: "Quick add", habits: "Habits", messages: "Messages and notes", deadlines: "Upcoming deadlines", summary: "Summary"}, habitsTitle: "Habits", messagesTitle: "Messages and notes", deadlinesTitle: "Upcoming deadlines", summaryTitle: "Summary", habitDone: "Done today", habitOpen: "Not yet", habitCount: "{done} / {total} done", noHabits: "No habits.", messagesHeading: "Messages", notesHeading: "Recent notes", noMessages: "No messages or notes.", noDeadlines: "No deadlines in the next 14 days.", daysToday: "Today", daysLeft: "{n} d left", doneToday: "Done today", openTasks: "Open tasks", noProject: "No project", projectsHeading: "Projects", projectCounts: "{open} open · {overdue} overdue · {done} done today", layoutColumns: ["Left column", "Right column"], layoutUp: "Move up", layoutDown: "Move down", layoutRight: "Move to right column", layoutLeft: "Move to left column", layoutSwap: "Swap columns", layoutReset: "Reset to standard", layoutRatio: "Column width", ratioNames: {balanced: "Balanced", left: "Wider left", right: "Wider right"}, layoutFont: "Text size", fontNames: {s: "Small", m: "Medium", l: "Large"}, layoutShow: "Checked items are shown. Settings are saved in this browser.", layoutBlockFont: "Text size", fontXl: "Extra large", fontDefault: "Default", layoutAuto: "Reset sizes", splitColumns: "Column width (drag or arrow keys, double-click to reset)", splitBlock: "Height of {name} (drag or arrow keys, double-click for automatic)",
       fullscreenOn: "Full screen", fullscreenOff: "Exit full screen", fullscreenFailed: "Could not change full screen mode.", statusNow: "Status", statusNone: "No status", statusChange: "Change status", statusEdit: "Change", statusState: "Status state", statusCustomOption: "Custom…", statusClosed: "Status ended.", statusConflict: "The data changed. Close and reopen this form to review the current status.", statusEnd: "End current status", statusActivity: "Activity (optional)", statusCustom: "Custom status", statusSet: "Set", statusForce: "Restart even if this status is already current", statusSame: "This status is already current; its start and title were kept.", statusRequired: "Enter a custom status.", since: "since {at} · {span}", spanMin: "{m} min", spanHour: "{h} h {m} min",
@@ -1629,7 +1641,7 @@
           const wanted = arg.toLowerCase() || (dark ? "light" : "dark");
           if (!THEMES.includes(wanted)) throw Error(t.commandThemeUsage);
           applyTheme(wanted);
-          try { localStorage.setItem("desk-theme", theme); } catch (_) {}
+          try { storeDeskPreference("desk-theme", theme); } catch (_) {}
           dialog.close();
           break;
         }
@@ -4329,7 +4341,7 @@
     catch (_) { return fallback; }
   }
   function saveLocalJson(key, value) {
-    try { localStorage.setItem(key, JSON.stringify(value)); return true; }
+    try { storeDeskPreference(key, JSON.stringify(value)); return true; }
     catch (_) { return false; }
   }
   function initWidgets() {
@@ -5129,7 +5141,10 @@
     interval.onchange = () => {
       refreshMs = Number(interval.value);
       nextDateCheck = 0;
-      try { localStorage.setItem("desk-refresh-interval", interval.value); } catch (_) {}
+      try {
+        localStorage.setItem("desk-refresh-interval", interval.value);
+        globalThis.lifetxtDesktopDesk?.changed("desk-refresh-interval", interval.value);
+      } catch (_) {}
       scheduleRefresh();
     };
     button.onclick = () => refreshDesk(true);
@@ -5413,7 +5428,7 @@
       if (!writeDeskLayoutUrl()) say(t.layoutTooLarge, true);
     }
     else {
-      try { localStorage.setItem("desk-layout", JSON.stringify(layout)); } catch (_) {}
+      try { storeDeskPreference("desk-layout", JSON.stringify(layout)); } catch (_) {}
     }
   }
   function widgetHeight(settings, name) {
@@ -6524,11 +6539,11 @@
     try {
       for (const [key, value] of Object.entries(values)) {
         before.set(key, localStorage.getItem(key));
-        localStorage.setItem(key, value);
+        storeDeskPreference(key, value);
       }
     } catch (_) {
       for (const [key, value] of before) {
-        try { if (value === null) localStorage.removeItem(key); else localStorage.setItem(key, value); }
+        try { if (value === null) removeDeskPreference(key); else storeDeskPreference(key, value); }
         catch (_) {}
       }
       return false;
@@ -8224,7 +8239,7 @@
     select.value = theme;
     select.onchange = () => {
       applyTheme(select.value);
-      try { localStorage.setItem("desk-theme", theme); } catch (_) {}
+      try { storeDeskPreference("desk-theme", theme); } catch (_) {}
     };
     const note = document.createElement("p");
     note.className = "muted";
@@ -8290,6 +8305,9 @@
     writable = !health.read_only && (health.can_write ?? Boolean(health.writable_path));
     writePath = health.writable_path || "";
     $("capture-text").disabled = !writable; $("capture-form").querySelector("button").disabled = !writable;
+    window.addEventListener("lifetxt-desktop-save-failed", () => say(
+      lang === "ja" ? "端末に Desk の設定を保存できませんでした。" : "Could not save Desk preferences on this device.", true
+    ));
     $("detail-close").onclick = () => $("detail-dialog").close();
     initDeskViewport();
     $("capture-form").onsubmit = capture;
@@ -8346,4 +8364,4 @@
     say(t.error + e.message, true);
     if (!loaded) { note("timeline", t.loadFailed); note("tasks", t.loadFailed); $("next-title").textContent = $("status-state").textContent = t.loadFailed; }
   });
-})();
+});

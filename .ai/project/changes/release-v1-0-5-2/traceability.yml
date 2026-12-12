@@ -1,0 +1,13 @@
+schema_version: 1
+links:
+- requirement_id: req-release-v1-0-5-2
+  capability_id: cap-stable-release-governance
+  task_issue: https://github.com/Eruhitsuji/lifetxt/issues/2014
+  pull_request: https://github.com/Eruhitsuji/lifetxt/pull/2015
+  tests_or_evidence:
+  - Metadata parity, clean wheel install, and traceability gate.
+  - Strict release policy, CLI safety release gate and release documentation validation.
+  - Exact-source main CI, 14-target preflight, and post-approval distribution receipts tracked in issue 2014.
+  status: in_review
+gaps:
+- Merged-source CI, preflight, distribution verification and GUI acceptance are pending.

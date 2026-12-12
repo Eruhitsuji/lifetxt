@@ -118,9 +118,12 @@ macOS and inside the app window on Windows and Linux.
   pass `--server-url`, the supplied URL determines the initial page.
 
 **Desktop → Settings** also controls window placement, **Keep running in
-the tray when the window closes**, and **Launch at login**. Enable tray mode
-only on a desktop session that displays tray icons. Use **Show lifetxt** to
-restore the window or **Quit lifetxt** to exit and stop the local server.
+the tray when the window closes**, and **Launch at login**. On Linux, tray
+mode requires a desktop panel with StatusNotifierHost support. If the panel
+is unavailable when you close the window, the app exits. If the panel
+disappears while the window is hidden, the app shows the window again.
+Use **Show lifetxt** to restore the window or **Quit lifetxt** to exit and
+stop the local server.
 **Reset window settings** restores Home, normal window layering, ordinary
 close behavior, and the default window size and position. Login launch is
 independent of the reset.

@@ -20,6 +20,8 @@ mod desktop_menu;
 mod preferences;
 mod server_url;
 mod settings;
+#[cfg(target_os = "linux")]
+mod tray_host;
 mod updates;
 mod window_state;
 
@@ -394,6 +396,8 @@ fn main() {
                 config_dir.map(|path| path.join("automatic-alerts")),
             ));
             app.manage(preferences.clone());
+            #[cfg(target_os = "linux")]
+            app.manage(tray_host::TrayHost::default());
             settings::grant(app.handle())?;
             desktop_menu::install(app.handle(), &preferences)?;
             let handle = app.handle();
@@ -433,11 +437,10 @@ fn main() {
                 }
                 let options: DesktopOptions = preferences.read_json("options.json");
                 if options.keep_in_tray
-                    && app.tray_by_id("lifetxt").is_some()
                     && window.label() != "launch-error"
+                    && desktop_menu::hide_to_tray(window)
                 {
                     api.prevent_close();
-                    let _ = window.hide();
                 } else {
                     app.exit(0);
                 }
@@ -453,6 +456,8 @@ fn main() {
                 app.state::<alerts::DesktopAlerts>()
                     .stopped
                     .store(true, Ordering::Release);
+                #[cfg(target_os = "linux")]
+                app.state::<tray_host::TrayHost>().stop();
                 kill_server(app, true);
             }
         });

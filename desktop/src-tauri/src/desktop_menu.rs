@@ -43,7 +43,9 @@ pub fn refresh(app: &AppHandle, preferences: &Preferences) {
     }
 }
 
-fn show_main(app: &AppHandle) {
+pub fn show_main(app: &AppHandle) {
+    #[cfg(target_os = "linux")]
+    app.state::<crate::tray_host::TrayHost>().shown();
     if let Some(window) = connections::main_window(app) {
         let _ = window.show();
         let _ = window.unminimize();
@@ -72,6 +74,29 @@ fn tray_supported() -> bool {
 #[cfg(not(target_os = "linux"))]
 fn tray_supported() -> bool {
     true
+}
+
+pub fn tray_available(app: &AppHandle) -> bool {
+    if app.tray_by_id("lifetxt").is_none() {
+        return false;
+    }
+    #[cfg(target_os = "linux")]
+    return app.state::<crate::tray_host::TrayHost>().available();
+    #[cfg(not(target_os = "linux"))]
+    true
+}
+
+pub fn hide_to_tray(window: &tauri::Window) -> bool {
+    if !tray_available(window.app_handle()) {
+        return false;
+    }
+    #[cfg(target_os = "linux")]
+    return window
+        .app_handle()
+        .state::<crate::tray_host::TrayHost>()
+        .hide(window);
+    #[cfg(not(target_os = "linux"))]
+    window.hide().is_ok()
 }
 
 pub fn install(app: &AppHandle, preferences: &Preferences) -> tauri::Result<()> {
@@ -147,6 +172,9 @@ pub fn install(app: &AppHandle, preferences: &Preferences) -> tauri::Result<()> 
             .build(app)
         {
             eprintln!("Could not create the lifetxt tray icon: {error}");
+        } else {
+            #[cfg(target_os = "linux")]
+            crate::tray_host::monitor(app.clone());
         }
     }
 

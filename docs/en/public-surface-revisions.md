@@ -20,6 +20,11 @@ GET /api/revision
 GET /api/capabilities
 ```
 
+In `observe` mode, these endpoints opt the browser into strict writes by
+setting the `lifetxt_revision_contract` cookie. In `required` mode, they
+do not set this cookie. The server requires a revision for every supported
+write regardless of whether the client has the cookie.
+
 After discovery, supported life.txt write endpoints require either:
 
 ```http
@@ -42,7 +47,7 @@ The built-in Web UI installs a small `fetch` bridge. It obtains the revision, ad
 
 ### Compatibility transition
 
-A legacy client that has not discovered the revision contract and sends no revision is temporarily accepted. The server captures the current revision immediately before the request, applies the request as one CAS transaction, and returns:
+In `observe` mode, a legacy client that has not discovered the revision contract and sends no revision is temporarily accepted. The server captures the current revision immediately before the request, applies the request as one CAS transaction, and returns:
 
 ```http
 Warning: 299 lifetxt "Legacy write without client revision; fetch /api/revision and send If-Match."

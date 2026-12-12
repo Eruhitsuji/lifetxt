@@ -2,6 +2,17 @@ schema_version: 1
 
 traceability:
   chains:
+    - requirement_id: req-stable-required-revision-cutover
+      capability_id: cap-stable-external-verification-preparation
+      epic: https://github.com/Eruhitsuji/lifetxt/issues/291
+      task_issue: https://github.com/Eruhitsuji/lifetxt/issues/2023
+      pull_request: https://github.com/Eruhitsuji/lifetxt/pull/2024
+      changed_files_or_scope:
+        - lifetxt/surface_runtime_compat.py compatibility cookie issuance by effective Web revision mode
+      tests_or_evidence:
+        - tests/test_revision_telemetry_v2.py (both discovery routes, both modes, retained cookie, required write and conflict)
+      status: in_review
+
     - requirement_id: req-web-desk-v1
       capability_id: cap-web-desk
       epic: https://github.com/Eruhitsuji/lifetxt/issues/1829

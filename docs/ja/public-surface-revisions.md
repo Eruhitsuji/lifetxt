@@ -15,7 +15,10 @@ X-Lifetxt-Revision: <sha256>
 
 client は `GET /api/revision` または `GET /api/capabilities` で strict revision contract を discover します。supported life.txt write endpoints は `If-Match` または `X-Lifetxt-Expected-Revision` を受け付けます。
 
-legacy client が revision を送らない場合は transition fallback として accepted されますが、warning を返します。この fallback は old local API clients を壊さないための一時互換です。new code は revision を discover して送ってください。
+`observe` モードでは、これらのエンドポイントがブラウザーに
+`lifetxt_revision_contract` Cookie を設定し、以後の書き込みにリビジョンを要求します。
+Cookie を持たない旧クライアントのリビジョンなし書き込みは、一時互換として受理して警告を返します。
+`required` モードでは Cookie を発行せず、Cookie の有無にかかわらず、対象の書き込みにはリビジョンを要求します。
 
 strict write without revision は HTTP 428、stale revision は HTTP 409 conflict shape を返します。lifetxt は automatic three-way merge として扱いません。
 

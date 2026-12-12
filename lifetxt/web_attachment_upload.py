@@ -220,10 +220,14 @@ def managed_target(life_path, config, attachment_id, name):
             break
         cursor = parent
     for part in reversed(parts):
-        try:
-            os.mkdir(part, mode=0o700)
-        except FileExistsError:
-            pass
+        # Skip mkdir for anything that already exists: on Windows mkdir of an
+        # existing drive root raises PermissionError instead of FileExistsError.
+        # The lstat check below still rejects symlinks and non-directories.
+        if not os.path.lexists(part):
+            try:
+                os.mkdir(part, mode=0o700)
+            except FileExistsError:
+                pass
         mode = os.lstat(part).st_mode
         if not stat.S_ISDIR(mode) or stat.S_ISLNK(mode):
             raise UploadError(

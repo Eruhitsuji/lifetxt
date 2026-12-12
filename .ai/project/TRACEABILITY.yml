@@ -19486,6 +19486,20 @@ traceability:
       notes: Day/Week time grid replaces Timeline; drag create/move/resize via existing revision-guarded PUT. Touch long-press not exercised in a real browser.
       status: in_review
 
+    - requirement_id: req-web-attachment-upload-windows-minimal-verification
+      capability_id: cap-web-browser-safe-attachment-upload
+      epic: https://github.com/Eruhitsuji/lifetxt/issues/317
+      task_issue: https://github.com/Eruhitsuji/lifetxt/issues/298
+      pull_request: null
+      changed_files_or_scope:
+        - lifetxt/web_attachment_upload.py (managed_target no longer calls os.mkdir on an existing path; Windows drive roots raised PermissionError and returned 503 for every upload)
+        - tests/test_attachment_replay_windows_minimal.py
+      tests_or_evidence:
+        - tests.test_web_attachment_upload, tests.test_attachment_transactions_v4, tests.test_transaction_policy_v4, tests.test_remote_attachment_contracts_v6, tests.test_attachment_replay_windows_minimal -> Ran 59 tests, OK (skipped=1) on Windows 10
+        - 289 Edge/Chromium revision probe; 298 same-ID replay and different-content resend rejected with no double apply; 299 auth 401/403, path-free responses, exact-limit 413/201 boundary
+      release_or_deployment: null
+      status: in_review
+
   required_chain:
     - Requirement
     - Capability

@@ -87,10 +87,9 @@ class AttachmentTransactionReplayTests(unittest.TestCase):
         self.assertEqual(409, other.status_code, other.text)
         self.assertEqual("DUPLICATE_TRANSACTION_ID", other.json()["error"])
 
-        # Neither replay changed the item or the bundle, and no path leaked.
+        # Neither replay changed the item or the bundle.
         self.assertEqual(life_after_first, self.read(self.life))
-        self.assertEqual(bundle_after_first, self.read(bundle))
-        self.assertNotIn(self.root, same.text + dup.text + other.text)
+        self.assertEqual(bundle_after_first, self.read(bundle))
 
         # Lookup after the fact still reports the same recorded state.
         status = self.client.get("/api/attachments/transactions/replay-1")

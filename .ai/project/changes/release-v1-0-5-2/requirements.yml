@@ -1,0 +1,14 @@
+schema_version: 1
+requirements:
+- id: req-release-v1-0-5-2
+  kind: MODIFIED
+  statement: Prepare the maintainer-selected release v1.0.5.2.
+  acceptance_criteria:
+  - Core package and runtime report 1.0.5.2.
+  - Mini crate manifest and lock agree on 1.0.5+2.
+  - The existing tag/version contract accepts v1.0.5.2 and Desktop uses its existing packaging version mapper.
+  - Bilingual notes describe the merged changes since v1.0.5.1, upgrade compatibility, and distribution verification.
+  - The version PR preserves previous published tags and artifacts.
+  constraints:
+  - Require exact-source main CI and the verified 14-target preflight before run-specific publication approval.
+  owner: Eruhitsuji

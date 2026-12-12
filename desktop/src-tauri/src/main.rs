@@ -193,7 +193,7 @@ fn wait_for_health(app: &AppHandle, origin: &Url, timeout: Duration) -> Option<s
             .stopped
             .load(Ordering::Acquire)
     {
-        if let Ok(health) = updates::json_response(url.as_str(), 1_048_576, 0) {
+        if let Ok(health) = updates::json_response(url.as_str(), 1_048_576, 3) {
             if health["ok"] == true {
                 return Some(health);
             }

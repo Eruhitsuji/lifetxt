@@ -270,7 +270,7 @@ fn poll_once(app: &AppHandle, origin: &Url) {
     let Ok(config_url) = origin.join("api/config") else {
         return;
     };
-    let Ok(config) = updates::json_response(config_url.as_str(), 1_048_576, 0) else {
+    let Ok(config) = updates::json_response(config_url.as_str(), 1_048_576, 3) else {
         return;
     };
     if config["notifications"]["enabled"] == false || config["notifications"]["web"] == false {
@@ -286,7 +286,7 @@ fn poll_once(app: &AppHandle, origin: &Url) {
         url.query_pairs_mut().append_pair("lookahead", lookahead);
     }
     url.query_pairs_mut().append_pair("limit", "100");
-    let Ok(response) = updates::json_response(url.as_str(), 1_048_576, 0) else {
+    let Ok(response) = updates::json_response(url.as_str(), 1_048_576, 3) else {
         return;
     };
     let Some(records) = response["records"].as_array() else {

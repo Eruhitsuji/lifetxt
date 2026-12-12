@@ -247,7 +247,7 @@ pub async fn desktop_settings_action(app: AppHandle, action: Action) -> Result<V
             let url = profile_url(&preferences, &name)?;
             return tauri::async_runtime::spawn_blocking(move || {
                 let url = url.join("/api/health").map_err(|err| err.to_string())?;
-                let health = updates::json_response(url.as_str(), 1_048_576, 0)?;
+                let health = updates::json_response(url.as_str(), 1_048_576, 8)?;
                 if health["ok"] != true {
                     return Err("The server did not return a lifetxt health response".into());
                 }

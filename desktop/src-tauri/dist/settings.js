@@ -15,7 +15,7 @@ async function perform(button, statusId, action, onSuccess, message = "Saved.") 
   if (busy) return;
   busy = true;
   button.disabled = true;
-  status(statusId, "");
+  status(statusId, action.type === "check_for_updates" ? "Checking for updates…" : "");
   try {
     const result = await invoke(action);
     onSuccess?.(result);

@@ -6,7 +6,7 @@ use tauri::AppHandle;
 const RELEASES: &str = "https://github.com/Eruhitsuji/lifetxt/releases";
 const LATEST_API: &str = "https://api.github.com/repos/Eruhitsuji/lifetxt/releases/latest";
 
-pub fn json_response(url: &str, limit: u64, redirect_count: u32) -> Result<Value, String> {
+pub fn json_response(url: &str, limit: u64, timeout_secs: u64) -> Result<Value, String> {
     let target: ureq::http::Uri = url.parse().map_err(|_| "Invalid connection URL")?;
     let mut proxy = ureq::Proxy::try_from_env();
     let loopback = target.host().is_some_and(|host| {
@@ -36,8 +36,8 @@ pub fn json_response(url: &str, limit: u64, redirect_count: u32) -> Result<Value
     let agent: ureq::Agent = ureq::Agent::config_builder()
         .proxy(proxy)
         .tls_config(tls)
-        .timeout_global(Some(Duration::from_secs(5)))
-        .max_redirects(redirect_count)
+        .timeout_global(Some(Duration::from_secs(timeout_secs)))
+        .max_redirects(0)
         .build()
         .into();
     let mut response = agent
@@ -55,7 +55,7 @@ pub fn json_response(url: &str, limit: u64, redirect_count: u32) -> Result<Value
 
 pub fn check(app: &AppHandle) -> Result<Value, String> {
     let current = app.package_info().version.to_string();
-    let latest = json_response(LATEST_API, 1_048_576, 0)?;
+    let latest = json_response(LATEST_API, 1_048_576, 20)?;
     let tag = latest["tag_name"]
         .as_str()
         .ok_or("The release has no version tag")?;

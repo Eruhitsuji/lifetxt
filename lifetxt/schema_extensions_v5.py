@@ -123,6 +123,8 @@ def _report_email_config():
 
 
 def _report_section():
+    from .report_planning import OPTIONS
+
     return {
         "type": "object",
         "required": ["type"],
@@ -138,11 +140,20 @@ def _report_section():
                     "inbox",
                     "ticket-attention",
                     "health",
+                    "planning",
                 ]
             },
             "title": {"type": "string", "minLength": 1},
         },
         "additionalProperties": True,
+        "if": {"properties": {"type": {"const": "planning"}}},
+        "then": {
+            "propertyNames": {"enum": ["type", "title", *OPTIONS]},
+            "properties": {
+                key: {"type": "integer", "minimum": 1, "maximum": maximum}
+                for key, (_, maximum) in OPTIONS.items()
+            },
+        },
     }
 
 
@@ -479,6 +490,7 @@ def schema_samples_v5():
                             "output": "reports/{iso_year}-W{iso_week}.md",
                             "mode": "replace",
                             "frontmatter": True,
+                            "sections": [{"type": "planning", "horizon_days": 7}],
                             "email": {
                                 "to": "reports@example.com",
                                 "layout": "structured",

@@ -54,7 +54,7 @@
     },
     "config-v1.schema.json": {
       "$id": "https://github.com/Eruhitsuji/lifetxt/raw/main/dist/schemas/config-v1.schema.json",
-      "sha256": "1cb4eefb8dd123b0b9cb92735220fd492c807bd1fe89ff079ca70b3999cc3c94"
+      "sha256": "3f823fe95c4d2287323c5c8e28a8a6537390a5106f8520e82cadc408deef9ab6"
     },
     "conflict-v1.schema.json": {
       "$id": "https://github.com/Eruhitsuji/lifetxt/raw/main/dist/schemas/conflict-v1.schema.json",

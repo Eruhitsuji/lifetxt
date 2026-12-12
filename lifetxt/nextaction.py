@@ -86,13 +86,17 @@ def blocked_map(items, key="id"):
     return blocked
 
 
-def next_action_items(items, key="id", limit=None, project=None, assignee=None):
+def next_action_items(
+    items, key="id", limit=None, project=None, assignee=None, *, blockers=None
+):
     """Actionable items, ordered by priority, then due date, then age.
 
     Blocking is resolved against the whole item set, so a dependency in another
-    file still parks the item.
+    file still parks the item. Scoped reports may pass a workspace-wide map
+    from :func:`blocked_map` so filtered-out dependencies still resolve.
     """
-    blockers = blocked_map(items, key=key)
+    if blockers is None:
+        blockers = blocked_map(items, key=key)
     actionable = []
     for item in items:
         if not is_actionable(

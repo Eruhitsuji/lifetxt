@@ -479,6 +479,10 @@ def schema_samples_v5():
                             "output": "reports/{iso_year}-W{iso_week}.md",
                             "mode": "replace",
                             "frontmatter": True,
+                            "email": {
+                                "to": "reports@example.com",
+                                "layout": "structured",
+                            },
                         }
                     },
                     "defaults": {"person": "self", "timezone": "Asia/Tokyo"},

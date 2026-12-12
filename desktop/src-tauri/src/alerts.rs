@@ -212,7 +212,7 @@ fn deliver(
         std::thread::spawn(move || {
             let activate = || {
                 let main = app.clone();
-                let _ = app.run_on_main_thread(move || crate::show_notifications(&main));
+                let _ = app.run_on_main_thread(move || crate::show_local_notifications(&main));
             };
             #[cfg(target_os = "windows")]
             let _ = handle.wait_for_response(|response: &notify_rust::NotificationResponse| {
@@ -240,7 +240,13 @@ fn deliver(
 }
 
 pub fn test(app: &AppHandle) -> Result<(), String> {
-    deliver(app, true, false, false, None)
+    deliver(
+        app,
+        true,
+        false,
+        app.state::<Preferences>().language().japanese(),
+        None,
+    )
 }
 
 fn occurrence(record: &Value) -> Option<String> {

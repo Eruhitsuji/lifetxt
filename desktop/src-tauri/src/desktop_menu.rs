@@ -4,6 +4,7 @@ use tauri::{AppHandle, Manager};
 
 use crate::{
     connections,
+    language::Language,
     preferences::{Preferences, StartupPage},
     settings,
 };
@@ -12,6 +13,12 @@ const TOP_LABEL: &str = "Always on Top";
 const STARTUP_LABEL: &str = "Startup Page (Next Launch)";
 
 struct MenuState {
+    desktop: Submenu<tauri::Wry>,
+    startup: Submenu<tauri::Wry>,
+    settings: MenuItem<tauri::Wry>,
+    quit: MenuItem<tauri::Wry>,
+    show: MenuItem<tauri::Wry>,
+    notifications: MenuItem<tauri::Wry>,
     top: CheckMenuItem<tauri::Wry>,
     pages: Vec<(StartupPage, CheckMenuItem<tauri::Wry>)>,
 }
@@ -40,6 +47,42 @@ pub fn refresh(app: &AppHandle, preferences: &Preferences) {
         for (page, item) in &state.pages {
             let _ = item.set_checked(*page == startup);
         }
+    }
+}
+
+pub fn relabel(app: &AppHandle, language: Language) {
+    let state = app.state::<MenuState>();
+    let _ = state
+        .desktop
+        .set_text(language.label("Desktop", "デスクトップ"));
+    let _ = state
+        .startup
+        .set_text(language.label(STARTUP_LABEL, "起動画面（次回から）"));
+    let _ = state
+        .top
+        .set_text(language.label(TOP_LABEL, "常に手前に表示"));
+    let _ = state
+        .settings
+        .set_text(language.label("Settings…", "設定…"));
+    let _ = state
+        .quit
+        .set_text(language.label("Quit lifetxt", "lifetxt を終了"));
+    let _ = state
+        .show
+        .set_text(language.label("Show lifetxt", "lifetxt を表示"));
+    let _ = state
+        .notifications
+        .set_text(language.label("Notifications", "通知"));
+    for (page, item) in &state.pages {
+        let label = match page {
+            StartupPage::Home => language.label("Home", "ホーム"),
+            StartupPage::Capture => language.label("Capture", "入力"),
+            _ => page.label(),
+        };
+        let _ = item.set_text(label);
+    }
+    if let Some(window) = app.get_webview_window("desktop-settings") {
+        let _ = window.set_title(crate::settings::title(language));
     }
 }
 
@@ -77,12 +120,17 @@ fn tray_supported() -> bool {
 }
 
 pub fn tray_available(app: &AppHandle) -> bool {
+    #[cfg(windows)]
+    return app
+        .tray_by_id("lifetxt")
+        .is_some_and(|tray| tray.rect().ok().flatten().is_some());
+    #[cfg(not(windows))]
     if app.tray_by_id("lifetxt").is_none() {
         return false;
     }
     #[cfg(target_os = "linux")]
     return app.state::<crate::tray_host::TrayHost>().available();
-    #[cfg(not(target_os = "linux"))]
+    #[cfg(not(any(target_os = "linux", windows)))]
     true
 }
 
@@ -148,7 +196,6 @@ pub fn install(app: &AppHandle, preferences: &Preferences) -> tauri::Result<()> 
     ])?;
     menu.append(&desktop)?;
     app.set_menu(menu)?;
-    app.manage(MenuState { top, pages });
 
     if let Some(icon) = app.default_window_icon().filter(|_| tray_supported()) {
         let tray_menu = Menu::with_items(app, &[&show, &settings_item, &notifications, &quit])?;
@@ -178,6 +225,18 @@ pub fn install(app: &AppHandle, preferences: &Preferences) -> tauri::Result<()> 
         }
     }
 
+    app.manage(MenuState {
+        desktop,
+        startup,
+        settings: settings_item,
+        quit,
+        show,
+        notifications,
+        top,
+        pages,
+    });
+    relabel(app, preferences.language());
+
     app.on_menu_event(|app, event| {
         if event.id() == "desktop-settings" {
             let app = app.clone();
@@ -197,6 +256,7 @@ pub fn install(app: &AppHandle, preferences: &Preferences) -> tauri::Result<()> 
             return;
         }
         if event.id() == "desktop-quit" {
+            crate::stop_desktop(app);
             app.exit(0);
             return;
         }
@@ -206,10 +266,14 @@ pub fn install(app: &AppHandle, preferences: &Preferences) -> tauri::Result<()> 
         if event.id() == state.top.id() {
             if let Ok(enabled) = state.top.is_checked() {
                 let result = set_always_on_top(app, &preferences, enabled);
+                let language = preferences.language();
                 let _ = state.top.set_text(if result.is_ok() {
-                    TOP_LABEL
+                    language.label(TOP_LABEL, "常に手前に表示")
                 } else {
-                    "Always on Top (Not Saved)"
+                    language.label(
+                        "Always on Top (Not Saved)",
+                        "常に手前に表示（保存できませんでした）",
+                    )
                 });
             }
             refresh(app, &preferences);

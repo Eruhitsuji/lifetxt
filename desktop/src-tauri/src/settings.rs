@@ -14,6 +14,9 @@ use crate::{
 #[derive(Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum Action {
+    SetLanguage {
+        language: crate::language::Language,
+    },
     Read,
     SetWindow {
         startup_page: String,
@@ -62,6 +65,10 @@ pub fn grant(app: &AppHandle) -> tauri::Result<()> {
     )
 }
 
+pub fn title(language: crate::language::Language) -> &'static str {
+    language.label("lifetxt Desktop Settings", "lifetxt デスクトップ設定")
+}
+
 pub fn show(app: &AppHandle) -> tauri::Result<()> {
     if let Some(window) = app.get_webview_window("desktop-settings") {
         window.show()?;
@@ -72,7 +79,7 @@ pub fn show(app: &AppHandle) -> tauri::Result<()> {
         "desktop-settings",
         WebviewUrl::App("settings.html".into()),
     )
-    .title("lifetxt Desktop Settings")
+    .title(title(app.state::<Preferences>().language()))
     .always_on_top(app.state::<Preferences>().always_on_top())
     .inner_size(720.0, 780.0)
     .min_inner_size(390.0, 450.0)
@@ -85,6 +92,8 @@ fn read(app: &AppHandle, preferences: &Preferences) -> Value {
     let options: DesktopOptions = preferences.read_json("options.json");
     let remote = app.state::<ActiveRemote>();
     json!({
+        "language": preferences.language(),
+        "japanese": preferences.language().japanese(),
         "startup_page": preferences.startup_page().key(),
         "always_on_top": preferences.always_on_top(),
         "options": options,
@@ -137,6 +146,12 @@ pub async fn desktop_settings_action(app: AppHandle, action: Action) -> Result<V
     let preferences = app.state::<Preferences>();
     match action {
         Action::Read => {}
+        Action::SetLanguage { language } => {
+            preferences
+                .set_language(language)
+                .map_err(|err| err.to_string())?;
+            desktop_menu::relabel(&app, language);
+        }
         Action::SetWindow {
             startup_page,
             always_on_top,

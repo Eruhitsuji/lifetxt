@@ -17,6 +17,7 @@ mod alerts;
 mod connections;
 mod desk_design;
 mod desktop_menu;
+mod language;
 mod preferences;
 mod server_url;
 mod settings;
@@ -24,6 +25,8 @@ mod settings;
 mod tray_host;
 mod updates;
 mod window_state;
+#[cfg(windows)]
+mod windows_shell;
 
 use std::net::TcpListener;
 use std::path::PathBuf;
@@ -40,9 +43,31 @@ use tauri::{AppHandle, Manager, RunEvent, Url, WindowEvent};
 
 use preferences::{DesktopOptions, Preferences};
 
+struct CompanionProcess {
+    child: Child,
+    #[cfg(windows)]
+    job: windows_shell::CompanionJob,
+}
+
+fn spawn_companion(command: &mut Command) -> std::io::Result<CompanionProcess> {
+    #[cfg(windows)]
+    let job = windows_shell::CompanionJob::new()?;
+    let process = CompanionProcess {
+        child: command.spawn()?,
+        #[cfg(windows)]
+        job,
+    };
+    #[cfg(windows)]
+    if let Err(error) = process.job.start(&process.child) {
+        stop_child(process);
+        return Err(error);
+    }
+    Ok(process)
+}
+
 #[derive(Default)]
 struct ServerProcess {
-    child: Option<Child>,
+    child: Option<CompanionProcess>,
     exiting: bool,
 }
 
@@ -104,9 +129,9 @@ fn command_with_no_window(program: impl AsRef<std::ffi::OsStr>) -> Command {
     #[cfg(windows)]
     let command = {
         use std::os::windows::process::CommandExt;
-        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+        use windows_sys::Win32::System::Threading::{CREATE_NO_WINDOW, CREATE_SUSPENDED};
         let mut command = command;
-        command.creation_flags(CREATE_NO_WINDOW);
+        command.creation_flags(CREATE_NO_WINDOW | CREATE_SUSPENDED);
         command
     };
     command
@@ -139,7 +164,7 @@ fn probe_backend(program: &std::path::Path, args: &[&str]) -> bool {
         .arg("--version")
         .stdout(Stdio::null())
         .stderr(Stdio::null());
-    matches!(cmd.status(), Ok(status) if status.success())
+    matches!(spawn_companion(&mut cmd).and_then(|mut process| process.child.wait()), Ok(status) if status.success())
 }
 
 fn find_backend(app_handle: &tauri::AppHandle) -> Option<Vec<String>> {
@@ -174,7 +199,7 @@ fn reserve_port() -> std::io::Result<u16> {
     Ok(port)
 }
 
-fn spawn_server(backend: &[String], port: u16, nonce: &str) -> std::io::Result<Child> {
+fn spawn_server(backend: &[String], port: u16, nonce: &str) -> std::io::Result<CompanionProcess> {
     let (program, prefix_args) = backend.split_first().expect("backend is non-empty");
     let mut cmd = command_with_no_window(program);
     cmd.args(prefix_args)
@@ -183,7 +208,7 @@ fn spawn_server(backend: &[String], port: u16, nonce: &str) -> std::io::Result<C
         .env("LIFETXT_DESKTOP_INSTANCE", nonce)
         .stdout(Stdio::null())
         .stderr(Stdio::null());
-    cmd.spawn()
+    spawn_companion(&mut cmd)
 }
 
 fn wait_for_health(app: &AppHandle, origin: &Url, timeout: Duration) -> Option<serde_json::Value> {
@@ -211,9 +236,11 @@ fn show_error(window: &tauri::WebviewWindow, message: &str) {
     let _ = window.eval(&script);
 }
 
-fn stop_child(mut child: Child) {
-    let _ = child.kill();
-    let _ = child.wait();
+fn stop_child(mut process: CompanionProcess) {
+    #[cfg(windows)]
+    drop(process.job);
+    let _ = process.child.kill();
+    let _ = process.child.wait();
 }
 
 fn kill_server(app: &AppHandle, exiting: bool) {
@@ -349,6 +376,23 @@ fn start_companion(
 }
 
 pub fn show_notifications(app: &AppHandle) {
+    let active = app
+        .state::<connections::ActiveRemote>()
+        .0
+        .lock()
+        .unwrap()
+        .clone();
+    if let Some(server) = active {
+        if let Some(window) = app.get_webview_window("remote") {
+            let _ = window.navigate(connections::notification_url(&server));
+            desktop_menu::show_main(app);
+        }
+        return;
+    }
+    show_local_notifications(app);
+}
+
+pub fn show_local_notifications(app: &AppHandle) {
     let companion = app.state::<CompanionOrigin>();
     let origin = {
         let origin = companion.url.lock().unwrap();
@@ -368,6 +412,15 @@ pub fn show_notifications(app: &AppHandle) {
             }
         }
     });
+}
+
+fn stop_desktop(app: &AppHandle) {
+    app.state::<alerts::DesktopAlerts>()
+        .stopped
+        .store(true, Ordering::Release);
+    #[cfg(target_os = "linux")]
+    app.state::<tray_host::TrayHost>().stop();
+    kill_server(app, true);
 }
 
 fn main() {
@@ -442,6 +495,8 @@ fn main() {
                 {
                     api.prevent_close();
                 } else {
+                    api.prevent_close();
+                    stop_desktop(app);
                     app.exit(0);
                 }
             }
@@ -453,12 +508,7 @@ fn main() {
                 if let Some(window) = connections::main_window(app) {
                     window_state::save(&window, &app.state::<Preferences>());
                 }
-                app.state::<alerts::DesktopAlerts>()
-                    .stopped
-                    .store(true, Ordering::Release);
-                #[cfg(target_os = "linux")]
-                app.state::<tray_host::TrayHost>().stop();
-                kill_server(app, true);
+                stop_desktop(app);
             }
         });
 }

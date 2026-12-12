@@ -59,6 +59,14 @@ impl Preferences {
         }
     }
 
+    pub fn language(&self) -> crate::language::Language {
+        self.read_json("language.json")
+    }
+
+    pub fn set_language(&self, language: crate::language::Language) -> io::Result<()> {
+        self.write_json("language.json", &language)
+    }
+
     pub fn startup_page(&self) -> StartupPage {
         let key = self.read("startup-page");
         StartupPage::ALL

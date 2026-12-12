@@ -5,9 +5,43 @@ const invoke = action => window.__TAURI_INTERNALS__.invoke("desktop_settings_act
 let profiles = {};
 let busy = false;
 
+let japanese = false;
+const labels = [...document.querySelectorAll("[data-ja]")].map(node => [node, node.textContent]);
+const messages = {
+  "Saved.": "保存しました。",
+  "Checking for updates…": "更新を確認しています…",
+  "New connection": "新規接続",
+  "Local workspace": "ローカルワークスペース",
+  "Window settings reset.": "ウィンドウ設定を初期化しました。",
+  "Launch at login enabled.": "ログイン時の起動を有効にしました。",
+  "Launch at login disabled.": "ログイン時の起動を無効にしました。",
+  "Choose two distinct valid times.": "開始時刻と終了時刻に別の時刻を選んでください。",
+  "Test notification sent.": "テスト通知を送信しました。",
+  "Server removed.": "接続先を削除しました。",
+  "Opened the selected server.": "選択したサーバーを開きました。",
+  "Opened the server again.": "サーバーに再接続しました。",
+  "Opened the local workspace.": "ローカルワークスペースを開きました。",
+  "The server responded to a lifetxt health check.": "サーバーの応答を確認しました。",
+  "Opened the official release page.": "公式リリースページを開きました。",
+};
+const translated = value => japanese && Object.hasOwn(messages, value) ? messages[value] : value;
+
+function renderLanguage(data) {
+  japanese = data.japanese;
+  document.documentElement.lang = japanese ? "ja" : "en";
+  document.title = japanese ? "lifetxt デスクトップ設定" : "lifetxt Desktop Settings";
+  byId("language").value = data.language;
+  for (const [node, english] of labels) node.textContent = japanese ? node.dataset.ja : english;
+  byId("profiles").options[0].textContent = translated("New connection");
+  byId("startup-profile").options[0].textContent = translated("Local workspace");
+  if (!byId("active-connection").dataset.remote) {
+    byId("active-connection").textContent = translated("Local workspace");
+  }
+}
+
 function status(id, text, error = false) {
   const node = byId(id);
-  node.textContent = text;
+  node.textContent = translated(text);
   node.classList.toggle("error", error);
 }
 
@@ -21,7 +55,7 @@ async function perform(button, statusId, action, onSuccess, message = "Saved.") 
     onSuccess?.(result);
     status(statusId, typeof message === "function" ? message(result) : message);
   } catch (error) {
-    status(statusId, String(error), true);
+    status(statusId, japanese ? "操作に失敗しました。詳細 " + String(error) : String(error), true);
   } finally {
     button.disabled = false;
     busy = false;
@@ -78,8 +112,8 @@ function renderConnections(data, selected = "") {
   profiles = data.profiles.entries;
   const serverList = byId("profiles");
   const startupList = byId("startup-profile");
-  serverList.replaceChildren(new Option("New connection", ""));
-  startupList.replaceChildren(new Option("Local workspace", ""));
+  serverList.replaceChildren(new Option(translated("New connection"), ""));
+  startupList.replaceChildren(new Option(translated("Local workspace"), ""));
   for (const name of Object.keys(profiles)) {
     serverList.add(new Option(name, name));
     startupList.add(new Option(name, name));
@@ -87,7 +121,7 @@ function renderConnections(data, selected = "") {
   startupList.value = data.profiles.startup || "";
   const current = byId("active-connection");
   current.dataset.remote = data.active_remote || "";
-  current.textContent = data.active_remote || "Local workspace";
+  current.textContent = data.active_remote || translated("Local workspace");
   selectProfile(Object.hasOwn(profiles, selected) ? selected : "");
 }
 
@@ -146,10 +180,20 @@ onClick("use-local", "connection-status", () => ({type: "use_local"}), renderCon
 onClick("check-server", "connection-status", () => ({type: "check_connection", name: byId("profiles").value}), null, "The server responded to a lifetxt health check.");
 onClick("save-startup-profile", "connection-status", () => ({type: "set_startup_profile", name: byId("startup-profile").value || null}), data => renderConnections(data, byId("profiles").value));
 onClick("check-updates", "update-status", () => ({type: "check_for_updates"}), null,
-  result => result.available ? `${result.latest} is available. Choose the ${result.installer} installer for this device.` : `Up to date. Latest release: ${result.latest}.`);
+  result => result.available
+    ? (japanese
+      ? result.latest + " が利用できます。端末向けの " + result.installer + " を選んでください。"
+      : result.latest + " is available. Choose the " + result.installer + " installer for this device.")
+    : (japanese ? "最新版です。最新リリース " + result.latest : "Up to date. Latest release: " + result.latest));
 onClick("open-releases", "update-status", () => ({type: "open_releases"}), null, "Opened the official release page.");
 
+byId("language").addEventListener("change", event => {
+  const select = event.currentTarget;
+  perform(select, "language-status", {type: "set_language", language: select.value}, renderLanguage);
+});
+
 invoke({type: "read"}).then(data => {
+  renderLanguage(data);
   byId("version").textContent = data.version;
   renderWindow(data);
   renderAlerts(data);

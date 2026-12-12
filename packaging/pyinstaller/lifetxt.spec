@@ -77,6 +77,9 @@ exe = EXE(
     upx_exclude=[],
     runtime_tmpdir=None,
     console=True,
+    icon=str(REPO_ROOT / "desktop" / "src-tauri" / "icons" / "icon.ico")
+    if sys.platform == "win32"
+    else None,
     disable_windowed_traceback=False,
     argv_emulation=False,
     target_arch=None,

@@ -10,58 +10,63 @@
 </head>
 <body>
 <main>
-  <header><h1>Desktop settings</h1><span id="version"></span></header>
+  <header><h1 data-ja="デスクトップ設定">Desktop settings</h1><span id="version"></span></header>
   <p id="startup-error" role="alert" hidden></p>
   <div id="settings" hidden>
+    <section>
+      <label class="field" for="language" data-ja="表示言語">Language</label>
+      <select id="language"><option value="system" data-ja="OS の言語に合わせる">System default</option><option value="en">English</option><option value="ja">日本語</option></select>
+      <p id="language-status" class="status" role="status"></p>
+    </section>
     <section aria-labelledby="window-heading">
-      <h2 id="window-heading">Window and tray</h2>
+      <h2 id="window-heading" data-ja="ウィンドウとトレイ">Window and tray</h2>
       <form id="window-form">
-        <label class="field" for="startup-page">Local startup page</label>
-        <select id="startup-page"><option value="home">Home</option><option value="desk">Desk</option><option value="planner">Planner</option><option value="capture">Capture</option></select>
-        <label class="check"><input type="checkbox" id="always-on-top"> Always on top</label>
-        <label class="check"><input type="checkbox" id="keep-in-tray" aria-describedby="tray-unavailable"> Keep running in the tray when the window closes</label>
-        <p id="tray-unavailable" class="status" hidden>No system tray is available in this session.</p>
-        <label class="check"><input type="checkbox" id="login-launch"> Launch at login</label>
-        <div class="buttons"><button type="submit">Save window settings</button><button type="button" class="secondary" id="reset-window">Reset window settings</button></div>
+        <label class="field" for="startup-page" data-ja="ローカルの起動画面">Local startup page</label>
+        <select id="startup-page"><option value="home" data-ja="ホーム">Home</option><option value="desk">Desk</option><option value="planner">Planner</option><option value="capture" data-ja="入力">Capture</option></select>
+        <label class="check"><input type="checkbox" id="always-on-top"> <span data-ja="常に手前に表示">Always on top</span></label>
+        <label class="check"><input type="checkbox" id="keep-in-tray" aria-describedby="tray-unavailable"> <span data-ja="閉じたときにトレイに常駐">Keep running in the tray when the window closes</span></label>
+        <p id="tray-unavailable" class="status" hidden data-ja="このセッションでは通知領域を利用できません。">No system tray is available in this session.</p>
+        <label class="check"><input type="checkbox" id="login-launch"> <span data-ja="ログイン時に起動">Launch at login</span></label>
+        <div class="buttons"><button type="submit" data-ja="ウィンドウ設定を保存">Save window settings</button><button type="button" class="secondary" id="reset-window" data-ja="ウィンドウ設定を初期化">Reset window settings</button></div>
         <p id="window-status" class="status" role="status"></p>
       </form>
     </section>
     <section aria-labelledby="alerts-heading">
-      <h2 id="alerts-heading">Notifications</h2>
+      <h2 id="alerts-heading" data-ja="通知">Notifications</h2>
       <form id="alerts-form">
-        <label class="check"><input type="checkbox" id="alerts-enabled"> Check local notifications in the background</label>
-        <label class="check"><input type="checkbox" id="alert-sound"> Play a notification sound</label>
-        <label class="check"><input type="checkbox" id="quiet-hours"> Pause automatic notifications during quiet hours</label>
+        <label class="check"><input type="checkbox" id="alerts-enabled"> <span data-ja="バックグラウンドでローカル通知を確認">Check local notifications in the background</span></label>
+        <label class="check"><input type="checkbox" id="alert-sound"> <span data-ja="通知音を鳴らす">Play a notification sound</span></label>
+        <label class="check"><input type="checkbox" id="quiet-hours"> <span data-ja="指定時間帯は自動通知を控える">Pause automatic notifications during quiet hours</span></label>
         <div id="quiet-range" class="row" hidden>
-          <label>From <input type="time" id="quiet-start" value="22:00"></label>
-          <label>Until <input type="time" id="quiet-end" value="07:00"></label>
+          <label><span data-ja="開始">From</span>  <input type="time" id="quiet-start" value="22:00"></label>
+          <label><span data-ja="終了">Until</span>  <input type="time" id="quiet-end" value="07:00"></label>
         </div>
-        <div class="buttons"><button type="submit">Save notifications</button><button type="button" class="secondary" id="test-alert">Send test</button><button type="button" class="secondary" id="open-notifications">Open notifications</button></div>
+        <div class="buttons"><button type="submit" data-ja="通知設定を保存">Save notifications</button><button type="button" class="secondary" id="test-alert" data-ja="テスト通知を送信">Send test</button><button type="button" class="secondary" id="open-notifications" data-ja="通知一覧を開く">Open notifications</button></div>
         <p id="alerts-status" class="status" role="status"></p>
       </form>
     </section>
     <section aria-labelledby="connection-heading">
-      <h2 id="connection-heading">Connections</h2>
+      <h2 id="connection-heading" data-ja="接続先">Connections</h2>
       <p id="active-connection"></p>
-      <div class="buttons"><button type="button" class="secondary" id="use-local">Use local workspace</button><button type="button" class="secondary" id="reconnect">Reconnect</button></div>
-      <label class="field" for="profiles">Saved server</label>
-      <select id="profiles"><option value="">New connection</option></select>
+      <div class="buttons"><button type="button" class="secondary" id="use-local" data-ja="ローカルを使う">Use local workspace</button><button type="button" class="secondary" id="reconnect" data-ja="再接続">Reconnect</button></div>
+      <label class="field" for="profiles" data-ja="登録済みのサーバー">Saved server</label>
+      <select id="profiles"><option value="" data-ja="新規接続">New connection</option></select>
       <form id="profile-form">
         <div class="row profile-fields">
-          <label>Name<input id="profile-name" maxlength="80" required></label>
-          <label>Server URL<input id="profile-url" type="url" placeholder="https://lifetxt.example.com/" maxlength="4096" required></label>
+          <label><span data-ja="名前">Name</span> <input id="profile-name" maxlength="80" required></label>
+          <label><span data-ja="サーバー URL">Server URL</span> <input id="profile-url" type="url" placeholder="https://lifetxt.example.com/" maxlength="4096" required></label>
         </div>
         <div class="buttons">
-          <button type="submit">Save server</button><button type="button" class="secondary" id="connect">Connect</button><button type="button" class="secondary" id="check-server">Check server</button><button type="button" class="secondary" id="delete-server">Remove</button>
+          <button type="submit" data-ja="接続先を保存">Save server</button><button type="button" class="secondary" id="connect" data-ja="接続">Connect</button><button type="button" class="secondary" id="check-server" data-ja="応答を確認">Check server</button><button type="button" class="secondary" id="delete-server" data-ja="削除">Remove</button>
         </div>
       </form>
-      <label class="field" for="startup-profile">Use at startup</label>
-      <div class="row"><select id="startup-profile"><option value="">Local workspace</option></select><button type="button" class="secondary" id="save-startup-profile">Save startup connection</button></div>
+      <label class="field" for="startup-profile" data-ja="起動時の接続先">Use at startup</label>
+      <div class="row"><select id="startup-profile"><option value="" data-ja="ローカルワークスペース">Local workspace</option></select><button type="button" class="secondary" id="save-startup-profile" data-ja="起動時の接続先を保存">Save startup connection</button></div>
       <p id="connection-status" class="status" role="status"></p>
     </section>
     <section aria-labelledby="update-heading">
-      <h2 id="update-heading">Updates</h2>
-      <div class="buttons"><button type="button" id="check-updates">Check for updates</button><button type="button" class="secondary" id="open-releases">Open official downloads</button></div>
+      <h2 id="update-heading" data-ja="更新">Updates</h2>
+      <div class="buttons"><button type="button" id="check-updates" data-ja="更新を確認">Check for updates</button><button type="button" class="secondary" id="open-releases" data-ja="公式ダウンロードページを開く">Open official downloads</button></div>
       <p id="update-status" class="status" role="status"></p>
     </section>
   </div>

@@ -5621,6 +5621,7 @@ capabilities:
       - req-desktop-app-server-url
       - req-desktop-app-window-preferences
       - req-desktop-linux-tray-host-availability
+      - req-desktop-shell-polish
       - req-desktop-window-settings
       - req-desktop-desk-design
       - req-desktop-background-alerts
@@ -5672,6 +5673,7 @@ capabilities:
       - 'live: re-verified the happy path after the fix -- the spawned child''s CommandLine now shows the full resolved absolute path rather than the bare name; /api/health and graceful-close cleanup both still confirmed working'
       - 'live: the health-check timeout branch specifically -- a minimal locally-compiled decoy answering --version but never responding to serve was placed ahead of the real install on PATH; after the 15s bound, the window showed the exact designed timeout message, and the decoy process was confirmed killed afterward, showing cleanup also fires on this error path'
     related_issues:
+      - https://github.com/Eruhitsuji/lifetxt/issues/2016
       - https://github.com/Eruhitsuji/lifetxt/issues/2012
       - https://github.com/Eruhitsuji/lifetxt/issues/2005
       - https://github.com/Eruhitsuji/lifetxt/issues/2009

@@ -21905,6 +21905,19 @@ traceability:
         - Rust release subversion tests and Python Desktop preflight regression tests.
       status: in_review
 
+    - requirement_id: req-desktop-shell-polish
+      capability_id: cap-desktop-app-companion-shell
+      epic: https://github.com/Eruhitsuji/lifetxt/issues/2005
+      task_issue: https://github.com/Eruhitsuji/lifetxt/issues/2016
+      pull_request: https://github.com/Eruhitsuji/lifetxt/pull/2019
+      changed_files_or_scope:
+        - Desktop settings and menu language, local server process lifetime, Windows branding, and remote notification navigation
+      tests_or_evidence:
+        - Linux WebKitGTK settings language and remote notification navigation smoke tests.
+        - Rust tests cover remote notification URL and Windows process-control module is type-checked for a Windows target.
+        - Installer configuration and official icon resource validated locally. Windows installer UI and Task Manager require a native check.
+      status: in_review
+
     - requirement_id: req-desktop-linux-tray-host-availability
       capability_id: cap-desktop-app-companion-shell
       epic: https://github.com/Eruhitsuji/lifetxt/issues/2005

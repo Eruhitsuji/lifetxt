@@ -64,6 +64,31 @@ pub fn main_window(app: &AppHandle) -> Option<WebviewWindow> {
     app.get_webview_window(label)
 }
 
+pub fn notification_url(server: &Url) -> Url {
+    let mut target = server.clone();
+    // Keep a deployment prefix, e.g. /life/desk becomes /life/.
+    let path = server.path();
+    let trimmed = path.trim_end_matches('/');
+    let (parent, page) = trimmed.rsplit_once('/').unwrap_or(("", trimmed));
+    let base = if matches!(page, "desk" | "planner" | "capture" | "state") {
+        format!("{parent}/")
+    } else {
+        format!("{trimmed}/")
+    };
+    target.set_path(&base);
+    target.set_fragment(None);
+    let query: Vec<_> = server
+        .query_pairs()
+        .filter(|(key, _)| key == "lang")
+        .collect();
+    target
+        .query_pairs_mut()
+        .clear()
+        .extend_pairs(query)
+        .append_pair("workspace", "notifications");
+    target
+}
+
 pub fn open_remote(app: &AppHandle, url: Url, preferences: &Preferences) -> tauri::Result<()> {
     let window = if let Some(window) = app.get_webview_window("remote") {
         window.navigate(url.clone())?;
@@ -91,6 +116,22 @@ pub fn open_remote(app: &AppHandle, url: Url, preferences: &Preferences) -> taur
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn notifications_keep_the_server_and_deployment_prefix() {
+        for (server, expected) in [
+            ("https://office/", "https://office/?workspace=notifications"),
+            (
+                "http://office:8080/life/desk?lang=ja&preset=other#top",
+                "http://office:8080/life/?lang=ja&workspace=notifications",
+            ),
+        ] {
+            assert_eq!(
+                notification_url(&Url::parse(server).unwrap()).as_str(),
+                expected
+            );
+        }
+    }
 
     #[test]
     fn renaming_updates_startup_and_invalid_edits_leave_profiles_unchanged() {

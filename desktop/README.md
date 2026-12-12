@@ -110,6 +110,16 @@ the server's Web UI.
 Use the native **Desktop** menu. It appears in the system menu bar on
 macOS and inside the app window on Windows and Linux.
 
+Under **Desktop → Settings → Language**, choose the system language,
+English, or Japanese. The selection applies to the native settings and
+Desktop menu and is saved on this device.
+
+On Windows, the NSIS installer, uninstaller, and bundled lifetxt executable
+use the lifetxt icon. The application checks that its notification icon
+is reachable before sending the window to the tray. On exit the Windows
+job also stops descendants of the bundled local process.
+
+
 - **Always on Top** pins or unpins the current window immediately. The app
   restores this preference on the next launch, including when you connect
   to an existing server.
@@ -146,11 +156,9 @@ explaining what was tried instead of staying blank or frozen indefinitely.
 
 Exiting the app terminates the spawned server. When tray mode is disabled,
 closing the main window also exits;
-no orphaned process or bound port is left behind. This uses Tauri's
-graceful-exit event, so a hard kill (Task Manager "End task", or `taskkill
-/F`) bypasses it, same as it would for any other application -- Windows
-does not tie a forcibly-killed process's children to its own lifetime by
-default.
+no orphaned process or bound port is left behind. Normal exit waits for the companion process to stop. On Windows, the job
+handle also limits the lifetime of the packaged process tree when the
+Desktop process is forcibly ended. Other platforms rely on graceful exit.
 
 ## Desktop alerts
 
@@ -158,8 +166,8 @@ In **Desktop → Settings → Notifications**, enable background checks, then
 choose whether to play a sound and whether to pause automatic alerts during
 local quiet hours. Use **Send test** to check OS delivery. Quiet hours use
 the device clock, can cross midnight, and apply to automatic alerts only.
-A notification banner carries a generic message. Opening it where supported,
-or choosing **Desktop → Notifications**, opens the local notification list.
+A notification banner carries a generic message. Opening it where supported opens the local notification list. **Desktop → Notifications** opens the
+notification list for the active connection, including a remote server.
 
 Background checks run with the bundled local backend even when Desk or
 Planner is open or the app is in the tray. They use the workspace's default

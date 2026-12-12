@@ -9100,6 +9100,7 @@ capabilities:
       - req-report-v2-external-safe-audience
       - req-report-v2-email-delivery
       - req-report-email-ai-layout
+      - req-report-planning-snapshot
       - req-digest-report-source
       - req-report-v2-shared-scope
       - req-report-readonly-validate
@@ -9149,6 +9150,7 @@ capabilities:
       - reports.*.email
       - reports.*.email.smtp_port
       - reports.*.email.layout
+      - reports.*.sections[].type = planning (horizon_days, limit)
       - reports.*.sections[type=priority-matrix]
     tests_or_evidence:
       - tests/test_health.py -> Ran 6 tests, OK; full existing health CLI test suite (14 tests) re-run unmodified against the refactored command_health -> OK

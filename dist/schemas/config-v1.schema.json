@@ -634,6 +634,13 @@
           "sections": {
             "items": {
               "additionalProperties": true,
+              "if": {
+                "properties": {
+                  "type": {
+                    "const": "planning"
+                  }
+                }
+              },
               "properties": {
                 "title": {
                   "minLength": 1,
@@ -649,13 +656,36 @@
                     "next-actions",
                     "inbox",
                     "ticket-attention",
-                    "health"
+                    "health",
+                    "planning"
                   ]
                 }
               },
               "required": [
                 "type"
               ],
+              "then": {
+                "properties": {
+                  "horizon_days": {
+                    "maximum": 90,
+                    "minimum": 1,
+                    "type": "integer"
+                  },
+                  "limit": {
+                    "maximum": 100,
+                    "minimum": 1,
+                    "type": "integer"
+                  }
+                },
+                "propertyNames": {
+                  "enum": [
+                    "type",
+                    "title",
+                    "horizon_days",
+                    "limit"
+                  ]
+                }
+              },
               "type": "object"
             },
             "minItems": 1,

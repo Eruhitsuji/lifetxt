@@ -192,6 +192,7 @@ aggregation を組み合わせる composition layer です。v2 profile はこ�
 | `review` | `lifetxt.review.build_review()` | `project` |
 | `stats` | `lifetxt.stats.build_stats()` | `group` (`daily`/`weekly`/`monthly`) |
 | `agenda` | `lifetxt.agenda.agenda_records()` | `range` (既定 `period`、`next-period`、`previous-period`) |
+| `planning` | 予定・繰り返しと、依存関係を考慮した次の行動 | `horizon_days` (既定14日)、`limit` (区分ごとに既定20件) |
 | `command-center` | `lifetxt.command_center.command_center()` | `horizon`、`next_actions_limit`、`inbox_limit`、`ticket_stale_after_days` |
 | `project-health` | `lifetxt.projects.portfolio()` | `include_archived` |
 | `next-actions` | 既存の actionable item 定義 | `limit` |
@@ -354,7 +355,8 @@ email と同じ delivery primitive です。`report send` は2つ目の SMTP 実
 
 サーバのアプリケーション設定で、たとえば `reports.weekly-review.email` の
 宛先や既存の SMTP 設定に `"layout": "structured"` を追加します。
-v1・v2 のプロファイルと、メール配信を設定済みの systemd ジョブで使えます。
+このメール形式は v1・v2 のプロファイルと、メール配信を設定済みの systemd
+ジョブで使えます。
 
 ```json
 {
@@ -389,6 +391,50 @@ AI と接続した受信箱へ送る前に、プレビューで共有する内�
 集計だけ送りたい場合は、v2 プロファイルで `audience: "external"` と
 `stats` などの集計セクションを使います。プロファイルの対象範囲と公開範囲は
 メールにも適用されます。受信箱の接続とアクセス権限は AI 側の設定で管理します。
+
+#### 直近の予定とタスクを含める
+
+Report v2 の `sections` に `planning` を加えると、週次・月次の振り返りと
+直近の予定を同じメールにまとめられます。既存の `reports.weekly-review` に
+次の設定例を組み込み、宛先・SMTP・出力先を運用に合わせます。
+
+```json
+{
+  "period": "weekly",
+  "output": "reports/{iso_year}-W{iso_week}.md",
+  "audience": "private",
+  "compare": "previous",
+  "sections": [
+    {"type": "planning", "title": "直近の予定とタスク", "horizon_days": 14, "limit": 20},
+    {"type": "review", "title": "前週の振り返り"},
+    {"type": "stats"},
+    {"type": "project-health"}
+  ],
+  "email": {"to": ["me@example.com"], "smtp_port": 587, "layout": "structured"}
+}
+```
+
+- 予定・リマインダーは、終日、時刻付き、複数日、繰り返しの日時を表示します。
+  タスクの実行予定（`do` など）と期限（`due`）は別の欄です。期限は超過、基準日当日、
+  今後に分けます。繰り返しの期限は期間内の発生分を含め、過去の繰り返し基準日は超過とみなしません。
+- タスクと期限の項目について、進行中、依存関係によるブロック、保留、
+  次の行動を表示します。該当する項目は複数の欄に出ます。記録済みの ID、
+  プロジェクト、優先度、重要度、進捗、見積もり・実績時間、場所・参加者、
+  所有者・担当者を併記します。取消済みの予定や
+  項目の本文・メモ・ソースパスは `planning` の出力に含めません。
+- `horizon_days` は基準日を含めて1〜90日です。定期ジョブの `--previous`
+  では実行日を、`--date` を指定した場合はその日を基準にします。予定は日単位の範囲なので
+  当日の経過済みの予定も含みます。日付の判定はレポートのタイムゾーンに従い、
+  元の日時にオフセットがあれば表示に残します。完了一覧は Report の集計期間を使います。
+  過去日を指定しても、編集中のデータを過去時点へ復元する機能ではありません。
+- `limit` は各欄1〜100件です。Markdown／メールには合計と省略件数が出ます。
+  JSON では `counts` と `groups` で確認できます。`compare` の期間差分は
+  `stats` などの集計欄に適用されます。`planning` は private 専用です。
+
+メールを読める AI には「最新のレポートの基準日とタイムゾーンを確認して、
+そこから3日分の予定、期限、今すぐ着手できる作業を整理してください。
+`do` と `due` は分け、データの範囲外や省略されている欄があれば示してください」
+と依頼できます。
 
 `lifetxt digest` も、既存の built-in review summary の代わりに report profile
 をメッセージ source として使え、digest の既存 file/email/Slack delivery

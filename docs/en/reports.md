@@ -198,6 +198,7 @@ override for the rendered heading. Available types:
 | `review` | `lifetxt.review.build_review()` | `project` |
 | `stats` | `lifetxt.stats.build_stats()` | `group` (`daily`/`weekly`/`monthly`) |
 | `agenda` | `lifetxt.agenda.agenda_records()` | `range` (`period` default, `next-period`, `previous-period`) |
+| `planning` | agenda occurrences and dependency-aware next actions | `horizon_days` (default 14), `limit` (default 20 per group) |
 | `command-center` | `lifetxt.command_center.command_center()` | `horizon`, `next_actions_limit`, `inbox_limit`, `ticket_stale_after_days` |
 | `project-health` | `lifetxt.projects.portfolio()` | `include_archived` |
 | `next-actions` | the shared actionable-item definition | `limit` |
@@ -408,6 +409,54 @@ For aggregate-only mail, use a v2 profile with `audience: "external"` and
 allowed aggregate sections such as `stats`. Report scope and audience apply
 to the email as well. The mailbox connection and its access permissions are
 managed in the assistant.
+
+#### Include upcoming commitments and task status
+
+Add a `planning` section to a Report v2 profile to put a forward-looking
+snapshot and a period review in the same email. These are the contents of a
+sample `reports.weekly-review` profile:
+
+```json
+{
+  "period": "weekly",
+  "output": "reports/{iso_year}-W{iso_week}.md",
+  "audience": "private",
+  "compare": "previous",
+  "sections": [
+    {"type": "planning", "horizon_days": 14, "limit": 20},
+    {"type": "review"},
+    {"type": "stats"},
+    {"type": "project-health"}
+  ],
+  "email": {"to": ["me@example.com"], "smtp_port": 587, "layout": "structured"}
+}
+```
+
+- Events and reminders include timed, all-day, multi-day, and recurring
+  entries. Scheduled work (`do` and other scheduling keys) and deadlines
+  (`due`) are separate. Deadlines are grouped into overdue, due on the
+  planning date, and upcoming. Recurring deadlines include occurrences in
+  the window. Past recurrence anchors do not count as overdue.
+- The snapshot also lists in-progress, blocked, parked, and actionable work.
+  A task can appear in several groups. Items carry their recorded ID,
+  project, priority, importance, progress, estimated and elapsed effort,
+  location, attendees, owner, and assignee where present. Cancelled
+  events, item bodies, notes, and source paths are excluded from `planning`.
+- `horizon_days` accepts 1–90 days, starting on the reference date. With
+  scheduled `--previous` runs the snapshot starts on the run date. Use
+  `--date` to choose a reference date. The snapshot includes the entire first
+  calendar day and reflects the records currently on disk. Date boundaries
+  use the report timezone, with authored offsets retained on timestamps. Completed items
+  use the report's historical period.
+- `limit` accepts 1–100 rows per group. The email shows totals and omitted
+  counts. JSON exposes totals and bounded rows in `counts` and `groups`.
+  `compare` still applies to aggregate sections such as `stats`.
+  Personal planning requires a `private` profile.
+
+> Use the latest report's reference date and timezone to list the next
+> three days of events, deadlines, and ready tasks. Keep scheduled work
+> (`do`) separate from deadlines (`due`). Flag missing dates and truncated
+> groups before drawing conclusions.
 
 `lifetxt digest` can also use a report profile as its message source instead
 of the built-in review summary, reusing digest's existing file/email/Slack

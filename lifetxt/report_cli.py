@@ -610,10 +610,9 @@ def render_report_v2(
     generated = timezone_now(timezone_name)
 
     items = _load_items([], config_data)
-    items = report_v2.apply_scope(items, profile.get("scope"))
     id_key = id_key_from_config(config_data)
     context = report_v2.ReportContext(
-        items,
+        report_v2.apply_scope(items, profile.get("scope")),
         config_data,
         day,
         profile["period"],
@@ -624,6 +623,7 @@ def render_report_v2(
         config_path=config_path,
         workspace_name=workspace_name,
         reference_time=generated,
+        dependency_items=items,
     )
 
     previous_context = None

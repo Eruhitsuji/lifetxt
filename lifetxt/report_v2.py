@@ -25,6 +25,8 @@ import datetime
 import json as json_module
 from collections import OrderedDict
 
+from . import report_planning
+
 REPORT_SCHEMA_V2 = "lifetxt-report-v2"
 PERIODS = ("daily", "weekly", "monthly")
 FORMATS = ("markdown", "json", "html")
@@ -108,6 +110,7 @@ class ReportContext:
         config_path=None,
         workspace_name=None,
         reference_time=None,
+        dependency_items=None,
     ):
         self.items = items
         self.config_data = config_data
@@ -120,6 +123,7 @@ class ReportContext:
         self.config_path = config_path
         self.workspace_name = workspace_name
         self.reference_time = reference_time
+        self.dependency_items = items if dependency_items is None else dependency_items
         self._command_center_cache = {}
 
     def command_center_result(
@@ -175,6 +179,7 @@ class ReportContext:
             config_path=self.config_path,
             workspace_name=self.workspace_name,
             reference_time=self.reference_time,
+            dependency_items=self.dependency_items,
         )
 
 
@@ -327,6 +332,7 @@ SECTION_PROVIDERS = OrderedDict(
         ("ticket-attention", _provider_ticket_attention),
         ("health", _provider_health),
         ("priority-matrix", _provider_priority_matrix),
+        ("planning", report_planning.build_planning_section),
     )
 )
 
@@ -341,6 +347,7 @@ _SECTION_TITLES = {
     "ticket-attention": "Tickets Needing Attention",
     "health": "Health",
     "priority-matrix": "Priority Matrix",
+    "planning": "Planning",
 }
 
 
@@ -356,7 +363,7 @@ def validate_sections(sections, audience="private"):
         if not isinstance(entry, dict):
             raise ReportError("Each report section must be an object with a `type`.")
         section_type = entry.get("type")
-        if section_type not in SECTION_PROVIDERS:
+        if not isinstance(section_type, str) or section_type not in SECTION_PROVIDERS:
             raise ReportError(
                 "Unknown report section type: %r. Known types: %s"
                 % (section_type, ", ".join(SECTION_PROVIDERS))
@@ -378,6 +385,22 @@ def validate_sections(sections, audience="private"):
                 raise ReportError(
                     "Priority matrix section detail must be true or false."
                 )
+        if section_type == "planning":
+            unknown = sorted(
+                set(entry) - _reserved_option_keys() - report_planning.OPTIONS.keys()
+            )
+            if unknown:
+                raise ReportError(
+                    "Planning section has unknown option(s): %s." % ", ".join(unknown)
+                )
+            for key, (_, maximum) in report_planning.OPTIONS.items():
+                if key in entry and (
+                    type(entry[key]) is not int or not 1 <= entry[key] <= maximum
+                ):
+                    raise ReportError(
+                        "Planning section %s must be an integer from 1 to %d."
+                        % (key, maximum)
+                    )
     return sections
 
 
@@ -574,7 +597,7 @@ def build_report_model(
         )
         entry["data"] = data
 
-        if previous_context is not None:
+        if previous_context is not None and section_type != "planning":
             previous_data = provider(previous_context, options)
             if audience == "external":
                 previous_data = redact_for_external_audience(previous_data)
@@ -650,6 +673,8 @@ def _flatten_for_bullets(value, depth=0):
 
 
 def _render_section_markdown(section_type, data):
+    if section_type == "planning":
+        return report_planning.render_planning_markdown(data)
     lines = []
     if section_type == "priority-matrix":
         counts = data.get("counts") or {}

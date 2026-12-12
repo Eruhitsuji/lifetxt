@@ -15654,6 +15654,28 @@ traceability:
       notes: Reuses Report Markdown metadata and the existing scheduled SMTP entry point.
       status: implemented
 
+    - requirement_id: req-report-planning-snapshot
+      capability_id: cap-report-v2-composition
+      epic: https://github.com/Eruhitsuji/lifetxt/issues/600
+      task_issue: https://github.com/Eruhitsuji/lifetxt/issues/2020
+      pull_request: https://github.com/Eruhitsuji/lifetxt/pull/2021
+      changed_files_or_scope:
+        - lifetxt/report_planning.py
+        - lifetxt/report_v2.py
+        - lifetxt/report_cli.py
+        - lifetxt/nextaction.py
+        - lifetxt/schema_extensions_v5.py
+        - dist/schemas/config-v1.schema.json
+        - tests/fixtures/public_schema_contract.json
+        - tests/test_report_planning.py
+        - docs/en/reports.md
+        - docs/ja/reports.md
+      tests_or_evidence:
+        - tests.test_report_planning verifies forecast and report windows, recurrence, timezone, scope, dependencies, private disclosure and email dry-run.
+        - tests.test_public_schema_contract and tests.test_schema_extensions_v2 verify fixture, publication and generated schema parity.
+      release_or_deployment: null
+      status: implemented
+
     - requirement_id: req-digest-report-source
       capability_id: cap-report-v2-composition
       epic: https://github.com/Eruhitsuji/lifetxt/issues/600

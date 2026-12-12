@@ -1,0 +1,25 @@
+schema_version: 1
+change:
+  id: web-required-revision-cookie
+  title: Stop issuing the revision compatibility cookie in required mode
+  status: in_review
+  change_type: Bug
+  assurance_level: High
+  size: S
+  complexity: 4
+  owner: Eruhitsuji
+  related_issue: https://github.com/Eruhitsuji/lifetxt/issues/2023
+  related_pull_request: null
+  base_commit: 3e5b36662142d2f60cffa20ea9395d6d83d2351d
+scope:
+  in_scope:
+    - Mode-dependent issuance on the two Web revision discovery endpoints.
+  out_of_scope:
+    - Authentication, precondition enforcement, saved data, and production deployment.
+  write_scope:
+    - lifetxt/surface_runtime_compat.py
+    - tests/test_revision_telemetry_v2.py
+    - docs/en/public-surface-revisions.md
+    - docs/ja/public-surface-revisions.md
+    - .ai/project/TRACEABILITY.yml
+    - .ai/project/changes/web-required-revision-cookie/**

@@ -261,6 +261,7 @@ def _patch_web_path_shape_and_reads():
             if (
                 path in ("/api/revision", "/api/capabilities")
                 and response.status_code < 400
+                and getattr(app.state, "revision_mode", "observe") == "observe"
             ):
                 response.set_cookie(
                     _REVISION_COOKIE,

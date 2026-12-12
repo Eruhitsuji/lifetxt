@@ -1,0 +1,15 @@
+schema_version: 1
+verification:
+  executed:
+    - command: python -m unittest tests.test_revision_telemetry_v2.RevisionTelemetryWebTests.test_discovery_issues_compatibility_cookie_only_in_observe_mode
+      result: expected_failure
+      commit: 3e5b36662142d2f60cffa20ea9395d6d83d2351d
+      notes: Both required-mode endpoints issued the cookie before the fix.
+    - command: python -m unittest tests.test_revision_telemetry_v2 tests.test_revision_migration_metrics tests.test_revision_telemetry_relocation_v3 tests.test_surface_runtime
+      result: passed
+      notes: 39 tests passed on Linux and Python 3.12.16.
+review_ledger:
+  - reviewer: Codex
+    review_type: self_review
+    result: completed
+    notes: Inspected effective mode resolution, both discovery routes, and preservation of existing write guard behavior. Independent implementation and integration review remain with the maintainer.

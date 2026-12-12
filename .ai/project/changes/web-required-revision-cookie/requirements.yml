@@ -1,0 +1,10 @@
+schema_version: 1
+requirements:
+  - id: req-stable-required-revision-cutover
+    kind: CHANGED
+    statement: Issue the revision compatibility cookie only in observe mode.
+    acceptance_criteria:
+      - Both successful discovery endpoints issue the cookie in observe and omit it in required.
+      - Required mode returns 201 for a valid revision, 428 for a missing revision, and 409 for a stale revision.
+      - A client retaining the old cookie cannot trigger fallback in required mode. Refusals leave the source unchanged.
+open_questions: []

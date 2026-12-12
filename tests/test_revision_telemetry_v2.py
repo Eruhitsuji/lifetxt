@@ -154,6 +154,37 @@ class RevisionTelemetryWebTests(unittest.TestCase):
         self.assertEqual("Asia/Tokyo", response.headers["x-lifetxt-timezone"])
         self.assertEqual("required", response.headers["x-lifetxt-revision-mode"])
 
+    def test_discovery_issues_compatibility_cookie_only_in_observe_mode(self):
+        for mode in ("observe", "required"):
+            for path in ("/api/revision", "/api/capabilities"):
+                with self.subTest(mode=mode, path=path):
+                    client = self.TestClient(self.app(mode))
+                    response = client.get(path)
+                    self.assertEqual(200, response.status_code)
+                    self.assertIn("etag", response.headers)
+                    self.assertEqual(
+                        mode == "observe",
+                        "lifetxt_revision_contract" in response.cookies,
+                    )
+
+    def test_required_mode_ignores_previous_compatibility_cookie(self):
+        client = self.TestClient(self.app("required"))
+        revision = client.get("/api/revision").headers["etag"]
+        payload = {"status": "[ ]", "type": "T", "title": "New record", "details": {}}
+        created = client.post("/api/items", headers={"If-Match": revision}, json=payload)
+        self.assertEqual(201, created.status_code)
+        snapshot = read_text_snapshot(self.life).content_hash
+
+        client.cookies.set("lifetxt_revision_contract", "1")
+        denied = client.post("/api/items", json=payload)
+        self.assertEqual(428, denied.status_code)
+        self.assertEqual(snapshot, read_text_snapshot(self.life).content_hash)
+        stale = client.post("/api/items", headers={"If-Match": revision}, json=payload)
+        self.assertEqual(409, stale.status_code)
+        self.assertEqual(snapshot, read_text_snapshot(self.life).content_hash)
+        metrics = client.get("/api/revision-metrics").json()
+        self.assertEqual(0, metrics["legacy_fallback_total"])
+
     def test_metrics_export_contains_metrics_revision(self):
         client = self.TestClient(self.app("observe"))
         response = client.get("/api/revision-metrics/export")

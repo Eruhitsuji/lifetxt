@@ -273,6 +273,16 @@ traceability:
         - tests/test_web_desk_cockpit_browser.py (Japanese browser, rendered labels and navigation)
       status: in_review
 
+    - requirement_id: req-release-v1-0-5-2
+      capability_id: cap-stable-release-governance
+      task_issue: https://github.com/Eruhitsuji/lifetxt/issues/2014
+      pull_request: https://github.com/Eruhitsuji/lifetxt/pull/2015
+      tests_or_evidence:
+        - Core import, tag parity, and numeric release version mapping checks required.
+        - Release policy and documentation validation required.
+        - Exact merged main CI, 14-target preflight and distribution receipts tracked in issue 2014.
+      status: in_review
+
     - requirement_id: req-release-v1-0-5-1
       capability_id: cap-stable-release-governance
       task_issue: https://github.com/Eruhitsuji/lifetxt/issues/1952

@@ -15633,6 +15633,27 @@ traceability:
         no existing test relied on the old requirement).
       status: implemented
 
+    - requirement_id: req-report-email-ai-layout
+      capability_id: cap-report-v2-composition
+      epic: https://github.com/Eruhitsuji/lifetxt/issues/600
+      task_issue: https://github.com/Eruhitsuji/lifetxt/issues/2017
+      pull_request: https://github.com/Eruhitsuji/lifetxt/pull/2018
+      changed_files_or_scope:
+        - lifetxt/report_cli.py
+        - lifetxt/report_config.py
+        - lifetxt/schema_extensions_v5.py
+        - dist/schemas/config-v1.schema.json
+        - tests/test_report_v2_cli.py
+        - docs/en/reports.md
+        - docs/ja/reports.md
+      tests_or_evidence:
+        - tests/test_report_v2_cli.py ReportSendTests
+        - Published and generated config schema parity checks
+        - Existing server-report scheduling and SMTP delivery regression tests
+      release_or_deployment: null
+      notes: Reuses Report Markdown metadata and the existing scheduled SMTP entry point.
+      status: implemented
+
     - requirement_id: req-digest-report-source
       capability_id: cap-report-v2-composition
       epic: https://github.com/Eruhitsuji/lifetxt/issues/600

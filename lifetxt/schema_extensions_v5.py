@@ -112,6 +112,7 @@ def _report_email_config():
         "properties": {
             "to": to_value,
             "subject": non_empty_string,
+            "layout": {"enum": ["default", "structured"]},
             "smtp_host_env": non_empty_string,
             "smtp_port": {"type": "integer", "minimum": 1, "maximum": 65535},
             "smtp_user_env": non_empty_string,
@@ -478,6 +479,10 @@ def schema_samples_v5():
                             "output": "reports/{iso_year}-W{iso_week}.md",
                             "mode": "replace",
                             "frontmatter": True,
+                            "email": {
+                                "to": "reports@example.com",
+                                "layout": "structured",
+                            },
                         }
                     },
                     "defaults": {"person": "self", "timezone": "Asia/Tokyo"},

@@ -458,6 +458,12 @@
           "email": {
             "additionalProperties": false,
             "properties": {
+              "layout": {
+                "enum": [
+                  "default",
+                  "structured"
+                ]
+              },
               "smtp_host_env": {
                 "minLength": 1,
                 "type": "string"

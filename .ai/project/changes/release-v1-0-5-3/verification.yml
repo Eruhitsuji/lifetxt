@@ -1,0 +1,26 @@
+schema_version: 1
+verification:
+  checks:
+  - type: baseline
+    result: Base main 061d6968c4db41f97e6510f5e7e6768776a07369 passed push CI (run 49060648687).
+    status: passed
+  - type: local_tests
+    result: 51 focused tests passed (Core import, tag/version mapping, Mini and Desktop release checks, policy CLI, traceability and change package).
+    status: passed
+  - type: packaging
+    result: Tag parity check passed. uv build produced a wheel and sdist; a clean Python 3.12 environment installed the wheel and reported lifetxt 1.0.5.3 in both CLI and Python metadata.
+    status: passed
+  - type: policy_and_docs
+    result: Strict release policy with jsonschema, CLI safety release-gate and release documentation validation passed.
+    status: passed
+  - type: integration
+    result: PR CI, exact-source main CI and 14-target preflight await GitHub Actions.
+    status: not_run
+  reviews:
+  - reviewer: Independent audit and Merge Authority
+    result: pending
+  - reviewer: Release Authority
+    result: pending
+release_evidence:
+  publication: not_run
+  recovery: Revert unpublished preparation or follow immutable retry and correction rules after publication.

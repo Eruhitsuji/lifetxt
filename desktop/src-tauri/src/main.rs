@@ -283,7 +283,7 @@ pub fn open_local(app: &AppHandle) -> tauri::Result<()> {
     };
     window.show()?;
     let _ = window.unminimize();
-    *app.state::<connections::ActiveRemote>().0.lock().unwrap() = None;
+    connections::set_active_remote(app, None);
     if let Some(remote) = app.get_webview_window("remote") {
         let _ = remote.hide();
     }
@@ -383,8 +383,11 @@ pub fn show_notifications(app: &AppHandle) {
         .clone();
     if let Some(server) = active {
         if let Some(window) = app.get_webview_window("remote") {
-            let _ = window.navigate(connections::notification_url(&server));
-            desktop_menu::show_main(app);
+            if window.navigate(connections::notification_url(&server)).is_ok() {
+                desktop_menu::show_main(app);
+                #[cfg(windows)]
+                desktop_menu::set_notification_badge(app, false);
+            }
         }
         return;
     }
@@ -403,6 +406,8 @@ pub fn show_local_notifications(app: &AppHandle) {
     let app = app.clone();
     tauri::async_runtime::spawn(async move {
         if open_local(&app).is_ok() {
+            #[cfg(windows)]
+            desktop_menu::set_notification_badge(&app, false);
             if let (Some(origin), Some(window)) = (origin, app.get_webview_window("main")) {
                 let url = origin
                     .join("/?workspace=notifications")

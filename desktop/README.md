@@ -183,6 +183,15 @@ The OS banner carries a generic message. Where supported, activating a
 remote banner opens that server's list if it is still the active connection.
 Exiting Desktop stops checks. Linux requires a notification service.
 
+On Windows, enable **Keep running in the tray when the window closes** in Desktop
+Settings and close the main window to keep receiving alerts from the active
+HTTPS connection. New automatic alerts add a dot to the lifetxt tray icon.
+Right-click the icon and select **Open notifications** to open the server's
+list and clear the dot. Items keep their read status until you change it in
+the list. To review OS toasts, open Windows Notification Center with **Win+N**
+on Windows 11 or **Win+A** on Windows 10. Windows controls whether lifetxt
+banners and Notification Center history are visible.
+
 ## Check for an update
 
 In **Desktop → Settings → Updates**, select **Check for updates** and

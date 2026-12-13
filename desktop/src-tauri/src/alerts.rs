@@ -202,6 +202,18 @@ fn deliver(
     }
 
     let handle = notification.show().map_err(|error| error.to_string())?;
+    #[cfg(windows)]
+    if !test && !manual {
+        let desktop = app.clone();
+        let expected = remote.cloned();
+        let _ = app.run_on_main_thread(move || {
+            let remote = desktop.state::<ActiveRemote>();
+            let current = remote.0.lock().unwrap().as_ref() == expected.as_ref();
+            if current && !desktop.state::<DesktopAlerts>().stopped.load(Ordering::Acquire) {
+                crate::desktop_menu::set_notification_badge(&desktop, true);
+            }
+        });
+    }
     if let Some(key) = occurrence.filter(|key| key.len() <= 4096) {
         if !delivery.seen.iter().any(|seen| seen == key) {
             delivery.seen.push_back(key.into());

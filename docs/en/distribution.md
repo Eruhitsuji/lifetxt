@@ -568,6 +568,12 @@ server while Desktop is running, including in the tray. The server must enable
 Web notifications and permit API reads without WebView session cookies. HTTPS
 uses the operating system's trusted certificates.
 
+On Windows, turn on **Keep running in the tray when the window closes** to keep
+receiving alerts after closing the main window. A dot on the lifetxt tray
+icon indicates new automatic alerts. Right-click it and select **Open
+notifications** to see the active server's list. Windows Notification
+Center opens with **Win+N** on Windows 11 and **Win+A** on Windows 10.
+
 ### Architecture: still a companion process, now with a bundled runtime
 
 lifetxt Desktop ([`desktop/`](../../desktop/), issue #233's original design)

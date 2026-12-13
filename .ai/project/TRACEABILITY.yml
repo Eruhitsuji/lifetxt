@@ -14030,6 +14030,23 @@ traceability:
         cap-mcp-provider-adapters notes for details and sources.
       status: implemented
 
+    - requirement_id: req-mcp-setup-preserve-write-target
+      capability_id: cap-mcp-generic-setup
+      epic: https://github.com/Eruhitsuji/lifetxt/issues/500
+      task_issue: https://github.com/Eruhitsuji/lifetxt/issues/2025
+      pull_request: https://github.com/Eruhitsuji/lifetxt/pull/2026
+      changed_files_or_scope:
+        - lifetxt/cli.py
+        - tests/test_lifetxt.py
+        - docs/en/ai-integration.md
+        - docs/ja/ai-integration.md
+      tests_or_evidence:
+        - tests.test_lifetxt.LifeTxtAiSetupGenericCliTests.test_generated_config_replays_write_target_among_multiple_inputs
+        - tests.test_mcp_expansion and generic/Claude/Gemini setup and doctor tests
+        - Bilingual MCP client guide and linked provider documentation on private-server connections
+      release_or_deployment: null
+      status: in_review
+
     - requirement_id: req-mcp-chatgpt-status-documentation
       capability_id: cap-mcp-provider-adapters
       epic: https://github.com/Eruhitsuji/lifetxt/issues/500

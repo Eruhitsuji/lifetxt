@@ -88,7 +88,7 @@ file への書き込みは一切行いません。
   "mcpServers": {
     "lifetxt": {
       "command": "python",
-      "args": ["-m", "lifetxt", "mcp", "/absolute/path/to/life.txt"]
+      "args": ["-m", "lifetxt", "mcp", "--profile", "read", "/absolute/path/to/life.txt"]
     }
   }
 }
@@ -111,7 +111,7 @@ python -m lifetxt ai setup claude life.txt
   "mcpServers": {
     "lifetxt": {
       "command": "python",
-      "args": ["-m", "lifetxt", "mcp", "/absolute/path/to/life.txt"]
+      "args": ["-m", "lifetxt", "mcp", "--profile", "read", "/absolute/path/to/life.txt"]
     }
   }
 }
@@ -163,7 +163,8 @@ model に data は見せるが、full な書き込み権限は与えない設定
 
 ### 複数 file
 
-複数 path を渡せます。`write_file` が設定されていなければ、最初の path が default write target です。
+複数の入力ファイルを使い、書き込み可能なプロファイルで接続する場合は、
+`--write-file` または設定ファイルの `write_file` で書き込み先を明示します。
 
 ```json
 {
@@ -199,8 +200,11 @@ workspace の動作は何も変わりません:
     "lifetxt-server": {
       "command": "ssh",
       "args": [
+        "-T",
+        "-o",
+        "BatchMode=yes",
         "lifetxt-server",
-        "cd /srv/lifetxt/data && /srv/lifetxt/.venv/bin/lifetxt mcp --profile read life.txt"
+        "/opt/lifetxt/venv/bin/lifetxt mcp --profile read --no-open-world /srv/lifetxt/ai-demo.life.txt"
       ]
     }
   }
@@ -224,19 +228,44 @@ deploy された `lifetxt serve`/sync timer が書き込むのと同じ `life.tx
 なく、remote client の書き込みを専用の proposal/inbox file に閉じ込められ
 ます。
 
-### ChatGPT
+例のパスはサーバ上の実際のパスに置き換え、最初はサンプルファイルか、
+共有対象のレコードだけを入れたファイルを指定します。SSHはホスト鍵を確認済みで、
+対話なしで認証できる状態にします。クライアントに登録後、`list_items` で
+サンプルファイルのタスクを取得できるか確認します。`--profile read` は変更操作を、
+`--no-open-world` は設定済みの別サーバにアクセスするMCPツールを無効にします。
+取得したレコードはクライアントとモデル提供元に渡り得ます。
 
-ChatGPTでは[Prompt Profileの手順](#prompt-profile-を使う最短手順)で下書き・説明・
-レビューを行うか、[Webとの手動往復](#外部aiへ手動共有する手順)で新規提案を
-自分で確認して追加します。どちらもMCP、AI API、プラグインは不要で、チャットへ
-自動的なworkspaceアクセスを与えません。
+### ChatGPT と Codex
 
-lifetxtのstdio MCP serverをChatGPTへそのまま登録する接続は未対応です。
-`lifetxt mcp` が提供するのはlocal stdin/stdout commandで、URLから到達できる
-MCP transportではありません。上記SSH patternもcommandを起動するclientが
-必要で、URL endpointを作るものではありません。HTTP MCP transportやadapterの
-追加は別の機能判断です。この接続上の制約は、通常チャットでの手動下書きや
-レビューを妨げません。
+- **ChatGPTデスクトップ版・Codex CLI/IDE**では、ローカルMCP設定が利用できる場合に、
+  lifetxtの起動コマンドまたは上記のSSHコマンドをstdioサーバとして登録できます。
+  Codex CLIの例は
+  `codex mcp add lifetxt -- python -m lifetxt mcp --profile read --no-open-world /absolute/path/to/life.txt`
+  です。[OpenAIのMCP設定ガイド](https://developers.openai.com/codex/mcp/)
+- **ChatGPT Web版**はプラグイン設定からMCP接続を登録します。OpenAIの
+  [Secure MCP Tunnel](https://developers.openai.com/api/docs/guides/secure-mcp-tunnels)
+  を使うと、プライベートなサーバ上で `tunnel-client` がstdioプロセスを起動できます。
+  疎通確認では、上記の読み取り専用のlifetxtコマンドを `--mcp-command` に指定します。
+  トンネルを対象のワークスペースに関連付け、サーバでクライアントを起動し、
+  ChatGPTのMCPサーバ追加画面で **Tunnel** を選びます。サーバからOpenAIへのHTTPS通信、
+  Platformのトンネル権限、ChatGPTのカスタムMCP権限が必要です。
+  [ChatGPTのヘルプ](https://help.openai.com/en/articles/12584461-connecting-custom-mcp-servers-in-chatgpt)
+  はWeb版でのフルサポート対象をBusiness・Enterprise/Eduと案内しています。
+
+### Claude Web と Gemini Apps
+
+[Claudeのリモートコネクタ](https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp)
+はAnthropicのクラウドから接続するため、インターネットから到達できる443番ポートの
+HTTPSエンドポイントが必要です。
+[Gemini Appsのカスタムアプリ](https://support.google.com/gemini/answer/17209137)
+もリモートURLを登録します。
+[Googleの開発者ガイド](https://developers.google.com/connected-apps/mcp/dev-mode/usage)
+では公開HTTPSのMCPエンドポイントを求めています。Googleの現行案内では
+カスタムアプリは米国内・英語・個人Googleアカウントが対象です。
+現行のlifetxt MCPはstdioのため、この2つの接続には別途HTTPアダプターと適切な認証が
+必要です。Claude DesktopとGemini CLIは上記のSSH設定を使えます。
+接続せず通常のチャットで使う場合は[Prompt Profileの手順](#prompt-profile-を使う最短手順)
+を参照してください。
 
 ---
 

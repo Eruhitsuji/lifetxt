@@ -7141,7 +7141,7 @@ def _ai_setup_command_and_config(args):
 
     command_args = ["-m", "lifetxt", "mcp"]
     command_args.extend(paths)
-    if write_target not in paths:
+    if paths != [write_target]:
         command_args.extend(["--write-file", write_target])
     command_args.extend(["--profile", profile])
 

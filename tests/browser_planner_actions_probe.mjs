@@ -41,21 +41,46 @@ const server = http.createServer((request,response)=>{
 });
 await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
 const port = server.address().port;
-const profile = await mkdtemp(path.join(os.tmpdir(), "lifetxt-items-filters-"));
+const profile = await mkdtemp(path.join(os.tmpdir(), "lifetxt-planner-actions-"));
 const browser = spawn(browserPath, [
   "--headless=new", "--disable-gpu", "--no-sandbox", "--no-first-run",
-  "--no-default-browser-check", "--remote-debugging-port=0", `--user-data-dir=${profile}`,
-  "about:blank",
+  "--no-default-browser-check", "--remote-debugging-address=127.0.0.1",
+  "--remote-debugging-port=0", `--user-data-dir=${profile}`, "about:blank",
 ], {stdio: "ignore"});
 
+let browserError;
+browser.once("error", error => { browserError = error; });
 const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
-async function devtoolsPort() {
+async function waitForDevToolsPage() {
   const file = path.join(profile, "DevToolsActivePort");
-  for (let attempt = 0; attempt < 100; attempt += 1) {
-    try { return Number((await readFile(file, "utf8")).split("\n", 1)[0]); }
-    catch { await delay(100); }
+  const deadline = performance.now() + 10_000;
+  let lastError;
+  while (performance.now() < deadline) {
+    if (browserError) throw browserError;
+    if (browser.exitCode !== null || browser.signalCode !== null) {
+      throw new Error(`Chromium exited before DevTools was ready (${browser.exitCode ?? browser.signalCode})`);
+    }
+    try {
+      // Chromium can expose the port file before its page endpoint is ready.
+      const debugPort = Number((await readFile(file, "utf8")).split("\n", 1)[0]);
+      if (!Number.isInteger(debugPort) || debugPort < 1 || debugPort > 65_535) {
+        throw new Error("DevToolsActivePort does not contain a valid port");
+      }
+      const remaining = Math.max(1, Math.ceil(deadline - performance.now()));
+      const response = await fetch(`http://127.0.0.1:${debugPort}/json/list`, {
+        signal: AbortSignal.timeout(Math.min(500, remaining)),
+      });
+      if (!response.ok) throw new Error(`DevTools returned HTTP ${response.status}`);
+      const targets = await response.json();
+      const page = targets.find(target => target.type === "page" && target.webSocketDebuggerUrl);
+      if (page) return page.webSocketDebuggerUrl;
+      throw new Error("DevTools has no page target yet");
+    } catch (error) {
+      lastError = error;
+      await delay(100);
+    }
   }
-  throw new Error("Chrome did not publish its DevTools port");
+  throw new Error("Timed out waiting for the Chromium DevTools page", {cause: lastError});
 }
 
 let nextId = 0;
@@ -68,9 +93,7 @@ function command(method, params = {}) {
 }
 
 try {
-  const debugPort = await devtoolsPort();
-  const targets = await (await fetch(`http://127.0.0.1:${debugPort}/json/list`)).json();
-  socket = new WebSocket(targets.find(target => target.type === "page").webSocketDebuggerUrl);
+  socket = new WebSocket(await waitForDevToolsPage());
   await new Promise((resolve, reject) => {
     socket.addEventListener("open", resolve, {once: true});
     socket.addEventListener("error", reject, {once: true});
@@ -210,7 +233,7 @@ try {
   process.stdout.write(JSON.stringify({viewports: results}));
 } finally {
   if (socket) socket.close();
-  if (browser.exitCode === null) {
+  if (browser.pid && browser.exitCode === null && browser.signalCode === null) {
     browser.kill("SIGTERM");
     await new Promise(resolve => browser.once("exit", resolve));
   }

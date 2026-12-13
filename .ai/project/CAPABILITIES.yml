@@ -7468,6 +7468,7 @@ capabilities:
     status: active
     owner: Eruhitsuji
     source_requirements:
+      - req-mcp-setup-preserve-write-target
       - req-mcp-generic-setup-command
     implementation_locations:
       - lifetxt/cli.py
@@ -7873,6 +7874,7 @@ capabilities:
       - req-mcp-setup-claude-adapter
       - req-mcp-setup-gemini-adapter
       - req-mcp-chatgpt-status-documentation
+      - req-mcp-setup-preserve-write-target
     implementation_locations:
       - lifetxt/cli.py
       - tests/test_lifetxt.py
@@ -7887,6 +7889,7 @@ capabilities:
       - lifetxt.cli.command_ai_setup_gemini
       - lifetxt.cli._ai_setup_command_and_config
     tests_or_evidence:
+      - tests.test_lifetxt.LifeTxtAiSetupGenericCliTests.test_generated_config_replays_write_target_among_multiple_inputs
       - "tests/test_lifetxt.py LifeTxtAiSetupClaudeCliTests (6 tests, real subprocess round trips via run_cli): default profile read, explicit --profile assist/full override, invalid --profile rejected, --format json shape (including claude_desktop_config_paths/claude_code_project_config_path/claude_code_add_command fields), --write-file reflected when it differs from the input, and an explicit no-write guarantee across every profile/format combination"
       - "tests/test_lifetxt.py LifeTxtAiSetupGeminiCliTests (6 tests, same shape): --format json additionally asserts gemini_settings_paths/gemini_mcp_add_command"
       - python -m unittest tests.test_lifetxt.LifeTxtAiSetupGenericCliTests tests.test_lifetxt.LifeTxtAiSetupClaudeCliTests tests.test_lifetxt.LifeTxtAiSetupGeminiCliTests tests.test_lifetxt.LifeTxtAiDoctorCliTests -> Ran 25 tests, OK
@@ -7902,9 +7905,11 @@ capabilities:
       - https://github.com/Eruhitsuji/lifetxt/issues/537
       - https://github.com/Eruhitsuji/lifetxt/issues/538
       - https://github.com/Eruhitsuji/lifetxt/issues/540
+      - https://github.com/Eruhitsuji/lifetxt/issues/2025
     related_pull_requests:
       - https://github.com/Eruhitsuji/lifetxt/pull/539
       - https://github.com/Eruhitsuji/lifetxt/pull/541
+      - https://github.com/Eruhitsuji/lifetxt/pull/2026
     reuse_policy: prefer_reuse_or_extension_before_new_implementation
     notes: >-
       Extends cap-mcp-generic-setup rather than duplicating it: a new

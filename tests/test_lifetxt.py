@@ -9395,6 +9395,56 @@ class LifeTxtAiSetupGenericCliTests(unittest.TestCase):
             self.assertEqual(0, code)
             self.assertIn("--write-file %s" % write_target, stdout)
 
+    def test_generated_config_replays_write_target_among_multiple_inputs(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            path = self._fixture(temp_dir)
+            write_target = os.path.join(temp_dir, "AI inbox.life.txt")
+            with open(write_target, "w", encoding="utf-8"):
+                pass
+            config = os.path.join(temp_dir, "setup.json")
+            with open(config, "w", encoding="utf-8") as handle:
+                json.dump(
+                    {"paths": [path, write_target], "write_file": write_target}, handle
+                )
+            request = json.dumps(
+                {
+                    "jsonrpc": "2.0",
+                    "id": 1,
+                    "method": "tools/call",
+                    "params": {"name": "get_file_state"},
+                }
+            ) + "\n"
+
+            for provider in ("generic", "claude", "gemini"):
+                for profile, target_args in (
+                    ("assist", (path, write_target, "--write-file", write_target)),
+                    ("read", ("--config", config)),
+                ):
+                    with self.subTest(provider=provider, profile=profile):
+                        stdout, stderr, code = run_cli(
+                            "ai",
+                            "setup",
+                            provider,
+                            "--format",
+                            "json",
+                            "--profile",
+                            profile,
+                            *target_args,
+                        )
+                        self.assertEqual((0, ""), (code, stderr))
+                        payload = json.loads(stdout)
+                        server = payload["mcp_client_config"]["mcpServers"]["lifetxt"]
+                        self.assertEqual(
+                            payload["command"], [server["command"], *server["args"]]
+                        )
+                        stdout, stderr, code = run_cli(
+                            *server["args"][2:], input_text=request
+                        )
+                        self.assertEqual((0, ""), (code, stderr))
+                        state = json.loads(stdout)["result"]["structuredContent"]
+                        self.assertEqual(state["writable_path"], write_target)
+                        self.assertEqual(state["read_only"], profile == "read")
+
     def test_command_never_writes_any_file(self):
         with tempfile.TemporaryDirectory() as temp_dir:
             path = self._fixture(temp_dir)

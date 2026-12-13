@@ -19,6 +19,8 @@ struct MenuState {
     quit: MenuItem<tauri::Wry>,
     show: MenuItem<tauri::Wry>,
     notifications: MenuItem<tauri::Wry>,
+    #[cfg(windows)]
+    notification_list: MenuItem<tauri::Wry>,
     top: CheckMenuItem<tauri::Wry>,
     pages: Vec<(StartupPage, CheckMenuItem<tauri::Wry>)>,
 }
@@ -73,6 +75,10 @@ pub fn relabel(app: &AppHandle, language: Language) {
     let _ = state
         .notifications
         .set_text(language.label("Notification settings…", "通知設定…"));
+    #[cfg(windows)]
+    let _ = state
+        .notification_list
+        .set_text(language.label("Open notifications", "通知一覧を開く"));
     for (page, item) in &state.pages {
         let label = match page {
             StartupPage::Home => language.label("Home", "ホーム"),
@@ -147,6 +153,57 @@ pub fn hide_to_tray(window: &tauri::Window) -> bool {
     window.hide().is_ok()
 }
 
+#[cfg(windows)]
+pub fn set_notification_badge(app: &AppHandle, has_new: bool) {
+    let Some(tray) = app.tray_by_id("lifetxt") else {
+        return;
+    };
+    let Some(icon) = app.default_window_icon() else {
+        return;
+    };
+    let image = if has_new {
+        let (width, height) = (icon.width(), icon.height());
+        tauri::image::Image::new_owned(notification_badge(icon.rgba(), width, height), width, height)
+    } else {
+        icon.clone()
+    };
+    let _ = tray.set_icon(Some(image));
+    let language = app.state::<Preferences>().language();
+    let tooltip = if has_new {
+        language.label(
+            "lifetxt Desktop — new notifications",
+            "lifetxt Desktop — 新着通知あり",
+        )
+    } else {
+        "lifetxt Desktop"
+    };
+    let _ = tray.set_tooltip(Some(tooltip));
+}
+
+#[cfg(any(windows, test))]
+fn notification_badge(rgba: &[u8], width: u32, height: u32) -> Vec<u8> {
+    let mut image = rgba.to_vec();
+    let radius = (width.min(height) / 5).max(1);
+    let center_x = width.saturating_sub(radius + 1);
+    let center_y = height.saturating_sub(radius + 1);
+    let inner_radius = radius.saturating_sub((radius / 4).max(1));
+    for y in center_y.saturating_sub(radius)..height {
+        for x in center_x.saturating_sub(radius)..width {
+            let distance = x.abs_diff(center_x).pow(2) + y.abs_diff(center_y).pow(2);
+            let color = if distance <= inner_radius.pow(2) {
+                [190, 35, 30, 255]
+            } else if distance <= radius.pow(2) {
+                [255, 255, 255, 255]
+            } else {
+                continue;
+            };
+            let offset = ((y * width + x) * 4) as usize;
+            image[offset..offset + 4].copy_from_slice(&color);
+        }
+    }
+    image
+}
+
 pub fn install(app: &AppHandle, preferences: &Preferences) -> tauri::Result<()> {
     let menu = match app.menu() {
         Some(menu) => menu,
@@ -188,6 +245,14 @@ pub fn install(app: &AppHandle, preferences: &Preferences) -> tauri::Result<()> 
         true,
         None::<&str>,
     )?;
+    #[cfg(windows)]
+    let notification_list = MenuItem::with_id(
+        app,
+        "desktop-notification-list",
+        "Open notifications",
+        true,
+        None::<&str>,
+    )?;
     desktop.append_items(&[
         &PredefinedMenuItem::separator(app)?,
         &settings_item,
@@ -198,7 +263,10 @@ pub fn install(app: &AppHandle, preferences: &Preferences) -> tauri::Result<()> 
     app.set_menu(menu)?;
 
     if let Some(icon) = app.default_window_icon().filter(|_| tray_supported()) {
-        let tray_menu = Menu::with_items(app, &[&show, &settings_item, &notifications, &quit])?;
+        let tray_menu = Menu::with_items(app, &[&show])?;
+        #[cfg(windows)]
+        tray_menu.append(&notification_list)?;
+        tray_menu.append_items(&[&settings_item, &notifications, &quit])?;
         if let Err(error) = TrayIconBuilder::with_id("lifetxt")
             .menu(&tray_menu)
             .icon(icon.clone())
@@ -232,6 +300,8 @@ pub fn install(app: &AppHandle, preferences: &Preferences) -> tauri::Result<()> 
         quit,
         show,
         notifications,
+        #[cfg(windows)]
+        notification_list,
         top,
         pages,
     });
@@ -250,6 +320,11 @@ pub fn install(app: &AppHandle, preferences: &Preferences) -> tauri::Result<()> 
         }
         if event.id() == "desktop-show" {
             show_main(app);
+            return;
+        }
+        #[cfg(windows)]
+        if event.id() == "desktop-notification-list" {
+            crate::show_notifications(app);
             return;
         }
         if event.id() == "desktop-quit" {
@@ -283,4 +358,25 @@ pub fn install(app: &AppHandle, preferences: &Preferences) -> tauri::Result<()> 
         }
     });
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::notification_badge;
+
+    #[test]
+    fn tray_badge_marks_the_lower_right_without_changing_the_rest_of_the_icon() {
+        let width = 32;
+        let original = vec![0; (width * width * 4) as usize];
+        let badged = notification_badge(&original, width, width);
+        let pixel = |x, y| {
+            let offset = ((y * width + x) * 4) as usize;
+            &badged[offset..offset + 4]
+        };
+        assert_eq!(badged.len(), original.len());
+        assert_eq!(pixel(0, 0), [0, 0, 0, 0]);
+        assert_eq!(pixel(25, 25), [190, 35, 30, 255]);
+        assert_eq!(pixel(31, 25), [255, 255, 255, 255]);
+        assert_eq!(pixel(31, 31), [0, 0, 0, 0]);
+    }
 }

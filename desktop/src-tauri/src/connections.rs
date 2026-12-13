@@ -9,6 +9,17 @@ use crate::{preferences::Preferences, server_url, window_state};
 #[derive(Default)]
 pub struct ActiveRemote(pub Mutex<Option<Url>>);
 
+pub fn set_active_remote(app: &AppHandle, url: Option<Url>) {
+    let remote = app.state::<ActiveRemote>();
+    let mut active = remote.0.lock().unwrap();
+    if *active != url {
+        *active = url;
+        drop(active);
+        #[cfg(windows)]
+        crate::desktop_menu::set_notification_badge(app, false);
+    }
+}
+
 #[derive(Default, Deserialize, Serialize)]
 #[serde(default)]
 pub struct Profiles {
@@ -110,7 +121,7 @@ pub fn open_remote(app: &AppHandle, url: Url, preferences: &Preferences) -> taur
         window
     };
     window.show()?;
-    *app.state::<ActiveRemote>().0.lock().unwrap() = Some(url);
+    set_active_remote(app, Some(url));
     if let Some(local) = app.get_webview_window("main") {
         let _ = local.hide();
     }

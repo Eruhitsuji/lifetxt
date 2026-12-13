@@ -575,6 +575,12 @@ installer を download -> lifetxt Desktop を install -> 起動 -> app が表示
 接続先はサーバー側で Web 通知が有効で、WebView のログイン Cookie を使わずに
 通知 API を読み取れる必要があります。HTTPS には OS が信頼する証明書を使用します。
 
+Windows では **閉じたときにトレイに常駐** を有効にすると、メインウィンドウを
+閉じたあとも通知を受信できます。自動通知が届くと lifetxt のトレイアイコンに
+新着マークが付きます。右クリックして **通知一覧を開く** を選ぶと、
+現在の接続先の一覧が開きます。Windows の通知センターは Windows 11 では
+**Win+N**、Windows 10 では **Win+A** で開けます。
+
 ### 構成：引き続き companion process、bundle された runtime を追加
 
 lifetxt Desktop（[`desktop/`](../../desktop/)、issue #233 の元の design）は、

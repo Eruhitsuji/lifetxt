@@ -121,11 +121,6 @@ pub async fn send_desktop_alert(
     occurrence: Option<String>,
 ) -> Result<(), String> {
     tauri::async_runtime::spawn_blocking(move || {
-        let remote = app.state::<ActiveRemote>();
-        let active = remote.0.lock().unwrap();
-        if !test && !manual && active.is_some() {
-            return Err("The local workspace is not the active notification source".into());
-        }
         deliver(&app, test, manual, japanese, occurrence.as_deref(), None)
     })
     .await
@@ -158,6 +153,10 @@ fn deliver(
         }
         if occurrence.is_some_and(|id| delivery.seen.iter().any(|seen| seen == id)) {
             return Ok(());
+        }
+        // A poll can finish after the user switches to another server or to local mode.
+        if app.state::<ActiveRemote>().0.lock().unwrap().as_ref() != remote {
+            return Err("The active notification source changed".into());
         }
     }
 
@@ -261,13 +260,14 @@ fn deliver(
 }
 
 pub fn test(app: &AppHandle) -> Result<(), String> {
+    let remote = app.state::<ActiveRemote>().0.lock().unwrap().clone();
     deliver(
         app,
         true,
         false,
         app.state::<Preferences>().language().japanese(),
         None,
-        None,
+        remote.as_ref(),
     )
 }
 
@@ -368,17 +368,11 @@ fn poll_once(app: &AppHandle, source: &Source) {
         return;
     };
     let japanese = app.state::<Preferences>().language().japanese();
-    let remote = app.state::<ActiveRemote>();
     for record in records {
         if let Some(key) = occurrence(&record) {
             let key = source.key(key);
-            // Keep switching sources and delivering a fetched occurrence ordered.
-            let active = remote.0.lock().unwrap();
-            if active.as_ref() != source.remote.as_ref() {
-                return;
-            }
             // A failed delivery stays eligible for a later poll.
-            let _ = deliver(app, false, false, japanese, Some(&key), active.as_ref());
+            let _ = deliver(app, false, false, japanese, Some(&key), source.remote.as_ref());
         }
     }
 }

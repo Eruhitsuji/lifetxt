@@ -79,7 +79,7 @@ const FOCUS_NOTIFICATIONS: &str =
 pub fn show(app: &AppHandle, focus_notifications: bool) -> tauri::Result<()> {
     if let Some(window) = app.get_webview_window("desktop-settings") {
         window.show()?;
-        window.unminimize()?;
+        let _ = window.unminimize();
         if focus_notifications {
             window.eval(FOCUS_NOTIFICATIONS)?;
         }
@@ -106,7 +106,7 @@ pub fn show(app: &AppHandle, focus_notifications: bool) -> tauri::Result<()> {
 fn read(app: &AppHandle, preferences: &Preferences) -> Value {
     let profiles: Profiles = preferences.read_json("profiles.json");
     let options: DesktopOptions = preferences.read_json("options.json");
-    let remote = app.state::<ActiveRemote>();
+    let active_remote = app.state::<ActiveRemote>().0.lock().unwrap().clone();
     json!({
         "language": preferences.language(),
         "japanese": preferences.language().japanese(),
@@ -114,7 +114,7 @@ fn read(app: &AppHandle, preferences: &Preferences) -> Value {
         "always_on_top": preferences.always_on_top(),
         "options": options,
         "profiles": profiles,
-        "active_remote": remote.0.lock().unwrap().as_ref().map(|url| url.as_str()),
+        "active_remote": active_remote.as_ref().map(|url| url.as_str()),
         "login_launch": app.autolaunch().is_enabled().ok(),
         "tray_available": desktop_menu::tray_available(app),
         "alerts_enabled": app.state::<DesktopAlerts>().enabled(),

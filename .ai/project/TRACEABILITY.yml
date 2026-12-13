@@ -287,6 +287,7 @@ traceability:
     - requirement_id: req-release-v1-0-5-3
       capability_id: cap-stable-release-governance
       task_issue: https://github.com/Eruhitsuji/lifetxt/issues/2030
+      pull_request: https://github.com/Eruhitsuji/lifetxt/pull/2031
       tests_or_evidence:
         - Core import, tag parity, numeric version mapping and package installation.
         - Strict release policy, CLI safety, documentation and traceability checks.

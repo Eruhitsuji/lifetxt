@@ -34,14 +34,20 @@
     <section aria-labelledby="alerts-heading">
       <h2 id="alerts-heading" data-ja="通知">Notifications</h2>
       <form id="alerts-form">
-        <label class="check"><input type="checkbox" id="alerts-enabled"> <span data-ja="バックグラウンドでローカル通知を確認">Check local notifications in the background</span></label>
+        <label class="check"><input type="checkbox" id="alerts-enabled" aria-describedby="alerts-source-help"> <span data-ja="デスクトップの自動通知を有効にする">Enable automatic desktop notifications</span></label>
+        <p id="alerts-source-help" data-ja="現在の接続先の通知を確認し、この端末の OS 通知で表示します。">Check notifications from the active connection and show them through your operating system.</p>
         <label class="check"><input type="checkbox" id="alert-sound"> <span data-ja="通知音を鳴らす">Play a notification sound</span></label>
         <label class="check"><input type="checkbox" id="quiet-hours"> <span data-ja="指定時間帯は自動通知を控える">Pause automatic notifications during quiet hours</span></label>
         <div id="quiet-range" class="row" hidden>
           <label><span data-ja="開始">From</span>  <input type="time" id="quiet-start" value="22:00"></label>
           <label><span data-ja="終了">Until</span>  <input type="time" id="quiet-end" value="07:00"></label>
         </div>
-        <div class="buttons"><button type="submit" data-ja="通知設定を保存">Save notifications</button><button type="button" class="secondary" id="test-alert" data-ja="テスト通知を送信">Send test</button><button type="button" class="secondary" id="open-notifications" data-ja="通知一覧を開く">Open notifications</button></div>
+        <div class="buttons">
+          <button type="submit" data-ja="通知設定を保存">Save notifications</button>
+          <button type="button" class="secondary" id="test-alert" data-ja="テスト通知を送信">Send test</button>
+          <button type="button" class="secondary" id="check-alert-source" data-ja="通知 API への接続を確認">Check notification API</button>
+          <button type="button" class="secondary" id="open-notifications" data-ja="通知一覧を開く">Open notifications</button>
+        </div>
         <p id="alerts-status" class="status" role="status"></p>
       </form>
     </section>

@@ -563,10 +563,17 @@ installer を download -> lifetxt Desktop を install -> 起動 -> app が表示
 ローカル起動時に開く画面を Home・Desk・Planner・Capture から選べます。
 設定は端末ごとに保存され、`--server-url` で起動した場合は指定した URL を開きます。
 
-**Desktop → Settings** から、常駐・ログイン時の起動・ローカル通知・接続先を
+**Desktop → Settings** から、常駐・ログイン時の起動・デスクトップ通知・接続先を
 設定できます。**Updates → Check for updates** では、インストール済みの版と
 最新の公式リリースを比較できます。**Open official downloads** から OS に
 合う配布物を選んでください。設定はインストール先と別の場所に保存されます。
+
+**デスクトップ → 通知設定…** で **デスクトップの自動通知を有効にする** を
+オンにして保存します。**テスト通知を送信** で OS への配信、**通知 API への接続を確認**
+でサーバーへの接続を確認できます。**通知一覧を開く** と現在の接続先の一覧が開きます。
+内蔵サーバーと設定済みの LAN サーバーに対応し、トレイ常駐中も確認を続けます。
+接続先はサーバー側で Web 通知が有効で、WebView のログイン Cookie を使わずに
+通知 API を読み取れる必要があります。HTTPS には OS が信頼する証明書を使用します。
 
 ### 構成：引き続き companion process、bundle された runtime を追加
 

@@ -72,7 +72,7 @@ pub fn relabel(app: &AppHandle, language: Language) {
         .set_text(language.label("Show lifetxt", "lifetxt を表示"));
     let _ = state
         .notifications
-        .set_text(language.label("Notifications", "通知"));
+        .set_text(language.label("Notification settings…", "通知設定…"));
     for (page, item) in &state.pages {
         let label = match page {
             StartupPage::Home => language.label("Home", "ホーム"),
@@ -184,7 +184,7 @@ pub fn install(app: &AppHandle, preferences: &Preferences) -> tauri::Result<()> 
     let notifications = MenuItem::with_id(
         app,
         "desktop-notifications",
-        "Notifications",
+        "Notification settings…",
         true,
         None::<&str>,
     )?;
@@ -238,10 +238,11 @@ pub fn install(app: &AppHandle, preferences: &Preferences) -> tauri::Result<()> 
     relabel(app, preferences.language());
 
     app.on_menu_event(|app, event| {
-        if event.id() == "desktop-settings" {
+        if event.id() == "desktop-settings" || event.id() == "desktop-notifications" {
+            let focus_notifications = event.id() == "desktop-notifications";
             let app = app.clone();
             tauri::async_runtime::spawn(async move {
-                if let Err(error) = settings::show(&app) {
+                if let Err(error) = settings::show(&app, focus_notifications) {
                     eprintln!("Could not open settings: {error}");
                 }
             });
@@ -249,10 +250,6 @@ pub fn install(app: &AppHandle, preferences: &Preferences) -> tauri::Result<()> 
         }
         if event.id() == "desktop-show" {
             show_main(app);
-            return;
-        }
-        if event.id() == "desktop-notifications" {
-            crate::show_notifications(app);
             return;
         }
         if event.id() == "desktop-quit" {

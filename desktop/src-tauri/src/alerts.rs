@@ -8,9 +8,12 @@ use std::time::Duration;
 
 use chrono::Timelike;
 use serde_json::{Value, json};
+use sha2::{Digest, Sha256};
 use tauri::{AppHandle, Manager, State, Url, ipc::CapabilityBuilder};
 
 use crate::{
+    CompanionOrigin,
+    connections::{self, ActiveRemote},
     preferences::{DesktopOptions, Preferences},
     updates,
 };
@@ -118,7 +121,12 @@ pub async fn send_desktop_alert(
     occurrence: Option<String>,
 ) -> Result<(), String> {
     tauri::async_runtime::spawn_blocking(move || {
-        deliver(&app, test, manual, japanese, occurrence.as_deref())
+        let remote = app.state::<ActiveRemote>();
+        let active = remote.0.lock().unwrap();
+        if !test && !manual && active.is_some() {
+            return Err("The local workspace is not the active notification source".into());
+        }
+        deliver(&app, test, manual, japanese, occurrence.as_deref(), None)
     })
     .await
     .map_err(|error| error.to_string())?
@@ -130,6 +138,7 @@ fn deliver(
     manual: bool,
     japanese: bool,
     occurrence: Option<&str>,
+    remote: Option<&Url>,
 ) -> Result<(), String> {
     let alerts = app.state::<DesktopAlerts>();
     let mut delivery = alerts.delivery.lock().unwrap();
@@ -209,10 +218,22 @@ fn deliver(
         alerts.active_actions.fetch_sub(1, Ordering::Release);
     } else {
         let app = app.clone();
+        let remote = remote.cloned();
         std::thread::spawn(move || {
             let activate = || {
                 let main = app.clone();
-                let _ = app.run_on_main_thread(move || crate::show_local_notifications(&main));
+                let remote = remote.clone();
+                let _ = app.run_on_main_thread(move || {
+                    if let Some(server) = remote {
+                        let current = main.state::<ActiveRemote>();
+                        let is_active = current.0.lock().unwrap().as_ref() == Some(&server);
+                        if is_active {
+                            crate::show_notifications(&main);
+                        }
+                    } else {
+                        crate::show_local_notifications(&main);
+                    }
+                });
             };
             #[cfg(target_os = "windows")]
             let _ = handle.wait_for_response(|response: &notify_rust::NotificationResponse| {
@@ -246,6 +267,7 @@ pub fn test(app: &AppHandle) -> Result<(), String> {
         false,
         app.state::<Preferences>().language().japanese(),
         None,
+        None,
     )
 }
 
@@ -260,31 +282,70 @@ fn occurrence(record: &Value) -> Option<String> {
     Some(json!([id, snooze]).to_string())
 }
 
-pub fn poll(app: AppHandle, origin: Url) {
+struct Source {
+    base: Url,
+    remote: Option<Url>,
+}
+
+impl Source {
+    fn current(app: &AppHandle) -> Option<Self> {
+        let active = app.state::<ActiveRemote>().0.lock().unwrap().clone();
+        if let Some(server) = active {
+            return Some(Self {
+                base: connections::notification_base(&server),
+                remote: Some(server),
+            });
+        }
+        let companion = app.state::<CompanionOrigin>();
+        let origin = companion.url.lock().unwrap();
+        if !companion.verified.load(Ordering::Acquire) {
+            return None;
+        }
+        Some(Self {
+            base: origin.clone()?,
+            remote: None,
+        })
+    }
+
+    fn key(&self, occurrence: String) -> String {
+        if self.remote.is_some() {
+            let key = json!([self.base.as_str(), occurrence]).to_string();
+            format!("{:x}", Sha256::digest(key.as_bytes()))
+        } else {
+            occurrence
+        }
+    }
+}
+
+pub fn check_source(app: &AppHandle) -> Result<bool, String> {
+    let source =
+        Source::current(app).ok_or("The local notification source is not available.")?;
+    Ok(fetch_records(&source.base)?.is_some())
+}
+
+pub fn poll(app: AppHandle) {
     std::thread::spawn(move || {
         let alerts = app.state::<DesktopAlerts>();
         while !alerts.stopped.load(Ordering::Acquire) {
             if alerts.enabled() {
-                poll_once(&app, &origin);
+                if let Some(source) = Source::current(&app) {
+                    poll_once(&app, &source);
+                }
             }
             std::thread::sleep(Duration::from_secs(10));
         }
     });
 }
 
-fn poll_once(app: &AppHandle, origin: &Url) {
-    let Ok(config_url) = origin.join("api/config") else {
-        return;
-    };
-    let Ok(config) = updates::json_response(config_url.as_str(), 1_048_576, 3) else {
-        return;
-    };
+fn fetch_records(base: &Url) -> Result<Option<Vec<Value>>, String> {
+    let config_url = base.join("api/config").map_err(|error| error.to_string())?;
+    let config = updates::json_response(config_url.as_str(), 1_048_576, 3)?;
     if config["notifications"]["enabled"] == false || config["notifications"]["web"] == false {
-        return;
+        return Ok(None);
     }
-    let Ok(mut url) = origin.join("api/notifications") else {
-        return;
-    };
+    let mut url = base
+        .join("api/notifications")
+        .map_err(|error| error.to_string())?;
     let lookahead = config["web"]["notification_lookahead"]
         .as_str()
         .or_else(|| config["notifications"]["lookahead"].as_str());
@@ -292,17 +353,32 @@ fn poll_once(app: &AppHandle, origin: &Url) {
         url.query_pairs_mut().append_pair("lookahead", lookahead);
     }
     url.query_pairs_mut().append_pair("limit", "100");
-    let Ok(response) = updates::json_response(url.as_str(), 1_048_576, 3) else {
+    let response = updates::json_response(url.as_str(), 1_048_576, 3)?;
+    let Value::Object(mut body) = response else {
+        return Err("The server did not return a lifetxt notification list.".into());
+    };
+    match body.remove("records") {
+        Some(Value::Array(records)) => Ok(Some(records)),
+        _ => Err("The server did not return a lifetxt notification list.".into()),
+    }
+}
+
+fn poll_once(app: &AppHandle, source: &Source) {
+    let Ok(Some(records)) = fetch_records(&source.base) else {
         return;
     };
-    let Some(records) = response["records"].as_array() else {
-        return;
-    };
-    let japanese = config["web"]["language"].as_str() == Some("ja");
+    let japanese = app.state::<Preferences>().language().japanese();
+    let remote = app.state::<ActiveRemote>();
     for record in records {
-        if let Some(key) = occurrence(record) {
+        if let Some(key) = occurrence(&record) {
+            let key = source.key(key);
+            // Keep switching sources and delivering a fetched occurrence ordered.
+            let active = remote.0.lock().unwrap();
+            if active.as_ref() != source.remote.as_ref() {
+                return;
+            }
             // A failed delivery stays eligible for a later poll.
-            let _ = deliver(app, false, false, japanese, Some(&key));
+            let _ = deliver(app, false, false, japanese, Some(&key), active.as_ref());
         }
     }
 }
@@ -321,5 +397,31 @@ mod tests {
             occurrence(&json!({"notification_id":"A:1"})),
             occurrence(&json!({"notification_id":"A:1","details":{"snooze_until":["later"]}}))
         );
+    }
+
+    #[test]
+    fn remote_servers_and_deployments_have_independent_occurrences() {
+        let key = occurrence(&json!({"notification_id":"A:1"})).unwrap();
+        let source = |url| {
+            let url = Url::parse(url).unwrap();
+            Source {
+                base: connections::notification_base(&url),
+                remote: Some(url),
+            }
+        };
+        let home = source("https://home/life/");
+        assert_eq!(
+            home.key(key.clone()),
+            source("https://home/life/desk?lang=ja").key(key.clone())
+        );
+        assert_ne!(
+            home.key(key.clone()),
+            source("https://home/work/").key(key.clone())
+        );
+        assert_ne!(
+            home.key(key.clone()),
+            source("https://office/life/").key(key.clone())
+        );
+        assert_ne!(home.key(key.clone()), key);
     }
 }

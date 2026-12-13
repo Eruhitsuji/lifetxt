@@ -554,11 +554,19 @@ away, and **Startup Page (Next Launch)** chooses Home, Desk, Planner, or
 Capture for future local launches. Both preferences are saved on this
 device. A launch with `--server-url` opens the supplied URL.
 
-**Desktop → Settings** manages tray behavior, launch at login, local
+**Desktop → Settings** manages tray behavior, launch at login, desktop
 notifications, and saved server connections. **Updates → Check for updates**
 compares the installed version with the latest official release. Use
 **Open official downloads** to select the matching installer. Settings
 are stored outside the installation directory.
+
+Open **Desktop → Notification settings…**, enable automatic desktop
+notifications, and save. **Send test** checks OS delivery, **Check notification
+API** checks the active server, and **Open notifications** opens its list.
+Background notifications work with the bundled backend or a configured LAN
+server while Desktop is running, including in the tray. The server must enable
+Web notifications and permit API reads without WebView session cookies. HTTPS
+uses the operating system's trusted certificates.
 
 ### Architecture: still a companion process, now with a bundled runtime
 

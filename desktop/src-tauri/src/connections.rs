@@ -64,7 +64,7 @@ pub fn main_window(app: &AppHandle) -> Option<WebviewWindow> {
     app.get_webview_window(label)
 }
 
-pub fn notification_url(server: &Url) -> Url {
+pub fn notification_base(server: &Url) -> Url {
     let mut target = server.clone();
     // Keep a deployment prefix, e.g. /life/desk becomes /life/.
     let path = server.path();
@@ -77,13 +77,18 @@ pub fn notification_url(server: &Url) -> Url {
     };
     target.set_path(&base);
     target.set_fragment(None);
+    target.set_query(None);
+    target
+}
+
+pub fn notification_url(server: &Url) -> Url {
+    let mut target = notification_base(server);
     let query: Vec<_> = server
         .query_pairs()
         .filter(|(key, _)| key == "lang")
         .collect();
     target
         .query_pairs_mut()
-        .clear()
         .extend_pairs(query)
         .append_pair("workspace", "notifications");
     target
@@ -131,6 +136,21 @@ mod tests {
                 expected
             );
         }
+    }
+
+    #[test]
+    fn notification_api_stays_under_the_configured_https_deployment() {
+        let url =
+            Url::parse("https://office:8443/life/planner?lang=ja&token=secret#top").unwrap();
+        let base = notification_base(&url);
+        assert_eq!(
+            base.join("api/notifications").unwrap().as_str(),
+            "https://office:8443/life/api/notifications"
+        );
+        assert_eq!(
+            base.join("api/config").unwrap().as_str(),
+            "https://office:8443/life/api/config"
+        );
     }
 
     #[test]

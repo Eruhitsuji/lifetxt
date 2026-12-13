@@ -1,6 +1,9 @@
 use serde::Deserialize;
 use serde_json::{Value, json};
-use tauri::{AppHandle, Manager, WebviewUrl, WebviewWindowBuilder, ipc::CapabilityBuilder};
+use tauri::{
+    AppHandle, Manager, WebviewUrl, WebviewWindowBuilder, ipc::CapabilityBuilder,
+    webview::PageLoadEvent,
+};
 use tauri_plugin_autostart::ManagerExt;
 
 use crate::{
@@ -33,6 +36,7 @@ pub enum Action {
         quiet_hours: Option<crate::preferences::QuietHours>,
     },
     TestAlert,
+    CheckAlertSource,
     OpenNotifications,
     SaveProfile {
         previous: Option<String>,
@@ -69,9 +73,16 @@ pub fn title(language: crate::language::Language) -> &'static str {
     language.label("lifetxt Desktop Settings", "lifetxt デスクトップ設定")
 }
 
-pub fn show(app: &AppHandle) -> tauri::Result<()> {
+const FOCUS_NOTIFICATIONS: &str =
+    "window.dispatchEvent(new Event('lifetxt:focus-notifications'))";
+
+pub fn show(app: &AppHandle, focus_notifications: bool) -> tauri::Result<()> {
     if let Some(window) = app.get_webview_window("desktop-settings") {
         window.show()?;
+        window.unminimize()?;
+        if focus_notifications {
+            window.eval(FOCUS_NOTIFICATIONS)?;
+        }
         return window.set_focus();
     }
     WebviewWindowBuilder::new(
@@ -83,6 +94,11 @@ pub fn show(app: &AppHandle) -> tauri::Result<()> {
     .always_on_top(app.state::<Preferences>().always_on_top())
     .inner_size(720.0, 780.0)
     .min_inner_size(390.0, 450.0)
+    .on_page_load(move |window, payload| {
+        if focus_notifications && payload.event() == PageLoadEvent::Finished {
+            let _ = window.eval(FOCUS_NOTIFICATIONS);
+        }
+    })
     .build()?;
     Ok(())
 }
@@ -211,6 +227,15 @@ pub async fn desktop_settings_action(app: AppHandle, action: Action) -> Result<V
             tauri::async_runtime::spawn_blocking(move || alerts::test(&app))
                 .await
                 .map_err(|err| err.to_string())??;
+        }
+        Action::CheckAlertSource => {
+            let app = app.clone();
+            return tauri::async_runtime::spawn_blocking(move || {
+                let available = alerts::check_source(&app)?;
+                Ok(json!({"available": available}))
+            })
+            .await
+            .map_err(|err| err.to_string())?;
         }
         Action::OpenNotifications => crate::show_notifications(&app),
         Action::SaveProfile {

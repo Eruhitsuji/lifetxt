@@ -162,20 +162,26 @@ Desktop process is forcibly ended. Other platforms rely on graceful exit.
 
 ## Desktop alerts
 
-In **Desktop → Settings → Notifications**, enable background checks, then
-choose whether to play a sound and whether to pause automatic alerts during
-local quiet hours. Use **Send test** to check OS delivery. Quiet hours use
-the device clock, can cross midnight, and apply to automatic alerts only.
-A notification banner carries a generic message. Opening it where supported opens the local notification list. **Desktop → Notifications** opens the
-notification list for the active connection, including a remote server.
+Open **Desktop → Notification settings…** or the same item in the system
+tray. Turn on **Enable automatic desktop notifications** and save. Use
+**Send test** to check OS delivery and **Check notification API** to test the
+active server connection. **Open notifications** opens that server's list.
+Notification sound and quiet hours are device settings. Quiet hours use the
+device clock, can cross midnight, and apply to automatic alerts only.
 
-Background checks run with the bundled local backend even when Desk or
-Planner is open or the app is in the tray. They use the workspace's default
-recipient and notification configuration. The native check does not acquire
-credentials. With a local backend that requires a Web session, or an older
-backend without the Desktop instance proof, use the signed-in main Web UI
-for automatic delivery. Closing the app stops its checks. Linux requires a
-notification service, and notification sound and click support vary by OS.
+Desktop checks the active connection while Desk or Planner is open or the app
+is in the tray. It supports the bundled backend and configured HTTP or HTTPS
+servers, including deployments under a URL prefix. The server must enable Web
+notifications and allow Desktop to read the notification API for its default
+recipient. HTTPS requires a certificate trusted by the operating system.
+Desktop uses its own HTTP client without sharing WebView sign-in cookies.
+Servers that require an interactive sign-in for the API still require the
+signed-in Web UI for automatic delivery. An older bundled backend without
+Desktop instance proof also uses the Web UI for automatic delivery.
+
+The OS banner carries a generic message. Where supported, activating a
+remote banner opens that server's list if it is still the active connection.
+Exiting Desktop stops checks. Linux requires a notification service.
 
 ## Check for an update
 

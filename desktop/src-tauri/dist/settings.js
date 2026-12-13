@@ -17,6 +17,11 @@ const messages = {
   "Launch at login disabled.": "ログイン時の起動を無効にしました。",
   "Choose two distinct valid times.": "開始時刻と終了時刻に別の時刻を選んでください。",
   "Test notification sent.": "テスト通知を送信しました。",
+  "Checking the notification API…": "通知 API に接続しています…",
+  "The notification API is reachable.": "通知 API に接続できました。",
+  "Notifications are disabled in the server settings.": "サーバー側で Web 通知が無効です。",
+  "The local notification source is not available.": "内蔵サーバーの通知 API を利用できません。",
+  "The server did not return a lifetxt notification list.": "サーバーから lifetxt の通知一覧を取得できませんでした。",
   "Server removed.": "接続先を削除しました。",
   "Opened the selected server.": "選択したサーバーを開きました。",
   "Opened the server again.": "サーバーに再接続しました。",
@@ -49,13 +54,18 @@ async function perform(button, statusId, action, onSuccess, message = "Saved.") 
   if (busy) return;
   busy = true;
   button.disabled = true;
-  status(statusId, action.type === "check_for_updates" ? "Checking for updates…" : "");
+  const pending = {
+    check_for_updates: "Checking for updates…",
+    check_alert_source: "Checking the notification API…",
+  };
+  status(statusId, pending[action.type] || "");
   try {
     const result = await invoke(action);
     onSuccess?.(result);
     status(statusId, typeof message === "function" ? message(result) : message);
   } catch (error) {
-    status(statusId, japanese ? "操作に失敗しました。詳細 " + String(error) : String(error), true);
+    const detail = translated(String(error));
+    status(statusId, japanese ? "操作に失敗しました。詳細 " + detail : detail, true);
   } finally {
     button.disabled = false;
     busy = false;
@@ -162,6 +172,10 @@ byId("alerts-form").addEventListener("submit", event => {
   }, renderAlerts);
 });
 onClick("test-alert", "alerts-status", () => ({type: "test_alert"}), null, "Test notification sent.");
+onClick("check-alert-source", "alerts-status", () => ({type: "check_alert_source"}), null,
+  result => result.available
+    ? "The notification API is reachable."
+    : "Notifications are disabled in the server settings.");
 onClick("open-notifications", "alerts-status", () => ({type: "open_notifications"}), null, "");
 
 byId("profiles").addEventListener("change", event => selectProfile(event.currentTarget.value));
@@ -192,6 +206,12 @@ byId("language").addEventListener("change", event => {
   perform(select, "language-status", {type: "set_language", language: select.value}, renderLanguage);
 });
 
+let focusNotifications = false;
+window.addEventListener("lifetxt:focus-notifications", () => {
+  focusNotifications = true;
+  if (!byId("settings").hidden) byId("alerts-enabled").focus();
+});
+
 invoke({type: "read"}).then(data => {
   renderLanguage(data);
   byId("version").textContent = data.version;
@@ -199,6 +219,7 @@ invoke({type: "read"}).then(data => {
   renderAlerts(data);
   renderConnections(data);
   byId("settings").hidden = false;
+  if (focusNotifications) byId("alerts-enabled").focus();
 }).catch(error => {
   byId("startup-error").textContent = String(error);
   byId("startup-error").hidden = false;

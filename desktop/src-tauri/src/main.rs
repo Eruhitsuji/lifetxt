@@ -74,6 +74,7 @@ struct ServerProcess {
 #[derive(Default)]
 struct CompanionOrigin {
     url: Mutex<Option<Url>>,
+    verified: AtomicBool,
     show_notifications: AtomicBool,
 }
 
@@ -362,6 +363,7 @@ fn start_companion(
     let companion = app.state::<CompanionOrigin>();
     let mut current_origin = companion.url.lock().unwrap();
     *current_origin = Some(origin.clone());
+    companion.verified.store(verified, Ordering::Release);
     let path = if companion.show_notifications.swap(false, Ordering::AcqRel) {
         "/?workspace=notifications"
     } else {
@@ -370,9 +372,6 @@ fn start_companion(
     drop(current_origin);
     let url = origin.join(path).expect("valid local startup page");
     let _ = window.navigate(url);
-    if verified {
-        alerts::poll(app, origin);
-    }
 }
 
 pub fn show_notifications(app: &AppHandle) {
@@ -476,6 +475,7 @@ fn main() {
                         .build()?;
                 }
             }
+            alerts::poll(handle.clone());
             Ok(())
         })
         .on_window_event(|window, event| {

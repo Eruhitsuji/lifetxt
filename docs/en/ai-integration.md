@@ -89,7 +89,7 @@ default profile for external or untrusted clients. Writes nothing.
   "mcpServers": {
     "lifetxt": {
       "command": "python",
-      "args": ["-m", "lifetxt", "mcp", "/absolute/path/to/life.txt"]
+      "args": ["-m", "lifetxt", "mcp", "--profile", "read", "/absolute/path/to/life.txt"]
     }
   }
 }
@@ -112,7 +112,7 @@ scope):
   "mcpServers": {
     "lifetxt": {
       "command": "python",
-      "args": ["-m", "lifetxt", "mcp", "/absolute/path/to/life.txt"]
+      "args": ["-m", "lifetxt", "mcp", "--profile", "read", "/absolute/path/to/life.txt"]
     }
   }
 }
@@ -163,8 +163,8 @@ Point a model at your data without giving it full write access; see
 
 ### Multiple files
 
-Pass several paths; the first is the default write target unless `write_file`
-is configured:
+With multiple input files, set `--write-file` or `write_file` in the
+configuration before using a write-capable profile:
 
 ```json
 {
@@ -202,8 +202,11 @@ or workspace behavior changes:
     "lifetxt-server": {
       "command": "ssh",
       "args": [
+        "-T",
+        "-o",
+        "BatchMode=yes",
         "lifetxt-server",
-        "cd /srv/lifetxt/data && /srv/lifetxt/.venv/bin/lifetxt mcp --profile read life.txt"
+        "/opt/lifetxt/venv/bin/lifetxt mcp --profile read --no-open-world /srv/lifetxt/ai-demo.life.txt"
       ]
     }
   }
@@ -226,19 +229,46 @@ Combine this with a named workspace (`--workspace ai --profile assist`, see
 client's writes to a dedicated proposal/inbox file instead of the same
 `life.txt` a deployed `lifetxt serve`/sync timer writes to.
 
-### ChatGPT
+First, replace the example paths with paths on the server and test with a
+fixture or a file containing only records you intend to share. The SSH
+client must already trust the host key and be able to authenticate without
+interaction. When registered, try asking the client to list the fixture's
+tasks using `list_items`. `--profile read` disables mutations and
+`--no-open-world` disables MCP tools that reach configured remote profiles.
+The client and its model provider can still receive the returned records.
 
-For ChatGPT, use the [Prompt Profile workflow](#a-copyable-prompt-profile-workflow)
-to draft, explain, or review text, or the [manual Web round trip](#manual-sharing-with-an-external-ai)
-to review and add new proposals yourself. Neither requires MCP, an AI API, or
-a plugin, and neither gives the chat automatic workspace access.
+### ChatGPT and Codex
 
-Direct registration of the lifetxt stdio MCP server with ChatGPT is not
-supported: `lifetxt mcp` exposes a local stdin/stdout command, not a
-URL-reachable MCP transport. The SSH pattern above still requires a client
-that launches commands; it does not create a URL endpoint. A future HTTP MCP
-transport or adapter would be a separate feature decision. This connection
-limitation does not prevent manual drafting or review in an ordinary chat.
+- **ChatGPT desktop and Codex CLI/IDE.** Where the local MCP settings are
+  available, register the lifetxt command or the SSH command above as a
+  stdio server. For Codex CLI, use
+  `codex mcp add lifetxt -- python -m lifetxt mcp --profile read --no-open-world /absolute/path/to/life.txt`.
+  See [OpenAI's MCP configuration guide](https://developers.openai.com/codex/mcp/).
+- **ChatGPT web.** Register a remote MCP connection through Plugins.
+  OpenAI's [Secure MCP Tunnel](https://developers.openai.com/api/docs/guides/secure-mcp-tunnels)
+  can start a stdio process on the private server via `tunnel-client`.
+  For the initial smoke test, give its `--mcp-command` the same read-only
+  lifetxt command shown in the SSH example. Associate the tunnel with the
+  target workspace, run `tunnel-client` on the server, then select
+  **Tunnel** when adding the MCP server in ChatGPT. The server needs
+  outbound HTTPS to OpenAI. This path requires Platform tunnel permissions
+  and a ChatGPT workspace with custom MCP access. The
+  [ChatGPT Help Center](https://help.openai.com/en/articles/12584461-connecting-custom-mcp-servers-in-chatgpt)
+  lists Business and Enterprise/Edu for the full web workflow.
+
+### Claude web and Gemini Apps
+
+[Claude's remote connectors](https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp)
+fetch MCP from Anthropic's cloud and require an internet-reachable HTTPS
+endpoint on port 443. [Gemini Apps custom apps](https://support.google.com/gemini/answer/17209137)
+also take a remote URL. Google's
+[developer guide](https://developers.google.com/connected-apps/mcp/dev-mode/usage)
+calls for a public HTTPS MCP endpoint. Google currently lists US location,
+English, and a personal Google Account among the custom app requirements.
+The current lifetxt MCP command uses stdio, so these clients need a separate
+HTTP adapter and suitable authentication. Claude Desktop and Gemini CLI can
+use the SSH configuration above. For ordinary browser chat without a
+connection, see [the Prompt Profile workflow](#a-copyable-prompt-profile-workflow).
 
 ---
 

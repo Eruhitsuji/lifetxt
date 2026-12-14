@@ -93,7 +93,7 @@ for (const layout of ["ring", "lr", "tb", "force"]) {
             "function drawerRelationLabel(",
         ]
         functions = "\n".join(_extract_function(source, sig) for sig in signatures)
-        graph_start = source.index("    function graphRelationEndpoint(")
+        graph_start = source.index("    function isGraphLocationId(")
         graph_end = source.index(
             "    // ── Native Timeline visual explorer", graph_start
         )
@@ -116,7 +116,7 @@ const edge = {source:id, target:"target", relation:"depends_on"};
 const edges = [edge, {source:"/input/life.txt:42", target:"missing", relation:"<custom>"}];
 const panel = {
   innerHTML:'<details class="graph-relations" data-no-i18n open></details>',
-  querySelector:() => panel.innerHTML.includes('class="graph-relations"')
+  querySelector:selector => selector === ".graph-relations" && panel.innerHTML.includes('class="graph-relations"')
     ? {open: panel.innerHTML.includes("data-no-i18n open>")}
     : null,
 };
@@ -186,9 +186,25 @@ const renderGraphSvg = (n, e, options) =>
   assert.match(panel.innerHTML, /role="status">Could not load the relationship graph./);
   assert.match(panel.innerHTML, /Reload graph/);
   assert.doesNotMatch(panel.innerHTML, /server detail/);
-  const en = renderGraphRelations(nodes, edges);
-  const limited = renderGraphRelations(nodes, Array(101).fill(edge));
-  console.log(JSON.stringify({ja, en, limited, requested:requests[0].url, empty:renderGraphRelations(nodes, [])}));
+  const byId = new Map(nodes.map(node => [node.id, node]));
+  const denseEdges = [...Array(101).fill(edge), edges[1]];
+  const en = renderGraphRelations(byId, edges);
+  const limited = renderGraphRelations(byId, denseEdges);
+  assert.match(en, /Filter by title or ID/);
+  const byTitle = graphRelationResults(byId, denseEdges, "  NO id  ");
+  assert.match(byTitle.rows, /No ID/);
+  assert.match(byTitle.rows, /Missing record/);
+  assert.equal(byTitle.message, "Matching relationships: 1");
+  assert.equal(graphRelationResults(byId, denseEdges, "INPUT/life").rows, "");
+  assert.match(graphRelationResults(byId, denseEdges, "missing").rows, /No ID/);
+  assert.match(graphRelationResults(byId, denseEdges, "長い名前").message, /first 100 of 101/);
+  assert.equal(graphRelationResults(byId, denseEdges, "absent").message, "No relationships match the filter.");
+  assert.match(renderGraphRelations(byId, denseEdges, true, '"&'), /value="&quot;&amp;"/);
+  lang = "ja";
+  assert.match(renderGraphRelations(byId, denseEdges), /タイトルまたはIDで絞り込み/);
+  assert.equal(graphRelationResults(byId, denseEdges, "absent").message, "絞り込みに一致する関係はありません。");
+  lang = "en";
+  console.log(JSON.stringify({ja, en, limited, requested:requests[0].url, empty:renderGraphRelations(byId, [])}));
 })().catch(error => { console.error(error); process.exitCode = 1; });
 """,
             stdin=json.dumps(_ja_dictionary()),
@@ -218,5 +234,5 @@ const renderGraphSvg = (n, e, options) =>
         self.assertNotIn("/input/life.txt:42", en)
         self.assertEqual(2, en.count('<button type="button"'))
         self.assertEqual(100, result["limited"].count("<li>"))
-        self.assertIn("first 100 of 101", result["limited"])
+        self.assertIn("first 100 of 102", result["limited"])
         self.assertIn("No relationships in these results.", result["empty"])

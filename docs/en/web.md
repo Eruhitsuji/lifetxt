@@ -1226,9 +1226,10 @@ when it has ID references; the modal graph loads a depth-2 subgraph so indirect
 blockers and related records are visible without leaving the modal.
 
 In Graph, open **Show relationships as a list** to read each source → relation →
-target and open linked records with the keyboard. The list shows up to 100
-relationships from the current results. Use the root ID and depth to narrow a
-larger result.
+target and open linked records with the keyboard. **Filter by title or ID**
+matches either end of each relationship in the current graph results. The list
+shows up to 100 matches. Clear the field to restore the unfiltered list, or
+change the root ID and depth to search a different part of the graph.
 
 `/api/graph`'s `relations` and `include_temporal` query parameters (see the
 route table above) are not yet exposed as panel controls; a client can still

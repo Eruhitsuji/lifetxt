@@ -492,6 +492,11 @@
 
     let captureSubmitPending = false;
     let capturePreviewBinding = null;
+    let captureDraftGeneration = 0;
+
+    function captureDraftMatches(input, text, generation) {
+      return generation === captureDraftGeneration && input.value.trim() === text;
+    }
 
     function captureSuccessSummary(data) {
       const item = data?.item || {};
@@ -515,11 +520,12 @@
     }
 
     function captureInputChanged() {
+      captureDraftGeneration++;
       invalidateCapturePreview();
     }
 
     function captureSyntaxChanged() {
-      invalidateCapturePreview();
+      captureInputChanged();
       const syntax = captureSyntax();
       const input = document.getElementById("capture-text");
       const submit = document.getElementById("capture-submit");
@@ -558,12 +564,14 @@
       confirm.hidden = Boolean(data.read_only);
     }
 
-    async function previewTodoCapture(text) {
+    async function previewTodoCapture(input, text, generation) {
+      invalidateCapturePreview();
       const data = await api("/api/quick/resolve", {
         method: "POST",
         headers: {"Content-Type": "application/json"},
         body: JSON.stringify({text, syntax: "todo"}),
       });
+      if (!captureDraftMatches(input, text, generation)) return false;
       if (!data.context_token || !data.source_revision) {
         throw new Error(t("Review or revision is unavailable. Nothing was saved. Refresh the page and preview again."));
       }
@@ -573,7 +581,7 @@
         sourceRevision: data.source_revision,
       };
       renderTodoCapturePreview(data);
-      return data;
+      return true;
     }
 
     async function submitCapture() {
@@ -583,14 +591,16 @@
       const feedback = document.getElementById("capture-feedback");
       const text = String(input?.value || "").trim();
       if (!text || !input || !button || !feedback) return;
+      const generation = captureDraftGeneration;
+      const previewing = captureSyntax() === "todo";
       captureSubmitPending = true;
       button.disabled = true;
       button.setAttribute("aria-busy", "true");
       feedback.textContent = "";
       feedback.className = "capture-feedback";
       try {
-        if (captureSyntax() === "todo") {
-          await previewTodoCapture(text);
+        if (previewing) {
+          if (!await previewTodoCapture(input, text, generation)) return;
           feedback.textContent = t("Review every mapped field, then confirm capture.");
           feedback.className = "capture-feedback ok";
           return;
@@ -602,15 +612,16 @@
         });
         feedback.textContent = `${t("Captured:")} ${captureSuccessSummary(data)}`;
         feedback.className = "capture-feedback ok";
-        input.value = "";
+        if (captureDraftMatches(input, text, generation)) input.value = "";
       } catch (error) {
+        if (previewing && !captureDraftMatches(input, text, generation)) return;
         feedback.textContent = `${t("Capture failed:")} ${t(actionableErrorText(error))}`;
         feedback.className = "capture-feedback err";
       } finally {
         captureSubmitPending = false;
         button.disabled = false;
         button.removeAttribute("aria-busy");
-        input.focus({preventScroll: true});
+        if (generation === captureDraftGeneration) input.focus({preventScroll: true});
       }
     }
 
@@ -628,6 +639,7 @@
         }
         return;
       }
+      const generation = captureDraftGeneration;
       captureSubmitPending = true;
       confirm.disabled = true;
       confirm.setAttribute("aria-busy", "true");
@@ -644,7 +656,7 @@
         });
         feedback.textContent = `${t("Captured:")} ${captureSuccessSummary(data)}`;
         feedback.className = "capture-feedback ok";
-        input.value = "";
+        if (captureDraftMatches(input, binding.text, generation)) input.value = "";
         invalidateCapturePreview();
       } catch (error) {
         invalidateCapturePreview();
@@ -654,7 +666,7 @@
         captureSubmitPending = false;
         confirm.disabled = false;
         confirm.removeAttribute("aria-busy");
-        input.focus({preventScroll: true});
+        if (generation === captureDraftGeneration) input.focus({preventScroll: true});
       }
     }
 

@@ -12525,14 +12525,16 @@ capabilities:
       A stable `/capture` entry presents a focused, phone-friendly capture
       surface while reusing the existing Web Quick add endpoints, capture
       shorthand, authentication, read-only/write-target enforcement, and
-      no-store policy. Successful writes clear and refocus the input; failures
-      preserve it; a pending request suppresses duplicate UI submission.
+      no-store policy. Successful writes clear and refocus an unchanged draft;
+      later edits and failed inputs are preserved. Pending requests suppress
+      duplicate UI submission and superseded previews stay hidden.
     status: active
     owner: Eruhitsuji
     source_requirements:
       - req-web-mobile-quick-capture
       - req-web-mobile-quick-capture-installability
       - req-web-mobile-quick-capture-validation
+      - req-web-capture-preserve-pending-draft
     implementation_locations:
       - lifetxt/webapp.py
       - lifetxt/web_assets.html

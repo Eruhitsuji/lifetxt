@@ -384,6 +384,11 @@ __LIFETXT_WEB_STYLES__  </style>
             <button class="secondary" onclick="resetStatsRange()">Last 30 days</button>
           </div>
           <p id="stats-range-status" class="stats-period-info" role="status"></p>
+          <details class="stats-period-info stats-date-help">
+            <summary>How dates affect the counts</summary>
+            <p>Statistics use the calendar date written in each timestamp. For example, 2026-06-10T23:30:00Z counts on June 10, even though it is already June 11 in Tokyo.</p>
+            <p>Undated records still count in the breakdown. If they have recorded elapsed time, that time appears in the Elapsed chart. The Tasks chart only counts tasks with a record date.</p>
+          </details>
           <div class="chart-tabs">
             <button class="chart-tab active" onclick="showChart('tasks', this)">Tasks</button>
             <button class="chart-tab" onclick="showChart('habits', this)">Habits</button>

@@ -3567,6 +3567,7 @@ capabilities:
       - req-web-notification-permission-i18n
       - req-web-sort-source-translation
       - req-web-stats-shared-range
+      - req-web-stats-date-examples
       - req-web-stats-canonical-refresh
       - req-web-runtime-build-info
     implementation_locations:

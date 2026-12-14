@@ -56,6 +56,22 @@ class StatsRangeLayoutTests(unittest.TestCase):
                 rf'<label class="web-field-label" for="{field}"><span>{text}</span><input',
             )
 
+    def test_date_examples_are_next_to_the_period_and_translatable(self):
+        start = HTML_PAGE.index('<details class="stats-period-info stats-date-help">')
+        end = HTML_PAGE.index("</details>", start)
+        help_markup = HTML_PAGE[start:end]
+        self.assertLess(HTML_PAGE.index('id="stats-range-status"'), start)
+        self.assertLess(end, HTML_PAGE.index('<div class="chart-tabs">'))
+        self.assertIn("<summary>How dates affect the counts</summary>", help_markup)
+        paragraphs = re.findall(r"<p>(.*?)</p>", help_markup)
+        self.assertIn("2026-06-10T23:30:00Z", paragraphs[0])
+        self.assertIn("Undated", paragraphs[1])
+        dictionary = _ja_dictionary()
+        self.assertEqual("日付と集計の関係", dictionary["How dates affect the counts"])
+        self.assertIn("6月11日", dictionary[paragraphs[0]])
+        self.assertIn("6月10日に集計", dictionary[paragraphs[0]])
+        self.assertIn("日付なし", dictionary[paragraphs[1]])
+
     def test_controls_retain_handlers_and_use_shared_sizes(self):
         parser = Controls()
         parser.feed(HTML_PAGE)
@@ -67,8 +83,7 @@ class StatsRangeLayoutTests(unittest.TestCase):
         button = next(
             a
             for tag, a in parser.tags
-            if tag == "button"
-            and a.get("onclick") == "resetStatsRange()"
+            if tag == "button" and a.get("onclick") == "resetStatsRange()"
         )
         self.assertEqual("resetStatsRange()", button["onclick"])
         self.assertNotIn("style", button)

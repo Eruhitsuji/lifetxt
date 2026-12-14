@@ -420,7 +420,7 @@
         elapsed: "Elapsed: record date; undated elapsed records are included.",
       };
       const node = document.getElementById("chart-date-rule");
-      if (node) node.textContent = t(rules[type] || "") + " " + t("Timestamp dates use the date written in the record (not a timezone conversion).");
+      if (node) node.textContent = t(rules[type] || "");
     }
 
     let statsBreakdownGeneration = 0;

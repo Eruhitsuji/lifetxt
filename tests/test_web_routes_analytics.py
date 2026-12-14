@@ -196,6 +196,46 @@ class AnalyticsRouteTests(unittest.TestCase):
             ).status_code,
         )
 
+    def test_written_date_and_undated_rules_match_the_stats_period_examples(self):
+        from lifetxt.webapp import create_app
+
+        Path(self.path).write_text(
+            "[x] T Finished done:2026-06-10T23:30:00Z project:work elapsed:30m\n"
+            "[ ] T Undated project:work elapsed:15m\n"
+            "[x] H Exercise done:2026-06-10T23:30:00Z\n"
+            "[N] J Journal created:2026-06-10T23:30:00Z mood:good\n",
+            encoding="utf-8",
+        )
+        client = TestClient(
+            create_app(
+                [self.path],
+                writable_path=self.path,
+                config={"defaults": {"timezone": "Asia/Tokyo"}},
+            )
+        )
+
+        def get(path, day):
+            response = client.get(path, params={"from": day, "to": day})
+            self.assertEqual(200, response.status_code, response.text)
+            return response.json()
+
+        for day, count, minutes in (("2026-06-10", 1, 45), ("2026-06-11", 0, 15)):
+            with self.subTest(day=day):
+                tasks = get("/api/chart/tasks", day)["datasets"]
+                self.assertEqual([[count], [count], [0]], [d["data"] for d in tasks])
+                habits = get("/api/chart/habits", day)["datasets"]
+                self.assertEqual([count], habits[0]["data"])
+                heatmap = get("/api/chart/habits-heatmap", day)["habits"]
+                self.assertEqual({day: 1} if count else {}, heatmap[0]["dates"])
+                mood = get("/api/chart/mood", day)
+                self.assertEqual({"good": 1} if count else {}, mood["counts"])
+                elapsed = get("/api/chart/elapsed", day)
+                self.assertEqual(["work"], elapsed["labels"])
+                self.assertEqual([minutes], elapsed["datasets"][0]["data"])
+                summary = get("/api/stats/summary", day)
+                self.assertEqual(4 if count else 1, summary["total"])
+                self.assertEqual(2 if count else 1, summary["by_type"]["T"])
+
 
 if __name__ == "__main__":
     unittest.main()

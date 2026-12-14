@@ -1882,7 +1882,8 @@ dates, falling back to record date for completed habits without `done`.
 Habit streaks end at To and can include earlier days. Mood uses journal record
 dates; elapsed and breakdown include undated records. An offset-bearing record
 still uses its written calendar date, not a converted workspace-local date.
-These distinctions are labeled so the counts need not be identical.
+Open **How dates affect the counts** below the period controls for a midnight
+example and an explanation of where undated records appear.
 
 Personal Context next-step links and the Server backup guide link use underlined theme text, including after visiting them. Open either view and follow the guidance link normally; no extra setting is needed.
 

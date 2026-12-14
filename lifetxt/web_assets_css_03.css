@@ -681,3 +681,4 @@
 
     .stats-period-info { margin:.4rem 1rem; color:var(--muted); font-size:.85rem; overflow-wrap:anywhere; }
     .stats-period-info p { margin:.25rem 0; }
+    .stats-date-help summary { cursor: pointer; width: fit-content; min-height: 44px; align-content: center; color: var(--text); }

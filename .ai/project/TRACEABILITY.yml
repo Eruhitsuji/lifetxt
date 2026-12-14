@@ -2104,6 +2104,7 @@ traceability:
       capability_id: cap-graph-link-foundation
       epic: https://github.com/Eruhitsuji/lifetxt/issues/1386
       task_issue: https://github.com/Eruhitsuji/lifetxt/issues/2037
+      pull_request: https://github.com/Eruhitsuji/lifetxt/pull/2038
       changed_files_or_scope: [Web Graph relationship list, bilingual Web guides, and regression verification]
       tests_or_evidence: [tests.test_web_graph_relations, tests.test_web_assets, tests.test_web_i18n]
       status: in_review

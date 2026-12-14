@@ -311,6 +311,9 @@
     .graph-panel { min-height: 12rem; padding: .75rem 1rem; overflow: auto; }
     .graph-relations { margin-bottom: .65rem; overflow-wrap: anywhere; }
     .graph-relations summary { cursor: pointer; width: fit-content; padding: .55rem 0; }
+    .graph-relation-filter { display: grid; gap: .3rem; width: min(100%, 24rem); margin: .25rem 0; }
+    .graph-relation-filter input { box-sizing: border-box; width: 100%; min-width: 0; }
+    .graph-relation-count:empty { margin: 0; }
     .graph-relations ol { margin: .3rem 0 .6rem; padding-inline-start: 1.5rem; }
     .graph-relations li { padding: .4rem 0; border-bottom: 1px solid var(--line); }
     .graph-relations button { white-space: normal; overflow-wrap: anywhere; max-width: 100%; text-align: start; }

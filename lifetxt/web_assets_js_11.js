@@ -314,9 +314,13 @@
       return `<div class="drawer-graph-mini">${layoutBar}${renderGraphSvg(graph.nodes, graph.edges, {compact: true, focusId, layout: _graphLayout})}</div>`;
     }
 
-    function graphRelationEndpoint(node, id) {
+    function isGraphLocationId(id) {
       // Graph uses the source location in place of an ID for ID-less records.
-      const locationOnly = /(?:^line |:)\d+$/.test(id);
+      return /(?:^line |:)\d+$/.test(id);
+    }
+
+    function graphRelationEndpoint(node, id) {
+      const locationOnly = isGraphLocationId(id);
       const title = node?.title || (locationOnly ? drawerText("Untitled record", "無題の記録") : id);
       const identifier = !locationOnly && id !== title ? ` <small>(${escapeHtml(id)})</small>` : "";
       const label = escapeHtml(title) + identifier;
@@ -329,27 +333,53 @@
       return `<button type="button" class="secondary" onclick="drawerNavigate(${escapeHtml(jsLiteral(id))})">${label}</button>`;
     }
 
-    function renderGraphRelations(nodes, edges, expanded = false) {
+    function graphRelationResults(byId, edges, search) {
       const limit = 100;
-      const byId = new Map(nodes.map(node => [node.id, node]));
-      const rows = edges.slice(0, limit).map(({source, target, relation}) =>
+      const term = search.trim().toLowerCase();
+      const matchesEndpoint = id => {
+        const title = byId.get(id)?.title;
+        return title?.toLowerCase().includes(term) ||
+          (!isGraphLocationId(id) && id.toLowerCase().includes(term));
+      };
+      const matches = term
+        ? edges.filter(({source, target}) => matchesEndpoint(source) || matchesEndpoint(target))
+        : edges;
+      const rows = matches.slice(0, limit).map(({source, target, relation}) =>
         `<li>${graphRelationEndpoint(byId.get(source), source)} ` +
         `<span>→ ${escapeHtml(drawerRelationLabel(relation))} →</span> ` +
         `${graphRelationEndpoint(byId.get(target), target)}</li>`
       ).join("");
-      const content = rows ? `<ol>${rows}</ol>` :
-        `<p class="note">${drawerText("No relationships in these results.", "この検索結果に関係はありません。")}</p>`;
-      const limited = edges.length > limit ? `<p class="note">${drawerText(
-        `Showing the first ${limit} of ${edges.length} relationships. Narrow the results with root ID and depth.`,
-        `${edges.length}件の関係のうち先頭${limit}件を表示しています。起点IDと深さで絞り込めます。`
-      )}</p>` : "";
+      let message = "";
+      if (!edges.length) {
+        message = drawerText("No relationships in these results.", "この検索結果に関係はありません。");
+      } else if (!matches.length) {
+        message = drawerText("No relationships match the filter.", "絞り込みに一致する関係はありません。");
+      } else if (matches.length > limit) {
+        message = drawerText(
+          `Showing the first ${limit} of ${matches.length} relationships. Narrow the list by title or ID.`,
+          `${matches.length}件の関係のうち先頭${limit}件を表示しています。タイトルやIDで絞り込めます。`
+        );
+      } else if (term) {
+        message = drawerText(`Matching relationships: ${matches.length}`, `一致する関係は${matches.length}件です。`);
+      }
+      return {message, rows: rows ? `<ol>${rows}</ol>` : ""};
+    }
+
+    function renderGraphRelations(byId, edges, expanded = false, search = "") {
+      const {message, rows} = graphRelationResults(byId, edges, search);
+      const filter = edges.length ? `<label class="graph-relation-filter">
+        <span>${drawerText("Filter by title or ID", "タイトルまたはIDで絞り込み")}</span>
+        <input type="search" autocomplete="off" value="${escapeHtml(search)}">
+      </label>` : "";
       return `<details class="graph-relations" data-no-i18n${expanded ? " open" : ""}>` +
         `<summary>${drawerText("Show relationships as a list", "関係を一覧で表示")}</summary>` +
-        limited + content + `</details>`;
+        filter + `<p class="graph-relation-count note" role="status">${escapeHtml(message)}</p>` +
+        `<div class="graph-relation-results">${rows}</div></details>`;
     }
 
     let graphLoadGeneration = 0;
     let graphRelationsExpanded = false;
+    let graphRelationSearch = "";
     async function loadGraphPanel() {
       const panel = document.getElementById("graph-panel");
       if (!panel) return;
@@ -381,9 +411,19 @@
           "Hover over a node or use the relationship list for full titles.",
           "タイトルの全文はノードにマウスを重ねるか、関係一覧で確認できます。"
         ))}` : "";
-        panel.innerHTML = renderGraphRelations(nodes, edges, graphRelationsExpanded) +
+        const byId = new Map(nodes.map(node => [node.id, node]));
+        panel.innerHTML = renderGraphRelations(byId, edges, graphRelationsExpanded, graphRelationSearch) +
           renderGraphSvg(nodes, edges, {focusId: root, layout: _graphLayout}) +
           `<div class="note" style="margin-top:.45rem">${nodes.length} nodes / ${edges.length} edges. Click a node to open it.${escapeHtml(missingNote)}${forceLabelHint}</div>`;
+        const filter = panel.querySelector(".graph-relation-filter input");
+        const count = panel.querySelector(".graph-relation-count");
+        const results = panel.querySelector(".graph-relation-results");
+        filter?.addEventListener("input", () => {
+          graphRelationSearch = filter.value;
+          const {message, rows} = graphRelationResults(byId, edges, graphRelationSearch);
+          count.textContent = message;
+          results.innerHTML = rows;
+        });
       } catch (_) {
         if (generation !== graphLoadGeneration) return;
         panel.innerHTML = `<div class="empty">

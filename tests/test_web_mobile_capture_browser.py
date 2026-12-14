@@ -124,6 +124,34 @@ class MobileCaptureBrowserTests(unittest.TestCase):
         self.assertIn("Captured: Saved", confirmed["feedback"])
         self.assertTrue(confirmed["previewHidden"])
 
+    def test_late_capture_responses_preserve_the_latest_draft(self):
+        for key, draft in (
+            ("quickDraft", "Next quick draft"),
+            ("todoDraft", "Next todo draft"),
+        ):
+            with self.subTest(key=key):
+                state = self.interactions[key]
+                self.assertEqual(draft, state["value"])
+                self.assertIn("Captured: Saved", state["feedback"])
+                self.assertTrue(state["previewHidden"])
+                self.assertTrue(state["confirmHidden"])
+
+    def test_late_preview_stays_closed_after_editing_text_or_switching_syntax(self):
+        for key, draft in (
+            ("staleTextPreview", "Next todo entry"),
+            ("staleSyntaxPreview", "Hold syntax preview"),
+        ):
+            with self.subTest(key=key):
+                state = self.interactions[key]
+                self.assertEqual(draft, state["value"])
+                self.assertEqual("", state["feedback"])
+                self.assertTrue(state["previewHidden"])
+                self.assertTrue(state["confirmHidden"])
+                self.assertEqual(0, state["additionalPosts"])
+        self.assertEqual(
+            "capture-input-syntax", self.interactions["staleSyntaxPreview"]["focused"]
+        )
+
     def test_personal_context_layout_covers_phone_viewport_matrix(self):
         self.assertEqual(
             [320, 360, 390, 430], [row["width"] for row in self.context_results]

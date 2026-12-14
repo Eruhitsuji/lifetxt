@@ -9,6 +9,7 @@ if (!browserPath || !htmlPath) throw new Error("browser path and HTML path are r
 
 const html = await readFile(htmlPath);
 const captureBodies = [];
+const heldResponses = new Map();
 const server = http.createServer((request, response) => {
   if (request.url.startsWith("/capture") || request.url.startsWith("/?")) {
     response.writeHead(200, {"content-type": "text/html; charset=utf-8", "cache-control": "no-store"});
@@ -32,6 +33,11 @@ const server = http.createServer((request, response) => {
     request.on("end", async () => {
       captureBodies.push(body);
       const payload = body ? JSON.parse(body) : {};
+      const holdPreview = request.url === "/api/quick/resolve" && ["Hold text preview", "Hold syntax preview"].includes(payload.text);
+      const holdSave = request.url === "/api/items/capture" && ["Hold quick save", "Hold todo save"].includes(payload.text);
+      if (holdPreview || holdSave) {
+        await new Promise(resolve => heldResponses.set(payload.text, resolve));
+      }
       if (request.url.startsWith("/api/quick/resolve") && payload.syntax === "todo") {
         response.writeHead(200, {"content-type": "application/json"});
         response.end(JSON.stringify({
@@ -235,8 +241,74 @@ try {
     feedback: document.getElementById("capture-feedback").textContent,
     previewHidden: document.getElementById("capture-preview").hidden,
   })`, returnByValue: true});
-  process.stdout.write(JSON.stringify({viewports: results, contextViewports: contextResults, contextInteraction: contextInteraction.result.value, interactions: {success: success.result.value, failure: failure.result.value, pending: pendingState.result.value, pendingRequestCount, todoPreview: todoPreview.result.value, todoConfirm: todoConfirm.result.value}}));
+  const evaluate = async expression => {
+    const data = await command("Runtime.evaluate", {expression, returnByValue: true});
+    if (data.exceptionDetails) throw new Error(JSON.stringify(data.exceptionDetails));
+    return data.result.value;
+  };
+  const waitFor = async (predicate, label) => {
+    for (let i = 0; i < 100; i++) {
+      if (await predicate()) return;
+      await delay(20);
+    }
+    throw new Error("Timed out waiting for " + label);
+  };
+  const setDraft = (value, mode) => evaluate(`(() => {
+    const text = document.getElementById("capture-text");
+    text.value = ${JSON.stringify(value)};
+    text.dispatchEvent(new Event("input", {bubbles: true}));
+    const select = document.getElementById("capture-input-syntax");
+    if (select.value !== ${JSON.stringify(mode)}) {
+      select.value = ${JSON.stringify(mode)};
+      select.dispatchEvent(new Event("change", {bubbles: true}));
+      select.focus();
+    }
+  })()`);
+  const submit = () => evaluate('document.getElementById("capture-form").requestSubmit()');
+  const captureState = () => evaluate(`({
+    value: document.getElementById("capture-text").value,
+    focused: document.activeElement?.id,
+    feedback: document.getElementById("capture-feedback").textContent,
+    previewHidden: document.getElementById("capture-preview").hidden,
+    confirmHidden: document.getElementById("capture-confirm").hidden,
+  })`);
+  const releaseAfterEdit = async (text, draft, mode) => {
+    await waitFor(() => heldResponses.has(text), text);
+    const requestCount = captureBodies.length;
+    await setDraft(draft, mode);
+    heldResponses.get(text)();
+    heldResponses.delete(text);
+    await waitFor(() => evaluate("!captureSubmitPending"), "capture response");
+    return {...await captureState(), additionalPosts: captureBodies.length - requestCount};
+  };
+
+  await setDraft("Hold quick save", "quick");
+  await submit();
+  const quickDraft = await releaseAfterEdit("Hold quick save", "Next quick draft", "quick");
+
+  await setDraft("Hold text preview", "todo");
+  await submit();
+  const staleTextPreview = await releaseAfterEdit("Hold text preview", "Next todo entry", "todo");
+  await setDraft("Hold syntax preview", "todo");
+  await submit();
+  const staleSyntaxPreview = await releaseAfterEdit("Hold syntax preview", "Hold syntax preview", "quick");
+
+  await setDraft("Hold todo save", "todo");
+  await submit();
+  await waitFor(() => evaluate('!document.getElementById("capture-confirm").hidden'), "fresh todo preview");
+  await evaluate('document.getElementById("capture-confirm").click()');
+  const todoDraft = await releaseAfterEdit("Hold todo save", "Next todo draft", "todo");
+  process.stdout.write(JSON.stringify({
+    viewports: results, contextViewports: contextResults, contextInteraction: contextInteraction.result.value,
+    interactions: {
+      success: success.result.value, failure: failure.result.value,
+      pending: pendingState.result.value, pendingRequestCount,
+      todoPreview: todoPreview.result.value, todoConfirm: todoConfirm.result.value,
+      quickDraft, staleTextPreview, staleSyntaxPreview, todoDraft,
+    },
+  }));
 } finally {
+  for (const release of heldResponses.values()) release();
   if (socket) socket.close();
   if (browser.exitCode === null) {
     browser.kill("SIGTERM");

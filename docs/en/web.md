@@ -82,7 +82,9 @@ Open `/capture` to go directly to a capture-first screen, for example
 home screen for a low-friction capture entry. It uses the same authoritative
 Quick capture endpoint and shared resolution as the full Web UI (`@project`, `#tag`,
 `!priority`, `^due`, or a complete life.txt line). A successful capture clears
-and refocuses the input; a failed capture keeps the text available for retry.
+and refocuses the submitted draft if you leave it as is. Edits made while
+waiting for the response stay in the input. If saving fails, the input stays
+available for retry.
 
 The Web UI publishes an app manifest and phone-sized life.txt icons. In a
 supporting mobile browser, use its **Add to Home Screen** or **Install** action
@@ -97,8 +99,9 @@ Select **todo.txt (preview required)** to capture one task already written in
 todo.txt syntax. The default remains Quick. The server uses the shared todo.txt
 adapter to show the mapped title, status, type, priority, dates, project,
 context, every retained `key:value` field, and any warning. Review those fields,
-then choose **Confirm and capture**. Changing the input or workspace after the
-preview invalidates confirmation; the browser must preview again. Invalid or
+then choose **Confirm and capture**. If you edit the input or switch syntax
+while a preview is loading or after it appears, preview again. A workspace
+change also requires a new preview. Invalid or
 multiline input, a stale revision, a changed workspace source, missing
 authorization, CSRF rejection, or a read-only workspace cannot write the task.
 For multiple tasks, use the explicit file conversion/import workflow instead.

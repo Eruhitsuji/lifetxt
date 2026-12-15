@@ -25,12 +25,13 @@ class Element {
   focus() {}
 }
 const event={preventDefault(){},stopPropagation(){}};
-function planner(transport, language='en') {
+function planner(transport, language='en', date='') {
   const nodes=new Map(), $=id=>{if(!nodes.has(id))nodes.set(id,new Element());return nodes.get(id);};
   const document={readyState:'loading',visibilityState:'visible',documentElement:{},
     getElementById:$,createElement:tag=>new Element(tag),querySelectorAll:()=>[],addEventListener(){}};
+  const search = '?' + new URLSearchParams({lang:language, ...(date ? {date} : {})});
   const sandbox={document,Headers,URL,URLSearchParams,Date,performance,AbortController,
-    location:{href:base+'/planner?lang='+language,search:'?lang='+language},navigator:{language},
+    location:{href:base+'/planner'+search,search},navigator:{language},
     localStorage:{getItem(){return null;},setItem(){},removeItem(){}},history:{replaceState(){}},
     setInterval(){return 0;},clearInterval(){},fetch:transport,addEventListener(){}};
   sandbox.window=sandbox;
@@ -209,6 +210,55 @@ const staleHabit=(await data('/api/items')).items.find(i=>i.id==='h2');
 assert.equal(staleHabit.details.done,undefined);
 assert.equal(staleHabit.details.habit_minimum_done,undefined);
 assert.equal(staleHabit.details.habit_rest,undefined);
+
+// The actual proposal snapshot must match the item read and the confirmed write.
+const tomorrow = new Date(Date.parse(today) + 86400000).toISOString().slice(0, 10);
+const flow = planner(transport, 'en', tomorrow);
+await flow.p.boot();
+const flowItem = async () => (await data('/api/items/id/flow-task')).item;
+const originalTask = await flowItem();
+async function flowPreviewButton() {
+  flow.$('flow-start').value = '09:00';
+  flow.$('flow-end').value = '17:00';
+  await flow.$('flow-form').listeners.submit(event);
+  const timeline = flow.$('flow-result').children.find(node => node.className === 'flow-timeline');
+  const task = timeline?.children.map(row => row.firstElementChild).find(card =>
+    card.children.some(node => node.tagName === 'h3' && node.textContent === originalTask.title));
+  const preview = task?.children.find(node => node.textContent === 'Review planned time');
+  assert.ok(preview, flow.$('flow-status').textContent);
+  return preview;
+}
+const preview = await flowPreviewButton();
+await externalWrite();
+const beforeFlow = writes().length;
+await preview.onclick();
+assert.equal(flow.$('detail-dialog').open, false);
+assert.match(flow.$('flow-status').textContent, /Get suggestions again/);
+assert.equal(writes().length, beforeFlow);
+
+await (await flowPreviewButton()).onclick();
+assert.equal(flow.$('detail-dialog').open, true);
+const frozenFlow = calls.at(-1).etag;
+await externalWrite();
+await flow.p.syncToday();
+await flow.$('detail-actions').firstElementChild.onclick();
+assert.equal(writes().length, beforeFlow + 1);
+assert.equal(writes().at(-1).status, 409);
+assert.equal(writes().at(-1).headers.get('If-Match'), frozenFlow);
+assert.match(flow.$('flow-status').textContent, /Get suggestions again/);
+assert.deepEqual((await flowItem()).details, originalTask.details);
+
+await (await flowPreviewButton()).onclick();
+const saveFlow = flow.$('detail-actions').firstElementChild;
+await Promise.all([saveFlow.onclick(), saveFlow.onclick()]);
+assert.equal(writes().length, beforeFlow + 2);
+assert.equal(writes().at(-1).status, 200);
+const savedTask = await flowItem();
+assert.equal(savedTask.status, originalTask.status);
+assert.deepEqual(savedTask.details, {
+  ...originalTask.details, do: [tomorrow + 'T09:00:00+09:00'],
+});
+assert.match(flow.$('feedback').textContent, /Planned time saved/);
 
 // First write discovers revision; next write must consume the successful response token.
 const fresh=planner(transport).p;

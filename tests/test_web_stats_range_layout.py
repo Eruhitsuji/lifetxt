@@ -69,7 +69,7 @@ class StatsRangeLayoutTests(unittest.TestCase):
         dictionary = _ja_dictionary()
         self.assertEqual("日付と集計の関係", dictionary["How dates affect the counts"])
         self.assertIn("6月11日", dictionary[paragraphs[0]])
-        self.assertIn("6月10日に集計", dictionary[paragraphs[0]])
+        self.assertIn("6月11日に集計", dictionary[paragraphs[0]])
         self.assertIn("日付なし", dictionary[paragraphs[1]])
 
     def test_controls_retain_handlers_and_use_shared_sizes(self):

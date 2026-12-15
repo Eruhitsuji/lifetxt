@@ -183,7 +183,7 @@
   const flowCopy = {
     en: {
       flowTitle: "Suggested Daily Flow",
-      flowUnsaved: "Read-only suggestions, not saved or executed. Fixed appointments stay fixed.",
+      flowUnsaved: "Suggestions are unsaved. You can review and save an eligible task's planned time.",
       flowStart: "Window start",
       flowEnd: "Window end (00:00 = next midnight)",
       flowRequest: "Get suggestions",
@@ -220,6 +220,15 @@
       flowNone: "None",
       flowDetail: "Open current item details",
       flowDetailError: "Current details unavailable or item changed. Request suggestions again.",
+      flowPreview: "Review planned time",
+      flowCurrentPlan: "Current planned start",
+      flowProposedPlan: "Proposed time window",
+      flowNoPlan: "Unscheduled",
+      flowApply: "Save planned time",
+      flowSaved: "Planned time saved.",
+      flowIneligible: "This task is not eligible to save from a suggestion. Open its details to review it.",
+      flowStale: "Data changed. Get suggestions again and review the new time before saving.",
+      flowUnknownSave: "Could not confirm the save. Check the task before requesting a new suggestion.",
       flowSource: "Source token / line",
       flowCode: "Code / parameters",
       flowReasons: "Completeness reasons",
@@ -230,7 +239,7 @@
     },
     ja: {
       flowTitle: "今日のおすすめ / Daily Flow",
-      flowUnsaved: "読み取り専用の提案です。未保存・未実行です。固定予定は移動しません。",
+      flowUnsaved: "提案は未保存です。対象タスクは確認して実行予定を保存できます。",
       flowStart: "対象時間の開始",
       flowEnd: "対象時間の終了（00:00 は翌日午前0時）",
       flowRequest: "おすすめを取得",
@@ -270,6 +279,15 @@
       flowDetail: "現在の記録の詳細を開く",
       flowDetailError:
         "現在の詳細を取得できないか、記録が変更されています。提案を再取得してください。",
+      flowPreview: "実行予定を確認",
+      flowCurrentPlan: "現在の実行予定の開始",
+      flowProposedPlan: "提案された時間帯",
+      flowNoPlan: "未設定",
+      flowApply: "実行予定を保存",
+      flowSaved: "実行予定を保存しました。",
+      flowIneligible: "このタスクには提案を保存できません。詳細を開いて確認してください。",
+      flowStale: "データが更新されました。提案を再取得し、新しい時間帯を確認してください。",
+      flowUnknownSave: "保存結果を確認できませんでした。タスクの詳細を確認してから提案を再取得してください。",
       flowSource: "参照元トークン / 行",
       flowCode: "コード / パラメーター",
       flowReasons: "完全性の理由",
@@ -391,6 +409,85 @@
         $("flow-status").textContent = t.flowDetailError;
     }
   }
+  function invalidateFlow(message) {
+    resetFlow();
+    $("flow-status").textContent = message;
+    $("flow-request").focus();
+  }
+  async function previewFlowPlan(row, sourceRevision) {
+    const dialog = $("detail-dialog");
+    if (!writable || pending || dialog.open) return;
+    const generation = ++flowDetailGeneration;
+    const context = flowGeneration;
+    const ref = row.item;
+    const path = "/api/items/id/" + encodeURIComponent(ref.id);
+    try {
+      const {item} = await api(path, {cache: "no-store"});
+      if (generation !== flowDetailGeneration || context !== flowGeneration || pending || dialog.open) return;
+      if (item?.id !== ref.id || item.type !== "T" || !item.editable || item.generated ||
+          item.occurrence_start || vals(item, "repeat").length || vals(item, "do").length > 1) {
+        $("flow-status").textContent = t.flowIneligible;
+        return;
+      }
+      const expectedRevision = recordRevisions.get(item);
+      if (expectedRevision !== '"' + sourceRevision + '"') {
+        invalidateFlow(t.flowStale);
+        return;
+      }
+
+      $("detail-heading").textContent = item.title;
+      $("detail-content").replaceChildren(dList([
+        [t.flowCurrentPlan, vals(item, "do")[0] || t.flowNoPlan],
+        [t.flowProposedPlan, row.start + " → " + row.end],
+      ], "detail-summary"));
+      $("detail-error").textContent = "";
+      const save = mk("button", "go go-primary", t.flowApply);
+      save.type = "button";
+      save.id = "flow-apply-confirm";
+      save.onclick = async () => {
+        if (pending || !dialog.open) return;
+        if (context !== flowGeneration) {
+          dialog.close();
+          invalidateFlow(t.flowStale);
+          return;
+        }
+        pending = true;
+        save.disabled = true;
+        try {
+          await api(path, {
+            expectedRevision,
+            method: "PUT",
+            headers: {"Content-Type": "application/json"},
+            body: JSON.stringify({
+              type: item.type,
+              status: item.status,
+              title: item.title,
+              details: {...item.details, do: [row.start]},
+            }),
+          });
+          if (context !== flowGeneration) return;
+          dialog.close();
+          const refresh = load();
+          const refreshedContext = flowGeneration;
+          await refresh;
+          if (refreshedContext === flowGeneration) feedback.text = t.flowSaved;
+        } catch (error) {
+          if (context !== flowGeneration) return;
+          dialog.close();
+          invalidateFlow([409, 428].includes(error.status) ? t.flowStale : t.flowUnknownSave);
+        } finally {
+          pending = false;
+        }
+      };
+      $("detail-actions").replaceChildren(save);
+      dialog.showModal();
+      $("detail-close").focus();
+    } catch (error) {
+      if (generation === flowDetailGeneration && context === flowGeneration) {
+        invalidateFlow(error.status === 404 ? t.flowStale : t.flowDetailError);
+      }
+    }
+  }
   function flowReference(parent, ref) {
     if (!ref) return;
     flowNode(
@@ -467,6 +564,15 @@
           article,
         );
       flowEvidence(article, row.why);
+      if (writable && row.kind === "candidate" && row.item?.kind === "T" && row.item.id &&
+          ["complete", "partial"].includes(c.state) && c.occupancy === "certified" && c.inventory === "complete") {
+        const source = data.source_revision?.sources?.find(entry => entry.source === row.item.source);
+        if (source?.basis === "source_snapshot" && /^[a-f0-9]{64}$/.test(source.revision)) {
+          const preview = flowNode("button", t.flowPreview, article);
+          preview.type = "button";
+          preview.onclick = () => previewFlowPlan(row, source.revision);
+        }
+      }
       flowReference(flowDisclosure(article, t.flowProvenance), ref);
     }
     if (!data.timeline.length) flowNode("p", t.flowEmpty, target);

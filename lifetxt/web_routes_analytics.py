@@ -14,11 +14,19 @@ from .stats import (
 )
 from .stats import make_buckets, project_stats, stats_range, streak_days
 from .stats import task_bucket_stats
+from .timezone_policy import resolve_timezone_name
 
 
 def register_analytics_routes(app, read_life_inputs, elapsed_to_minutes):
     """Attach chart and summary routes to ``app`` without changing contracts."""
     from fastapi import Query
+
+    def read_period(start, end):
+        config = app.state.config
+        items, _diags = read_life_inputs(app.state.paths, config)
+        timezone_name = resolve_timezone_name(config)
+        first, last = stats_range(start, end, timezone_name=timezone_name)
+        return items, first, last, timezone_name
 
     @app.get("/api/chart/tasks")
     def chart_tasks(
@@ -27,14 +35,15 @@ def register_analytics_routes(app, read_life_inputs, elapsed_to_minutes):
         group="daily",
         project=None,
     ):
-        items, _diags = read_life_inputs(app.state.paths, app.state.config)
-        s, e = stats_range(start, end)
+        items, s, e, timezone_name = read_period(start, end)
         tasks = [item for item in items if item.kind == "T"]
         if project:
             tasks = [
                 item for item in tasks if project in item.details.get("project", [])
             ]
-        bucket_stats = task_bucket_stats(tasks, make_buckets(s, e, group))
+        bucket_stats = task_bucket_stats(
+            tasks, make_buckets(s, e, group), timezone_name=timezone_name
+        )
         labels = [
             b["from"] if b["from"] == b["to"] else "%s/%s" % (b["from"], b["to"])
             for b in bucket_stats
@@ -53,8 +62,7 @@ def register_analytics_routes(app, read_life_inputs, elapsed_to_minutes):
     def chart_habits(
         start=Query(None, alias="from"), end=Query(None, alias="to"), group="daily"
     ):
-        items, _diags = read_life_inputs(app.state.paths, app.state.config)
-        s, e = stats_range(start, end)
+        items, s, e, timezone_name = read_period(start, end)
         habit_items = [item for item in items if item.kind == "H"]
         buckets = make_buckets(s, e, group)
         labels = [
@@ -65,7 +73,7 @@ def register_analytics_routes(app, read_life_inputs, elapsed_to_minutes):
         ]
         datasets = []
         for habit in habit_items:
-            dates = item_completion_dates(habit)
+            dates = item_completion_dates(habit, timezone_name=timezone_name)
             data = []
             for bucket_start, bucket_end in buckets:
                 count = sum(
@@ -96,9 +104,12 @@ def register_analytics_routes(app, read_life_inputs, elapsed_to_minutes):
     def chart_mood(
         start=Query(None, alias="from"), end=Query(None, alias="to"), group="daily"
     ):
-        items, _diags = read_life_inputs(app.state.paths, app.state.config)
-        s, e = stats_range(start, end)
-        journal_items = [item for item in items if item.kind == "J"]
+        items, s, e, timezone_name = read_period(start, end)
+        journals = [
+            (item, item_date_value(item, timezone_name=timezone_name))
+            for item in items
+            if item.kind == "J"
+        ]
         buckets = make_buckets(s, e, group)
         labels = [
             b[0].isoformat()
@@ -110,8 +121,7 @@ def register_analytics_routes(app, read_life_inputs, elapsed_to_minutes):
         data = []
         for bucket_start, bucket_end in buckets:
             bucket_values = []
-            for item in journal_items:
-                item_date = item_date_value(item)
+            for item, item_date in journals:
                 if (
                     item_date is None
                     or item_date < bucket_start
@@ -144,11 +154,10 @@ def register_analytics_routes(app, read_life_inputs, elapsed_to_minutes):
     def chart_elapsed(
         start=Query(None, alias="from"), end=Query(None, alias="to"), project=None
     ):
-        items, _diags = read_life_inputs(app.state.paths, app.state.config)
-        s, e = stats_range(start, end)
+        items, s, e, timezone_name = read_period(start, end)
         elapsed_by_project = {}
         for item in items:
-            item_date = item_date_value(item)
+            item_date = item_date_value(item, timezone_name=timezone_name)
             if item_date is not None and (item_date < s or item_date > e):
                 continue
             for elapsed_val in item.details.get("elapsed", []):
@@ -177,11 +186,10 @@ def register_analytics_routes(app, read_life_inputs, elapsed_to_minutes):
     def chart_habits_heatmap(
         start=Query(None, alias="from"), end=Query(None, alias="to")
     ):
-        items, _diags = read_life_inputs(app.state.paths, app.state.config)
-        s, e = stats_range(start, end)
+        items, s, e, timezone_name = read_period(start, end)
         result = []
         for item in (item for item in items if item.kind == "H"):
-            dates = item_completion_dates(item)
+            dates = item_completion_dates(item, timezone_name=timezone_name)
             result.append(
                 {
                     "title": item.title,
@@ -196,11 +204,14 @@ def register_analytics_routes(app, read_life_inputs, elapsed_to_minutes):
     def stats_summary(
         start=Query(None, alias="from"), end=Query(None, alias="to"), project=None
     ):
-        items, _diags = read_life_inputs(app.state.paths, app.state.config)
-        s, e = stats_range(start, end)
+        items, s, e, timezone_name = read_period(start, end)
         # Without dates the Dashboard and the Statistics All control use all items.
         if start or end:
-            items = [item for item in items if item_in_date_range(item, s, e)]
+            items = [
+                item
+                for item in items
+                if item_in_date_range(item, s, e, timezone_name=timezone_name)
+            ]
         tasks = [item for item in items if item.kind == "T"]
         if project:
             tasks = [

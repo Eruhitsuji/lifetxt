@@ -23,6 +23,9 @@ const habits = [
   source: 'fixture.txt', editable: true,
 }));
 let readOnly = false;
+const source = "a".repeat(64);
+const revision = "b".repeat(64);
+const suggestedTask = {...tasks[0], details: {...tasks[0].details, do: ["2031-02-03T08:00+09:00"], est: ["30m"]}};
 const server = http.createServer((request,response)=>{
   requests.push({url:request.url,method:request.method});
   const url=new URL(request.url,'http://localhost');
@@ -36,7 +39,22 @@ const server = http.createServer((request,response)=>{
   }
   if(url.pathname==='/api/agenda')result={records:[{type:'E',title:'Event',status:'[ ]'}]};
   if(url.pathname==='/api/notes')result={items:[],total:0,has_more:false};
-  response.writeHead(200,{'content-type':url.pathname.startsWith('/api/')?'application/json':'text/html; charset=utf-8'});
+  if (url.pathname === "/api/items/id/short") result = {item: suggestedTask};
+  if (url.pathname === "/api/daily-flow") {
+    result = {
+      schema: "daily-flow-lite-v1", date: url.searchParams.get("date"), timezone: "Asia/Tokyo",
+      completeness: {state: "complete", occupancy: "certified", inventory: "complete"},
+      source_revision: {sources: [{source, revision, basis: "source_snapshot"}]},
+      timeline: [{
+        item: {id: suggestedTask.id, title: suggestedTask.title, kind: "T", source},
+        kind: "candidate", start: "2031-02-03T09:00:00+09:00", end: "2031-02-03T09:30:00+09:00",
+      }], diagnostics: [], unplaced: [], instants: [],
+    };
+  }
+  response.writeHead(200, {
+    "content-type": url.pathname.startsWith('/api/') ? 'application/json' : 'text/html; charset=utf-8',
+    etag: '"' + revision + '"',
+  });
   response.end(url.pathname.startsWith('/api/')?JSON.stringify(result):html);
 });
 await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
@@ -220,6 +238,40 @@ try {
     assert.deepEqual(await evaluate(`[...document.querySelectorAll('#habits .card:nth-child(4) button')].map(button => button.textContent)`), ['Details']);
     assert.deepEqual(await evaluate(`[...document.querySelectorAll('#habits .card:first-child button')].map(button => button.textContent)`), ['Details']);
   }
+  async function requestSuggestion() {
+    await evaluate(`(() => {
+      document.querySelector("#flow-disclosure").open = true;
+      document.querySelector("#flow-start").value = "09:00";
+      document.querySelector("#flow-end").value = "17:00";
+      document.querySelector("#flow-form").requestSubmit();
+    })()`);
+    for (let attempt = 0; attempt < 100; attempt += 1) {
+      if (await evaluate('Boolean(document.querySelector(".flow-candidate"))')) return;
+      await delay(30);
+    }
+    throw Error("Daily Flow did not render");
+  }
+  await resize(390);
+  await command('Page.navigate', {url: `http://127.0.0.1:${port}/planner?lang=ja`});
+  for (let attempt = 0; attempt < 100; attempt += 1) {
+    if (await evaluate('document.querySelectorAll("#habits .card").length === 6')) break;
+    await delay(30);
+  }
+  await requestSuggestion();
+  assert.equal(await evaluate('document.querySelector(".flow-candidate > button").textContent'), "実行予定を確認");
+  await evaluate('document.querySelector(".flow-candidate > button").click()');
+  for (let attempt = 0; attempt < 100; attempt += 1) {
+    if (await evaluate('document.querySelector("#detail-dialog").open')) break;
+    await delay(30);
+  }
+  assert.equal(await evaluate('document.activeElement.id'), "detail-close");
+  const preview = await evaluate('document.querySelector("#detail-content").textContent');
+  assert.match(preview, /08:00\+09:00/);
+  assert.match(preview, /09:00:00\+09:00.*09:30:00\+09:00/);
+  await command('Input.dispatchKeyEvent', {type: 'keyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27});
+  await command('Input.dispatchKeyEvent', {type: 'keyUp', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27});
+  assert.equal(await evaluate('document.querySelector("#detail-dialog").open'), false);
+
   readOnly = true;
   await command('Page.navigate', {url: `http://127.0.0.1:${port}/planner?lang=en`});
   for (let attempt = 0; attempt < 100; attempt += 1) {
@@ -229,6 +281,8 @@ try {
   assert.deepEqual(await evaluate(`[...document.querySelectorAll('#habits .card:first-child button')].map(button => button.textContent)`), ['Details']);
   assert.ok(await evaluate(`document.querySelector('#habits .card:first-child').textContent.includes('Minimum version: ')`));
   assert.deepEqual(await evaluate(`[...document.querySelectorAll('#habits .card:last-child button')].map(button => button.textContent)`), ['Details']);
+  await requestSuggestion();
+  assert.equal(await evaluate('document.querySelector(".flow-candidate > button") === null'), true);
   assert.ok(requests.every(r => r.method === "GET"), "fixture never mutates data");
   process.stdout.write(JSON.stringify({viewports: results}));
 } finally {

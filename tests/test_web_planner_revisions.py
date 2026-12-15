@@ -41,6 +41,8 @@ class PlannerRevisionTests(unittest.TestCase):
             path = Path(directory) / "life.txt"
             path.write_text(
                 "[ ] T Task id:t1\n[ ] T Line_Task\n"
+                "[/] T Flow_Task id:flow-task do:2000-01-02 due:2099-01-01 "
+                "done:2000-01-01 est:30m project:work\n"
                 '[ ] H Habit id:h1 habit_minimum:"One word"\n'
                 '[ ] H Stale_Habit id:h2 habit_minimum:"One word"\n'
                 '[ ] H Minimum_Habit id:h3 habit_cue:"After breakfast" '
@@ -53,7 +55,10 @@ class PlannerRevisionTests(unittest.TestCase):
             app = webapp.create_app(
                 paths=[str(path)],
                 writable_path=str(path),
-                config={"web": {"revision_mode": mode}},
+                config={
+                    "web": {"revision_mode": mode},
+                    "defaults": {"timezone": "Asia/Tokyo"},
+                },
             )
             with socket.socket() as sock:
                 sock.bind(("127.0.0.1", 0))

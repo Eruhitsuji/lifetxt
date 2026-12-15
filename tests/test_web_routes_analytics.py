@@ -1,7 +1,7 @@
 import os
 import tempfile
 import unittest
-from datetime import date
+from datetime import date, datetime, timezone
 from pathlib import Path
 from unittest.mock import patch
 
@@ -196,7 +196,7 @@ class AnalyticsRouteTests(unittest.TestCase):
             ).status_code,
         )
 
-    def test_written_date_and_undated_rules_match_the_stats_period_examples(self):
+    def test_workspace_date_and_undated_rules_match_the_stats_period_examples(self):
         from lifetxt.webapp import create_app
 
         Path(self.path).write_text(
@@ -219,7 +219,7 @@ class AnalyticsRouteTests(unittest.TestCase):
             self.assertEqual(200, response.status_code, response.text)
             return response.json()
 
-        for day, count, minutes in (("2026-06-10", 1, 45), ("2026-06-11", 0, 15)):
+        for day, count, minutes in (("2026-06-10", 0, 15), ("2026-06-11", 1, 45)):
             with self.subTest(day=day):
                 tasks = get("/api/chart/tasks", day)["datasets"]
                 self.assertEqual([[count], [count], [0]], [d["data"] for d in tasks])
@@ -235,6 +235,31 @@ class AnalyticsRouteTests(unittest.TestCase):
                 summary = get("/api/stats/summary", day)
                 self.assertEqual(4 if count else 1, summary["total"])
                 self.assertEqual(2 if count else 1, summary["by_type"]["T"])
+
+    def test_workspace_midnight_defaults_and_local_dates(self):
+        from lifetxt.timezone_policy import clock_context
+        from lifetxt.webapp import create_app
+
+        Path(self.path).write_text(
+            "[ ] T Dates on:2026-06-10\n"
+            "[ ] T Local on:2026-06-10T23:59:00\n"
+            "[ ] T Before on:2026-06-10T14:59:59Z\n"
+            "[ ] T At_midnight on:2026-06-10T15:00:00Z\n",
+            encoding="utf-8",
+        )
+        client = TestClient(
+            create_app(
+                [self.path],
+                writable_path=self.path,
+                config={"defaults": {"timezone": "Asia/Tokyo"}},
+            )
+        )
+        with clock_context(datetime(2026, 6, 10, 23, 30, tzinfo=timezone.utc)):
+            response = client.get("/api/chart/tasks", params={"from": "2026-06-10"})
+        self.assertEqual(200, response.status_code, response.text)
+        chart = response.json()
+        self.assertEqual(["2026-06-10", "2026-06-11"], chart["labels"])
+        self.assertEqual([3, 1], chart["datasets"][1]["data"])
 
 
 if __name__ == "__main__":

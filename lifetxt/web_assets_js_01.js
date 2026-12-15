@@ -704,7 +704,7 @@
         "Mood: journal record date; values are averaged within each bucket.": "気分：日誌の記録日を使用し、集計単位内の値を平均します。",
         "Elapsed: record date; undated elapsed records are included.": "経過時間：記録日を使用し、日付なしの経過時間も含みます。",
         "How dates affect the counts": "日付と集計の関係",
-        "Statistics use the calendar date written in each timestamp. For example, 2026-06-10T23:30:00Z counts on June 10, even though it is already June 11 in Tokyo.": "統計では日時に記載された暦日を使います。たとえば 2026-06-10T23:30:00Z は、東京では6月11日ですが、統計では6月10日に集計します。",
+        "Statistics convert offset-bearing timestamps to the workspace time zone before counting dates. For example, 2026-06-10T23:30:00Z counts on June 11 in a Tokyo workspace. Dates and timestamps without offsets keep their written date.": "統計ではオフセット付き日時をワークスペースのタイムゾーンに換算して集計します。たとえば東京設定では 2026-06-10T23:30:00Z を6月11日に集計します。日付のみ、またはオフセットなしの日時は記載の日付を使います。",
         "Undated records still count in the breakdown. If they have recorded elapsed time, that time appears in the Elapsed chart. The Tasks chart only counts tasks with a record date.": "日付なしの記録も内訳に含まれます。経過時間が記録されていれば、経過時間グラフにも反映されます。タスクグラフは記録日があるタスクを集計します。",
         "completions / week": "週ごとの実施数",
         "completions / month": "月ごとの実施数",

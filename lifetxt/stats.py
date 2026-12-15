@@ -6,7 +6,7 @@ from datetime import date, timedelta
 from .ids import resolve_item_by_id
 from .model import normalize_type
 from .parser import parse_text
-from .timezone_policy import date_boundaries, today as timezone_today
+from .timezone_policy import date_boundaries, timezone_info, today as timezone_today
 from .timeutil import parse_date, parse_date_or_datetime
 
 
@@ -69,9 +69,9 @@ def cmd_stats(args):
     return 0
 
 
-def stats_range(start_text=None, end_text=None, today=None):
+def stats_range(start_text=None, end_text=None, today=None, *, timezone_name=None):
     if today is None:
-        today = timezone_today()
+        today = timezone_today(timezone_name) if timezone_name else timezone_today()
     if end_text:
         end_date = _parse_date_only(end_text)
     else:
@@ -283,12 +283,14 @@ def make_buckets(start, end, group):
     return buckets
 
 
-def task_bucket_stats(tasks, buckets):
+def task_bucket_stats(tasks, buckets, *, timezone_name=None):
     result = []
+    dated_tasks = [
+        (item, item_date_value(item, timezone_name=timezone_name)) for item in tasks
+    ]
     for bucket_start, bucket_end in buckets:
         bucket_tasks = []
-        for item in tasks:
-            item_date = item_date_value(item)
+        for item, item_date in dated_tasks:
             if item_date is None:
                 continue
             if bucket_start <= item_date <= bucket_end:
@@ -298,7 +300,7 @@ def task_bucket_stats(tasks, buckets):
             [
                 item
                 for item in bucket_tasks
-                if item.status != "[x]" and _is_overdue(item, bucket_end)
+                if item.status != "[x]" and _is_overdue(item, bucket_end, timezone_name)
             ]
         )
         result.append(
@@ -391,14 +393,14 @@ def bucket_label(bucket):
     return "%s..%s" % (bucket["from"], bucket["to"])
 
 
-def item_completion_dates(item):
+def item_completion_dates(item, *, timezone_name=None):
     dates = set()
     for value in item.details.get("done", []):
-        parsed = _date_from_value(value)
+        parsed = _date_from_value(value, timezone_name)
         if parsed:
             dates.add(parsed)
     if not dates and item.status == "[x]":
-        item_date = item_date_value(item)
+        item_date = item_date_value(item, timezone_name=timezone_name)
         if item_date:
             dates.add(item_date)
     return dates
@@ -432,17 +434,17 @@ def longest_streak_days(dates):
     return best
 
 
-def item_in_date_range(item, start, end):
-    item_date = item_date_value(item)
+def item_in_date_range(item, start, end, *, timezone_name=None):
+    item_date = item_date_value(item, timezone_name=timezone_name)
     if item_date is None:
         return True
     return start <= item_date <= end
 
 
-def item_date_value(item):
+def item_date_value(item, *, timezone_name=None):
     for key in ("done", "on", "due", "do", "from", "created", "updated"):
         for value in item.details.get(key, []):
-            parsed = _date_from_value(value)
+            parsed = _date_from_value(value, timezone_name)
             if parsed:
                 return parsed
     return None
@@ -466,20 +468,24 @@ def load_items(paths):
     return items
 
 
-def _is_overdue(item, today):
+def _is_overdue(item, today, timezone_name=None):
     for value in item.details.get("due", []):
-        parsed = _date_from_value(value)
+        parsed = _date_from_value(value, timezone_name)
         if parsed and parsed < today:
             return True
     return False
 
 
-def _date_from_value(value):
+def _date_from_value(value, timezone_name=None):
     parsed_date = parse_date(value)
     if parsed_date:
         return parsed_date
     parsed = parse_date_or_datetime(value, is_end=False)
     if parsed:
+        if timezone_name and parsed.utcoffset() is not None:
+            if timezone_name.lower() in ("local", "host"):
+                return parsed.astimezone().date()
+            return parsed.astimezone(timezone_info(timezone_name)).date()
         return parsed.date()
     return None
 

@@ -1678,9 +1678,14 @@ unsaved suggested Tasks, breaks and buffers separately. Candidates show their
 full estimate, deadline outcome and reasons. The API currently uses zero break
 and buffer defaults, so these rows appear only when supplied by the shared
 model; this UI introduces no policy override. **Not saved or executed** applies
-to proposals, never to the authored fixed appointment itself. There is no
-apply, complete or drag control here. Past dates show an unsupported message;
-use Review / Activity for actual history.
+to proposals, never to the authored fixed appointment itself. For an eligible
+editable Task, choose **Review planned time**, compare the current start with
+the proposed start and end, then choose **Save planned time**. The Task's
+`do:` is set to the proposed start. The end is based on its existing estimate.
+The estimate, deadline, status, and completion time are kept. If the source
+changes, request suggestions again and review the new window. The save action
+is unavailable for recurring or generated tasks or ambiguous existing plans.
+Past dates show an unsupported message; use Review / Activity for actual history.
 
 Complete / partial / blocked and occupancy certainty are displayed prominently.
 Expand **Unplaced tasks**, **Diagnostics**, point events, completeness reasons
@@ -1877,14 +1882,14 @@ Daily, Weekly (seven-day intervals from From), and Monthly (calendar months)
 are aggregation units within the period; partial buckets stop at To.
 The Heatmap shows only dates in the requested interval.
 
-The current statistics APIs retain their existing date semantics. The record
-date is the first valid value from `done`, `on`, `due`, `do`, `from`,
+The record date is the first valid value from `done`, `on`, `due`, `do`, `from`,
 `created`, or `updated`, in that order. Task counts show current status by
 record date (undated tasks are omitted); habit cells use recorded completion
 dates, falling back to record date for completed habits without `done`.
 Habit streaks end at To and can include earlier days. Mood uses journal record
-dates; elapsed and breakdown include undated records. An offset-bearing record
-still uses its written calendar date, not a converted workspace-local date.
+dates; elapsed and breakdown include undated records. Web Statistics converts
+offset-bearing timestamps to the workspace time zone before taking their date.
+Date-only values and timestamps without an offset retain their written date.
 Open **How dates affect the counts** below the period controls for a midnight
 example and an explanation of where undated records appear.
 

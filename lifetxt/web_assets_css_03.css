@@ -567,6 +567,7 @@
     .display-mode .items-filter-disclosure, .display-mode .filter-bar { display: none; }
     .kiosk-mode #items {
       display: grid;
+      position: relative;
       grid-template-columns: repeat(auto-fill, minmax(min(20rem, 100%), 1fr));
       /* Keep scrollable rows tall enough for wrapped card content. */
       grid-auto-rows: max-content;

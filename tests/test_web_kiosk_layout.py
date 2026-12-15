@@ -44,3 +44,6 @@ class KioskLayoutTests(unittest.TestCase):
             [{"width": 1280, "lang": "en"}, {"width": 320, "lang": "ja"}],
             report["scrollControls"],
         )
+
+    def test_paused_refresh_keeps_the_visible_card_in_place(self):
+        self._run_probe("paused-refresh")

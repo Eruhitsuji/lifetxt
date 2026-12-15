@@ -125,7 +125,7 @@
       itemsEmptyKind = hasFilters ? "filtered" : data.diagnostics?.length ? "unknown" : "unfiltered";
       replaceCurrentItems(data.items);
       renderDiagnostics(data.diagnostics);
-      renderItems(data.items);
+      renderItems(data.items, { preserveKioskScroll: true });
       updateTagSuggestions(data.items);
       syncStatusFilterBtns();
       if (selectedItem) {
@@ -861,7 +861,7 @@
       if (root.contains(document.activeElement) || !activeCard) return;
       document.getElementById("items-layout-board").focus();
     }
-    function renderItems(items) {
+    function renderItems(items, { preserveKioskScroll = false } = {}) {
       boardDraggedCard = null;
       setBoardDropTarget();
       const root = document.getElementById("items");
@@ -877,8 +877,15 @@
         renderItemsBoard(root, visibleItems);
         return;
       }
-      root.innerHTML = items.length ? "" : itemsEmptyStateMarkup();
       const kioskNow = isKioskMode();
+      const scrollTop = preserveKioskScroll && kioskNow && _kioskScrollPaused ? root.scrollTop : 0;
+      // Kiosk cards use #items as their offset parent, independent of animations.
+      const anchor = scrollTop > 0 ? Array.from(root.children).find(node =>
+        node._lifetxtItem && node.offsetTop + node.offsetHeight > scrollTop
+      ) : null;
+      const anchorTop = anchor?.offsetTop;
+      const anchorItem = anchor?._lifetxtItem;
+      root.innerHTML = items.length ? "" : itemsEmptyStateMarkup();
       const nextFingerprints = new Map();
       _kbIndex = -1;
       const groupBy = kioskNow ? "" : (document.getElementById("group-by")?.value || "");
@@ -910,6 +917,14 @@
         root.querySelectorAll(".title.markdown, .meta, .body-preview").forEach(el => {
           el.innerHTML = highlightText(el.innerHTML, queryText);
         });
+      }
+      if (scrollTop > 0) {
+        const anchorKey = anchorItem && itemStableKey(anchorItem);
+        const rebuiltAnchor = anchorItem && Array.from(root.children).find(({_lifetxtItem: item}) =>
+          item && item.source === anchorItem.source && item.occurrence_start === anchorItem.occurrence_start &&
+          itemStableKey(item) === anchorKey
+        );
+        root.scrollTop = rebuiltAnchor ? scrollTop + rebuiltAnchor.offsetTop - anchorTop : scrollTop;
       }
     }
     function buildItemNode(item, kioskNow, nextFingerprints) {

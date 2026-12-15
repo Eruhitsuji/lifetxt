@@ -16,11 +16,11 @@ from lifetxt import web_assets, webapp
 
 
 REVISION_BRIDGE_MARKER = "lifetxt-revision-contract-v1"
-# #2006 passes notification occurrence IDs to the Desktop bridge when supported.
+# #2043 preserves the viewport during paused Kiosk refreshes.
 # Keep the exact assembled page checksum gate in sync with reviewed asset changes.
 # Calculated using _CSS_RESOURCE_NAMES / _JS_RESOURCE_NAMES assembly order,
 # before brand injection (CSS 06/07 precede 05).
-LEGACY_PRISTINE_GIT_BLOB_SHA = "2dd847095853053380ea50040193f9ef488e7ab5"
+LEGACY_PRISTINE_GIT_BLOB_SHA = "1a1c28fa03ea30c59c2f1820bc25d3d05433decc"
 WEBAPP_SOURCE = os.path.join(
     os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "lifetxt", "webapp.py"
 )

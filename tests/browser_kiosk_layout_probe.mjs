@@ -151,6 +151,48 @@ try {
     assert.equal(await evaluate('document.querySelector("#kiosk-scroll-btn").getBoundingClientRect().width'), 0);
     scrollControls.push({width, lang});
   }
+  if (scenario === "paused-refresh") {
+    await resize(390);
+    await command("Page.navigate", {url: `http://127.0.0.1:${port}/?mode=kiosk&lang=en&refresh=1&kiosk_cols=1`});
+    const count = 'document.querySelectorAll("#items .item").length';
+    const scrollTop = 'document.getElementById("items").scrollTop';
+    const resumeText = 'document.getElementById("kiosk-scroll-btn").textContent';
+    const anchor = `[...document.getElementById("items").children].find(
+      card => card._lifetxtItem?.details.id[0] === "T-8")`;
+    const anchorPosition = `${anchor}.getBoundingClientRect().top -
+      document.getElementById("items").getBoundingClientRect().top`;
+    await waitFor(`${count} === 120 && ${resumeText} === "Pause auto-scroll" &&
+      document.getElementById("kiosk-clock").dateTime`, "Kiosk did not initialize");
+    await evaluate(`(() => {
+      document.getElementById("kiosk-scroll-btn").click();
+      const style = document.createElement("style");
+      style.textContent = "#items .item { animation: none !important; }";
+      document.head.append(style);
+      const list = document.getElementById("items");
+      list.scrollTop += ${anchor}.getBoundingClientRect().top - list.getBoundingClientRect().top + 15;
+    })()`);
+    assert.equal(await evaluate(resumeText), "Resume auto-scroll");
+    const before = await evaluate(anchorPosition);
+    assert.ok(Math.abs(before + 15) <= 1, "The anchor should cross the top of the visible list");
+    assert.ok(await evaluate(scrollTop) > 0);
+
+    // Prepending a row shifts the reader's card even if scrollTop is unchanged.
+    items.unshift({...items[1], line: 121, details: {id: ["T-new"]}});
+    await waitFor(`${count} === 121`, "Prepended card did not render");
+    assert.ok(Math.abs(await evaluate(anchorPosition) - before) <= 1, "The reader's card moved after refresh");
+    assert.equal(await evaluate(resumeText), "Resume auto-scroll");
+
+    const beforeRemoval = await evaluate(scrollTop);
+    items.splice(items.findIndex(item => item.details.id[0] === "T-8"), 1);
+    await waitFor(`${count} === 120`, "Removed card still rendered");
+    assert.equal(await evaluate(scrollTop), beforeRemoval, "Removing the anchor reset scrollTop");
+
+    await evaluate(`${scrollTop} = 0`);
+    items.unshift({...items[1], line: 122, details: {id: ["T-top"]}});
+    await waitFor(`${count} === 121`, "Latest card did not render");
+    assert.equal(await evaluate(scrollTop), 0, "Refreshing at the top must show the new first card");
+    assert.equal(await evaluate('document.getElementById("items").firstElementChild._lifetxtItem.details.id[0]'), "T-top");
+  }
   assert.ok(requests.every(r => r.method === "GET"), "fixture never mutates data");
   process.stdout.write(JSON.stringify({viewports: results, scrollControls}));
 } finally {

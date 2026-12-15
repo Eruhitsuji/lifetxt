@@ -159,7 +159,8 @@ try {
     const resumeText = 'document.getElementById("kiosk-scroll-btn").textContent';
     const anchor = `[...document.getElementById("items").children].find(
       card => card._lifetxtItem?.details.id[0] === "T-8")`;
-    const anchorPosition = `${anchor}.offsetTop - ${scrollTop}`;
+    const anchorPosition = `${anchor}.getBoundingClientRect().top -
+      document.getElementById("items").getBoundingClientRect().top`;
     await waitFor(`${count} === 120 && ${resumeText} === "Pause auto-scroll" &&
       document.getElementById("kiosk-clock").dateTime`, "Kiosk did not initialize");
     await evaluate(`(() => {
@@ -172,12 +173,13 @@ try {
     })()`);
     assert.equal(await evaluate(resumeText), "Resume auto-scroll");
     const before = await evaluate(anchorPosition);
+    assert.ok(Math.abs(before + 15) <= 1, "The anchor should cross the top of the visible list");
     assert.ok(await evaluate(scrollTop) > 0);
 
     // Prepending a row shifts the reader's card even if scrollTop is unchanged.
     items.unshift({...items[1], line: 121, details: {id: ["T-new"]}});
     await waitFor(`${count} === 121`, "Prepended card did not render");
-    assert.equal(await evaluate(anchorPosition), before, "The reader's card moved after refresh");
+    assert.ok(Math.abs(await evaluate(anchorPosition) - before) <= 1, "The reader's card moved after refresh");
     assert.equal(await evaluate(resumeText), "Resume auto-scroll");
 
     const beforeRemoval = await evaluate(scrollTop);

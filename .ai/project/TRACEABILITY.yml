@@ -22159,6 +22159,16 @@ traceability:
         - tests/test_web_desk_layout_browser.py (clock controls, narrow display, persistence, and design JSON)
       status: in_review
 
+    - requirement_id: req-web-kiosk-paused-refresh-anchor
+      capability_id: cap-web-beginner-first-ux
+      epic: https://github.com/Eruhitsuji/lifetxt/issues/1386
+      task_issue: https://github.com/Eruhitsuji/lifetxt/issues/2043
+      pull_request: https://github.com/Eruhitsuji/lifetxt/pull/2044
+      tests_or_evidence:
+        - tests/test_web_kiosk_layout.py (Chromium refresh with added and removed cards)
+        - tests/test_web_assets.py (packaged Web asset assembly)
+      status: in_review
+
   gap_policy:
     missing_link_action: create_follow_up_issue_or_approved_exception
 

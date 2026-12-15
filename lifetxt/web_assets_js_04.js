@@ -878,9 +878,9 @@
         return;
       }
       const scrollTop = preserveKioskScroll ? root.scrollTop : 0;
-      const viewportTop = scrollTop > 0 ? root.getBoundingClientRect().top + root.clientTop : 0;
+      // Kiosk cards use #items as their offset parent, independent of animations.
       const anchor = scrollTop > 0 ? Array.from(root.children).find(node =>
-        node._lifetxtItem && node.getBoundingClientRect().bottom > viewportTop
+        node._lifetxtItem && node.offsetTop + node.offsetHeight > scrollTop
       ) : null;
       const anchorTop = anchor?.offsetTop;
       const anchorItem = anchor?._lifetxtItem;
@@ -924,7 +924,6 @@
           item && item.source === anchorItem.source && item.occurrence_start === anchorItem.occurrence_start &&
           itemStableKey(item) === anchorKey
         );
-        // Use layout offsets so the card entrance animation does not move the viewport.
         root.scrollTop = rebuiltAnchor ? scrollTop + rebuiltAnchor.offsetTop - anchorTop : scrollTop;
       }
     }

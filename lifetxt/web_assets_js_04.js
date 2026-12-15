@@ -125,7 +125,7 @@
       itemsEmptyKind = hasFilters ? "filtered" : data.diagnostics?.length ? "unknown" : "unfiltered";
       replaceCurrentItems(data.items);
       renderDiagnostics(data.diagnostics);
-      renderItems(data.items, isKioskMode() && _kioskScrollPaused);
+      renderItems(data.items, { preserveKioskScroll: true });
       updateTagSuggestions(data.items);
       syncStatusFilterBtns();
       if (selectedItem) {
@@ -861,7 +861,7 @@
       if (root.contains(document.activeElement) || !activeCard) return;
       document.getElementById("items-layout-board").focus();
     }
-    function renderItems(items, preserveKioskScroll = false) {
+    function renderItems(items, { preserveKioskScroll = false } = {}) {
       boardDraggedCard = null;
       setBoardDropTarget();
       const root = document.getElementById("items");
@@ -877,7 +877,8 @@
         renderItemsBoard(root, visibleItems);
         return;
       }
-      const scrollTop = preserveKioskScroll ? root.scrollTop : 0;
+      const kioskNow = isKioskMode();
+      const scrollTop = preserveKioskScroll && kioskNow && _kioskScrollPaused ? root.scrollTop : 0;
       // Kiosk cards use #items as their offset parent, independent of animations.
       const anchor = scrollTop > 0 ? Array.from(root.children).find(node =>
         node._lifetxtItem && node.offsetTop + node.offsetHeight > scrollTop
@@ -885,7 +886,6 @@
       const anchorTop = anchor?.offsetTop;
       const anchorItem = anchor?._lifetxtItem;
       root.innerHTML = items.length ? "" : itemsEmptyStateMarkup();
-      const kioskNow = isKioskMode();
       const nextFingerprints = new Map();
       _kbIndex = -1;
       const groupBy = kioskNow ? "" : (document.getElementById("group-by")?.value || "");

@@ -125,7 +125,7 @@
       itemsEmptyKind = hasFilters ? "filtered" : data.diagnostics?.length ? "unknown" : "unfiltered";
       replaceCurrentItems(data.items);
       renderDiagnostics(data.diagnostics);
-      renderItems(data.items);
+      renderItems(data.items, isKioskMode() && _kioskScrollPaused);
       updateTagSuggestions(data.items);
       syncStatusFilterBtns();
       if (selectedItem) {
@@ -861,7 +861,7 @@
       if (root.contains(document.activeElement) || !activeCard) return;
       document.getElementById("items-layout-board").focus();
     }
-    function renderItems(items) {
+    function renderItems(items, preserveKioskScroll = false) {
       boardDraggedCard = null;
       setBoardDropTarget();
       const root = document.getElementById("items");
@@ -877,6 +877,13 @@
         renderItemsBoard(root, visibleItems);
         return;
       }
+      const scrollTop = preserveKioskScroll ? root.scrollTop : 0;
+      const viewportTop = scrollTop > 0 ? root.getBoundingClientRect().top + root.clientTop : 0;
+      const anchor = scrollTop > 0 ? Array.from(root.children).find(node =>
+        node._lifetxtItem && node.getBoundingClientRect().bottom > viewportTop
+      ) : null;
+      const anchorTop = anchor?.offsetTop;
+      const anchorItem = anchor?._lifetxtItem;
       root.innerHTML = items.length ? "" : itemsEmptyStateMarkup();
       const kioskNow = isKioskMode();
       const nextFingerprints = new Map();
@@ -910,6 +917,15 @@
         root.querySelectorAll(".title.markdown, .meta, .body-preview").forEach(el => {
           el.innerHTML = highlightText(el.innerHTML, queryText);
         });
+      }
+      if (scrollTop > 0) {
+        const anchorKey = anchorItem && itemStableKey(anchorItem);
+        const rebuiltAnchor = anchorItem && Array.from(root.children).find(({_lifetxtItem: item}) =>
+          item && item.source === anchorItem.source && item.occurrence_start === anchorItem.occurrence_start &&
+          itemStableKey(item) === anchorKey
+        );
+        // Use layout offsets so the card entrance animation does not move the viewport.
+        root.scrollTop = rebuiltAnchor ? scrollTop + rebuiltAnchor.offsetTop - anchorTop : scrollTop;
       }
     }
     function buildItemNode(item, kioskNow, nextFingerprints) {

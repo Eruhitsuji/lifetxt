@@ -415,14 +415,15 @@
     $("flow-request").focus();
   }
   async function previewFlowPlan(row, sourceRevision) {
-    if (!writable || pending) return;
+    const dialog = $("detail-dialog");
+    if (!writable || pending || dialog.open) return;
     const generation = ++flowDetailGeneration;
     const context = flowGeneration;
     const ref = row.item;
     const path = "/api/items/id/" + encodeURIComponent(ref.id);
     try {
       const {item} = await api(path, {cache: "no-store"});
-      if (generation !== flowDetailGeneration || context !== flowGeneration || pending) return;
+      if (generation !== flowDetailGeneration || context !== flowGeneration || pending || dialog.open) return;
       if (item?.id !== ref.id || item.type !== "T" || !item.editable || item.generated ||
           item.occurrence_start || vals(item, "repeat").length || vals(item, "do").length > 1) {
         $("flow-status").textContent = t.flowIneligible;
@@ -434,7 +435,6 @@
         return;
       }
 
-      const dialog = $("detail-dialog");
       $("detail-heading").textContent = item.title;
       $("detail-content").replaceChildren(dList([
         [t.flowCurrentPlan, vals(item, "do")[0] || t.flowNoPlan],
@@ -445,7 +445,12 @@
       save.type = "button";
       save.id = "flow-apply-confirm";
       save.onclick = async () => {
-        if (pending || !dialog.open || context !== flowGeneration) return;
+        if (pending || !dialog.open) return;
+        if (context !== flowGeneration) {
+          dialog.close();
+          invalidateFlow(t.flowStale);
+          return;
+        }
         pending = true;
         save.disabled = true;
         try {
@@ -560,7 +565,7 @@
         );
       flowEvidence(article, row.why);
       if (writable && row.kind === "candidate" && row.item?.kind === "T" && row.item.id &&
-          c.state !== "blocked" && c.occupancy === "certified" && c.inventory === "complete") {
+          ["complete", "partial"].includes(c.state) && c.occupancy === "certified" && c.inventory === "complete") {
         const source = data.source_revision?.sources?.find(entry => entry.source === row.item.source);
         if (source?.basis === "source_snapshot" && /^[a-f0-9]{64}$/.test(source.revision)) {
           const preview = flowNode("button", t.flowPreview, article);

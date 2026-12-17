@@ -318,6 +318,17 @@ It proxies to the loopback bind only and leaves TLS certificate setup
 (certbot, an existing wildcard cert, etc.) to you — do not copy a
 certificate path from the example without replacing it with your own.
 
+For `server-init` generated nginx sites, replace the hostname and certificate
+paths and create the configured password file with `htpasswd` before enabling
+the site. The generated configuration requires Basic Auth. Keep the file
+readable by nginx and protected from other users. Configure
+`remote.trusted_proxies` for the immediate loopback proxy and use a fixed
+external authority in both Host headers, including any non-default port.
+Configure a separate default server to reject unknown hosts. Run `nginx -t`
+before reloading, then verify authenticated access and rejection of requests
+without credentials. Existing sites are not migrated automatically. Review
+existing configuration before applying any generated replacement.
+
 ## 5. Backup and restore
 
 For sensitive deployments, protect the workspace, attachment root, journal root,

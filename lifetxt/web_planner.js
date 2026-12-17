@@ -1010,6 +1010,7 @@
   }
 
   async function load(){focusDataReady=false;focusAgenda=[];focusReview=null;renderReview(null);resetFlow();updateFocus();const generation=++loadGeneration;resetTimeReview();notesBusy=false;notesPage=null;noteRows=[];renderNotes();if(!date)return;$('date').value=date;updateTemporalContext();$('date').setAttribute("aria-label",view!=="day"?t.anchorDate:t.choose);updateUrl();$('day-view').hidden=view!=="day";$('week-view').hidden=view!=="week";$('month-view').hidden=view!=="month";$('dock').hidden=view!=="day";$('view-day').setAttribute("aria-pressed",String(view==="day"));$('view-week').setAttribute("aria-pressed",String(view==="week"));$('view-month').setAttribute("aria-pressed",String(view==="month"));$('title').textContent=view==="week"?t.weekTitle:view==="month"?t.monthTitle:t.title;$('prev').setAttribute("aria-label",view==="week"?t.previousWeek:view==="month"?t.previousMonth:t.previousDay);$('next').setAttribute("aria-label",view==="week"?t.nextWeek:view==="month"?t.nextMonth:t.nextDay);if(view==="week"){await loadWeek();return}if(view==="month"){await loadMonth();return}feedback.text=t.loading;
+    document.querySelectorAll("#habits .habit-resume").forEach(hint => hint.remove());
     $("habit-week-items").replaceChildren();
     $("habit-week-status").textContent = "";
     $("habit-week-retry").hidden = true;

@@ -332,6 +332,10 @@ try {
   await command("Page.navigate", {url: `http://127.0.0.1:${port}/planner?lang=ja&date=2031-02-05`});
   await waitForHabitReview('document.querySelectorAll("#habit-week-items .card").length === 3');
   assert.match((await evaluate(weekCards))[1], /予定 4.*最小版 1.*休み 1.*記録待ち 2/);
+  await evaluate('document.querySelector("#next").click()');
+  assert.equal(await evaluate('document.querySelectorAll(".habit-resume").length'), 0);
+  await waitForHabitReview('document.querySelectorAll("#habit-week-items .card").length === 3');
+  assert.equal(await evaluate('document.querySelectorAll(".habit-resume").length'), 0);
   assert.ok(requests.every(r => r.method === "GET"), "fixture never mutates data");
   process.stdout.write(JSON.stringify({viewports: results}));
 } finally {

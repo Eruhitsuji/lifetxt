@@ -1,0 +1,11 @@
+schema_version: 1
+requirements:
+  - id: req-ubuntu-server-deployment-runbook
+    kind: MODIFIED
+    statement: Keep the quickstart workspace and backup destination private and provide a repeatable AWS EC2 deployment procedure.
+    acceptance_criteria:
+      - Reject a non-directory, a symbolic link, an owner mismatch, or group or other permissions on private storage directories.
+      - Verify the backup location before stopping the service.
+      - Preserve existing directory modes, file contents and the existing Web bind and authentication behavior.
+      - Document EC2 access, persistence, backup, restore and an authenticated HTTPS option.
+    owner: Eruhitsuji

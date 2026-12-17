@@ -4,6 +4,15 @@ traceability:
   chains:
     - requirement_id: req-ubuntu-server-deployment-runbook
       capability_id: cap-ubuntu-server-deployment
+      task_issue: https://github.com/Eruhitsuji/lifetxt/issues/2057
+      pull_request: https://github.com/Eruhitsuji/lifetxt/pull/2059
+      tests_or_evidence:
+        - tests/test_local_server_setup.py (ownership, symlinks, shared mode, and refusal before pausing a service)
+        - docs/deployment/aws-ec2.md and local documentation validation
+      status: in_review
+
+    - requirement_id: req-ubuntu-server-deployment-runbook
+      capability_id: cap-ubuntu-server-deployment
       task_issue: https://github.com/Eruhitsuji/lifetxt/issues/2054
       pull_request: https://github.com/Eruhitsuji/lifetxt/pull/2056
       tests_or_evidence:

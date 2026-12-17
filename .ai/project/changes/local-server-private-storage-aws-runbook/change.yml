@@ -1,0 +1,25 @@
+schema_version: 1
+change:
+  id: local-server-private-storage-aws-runbook
+  title: Local server private directories and AWS EC2 runbook
+  status: implemented
+  change_type: Security
+  assurance_level: High
+  owner: Eruhitsuji
+  accountable_owner: Eruhitsuji
+  related_issue: https://github.com/Eruhitsuji/lifetxt/issues/2057
+  related_pull_request: https://github.com/Eruhitsuji/lifetxt/pull/2059
+  base_commit: bc76a4bee23720d946ef2e4c5c2030510d728e73
+
+scope:
+  in_scope:
+    - Linux directory ownership and permission checks in the quickstart helper
+    - AWS EC2 deployment with an SSM-only baseline and encrypted data volume
+  out_of_scope:
+    - Browser authentication and authorization changes
+    - AWS resource creation and live server changes
+    - Automatic changes to existing directory permissions and ownership
+
+human_approvals_required:
+  - independent implementation and integration reviews
+  - merge authority approval

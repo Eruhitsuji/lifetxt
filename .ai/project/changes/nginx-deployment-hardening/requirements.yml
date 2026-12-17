@@ -1,0 +1,10 @@
+schema_version: 1
+requirements:
+  - id: req-nginx-deployment-hardening
+    kind: MODIFIED
+    statement: Generate a protected nginx example for new deployments.
+    acceptance_criteria:
+      - Require Basic Auth configuration and retain loopback upstream.
+      - Normalize forwarded headers and reject plain HTTP.
+      - Document operator configuration and validation.
+    owner: Eruhitsuji

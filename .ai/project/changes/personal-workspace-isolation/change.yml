@@ -1,0 +1,19 @@
+schema_version: 1
+change:
+  id: personal-workspace-isolation
+  title: Personal workspace isolation
+  status: implemented
+  change_type: Security
+  assurance_level: High
+  owner: Eruhitsuji
+  accountable_owner: Eruhitsuji
+  related_issue: https://github.com/Eruhitsuji/lifetxt/issues/2066
+  related_pull_request: https://github.com/Eruhitsuji/lifetxt/pull/2067
+scope:
+  in_scope:
+    - Explicit personal workspace ownership and source isolation
+  out_of_scope:
+    - Automatic data migration and per-item access control
+human_approvals_required:
+  - Independent security and integration review
+  - Merge authority approval

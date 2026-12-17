@@ -1,0 +1,10 @@
+schema_version: 1
+requirements:
+  - id: req-personal-workspace-isolation
+    kind: MODIFIED
+    statement: Reject shared physical sources for personal workspaces.
+    acceptance_criteria:
+      - Require one configured active owner.
+      - Reject overlapping physical sources and mismatched server paths.
+      - Preserve legacy behavior when personal ownership is not configured.
+    owner: Eruhitsuji

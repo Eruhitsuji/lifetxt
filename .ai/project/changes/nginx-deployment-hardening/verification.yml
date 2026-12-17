@@ -1,0 +1,18 @@
+schema_version: 1
+verification:
+  planned: []
+  executed:
+    - type: unit
+      command: python -m unittest tests.test_server_init
+      result: 59 tests passed.
+      status: passed
+review_ledger:
+  - reviewer: Codex
+    review_type: self-review
+    result: Reviewed generated auth, headers, loopback upstream and compatibility.
+    completed_at: 2026-12-17
+release_evidence:
+  migration_notes: Existing sites are unchanged; review generated configuration before enabling.
+  rollback_plan: Revert the PR. Live configurations must be managed separately.
+  operations_evidence:
+    - Real nginx and TLS integration were not run.

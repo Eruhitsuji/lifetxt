@@ -55,6 +55,45 @@ pip install "lifetxt[tui]"
 
 `lifetxt --version` reports the installed release version once published.
 
+### Local server quickstart on Ubuntu
+
+Run this on the Ubuntu/Linux computer where you will open the Web UI.
+You need Python 3.10 or later with `venv` (Ubuntu package `python3-venv`)
+and a systemd user session. From the lifetxt source folder, run:
+
+```sh
+python3 scripts/local_server.py
+```
+
+This installs lifetxt with Web support in a dedicated Python environment,
+creates an empty workspace, and enables and starts a systemd user service.
+Open the printed URL, normally [http://127.0.0.1:8000/](http://127.0.0.1:8000/),
+and add your first task. The service starts when you log in. Any user on that
+computer who can access the loopback port can use the Web UI.
+
+Data is stored in `~/.local/share/lifetxt/local-server/` by default. Running
+setup again keeps your data. If port 8000 is busy on the first run, use
+`python3 scripts/local_server.py --port 8081`. Use that same port option if
+you rerun setup later. To run the helper without a checkout, save
+[`local_server.py`](../../scripts/local_server.py) from GitHub and run
+`python3 local_server.py` from the download folder.
+
+| To | Run from the source folder |
+| --- | --- |
+| Check service status | `python3 scripts/local_server.py status` |
+| Read recent startup errors | `python3 scripts/local_server.py logs` |
+| Stop or resume the service | `python3 scripts/local_server.py stop` or `python3 scripts/local_server.py start` |
+| Restart the service | `python3 scripts/local_server.py restart` |
+| Back up the workspace | `python3 scripts/local_server.py backup` |
+| Disable login startup | `systemctl --user disable --now lifetxt-local.service` |
+
+The backup command copies the workspace to a new snapshot under
+`~/.local/share/lifetxt/local-server-backups/`. It briefly pauses a running
+service and starts it again after the copy. It prints the finished snapshot
+path. If `XDG_DATA_HOME` is set, both data directories are under that path.
+For a machine that must serve other devices or run independently of your
+login, use the [Ubuntu Server deployment guide](../deployment/ubuntu-server.md).
+
 ### How releases reach PyPI
 
 Use the [approved publication procedure](release-publication.md).

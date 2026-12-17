@@ -10,6 +10,11 @@ and URL below is a placeholder — fill in your own values, and never commit
 the filled-in versions (secrets, VPN addresses, real hostnames) back into
 this repository.
 
+For a first setup on the Ubuntu computer where you will open the browser,
+follow the [local server quickstart](../en/distribution.md#local-server-quickstart-on-ubuntu)
+or the [Japanese quickstart](../ja/distribution.md#ubuntu-でローカルサーバーを始める).
+It sets up a Web server in your systemd user session.
+
 ## What is normative, recommended, and example-only
 
 - **Normative** (do this, or accept the consequence documented alongside

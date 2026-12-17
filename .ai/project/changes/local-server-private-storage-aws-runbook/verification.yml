@@ -1,0 +1,30 @@
+schema_version: 1
+verification:
+  planned: []
+  executed:
+    - type: unit
+      target_commit: 5e78ee3a8e093f6b59e65d528352c904ee24ca09
+      command: python -m unittest tests.test_local_server_setup tests.test_server_init tests.test_ubuntu_server_backup_docs tests.test_traceability_gate tests.test_change_package_closeout
+      result: 90 tests passed with the PR URL and base SHA supplied to the traceability gate.
+      status: passed
+    - type: integration
+      target_commit: 5e78ee3a8e093f6b59e65d528352c904ee24ca09
+      command: python -m lifetxt check examples/minimal_life.txt
+      result: 10 items checked.
+      status: passed
+    - type: documentation
+      command: python scripts/validate_release_docs.py --output /tmp/lifetxt-2057-doc-validation.json
+      result: Zero errors. The AWS runbook shell blocks also passed bash -n.
+      status: passed
+review_ledger:
+  - reviewer: Codex
+    review_type: self-review
+    target_commit: 5e78ee3a8e093f6b59e65d528352c904ee24ca09
+    result: Examined preflight ordering, existing-directory compatibility, mount guard, and the SSM trust boundary.
+    completed_at: 2026-12-17
+release_evidence:
+  migration_notes: Existing files and permissions are retained. Adapt shared locations before re-running the helper.
+  rollback_plan: Revert the PR. Disabling or removing an AWS deployment is a separate operator action.
+  operations_evidence:
+    - An interim closeout run overlapped package creation and failed for the missing verification.yml. The complete package passed the rerun.
+    - AWS instance provisioning and remote access were not exercised in an AWS account.

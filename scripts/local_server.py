@@ -4,8 +4,10 @@
 import argparse
 import json
 import os
+import shlex
 import shutil
 import socket
+import stat
 import subprocess
 import sys
 import tempfile
@@ -144,11 +146,32 @@ def _install_runtime(environment):
         )
 
 
+def _owned_directory(path, *, create=False, owner_only=True):
+    if create:
+        path.mkdir(mode=0o700, parents=True, exist_ok=True)
+    entry = path.lstat()
+    if not stat.S_ISDIR(entry.st_mode):
+        raise RuntimeError(
+            f"Use a real directory instead of a symlink or other file: {path}."
+        )
+    if entry.st_uid != os.geteuid():
+        raise RuntimeError(
+            f"The local server directory must belong to the current user: {path}."
+        )
+    forbidden = 0o077 if owner_only else 0o022
+    if entry.st_mode & forbidden:
+        remedy = "chmod 700" if owner_only else "chmod go-w"
+        raise RuntimeError(
+            f"Permissions are too broad for {path}. Review access and run "
+            f"{remedy} -- {shlex.quote(os.fspath(path))}."
+        )
+
+
 @contextmanager
 def _operation_lock(directory):
     import fcntl
 
-    directory.mkdir(mode=0o700, parents=True, exist_ok=True)
+    _owned_directory(directory, create=True, owner_only=False)
     with (directory / ".operation.lock").open("a") as lock:
         try:
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
@@ -194,8 +217,9 @@ def setup(environment, workspace, unit, port):
                     "rerun setup with --port 8081."
                 ) from exc
 
+    _owned_directory(workspace, create=True)
+    _owned_directory(environment, create=True, owner_only=False)
     _install_runtime(environment)
-    workspace.mkdir(mode=0o700, parents=True, exist_ok=True)
     _create_if_missing(workspace / "life.txt", b"")
     _create_if_missing(workspace / ".lifetxt.json", b"{}\n")
     unit.parent.mkdir(parents=True, exist_ok=True)
@@ -214,6 +238,8 @@ def setup(environment, workspace, unit, port):
 def backup(workspace, destination):
     if not (workspace / "life.txt").is_file():
         raise RuntimeError("Set up the local server before backing it up.")
+    _owned_directory(workspace)
+    _owned_directory(destination, create=True)
     state = _systemctl("show", "--property=ActiveState", "--value", UNIT)
     _require_success(state, "Could not check the local server state")
     previous = state.stdout.strip()
@@ -224,7 +250,6 @@ def backup(workspace, destination):
     if previous == "active":
         _require_success(_systemctl("stop", UNIT), "Could not pause the local server")
     try:
-        destination.mkdir(mode=0o700, parents=True, exist_ok=True)
         temporary = Path(tempfile.mkdtemp(prefix=".snapshot-", dir=destination))
         try:
             shutil.copytree(workspace, temporary, symlinks=True, dirs_exist_ok=True)
@@ -291,6 +316,9 @@ def main(argv=None):
                     f"Open:  {url}\nData:  {workspace}\nState: {STATUS}\nLogs:  {LOGS}"
                 )
             else:
+                if args.action in ("start", "restart"):
+                    _owned_directory(workspace)
+                    _owned_directory(data / "local-server-runtime", owner_only=False)
                 _require_success(
                     _systemctl(args.action, UNIT), f"Could not {args.action} lifetxt"
                 )

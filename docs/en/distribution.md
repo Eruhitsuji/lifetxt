@@ -94,6 +94,13 @@ path. If `XDG_DATA_HOME` is set, both data directories are under that path.
 For a machine that must serve other devices or run independently of your
 login, use the [Ubuntu Server deployment guide](../deployment/ubuntu-server.md).
 
+The quickstart checks that the workspace and backup directories belong to
+you and are private. If it reports a shared directory, review its purpose
+before applying the suggested permissions to that directory. Use your own
+encrypted storage for sensitive data and snapshots. See the
+[at-rest protection guide](at-rest-confidentiality.md). For AWS, see the
+[EC2 deployment guide (Japanese)](../deployment/aws-ec2.md).
+
 ### How releases reach PyPI
 
 Use the [approved publication procedure](release-publication.md).

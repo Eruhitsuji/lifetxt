@@ -55,6 +55,46 @@ pip install "lifetxt[tui]"
 
 公開後は `lifetxt --version` が install された release version を報告します。
 
+### Ubuntu でローカルサーバーを始める
+
+Web UI を開く Ubuntu/Linux PC で実行します。Python 3.10 以降と
+`venv`（Ubuntu の `python3-venv` パッケージ）、systemd のユーザーセッションが
+必要です。lifetxt のソースフォルダーで、次のコマンドを実行します。
+
+```sh
+python3 scripts/local_server.py
+```
+
+専用の Python 環境へ Web 対応の lifetxt をインストールし、空の作業領域を作成して
+ユーザーサービスを起動します。表示された URL（初期値は
+[http://127.0.0.1:8000/](http://127.0.0.1:8000/)）を開き、最初のタスクを登録します。
+ユーザーサービスはログイン時にも起動します。同じ PC でローカルポートに
+アクセスできる利用者は Web UI を使えるため、自分が管理する PC で使用してください。
+
+保存先の初期値は `~/.local/share/lifetxt/local-server/` です。
+セットアップを再実行しても既存のデータを保持します。初回にポート 8000 が
+使用中の場合は `python3 scripts/local_server.py --port 8081` を実行してください。
+その後セットアップを再実行するときも同じポートを指定します。
+ソースフォルダーが手元にない場合は、GitHub から
+[`local_server.py`](../../scripts/local_server.py) を保存し、
+保存先で `python3 local_server.py` を実行できます。
+
+| やりたいこと | ソースフォルダーで実行するコマンド |
+| --- | --- |
+| 稼働状態を見る | `python3 scripts/local_server.py status` |
+| 起動エラーなどのログを見る | `python3 scripts/local_server.py logs` |
+| 停止・再開する | `python3 scripts/local_server.py stop` または `python3 scripts/local_server.py start` |
+| 再起動する | `python3 scripts/local_server.py restart` |
+| バックアップを取る | `python3 scripts/local_server.py backup` |
+| ログイン時の自動起動を解除する | `systemctl --user disable --now lifetxt-local.service` |
+
+バックアップは通常 `~/.local/share/lifetxt/local-server-backups/` の下に
+毎回新規フォルダーを作って保存します。サービスの稼働中に実行すると、
+コピー中だけ停止し、終了後に再開します。`XDG_DATA_HOME` を設定した場合は、
+データとバックアップの両方がその配下に置かれます。別の端末から接続する場合や、
+ログインとは独立して稼働させる場合は
+[Ubuntu Server の構築・運用ガイド](../deployment/ubuntu-server.md)を使ってください。
+
 ### release が PyPI に届くまで
 
 [承認付き公開手順](release-publication.md)を使います。

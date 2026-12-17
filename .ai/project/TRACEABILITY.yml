@@ -2,6 +2,15 @@ schema_version: 1
 
 traceability:
   chains:
+    - requirement_id: req-ubuntu-server-deployment-runbook
+      capability_id: cap-ubuntu-server-deployment
+      task_issue: https://github.com/Eruhitsuji/lifetxt/issues/2054
+      pull_request: https://github.com/Eruhitsuji/lifetxt/pull/2056
+      tests_or_evidence:
+        - tests/test_local_server_setup.py (first run, idempotence, port and unit conflicts, systemd unit verification, backup and recovery)
+        - Published lifetxt 1.0.5.3 installed into a fresh virtual environment and served /api/health on loopback
+      status: in_review
+
     - requirement_id: req-stable-required-revision-cutover
       capability_id: cap-stable-external-verification-preparation
       epic: https://github.com/Eruhitsuji/lifetxt/issues/291

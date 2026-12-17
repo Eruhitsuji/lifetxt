@@ -56,6 +56,7 @@ including directly supplying the profile if needed, validation, and human review
 | Find an installer or package | [Distribution](./docs/en/distribution.md) | [配布・インストール](./docs/ja/distribution.md) |
 | Look up a command | [CLI reference](./docs/en/cli.md) | [CLI リファレンス](./docs/ja/cli.md) |
 | Run the browser interface | [Web UI guide](./docs/en/web.md) | [Web UI ガイド](./docs/ja/web.md) |
+| Keep a local Web server running on Ubuntu | [Local server quickstart](./docs/en/distribution.md#local-server-quickstart-on-ubuntu) | [ローカルサーバー入門](./docs/ja/distribution.md#ubuntu-でローカルサーバーを始める) |
 | Capture records with shorthand | [Quick capture](./docs/en/quick-capture.md) | [クイック入力](./docs/ja/quick-capture.md) |
 | Draft records with AI or connect via MCP | [AI integration](./docs/en/ai-integration.md) | [AI・MCP 連携](./docs/ja/ai-integration.md) |
 | Use lifetxt from an agent with reusable skills | [Agent Skills](./lifetxt-skills/README.md) | [Agent Skills の使い方](./docs/ja/ai-integration.md#agent-skills) |

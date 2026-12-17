@@ -46,6 +46,22 @@ def _config(root, **overrides):
 
 
 class ServerInitTests(unittest.TestCase):
+    def test_nginx_artifact_requires_auth_and_normalizes_proxy_headers(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            config = server_init.load_config(
+                _write_json(tmp, _config(tmp, web={"port": 9876}))
+            )
+            rendered = server_init._nginx_config(config)
+        self.assertIn('auth_basic "lifetxt";', rendered)
+        self.assertIn("auth_basic_user_file /etc/nginx/REPLACE_ME-lifetxt.htpasswd;", rendered)
+        self.assertIn("proxy_pass http://127.0.0.1:9876;", rendered)
+        self.assertIn("proxy_set_header Host REPLACE_ME.example.com;", rendered)
+        self.assertIn("proxy_set_header X-Forwarded-Host REPLACE_ME.example.com;", rendered)
+        self.assertIn("proxy_set_header X-Forwarded-For $remote_addr;", rendered)
+        self.assertIn('proxy_set_header Forwarded "";', rendered)
+        self.assertIn('proxy_set_header X-Lifetxt-Principal "";', rendered)
+        self.assertIn("return 400;", rendered)
+
     def test_managed_timer_units_precede_their_oneshot_services(self):
         with tempfile.TemporaryDirectory() as tmp:
             config = server_init.load_config(

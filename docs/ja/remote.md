@@ -403,3 +403,35 @@ chunk読取りには[任意導入の安全なLinux helper](attachment-snapshot-h
 この機能はLinuxを公式対象とし、他OSは当面非公式です。必要条件を確認できない場合は
 chunk取得を拒否します。既存response fieldsとoffset/limit clampを維持し、他の添付操作には
 既存方針が適用されます。
+
+## 個人ワークスペースの分離
+
+名前付きワークスペースに `personal_owner` を指定すると、設定済みの単一 principal
+だけを owner とする個人領域になります。共有領域とは別のファイルを指定してください。
+既存の Remote principal と collaboration の設定に追加する例です。
+
+```json
+{
+  "workspaces": {
+    "alice-private": {
+      "sources": ["/srv/lifetxt/private/alice/life.txt"],
+      "personal_owner": "alice",
+      "collaboration": {"members": {"alice": {"role": "owner"}}}
+    },
+    "team": {
+      "sources": ["/srv/lifetxt/team/life.txt"],
+      "collaboration": {"members": {"alice": {"role": "editor"}}}
+    }
+  }
+}
+```
+
+個人領域のメンバーはサーバー設定で管理します。個人領域と他領域で同じ物理
+ファイルを使う構成は拒否します。各 Web サーバーは選択した一つの workspace を
+提供します。個人用と共有用を別プロセスで運用し、各入口に認証付き HTTPS または
+認証済み暗号化トンネルを設定してください。両方で Remote collaboration を有効にします。
+公開前に別ユーザーが個人用入口にアクセスできないことを確認してください。
+
+添付・バックアップ・ログ・その他の保存先は別途分離し、OS 権限で保護してください。
+設定済みファイルの移動や既存のアクセス権変更は行いません。保存先を変更するときは
+サービスを停止して設定とファイルの所有権を確認し、再起動してください。

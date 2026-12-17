@@ -320,6 +320,9 @@
     .graph-svg { width: 100%; height: auto; max-height: 22rem; border: 1px solid var(--line); border-radius: .55rem; background: linear-gradient(180deg, var(--panel), var(--soft)); }
     .graph-edge { stroke: #94a3b8; stroke-width: 1.4; marker-end: url(#arrow); opacity: .8; }
     .graph-edge-label { fill: var(--muted); font-size: 9px; pointer-events: none; }
+    .graph-svg[data-edge-labels="auto"] .graph-edge-label-crowded,
+    .graph-svg[data-edge-labels="none"] .graph-edge-label { display: none; }
+    #graph-edge-labels { min-height: 44px; }
     .graph-node { cursor: pointer; }
     .graph-node circle { stroke: var(--panel); stroke-width: 2; filter: drop-shadow(0 1px 2px rgba(0,0,0,.14)); }
     .graph-node text { fill: var(--ink); font-size: 10px; font-weight: 700; pointer-events: none; }

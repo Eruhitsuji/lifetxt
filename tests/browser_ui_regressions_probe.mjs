@@ -3,6 +3,7 @@ import {mkdtemp, readFile, rm, writeFile} from "node:fs/promises";
 import http from "node:http";
 import os from "node:os";
 import path from "node:path";
+import assert from "node:assert/strict";
 
 const [browserPath, baseURL, otherSource, writableSource] = process.argv.slice(2);
 if (!browserPath || !baseURL) throw new Error("browser path and base URL are required");
@@ -236,6 +237,79 @@ try {
     }
     links[href] = await evaluate("location.pathname");
   }
+  await command("Emulation.setDeviceMetricsOverride", {width:390, height:844, deviceScaleFactor:1, mobile:true});
+  await command("Page.navigate", {url: baseURL + "/?lang=ja"});
+  for (let attempt = 0; attempt < 100; attempt++) {
+    if (await evaluate('document.readyState === "complete" && typeof loadGraphPanel === "function"')) break;
+    await delay(50);
+  }
+  await evaluate(`(() => {
+    const nativeFetch = window.fetch;
+    window.__graphLabelRequests = 0;
+    const nodes = [
+      {id:"drawer-test",title:"Browser fixture"}, {id:"b",title:"表示タイトルの長いノード"},
+      {id:"c",title:"Another record with a long title"}, {id:"d",title:"Other"},
+    ];
+    const edges = ["ref", "related", "depends_on"].flatMap(relation => [
+      {source:"drawer-test",target:"c",relation}, {source:"b",target:"d",relation},
+    ]);
+    window.fetch = (url, options) => {
+      if (String(url).startsWith("/api/graph?")) {
+        ++window.__graphLabelRequests;
+        return Promise.resolve(new Response(JSON.stringify({nodes,edges})));
+      }
+      return nativeFetch(url, options);
+    };
+    switchWorkspace("graph");
+  })()`);
+  for (let attempt = 0; attempt < 100; attempt++) {
+    if (await evaluate('Boolean(document.querySelector("#graph-panel .graph-svg"))')) break;
+    await delay(30);
+  }
+  await evaluate(`(() => {
+    const list = document.querySelector(".graph-relations");
+    list.open = true;
+    const search = list.querySelector("input");
+    search.value = "drawer-test";
+    search.dispatchEvent(new Event("input", {bubbles:true}));
+  })()`);
+  const graphBefore = await evaluate(`(() => {
+    const panel = document.getElementById("graph-panel");
+    return {
+      reads: window.__graphLabelRequests,
+      lines: panel.querySelectorAll(".graph-edge").length,
+      visible: [...panel.querySelectorAll(".graph-edge-label")].filter(n => getComputedStyle(n).display !== "none").length,
+    };
+  })()`);
+  assert.deepEqual(graphBefore, {reads:1, lines:6, visible:1});
+  for (const [mode, visible] of [["all", 6], ["none", 0], ["auto", 1]]) {
+    const state = await evaluate(`(() => {
+      const selector = document.getElementById("graph-edge-labels");
+      selector.value = "${mode}";
+      selector.dispatchEvent(new Event("change", {bubbles:true}));
+      const panel = document.getElementById("graph-panel");
+      const list = panel.querySelector(".graph-relations");
+      const clone = _graphSvgForExport();
+      return {
+        reads: window.__graphLabelRequests,
+        visible: [...panel.querySelectorAll(".graph-edge-label")].filter(n => getComputedStyle(n).display !== "none").length,
+        open: list.open, filter: list.querySelector("input").value, rows: list.querySelectorAll("li").length,
+        label: selector.labels[0].querySelector("span").textContent,
+        exportMode: clone.dataset.edgeLabels,
+        exportStyles: clone.querySelector("style").textContent.includes(".graph-edge-label-crowded"),
+      };
+    })()`);
+    assert.deepEqual(state, {reads:1, visible, open:true, filter:"drawer-test", rows:3,
+      label:"関係ラベル", exportMode:mode, exportStyles:true});
+  }
+  await evaluate('document.querySelector(".graph-relation-results button").focus()');
+  await key("Enter");
+  for (let attempt = 0; attempt < 100; attempt++) {
+    if (await evaluate('document.querySelector("#drawer-title").textContent.includes("Browser fixture")')) break;
+    await delay(30);
+  }
+  assert.equal(await evaluate('document.querySelector("#drawer-title").textContent.includes("Browser fixture")'), true);
+
   const bulk = [];
   if (!otherSource || !writableSource) throw new Error("bulk smoke requires isolated source fixture paths");
   for (const lang of ["en", "ja"]) {

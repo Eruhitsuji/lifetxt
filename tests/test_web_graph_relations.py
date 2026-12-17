@@ -38,6 +38,8 @@ class GraphRelationsTests(unittest.TestCase):
                 "truncateLabel",
                 "graphColor",
                 "placeForceNodeLabels",
+                "graphLabelBox",
+                "markCrowdedGraphLabels",
                 "renderGraphSvg",
             )
         )
@@ -80,6 +82,23 @@ for (const layout of ["ring", "lr", "tb", "force"]) {
   assert.equal(labelY(svg, "neighbor"), compact ? "27" : "33");
   assert.equal(labelY(svg, "clipped"), compact ? "27" : "33");
 }
+const crowdedNodes = [
+  {id: "a", title: "長いノード名"}, {id:"b"}, {id:"c"}, {id:"d"},
+];
+const crossed = [{source:"a",target:"c",relation:"ref"}, {source:"b",target:"d",relation:"related"}];
+const automatic = renderGraphSvg(crowdedNodes, crossed);
+assert.match(automatic, /data-edge-labels="auto"/);
+assert.equal(automatic.match(/graph-edge-label-crowded/g).length, 1);
+assert.equal(automatic.match(/<line /g).length, 2);
+const compactGraph = renderGraphSvg(crowdedNodes, crossed, {compact: true});
+assert.doesNotMatch(compactGraph, /graph-edge-label-crowded|data-edge-labels/);
+assert.match(renderGraphSvg(crowdedNodes, crossed, {edgeLabels: "none"}), /data-edge-labels="none"/);
+assert.match(renderGraphSvg(crowdedNodes, crossed, {edgeLabels: "all"}), /data-edge-labels="all"/);
+const rootEdge = {x: 200, y: 100, label: "depends_on", focused: true};
+const otherEdge = {x: 200, y: 100, label: "related", focused: false};
+markCrowdedGraphLabels([otherEdge, rootEdge], [], 640, 300);
+assert.equal(rootEdge.crowded, false);
+assert.equal(otherEdge.crowded, true);
 """,
         )
         self.assertEqual(run.returncode, 0, run.stderr)

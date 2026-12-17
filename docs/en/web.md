@@ -1248,6 +1248,11 @@ matches either end of each relationship in the current graph results. The list
 shows up to 100 matches. Clear the field to restore the unfiltered list, or
 change the root ID and depth to search a different part of the graph.
 
+Use **Relationship labels** beside the layout controls. **Automatic labels**
+hides edge labels that would overlap nodes or other labels. Select **Show all
+labels** or **Hide all labels** to change the display. The current label mode
+also applies to SVG and PNG downloads.
+
 `/api/graph`'s `relations` and `include_temporal` query parameters (see the
 route table above) are not yet exposed as panel controls; a client can still
 call the endpoint directly with either parameter to narrow edges by relation

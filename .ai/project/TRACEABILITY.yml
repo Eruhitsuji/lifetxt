@@ -22235,6 +22235,12 @@ traceability:
       tests_or_evidence: [tests.test_web_graph_relations, tests.test_web_ui_regressions_browser, tests.test_web_assets, tests.test_web_i18n]
       status: in_review
 
+    - requirement_id: req-nginx-deployment-hardening
+      capability_id: cap-ubuntu-server-deployment
+      task_issue: https://github.com/Eruhitsuji/lifetxt/issues/2063
+      tests_or_evidence: [tests.test_server_init]
+      status: in_review
+
   gap_policy:
     missing_link_action: create_follow_up_issue_or_approved_exception
 

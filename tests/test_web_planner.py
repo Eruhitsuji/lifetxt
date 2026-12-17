@@ -194,6 +194,34 @@ class PlannerTests(unittest.TestCase):  # pragma: no cover -- covered in web-ext
         self.assertEqual(200, updated.status_code)
         self.assertEqual(["Revised"], updated.json()["item"]["details"]["body"])
 
+    def test_habit_schedule_matches_items_snapshot_and_weekday_occurrences(self):
+        Path(self.path).write_text(
+            "[ ] H Regular on:2031-02-02 repeat:weekdays done:2031-02-03\n"
+            "[ ] H Ad_hoc id:ad-hoc done:2031-02-05\n",
+            encoding="utf-8",
+        )
+        items = self.client.get("/api/items?type=H&open_only=true")
+        agenda = self.client.get("/api/agenda?from=2031-02-03&to=2031-02-09&type=H")
+        self.assertEqual(200, items.status_code, items.text)
+        self.assertEqual(200, agenda.status_code, agenda.text)
+        self.assertEqual(items.headers["etag"], agenda.headers["etag"])
+        (planned,) = agenda.json()["records"]
+        regular = next(
+            item for item in items.json()["items"] if item["title"] == "Regular"
+        )
+        self.assertEqual(
+            (regular.get("source"), regular["line"]),
+            (planned.get("source"), planned["line"]),
+        )
+        self.assertEqual(
+            [f"2031-02-0{day}" for day in range(3, 8)],
+            [
+                match["start"][:10]
+                for match in planned["matches"]
+                if match["key"].startswith("repeat:")
+            ],
+        )
+
     def test_read_only_does_not_enable_writes(self):
         client = TestClient(
             webapp.create_app(

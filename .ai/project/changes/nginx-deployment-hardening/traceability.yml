@@ -3,7 +3,7 @@ links:
   - requirement_id: req-nginx-deployment-hardening
     capability_id: cap-ubuntu-server-deployment
     task_issue: https://github.com/Eruhitsuji/lifetxt/issues/2063
-      pull_request: https://github.com/Eruhitsuji/lifetxt/pull/2065
+    pull_request: https://github.com/Eruhitsuji/lifetxt/pull/2065
     tests_or_evidence:
       - tests/test_server_init.py
     status: in_review

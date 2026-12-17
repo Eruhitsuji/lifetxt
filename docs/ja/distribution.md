@@ -95,6 +95,13 @@ python3 scripts/local_server.py
 ログインとは独立して稼働させる場合は
 [Ubuntu Server の構築・運用ガイド](../deployment/ubuntu-server.md)を使ってください。
 
+作業領域とバックアップ先は、実行ユーザーが所有する非公開ディレクトリを
+使用します。共有設定を検出した場合は、共有の目的を確認してから表示された
+対処を実施してください。機密データとバックアップには、別途 OS や
+ストレージの暗号化を使います。
+[保存時の保護と運用手順](at-rest-confidentiality.md)、
+[AWS EC2 での標準構築手順](../deployment/aws-ec2.md)も参照できます。
+
 ### release が PyPI に届くまで
 
 [承認付き公開手順](release-publication.md)を使います。

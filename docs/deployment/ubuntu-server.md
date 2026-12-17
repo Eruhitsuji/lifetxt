@@ -14,6 +14,7 @@ For a first setup on the Ubuntu computer where you will open the browser,
 follow the [local server quickstart](../en/distribution.md#local-server-quickstart-on-ubuntu)
 or the [Japanese quickstart](../ja/distribution.md#ubuntu-でローカルサーバーを始める).
 It sets up a Web server in your systemd user session.
+For a dedicated AWS VM, follow the [AWS EC2 deployment guide](aws-ec2.md).
 
 ## What is normative, recommended, and example-only
 

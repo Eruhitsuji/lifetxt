@@ -237,7 +237,7 @@ Edit a habit (`H`) in life.txt and add either or both optional detail keys
 `habit_cue:` and `habit_minimum:`.
 
 ```text
-[ ] H "Study English for five minutes" repeat:weekdays habit_cue:"After breakfast" habit_minimum:"Review one word"
+[ ] H "Study English for five minutes" on:2026-12-14 repeat:weekdays habit_cue:"After breakfast" habit_minimum:"Review one word"
 ```
 
 After saving, open the Day view at `/planner` to see the configured guidance
@@ -255,6 +255,20 @@ The card shows **Rest day recorded**, including when you revisit that date.
 While it is still today, choose **Undo rest** to restore the completion
 options. The Planner saves rest dates in `habit_rest:`. Stats counts only
 completion dates from `done:` for these records.
+
+#### Resume a habit and review the week
+
+On a planned day, the habit card suggests starting again if the latest planned
+day in the previous 35 days has no record. If you configured a minimum version,
+the suggestion points to it. Use `on:` or another supported repeat anchor with
+the repeat rule so Planner can find planned days.
+
+Expand **Weekly habit review** in the Day view. It shows Monday through Sunday
+for the selected date and counts usual, minimum, rest, unrecorded, and pending
+days for each recurring habit with a plan that week. Multiple occurrences on
+one day count once. The review applies the current repeat rule to the selected
+week. Choose **Details** to inspect the habit and use the regular editing
+controls to adjust it.
 
 ### Planner write revisions
 

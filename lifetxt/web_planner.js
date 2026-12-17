@@ -17,6 +17,32 @@
   const $=id=>document.getElementById(id), params=new URLSearchParams(location.search);let scopeArea=params.get('area')||'',scopeView=params.get('saved_view')||'',todaySyncTimer=null;
   let requestedLang=params.get("lang"),lang=["en","ja"].includes(requestedLang)?requestedLang:((navigator.language||"en").slice(0,2)==="ja"?"ja":"en"), t=copy.en, today="", date="", view=["week","month"].includes(params.get("view"))?params.get("view"):"day", writable=false, edit=null, pending=false, sourceRevision="";
 
+  const habitWeekCopy = {
+    en: {
+      habitWeek: "Weekly habit review",
+      habitWeekBasis: "Planned days use the current repeat rule. Days without records are pending from today onward.",
+      habitWeekRetry: "Reload habit plans",
+      habitWeekLoading: "Loading habit plans…",
+      habitWeekError: "Could not load the planned days for this week.",
+      habitWeekEmpty: "No recurring habits with planned days this week.",
+      habitWeekPlanned: "Planned", habitWeekUsual: "Usual", habitWeekMinimum: "Minimum",
+      habitWeekRest: "Rest", habitWeekMissed: "Unrecorded", habitWeekPending: "Pending",
+      habitResume: "The last planned day has no record. Start again today.",
+      habitResumeMinimum: "The last planned day has no record. Start again with the minimum version.",
+    },
+    ja: {
+      habitWeek: "習慣の週次レビュー",
+      habitWeekBasis: "予定日は現在の繰り返し設定で集計します。今日以降で記録がない日は記録待ちです。",
+      habitWeekRetry: "習慣の予定を再取得",
+      habitWeekLoading: "習慣の予定を取得中…",
+      habitWeekError: "この週の習慣の予定日を取得できませんでした。",
+      habitWeekEmpty: "この週に予定のある繰り返し習慣はありません。",
+      habitWeekPlanned: "予定", habitWeekUsual: "通常版", habitWeekMinimum: "最小版",
+      habitWeekRest: "休み", habitWeekMissed: "未記録", habitWeekPending: "記録待ち",
+      habitResume: "直近の予定日に記録がありません。今日から再開できます。",
+      habitResumeMinimum: "直近の予定日に記録がありません。今日は最小版から再開できます。",
+    },
+  };
   const focusCopy = {
     en: {focusTitle:"Focus now", focusMode:"Today emphasis", focusAuto:"Auto", focusMorning:"Morning", focusDaytime:"Daytime", focusEvening:"Evening", focusStandard:"Standard", focusTimes:"Automatic time bands (workspace time)", focusMorningStart:"Morning starts", focusDaytimeStart:"Daytime starts", focusEveningStart:"Evening starts", focusSettingsHelp:"Morning < Daytime < Evening. Night continues until the next morning. Saved only in this browser.", focusInvalid:"Enter HH:MM times with Morning < Daytime < Evening.", focusMorningHelp:"Today's appointments, priority tasks and the suggested day plan.", focusDaytimeHelp:"Next appointment, remaining tasks and current or upcoming suggestions. Suggestions are not actuals.", focusEveningHelp:"Recorded completions, habits and journal. Unfinished work remains available.", focusStandardHelp:"Standard display. Auto uses workspace time; unavailable or stale time falls back here.", focusUpcoming:"Current / upcoming suggestion", focusNext:"Next appointment", focusCompleted:"Recorded completions", focusUnavailable:"Could not load completion evidence. Retry by reloading the day."},
     ja: {focusTitle:"今の注目", focusMode:"今日の強調表示", focusAuto:"自動", focusMorning:"朝", focusDaytime:"日中", focusEvening:"夜", focusStandard:"標準", focusTimes:"自動判定の時間帯（workspace時刻）", focusMorningStart:"朝の開始", focusDaytimeStart:"日中の開始", focusEveningStart:"夜の開始", focusSettingsHelp:"朝 < 日中 < 夜の順に設定します。夜は翌朝まで続きます。このブラウザーだけに保存します。", focusInvalid:"HH:MM形式で、朝 < 日中 < 夜の順に設定してください。", focusMorningHelp:"今日の予定・優先タスクと、1日の提案プランを確認します。", focusDaytimeHelp:"次の予定・残りタスクと、現在以降の提案を確認します。提案は実績ではありません。", focusEveningHelp:"記録された完了・習慣・日誌を振り返ります。未完了の作業も引き続き確認できます。", focusStandardHelp:"標準表示です。自動判定はworkspace時刻を使い、時刻が不明・古い場合はこの表示に戻ります。", focusUpcoming:"現在以降の提案", focusNext:"次の予定", focusCompleted:"記録された完了", focusUnavailable:"完了記録を読み込めませんでした。日表示を再読み込みしてください。"}
@@ -695,7 +721,7 @@
       }
     }
   }
-  function translate(){t=copy[lang];Object.assign(t,flowCopy[lang],focusCopy[lang],timeReviewCopy[lang],displayCopy[lang],layoutCopy[lang]);Object.assign(t,lang==="ja"?{emptyNotes:"通常のメモはありません。",moreNotes:"さらに表示",editNote:"編集",viewSelector:"Plannerの表示",anchorDate:"表示の基準日",month:"月",monthTitle:"月間プランナー",previousMonth:"前の月",nextMonth:"次の月",densityNone:"予定なし",densityLow:"少ない",densityMedium:"普通",densityHigh:"多い",items:"件",outsideMonth:"表示月の外",scope:"スコープ",all:"すべて",customize:"カスタマイズ",sections:"Dayセクション",density:"密度",comfortable:"標準",compact:"コンパクト",apply:"適用",reset:"workspaceの既定値に戻す",moveUp:"上へ",moveDown:"下へ",showSection:"表示"}:{emptyNotes:"No ordinary Notes.",moreNotes:"Load more",editNote:"Edit",viewSelector:"Planner view",anchorDate:"View anchor date",month:"Month",monthTitle:"Month Planner",previousMonth:"Previous month",nextMonth:"Next month",densityNone:"No dated items",densityLow:"Low density",densityMedium:"Medium density",densityHigh:"High density",items:"items",outsideMonth:"Outside selected month",scope:"Scope",all:"All",customize:"Customize",sections:"Day sections",density:"Density",comfortable:"Comfortable",compact:"Compact",apply:"Apply",reset:"Reset to workspace defaults",moveUp:"Move up",moveDown:"Move down",showSection:"Show"});document.documentElement.lang=lang;$('planner-top').href='/?lang='+lang;document.querySelectorAll("[data-i18n]").forEach(n=>n.textContent=t[n.dataset.i18n]||n.textContent);$('view-switch').setAttribute("aria-label",t.viewSelector);document.title=(view==="week"?t.weekTitle:view==="month"?t.monthTitle:t.title)+" · life.txt"}
+  function translate(){t=copy[lang];Object.assign(t,habitWeekCopy[lang],flowCopy[lang],focusCopy[lang],timeReviewCopy[lang],displayCopy[lang],layoutCopy[lang]);Object.assign(t,lang==="ja"?{emptyNotes:"通常のメモはありません。",moreNotes:"さらに表示",editNote:"編集",viewSelector:"Plannerの表示",anchorDate:"表示の基準日",month:"月",monthTitle:"月間プランナー",previousMonth:"前の月",nextMonth:"次の月",densityNone:"予定なし",densityLow:"少ない",densityMedium:"普通",densityHigh:"多い",items:"件",outsideMonth:"表示月の外",scope:"スコープ",all:"すべて",customize:"カスタマイズ",sections:"Dayセクション",density:"密度",comfortable:"標準",compact:"コンパクト",apply:"適用",reset:"workspaceの既定値に戻す",moveUp:"上へ",moveDown:"下へ",showSection:"表示"}:{emptyNotes:"No ordinary Notes.",moreNotes:"Load more",editNote:"Edit",viewSelector:"Planner view",anchorDate:"View anchor date",month:"Month",monthTitle:"Month Planner",previousMonth:"Previous month",nextMonth:"Next month",densityNone:"No dated items",densityLow:"Low density",densityMedium:"Medium density",densityHigh:"High density",items:"items",outsideMonth:"Outside selected month",scope:"Scope",all:"All",customize:"Customize",sections:"Day sections",density:"Density",comfortable:"Comfortable",compact:"Compact",apply:"Apply",reset:"Reset to workspace defaults",moveUp:"Move up",moveDown:"Move down",showSection:"Show"});document.documentElement.lang=lang;$('planner-top').href='/?lang='+lang;document.querySelectorAll("[data-i18n]").forEach(n=>n.textContent=t[n.dataset.i18n]||n.textContent);$('view-switch').setAttribute("aria-label",t.viewSelector);document.title=(view==="week"?t.weekTitle:view==="month"?t.monthTitle:t.title)+" · life.txt"}
   let revision = null, captureRevision = null;
   const recordRevisions = new WeakMap();
   function revisionError(conflict=false) {
@@ -787,6 +813,7 @@
     }
     if (actions.childElementCount) node.append(actions);
     target.append(node);
+    return node;
   }
   function mk(tag,cls,text){const n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=text;return n}
   function dField(label,control){const f=mk('label','fld',label);f.append(control);return f}
@@ -917,7 +944,75 @@
     }catch(e){if(generation===loadGeneration)feedback.text=t.error+e.message}
     finally{if(generation===loadGeneration){notesBusy=false;renderNotes()}}
   }
+  function habitOutcome(item, day) {
+    if (vals(item, "done").some(value => value.slice(0, 10) === day)) {
+      return vals(item, "habit_minimum_done").includes(day) ? "minimum" : "usual";
+    }
+    if (vals(item, "habit_rest").includes(day)) return "rest";
+    return day < today ? "missed" : "pending";
+  }
+
+  async function loadHabitPlans(entries, selectedDate, generation, habitRevision) {
+    const recurring = entries.filter(({item}) => item.line && vals(item, "repeat").length);
+    const status = $("habit-week-status");
+    if (!recurring.length) {
+      status.textContent = t.habitWeekEmpty;
+      return;
+    }
+    const start = weekStart(selectedDate), end = dayDate(start, 6);
+    const lookback = selectedDate === today ? dayDate(selectedDate, -35) : start;
+    const from = lookback < start ? lookback : start;
+    // Single-file responses use line numbers and can omit the source.
+    const key = item => JSON.stringify([item.source || "", item.line]);
+    status.textContent = t.habitWeekLoading;
+    try {
+      const agenda = await api("/api/agenda?" + new URLSearchParams({from, to: end, type: "H"}));
+      if (generation !== loadGeneration) return;
+      if (!Array.isArray(agenda.records) || (habitRevision && recordRevisions.get(agenda) !== habitRevision)) {
+        throw Error("Habit plans and records could not be read from the same revision");
+      }
+      const planned = new Map(recurring.map(({item}) => [key(item), new Set()]));
+      for (const record of agenda.records) {
+        const days = planned.get(key(record));
+        if (!days || record.type !== "H") continue;
+        for (const match of record.matches || []) {
+          const day = String(match.start || "").slice(0, 10);
+          if (match.key?.startsWith("repeat:") && day >= from && day <= end) days.add(day);
+        }
+      }
+      let shown = 0;
+      for (const {item, node} of recurring) {
+        const days = [...planned.get(key(item))].sort();
+        const prior = days.filter(day => day < selectedDate).pop();
+        if (selectedDate === today && days.includes(today) && habitOutcome(item, today) === "pending" &&
+            prior && habitOutcome(item, prior) === "missed") {
+          const hint = vals(item, "habit_minimum").some(value => value.trim()) ? t.habitResumeMinimum : t.habitResume;
+          node.firstElementChild.append(mk("p", "habit-resume", hint));
+        }
+        const week = days.filter(day => day >= start);
+        if (!week.length) continue;
+        const counts = {usual: 0, minimum: 0, rest: 0, missed: 0, pending: 0};
+        for (const day of week) counts[habitOutcome(item, day)]++;
+        card($("habit-week-items"), item.title, "", null, "", item, [
+          t.habitWeekPlanned + " " + week.length,
+          [t.habitWeekUsual + " " + counts.usual, t.habitWeekMinimum + " " + counts.minimum,
+            t.habitWeekRest + " " + counts.rest].join(" · "),
+          [t.habitWeekMissed + " " + counts.missed, t.habitWeekPending + " " + counts.pending].join(" · "),
+        ]);
+        shown++;
+      }
+      status.textContent = weekLabel(start, end) + (shown ? "" : " · " + t.habitWeekEmpty);
+    } catch (_) {
+      if (generation !== loadGeneration) return;
+      status.textContent = t.habitWeekError;
+      $("habit-week-retry").hidden = false;
+    }
+  }
+
   async function load(){focusDataReady=false;focusAgenda=[];focusReview=null;renderReview(null);resetFlow();updateFocus();const generation=++loadGeneration;resetTimeReview();notesBusy=false;notesPage=null;noteRows=[];renderNotes();if(!date)return;$('date').value=date;updateTemporalContext();$('date').setAttribute("aria-label",view!=="day"?t.anchorDate:t.choose);updateUrl();$('day-view').hidden=view!=="day";$('week-view').hidden=view!=="week";$('month-view').hidden=view!=="month";$('dock').hidden=view!=="day";$('view-day').setAttribute("aria-pressed",String(view==="day"));$('view-week').setAttribute("aria-pressed",String(view==="week"));$('view-month').setAttribute("aria-pressed",String(view==="month"));$('title').textContent=view==="week"?t.weekTitle:view==="month"?t.monthTitle:t.title;$('prev').setAttribute("aria-label",view==="week"?t.previousWeek:view==="month"?t.previousMonth:t.previousDay);$('next').setAttribute("aria-label",view==="week"?t.nextWeek:view==="month"?t.nextMonth:t.nextDay);if(view==="week"){await loadWeek();return}if(view==="month"){await loadMonth();return}feedback.text=t.loading;
+    $("habit-week-items").replaceChildren();
+    $("habit-week-status").textContent = "";
+    $("habit-week-retry").hidden = true;
     try{const [day,agenda,habits,notes,journals,tasks,review]=await Promise.all([api('/api/command-center?date='+date+scopeQuery()),api('/api/agenda?from='+date+'&to='+date+scopeQuery()),api('/api/items?type=H&open_only=true'),api('/api/notes?date='+date+'&limit='+NOTE_PAGE_SIZE+scopeQuery()),api('/api/items?type=J'),api('/api/items?type=T&open_only=true'),dayPosition()!=="future"?api('/api/temporal-review?date='+date+'&limit=100'+scopeQuery()).catch(()=>null):Promise.resolve(null)]);
       if(generation!==loadGeneration)return;
       focusAgenda=agenda.records||[];focusReview=review;focusDataReady=true;
@@ -925,12 +1020,14 @@
       list($('schedule'),(agenda.records||[]).filter(x=>["E","R","D"].includes(x.type)),x=>card($('schedule'),x.title,scheduleMeta(x),null,null,x));
       const refs=[...(day.due_today||[]),...(date===today?(day.next_actions||[]):[])].filter(x=>x.kind==="T"&&!x.blocked);const rows=(tasks.items||[]).filter(i=>refs.some(r=>(r.id&&r.id===i.id)||(r.source===i.source&&r.line===i.line)||r.title===i.title));
       list($('tasks'),rows,i=>{const action=dayPosition()==="today"&&writable&&i.editable?async()=>{showCompletion(i)}:null;card($('tasks'),i.title,taskMeta(i),action,action?t.done:"",i)});
+      const habitEntries = [];
       list($('habits'), (habits.items || []).filter(i => !['[x]', '[-]'].includes(i.status)), i => {
         const selectedDate = date;
-        const finished = vals(i, 'done').some(value => value.slice(0, 10) === selectedDate);
-        const minimumRecorded = finished && vals(i, 'habit_minimum_done').includes(selectedDate);
+        const outcome = habitOutcome(i, selectedDate);
+        const minimumRecorded = outcome === "minimum";
+        const finished = outcome === "usual" || minimumRecorded;
         const restDates = vals(i, 'habit_rest');
-        const resting = !finished && restDates.includes(selectedDate);
+        const resting = outcome === "rest";
         const hasMinimum = vals(i, 'habit_minimum').some(value => value.trim());
         const action = dayPosition() === "today" && writable && i.editable && !finished ? async choice => {
           if (generation !== loadGeneration) return;
@@ -971,8 +1068,9 @@
           if (hasMinimum) additionalActions.push([t.habitRecordMinimum, "minimum"]);
           additionalActions.push([t.habitRest, "rest"]);
         }
-        card($('habits'), i.title, status, action, resting ? t.habitUndoRest : t.done,
+        const node = card($('habits'), i.title, status, action, resting ? t.habitUndoRest : t.done,
           i, guidance, additionalActions);
+        habitEntries.push({item: i, node});
       });
       notesPage=notes;noteRows=notes.items||[];renderNotes();
       $('review-panel').dataset.expanded="false";renderReview(review);
@@ -980,6 +1078,7 @@
       applyPlannerPreference();
       renderTimeReview(day,tasks,review);
       feedback.echo=date===today?t.today:date;
+      await loadHabitPlans(habitEntries, date, generation, recordRevisions.get(habits));
     }catch(e){if(generation===loadGeneration){feedback.text=t.error+' '+e.message;$('time-review-evidence').textContent=t.timeReviewUnavailable;$('time-review-count').textContent=t.timeReviewUnavailable}}}
   function shift(n){date=view==="month"?monthShift(monthStart(date),n):dayDate(date,n*(view==="week"?7:1));load()}
   const sectionIds=["schedule","tasks","habits","notes","journal","review"];
@@ -1051,7 +1150,7 @@
     $("reset-customization").onclick = resetPlannerPreference;
   }
   function openEditor(kind,item=null){if(!writable)return;edit={kind,item,revision:item?(recordRevisions.get(item)||null):revision};$('editor-heading').textContent=kind==='J'?t.journal:t.notes;$('editor-title').value=item?.title||(kind==='J'?'Journal '+date:'');$('editor-body').value=vals(item,'body')[0]||'';$('editor-feedback').textContent='';$('editor').showModal();$('editor-title').focus()}
-  async function boot(){translate();$("focus-mode").onchange=()=>{focusMode=$("focus-mode").value;updateFocus();};const clockStarted=performance.now();$('more-notes').onclick=moreNotes;bindLayoutUrlControls();$('customize-form').onsubmit=e=>{e.preventDefault();const rows=[...$('section-preferences').children],hidden=rows.filter(row=>!row.querySelector('input').checked).map(row=>row.dataset.section);const bands=Object.fromEntries(["morning","daytime","evening"].map(k=>[k,$("focus-"+k).value]));if(!validTimeBands(bands)){$("focus-settings-error").textContent=t.focusInvalid;$("focus-morning").focus();return;}savePlannerPreference({time_bands:bands,sections:rows.map(row=>row.dataset.section),hidden_sections:hidden,density:$('density').value});$('customize-dialog').close()};$('prev').onclick=()=>shift(-1);$('next').onclick=()=>shift(1);$('today').onclick=()=>{date=today;load()};$('prev').setAttribute('aria-label',t.previousDay);$('next').setAttribute('aria-label',t.nextDay);$('view-day').onclick=()=>setView('day');$('view-week').onclick=()=>setView('week');$('view-month').onclick=()=>setView('month');$('date').onchange=()=>{if(/^\d{4}-\d\d-\d\d$/.test($('date').value)){date=$('date').value;load()}};
+  async function boot(){translate();$("habit-week-retry").onclick=load;$("focus-mode").onchange=()=>{focusMode=$("focus-mode").value;updateFocus();};const clockStarted=performance.now();$('more-notes').onclick=moreNotes;bindLayoutUrlControls();$('customize-form').onsubmit=e=>{e.preventDefault();const rows=[...$('section-preferences').children],hidden=rows.filter(row=>!row.querySelector('input').checked).map(row=>row.dataset.section);const bands=Object.fromEntries(["morning","daytime","evening"].map(k=>[k,$("focus-"+k).value]));if(!validTimeBands(bands)){$("focus-settings-error").textContent=t.focusInvalid;$("focus-morning").focus();return;}savePlannerPreference({time_bands:bands,sections:rows.map(row=>row.dataset.section),hidden_sections:hidden,density:$('density').value});$('customize-dialog').close()};$('prev').onclick=()=>shift(-1);$('next').onclick=()=>shift(1);$('today').onclick=()=>{date=today;load()};$('prev').setAttribute('aria-label',t.previousDay);$('next').setAttribute('aria-label',t.nextDay);$('view-day').onclick=()=>setView('day');$('view-week').onclick=()=>setView('week');$('view-month').onclick=()=>setView('month');$('date').onchange=()=>{if(/^\d{4}-\d\d-\d\d$/.test($('date').value)){date=$('date').value;load()}};
     $('open-capture').onclick=()=>{if(!writable)return;captureRevision=sourceRevision?'"'+sourceRevision+'"':revision;$('capture-feedback').textContent='';$('capture-dialog').showModal()};$('capture-form').onsubmit=async e=>{e.preventDefault();if(pending||!writable)return;pending=true;const b=$('capture-form').querySelector('[type=submit]');b.disabled=true;try{await api('/api/items/capture',{expectedRevision:captureRevision,method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text:$('capture-text').value,expected_source_revision:(captureRevision||'').replace(/^"|"$/g,'')})});$('capture-text').value='';$('capture-dialog').close();feedback.text=t.captured;await load()}catch(err){$('capture-feedback').textContent=t.captureError+err.message}finally{pending=false;b.disabled=false}};
     $('new-note').onclick=()=>openEditor('N');$('edit-journal').onclick=async()=>{const j=(await api('/api/items?type=J')).items||[];openEditor('J',j.find(i=>vals(i,'on').some(d=>String(d).slice(0,10)===date))||null)};
     $('editor-form').onsubmit=async e=>{e.preventDefault();if(!edit||pending)return;const {kind,item,revision:expectedRevision}=edit,body=$('editor-body').value.trim();if(kind==='J'&&!body){$('editor-feedback').textContent=t.journalRequired;return}const details={...(item?.details||{})};if(body)details.body=[body];else delete details.body;if(kind==='J'&&!details.on)details.on=[date];const payload={status:'[N]',type:kind,title:$('editor-title').value.trim(),details};pending=true;const button=$('editor-form').querySelector('[type=submit]');button.disabled=true;try{await api(item?pathFor(item):'/api/items',{expectedRevision,method:item?'PUT':'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});$('editor').close();feedback.text=t.saved;await load()}catch(err){$('editor-feedback').textContent=t.saveError+err.message}finally{pending=false;button.disabled=false}};

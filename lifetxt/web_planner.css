@@ -47,6 +47,20 @@ h2{font-size:.95rem;font-weight:720;letter-spacing:.02em;color:var(--muted);text
 .scope-row{display:flex;align-items:center;gap:10px;margin-top:12px}.scope-row label{color:var(--muted);font-size:.85rem;white-space:nowrap}.scope-row select{flex:1;min-width:0}
 .panel{border-radius:var(--r-lg);border-color:color-mix(in srgb,var(--line) 70%,transparent);box-shadow:var(--shadow-2);padding:18px}
 .panel>h2{display:flex;align-items:center;gap:8px;margin-bottom:12px}.panel>h2::before{content:"";width:4px;height:1em;border-radius:2px;background:var(--accent)}
+#habit-weekly {
+  margin-block-start: 12px;
+  border-block-start: 1px solid var(--line);
+}
+#habit-weekly summary {
+  min-height: 44px;
+  align-content: center;
+  cursor: pointer;
+  font-weight: 650;
+}
+.habit-resume {
+  border-inline-start: 3px solid var(--accent);
+  padding-inline-start: 8px;
+}
 .card{align-items:center;padding:12px 14px;border:1px solid transparent;border-radius:var(--r-md);background:color-mix(in srgb,var(--bg) 60%,var(--panel));transition:border-color .15s,transform .15s}
 .card:hover{border-color:var(--line)}
 .card strong{font-weight:680}.card p{font-size:.88rem}

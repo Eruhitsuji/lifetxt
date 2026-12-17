@@ -23,6 +23,15 @@ const habits = [
   source: 'fixture.txt', editable: true,
 }));
 let readOnly = false;
+let habitReviewScenario = "";
+const habitReviewRows = [
+  {id:"restart", details:{habit_minimum:["Read a word"], done:["2031-02-03T09:00:00Z"]}, days:["02","03","04","05","05","06","07"]},
+  {id:"rested-last", details:{done:["2031-02-03"], habit_minimum_done:["2031-02-03"], habit_rest:["2031-02-04"]}, days:["03","04","05","07"]},
+  {id:"not-planned-today", details:{}, days:["04","06"]},
+].map((row, index) => ({
+  ...row, title:row.id, line:20+index, type:"H", source:index === 0 ? null : "fixture.txt", status:"[ ]", editable:true,
+  details:{repeat:["daily"], ...row.details},
+}));
 const source = "a".repeat(64);
 const revision = "b".repeat(64);
 const suggestedTask = {...tasks[0], details: {...tasks[0].details, do: ["2031-02-03T08:00+09:00"], est: ["30m"]}};
@@ -30,14 +39,24 @@ const server = http.createServer((request,response)=>{
   requests.push({url:request.url,method:request.method});
   const url=new URL(request.url,'http://localhost');
   let result={items:[]};
-  if(url.pathname==='/api/config')result={today:'2031-02-03',web:{language:'en'}};
+  if(url.pathname==='/api/config')result={today:habitReviewScenario ? '2031-02-05' : '2031-02-03',web:{language:'en'}};
   if(url.pathname==='/api/health')result={read_only:readOnly,writable_path:'fixture.txt'};
   if(url.pathname==='/api/command-center')result={due_today:tasks.map(i=>({...i,kind:'T'}))};
   if (url.pathname === '/api/items') {
     const kind = url.searchParams.get('type');
-    result = {items: kind === 'T' ? tasks : kind === 'H' ? habits : []};
+    result = {items: kind === 'T' ? tasks : kind === 'H' ? (habitReviewScenario ? habitReviewRows : habits) : []};
   }
   if(url.pathname==='/api/agenda')result={records:[{type:'E',title:'Event',status:'[ ]'}]};
+  if (url.pathname === "/api/agenda" && url.searchParams.get("type") === "H") {
+    if (habitReviewScenario === "error") {
+      response.writeHead(503).end("{}");
+      return;
+    }
+    result = {records: habitReviewRows.map(({line, source, days}) => ({
+      line, ...(source ? {source} : {}), type:"H",
+      matches: days.map(day => ({key:"repeat:on", start:"2031-02-" + day})),
+    }))};
+  }
   if(url.pathname==='/api/notes')result={items:[],total:0,has_more:false};
   if (url.pathname === "/api/items/id/short") result = {item: suggestedTask};
   if (url.pathname === "/api/daily-flow") {
@@ -283,6 +302,36 @@ try {
   assert.deepEqual(await evaluate(`[...document.querySelectorAll('#habits .card:last-child button')].map(button => button.textContent)`), ['Details']);
   await requestSuggestion();
   assert.equal(await evaluate('document.querySelector(".flow-candidate > button") === null'), true);
+
+  habitReviewScenario = "error";
+  await command("Page.navigate", {url: `http://127.0.0.1:${port}/planner?lang=en&date=2031-02-05`});
+  async function waitForHabitReview(expression) {
+    for (let attempt = 0; attempt < 100; attempt += 1) {
+      if (await evaluate(expression)) return;
+      await delay(30);
+    }
+    throw Error("Habit review did not finish: " + expression);
+  }
+  await waitForHabitReview('document.querySelector("#habit-week-retry")?.hidden === false');
+  assert.equal(await evaluate('document.querySelectorAll("#habits .card").length'), 3);
+  assert.equal(await evaluate('document.querySelectorAll(".habit-resume").length'), 0);
+  habitReviewScenario = "normal";
+  await evaluate('document.querySelector("#habit-weekly").open = true; document.querySelector("#habit-week-retry").click()');
+  await waitForHabitReview('document.querySelectorAll("#habit-week-items .card").length === 3');
+  assert.deepEqual(await evaluate('[...document.querySelectorAll(".habit-resume")].map(n => n.closest(".card").querySelector("strong").textContent)'), ["restart"]);
+  const weekCards = '[...document.querySelectorAll("#habit-week-items .card")].map(n => n.textContent)';
+  const [restart, rested, nonToday] = await evaluate(weekCards);
+  assert.match(restart, /Planned 5.*Usual 1.*Minimum 0.*Rest 0.*Unrecorded 1.*Pending 3/);
+  assert.match(rested, /Planned 4.*Usual 0.*Minimum 1.*Rest 1.*Unrecorded 0.*Pending 2/);
+  assert.match(nonToday, /Planned 2.*Unrecorded 1.*Pending 1/);
+  const plannedRequest = new URL(requests.findLast(r => r.url.includes("type=H") && r.url.startsWith("/api/agenda")).url, "http://localhost");
+  assert.equal(plannedRequest.searchParams.get("to"), "2031-02-09");
+  await evaluate('document.querySelector("#habit-week-items button").click()');
+  assert.equal(await evaluate('document.querySelector("#detail-dialog").open'), true);
+
+  await command("Page.navigate", {url: `http://127.0.0.1:${port}/planner?lang=ja&date=2031-02-05`});
+  await waitForHabitReview('document.querySelectorAll("#habit-week-items .card").length === 3');
+  assert.match((await evaluate(weekCards))[1], /予定 4.*最小版 1.*休み 1.*記録待ち 2/);
   assert.ok(requests.every(r => r.method === "GET"), "fixture never mutates data");
   process.stdout.write(JSON.stringify({viewports: results}));
 } finally {

@@ -1,0 +1,10 @@
+schema_version: 1
+links:
+  - requirement_id: req-personal-workspace-isolation
+    capability_id: cap-ubuntu-server-deployment
+    task_issue: https://github.com/Eruhitsuji/lifetxt/issues/2066
+    tests_or_evidence:
+      - tests/test_personal_workspace_isolation.py
+    status: in_review
+gaps:
+  - Live multi-process and filesystem deployment verification remains necessary.

@@ -22242,6 +22242,12 @@ traceability:
       tests_or_evidence: [tests.test_server_init]
       status: in_review
 
+    - requirement_id: req-personal-workspace-isolation
+      capability_id: cap-ubuntu-server-deployment
+      task_issue: https://github.com/Eruhitsuji/lifetxt/issues/2066
+      tests_or_evidence: [tests.test_personal_workspace_isolation]
+      status: in_review
+
   gap_policy:
     missing_link_action: create_follow_up_issue_or_approved_exception
 

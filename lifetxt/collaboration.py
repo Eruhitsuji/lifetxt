@@ -46,6 +46,73 @@ def _fail_closed():
     )
 
 
+def validate_personal_workspaces(config):
+    """Reject overlapping physical sources for explicitly personal workspaces.
+
+    Personal workspaces use the existing collaboration gate and a single
+    configured owner. Filesystem administration remains a trusted operation.
+    """
+    import os
+    from .workspace import resolve_workspace
+
+    definitions = (config or {}).get("workspaces")
+    if not isinstance(definitions, dict):
+        return
+    personal = {
+        name: definition["personal_owner"]
+        for name, definition in definitions.items()
+        if isinstance(definition, dict) and "personal_owner" in definition
+    }
+    if not personal:
+        return
+
+    registry = principal_registry(config)
+    for name, owner in personal.items():
+        definition = definitions[name]
+        collab = definition.get("collaboration")
+        members = collab.get("members") if isinstance(collab, dict) else None
+        if (
+            not isinstance(owner, str)
+            or not owner
+            or owner not in registry
+            or registry[owner].get("disabled")
+            or not isinstance(members, dict)
+            or members != {owner: {"role": "owner"}}
+        ):
+            _fail_closed()
+
+    identities = {}
+    for name in definitions:
+        resolution = resolve_workspace(config, name)
+        if not resolution["ok"]:
+            _fail_closed()
+        paths = list(resolution["input_paths"])
+        paths.extend(resolution["archive_paths"])
+        paths.extend(resolution["generated_paths"])
+        if resolution["write_file"]:
+            paths.append(resolution["write_file"])
+        for source in resolution["sources"]:
+            paths.append(source["resolved_path"])
+            paths.extend(source["files"])
+        for path in paths:
+            real = os.path.normcase(os.path.realpath(path))
+            keys = [("path", real)]
+            try:
+                info = os.stat(path)
+                if info.st_ino:
+                    keys.append(("inode", info.st_dev, info.st_ino))
+            except FileNotFoundError:
+                pass
+            except OSError:
+                _fail_closed()
+            for key in keys:
+                previous = identities.setdefault(key, set())
+                if any(other != name and (name in personal or other in personal)
+                       for other in previous):
+                    _fail_closed()
+                previous.add(name)
+
+
 def resolve_membership(config, principal, workspace_name=None):
     """Return bounded effective workspace authority for one authenticated user.
 
@@ -53,6 +120,7 @@ def resolve_membership(config, principal, workspace_name=None):
     behavior. For enabled collaboration, malformed configuration, unknown or
     disabled principals, and non-members all fail closed.
     """
+    validate_personal_workspaces(config)
     name = selected_workspace_name(config, workspace_name)
     definitions = iter_workspace_definitions(config)
     definition = definitions.get(name)
@@ -323,6 +391,13 @@ def change_membership(
 ):
     """Apply one owner-guarded member change using configuration CAS."""
     require_workspace_permission(config, actor, "member_admin", workspace_name)
+    definition = iter_workspace_definitions(config).get(workspace_name)
+    if isinstance(definition, dict) and "personal_owner" in definition:
+        raise RemoteAccessError(
+            "WORKSPACE_PERMISSION_DENIED",
+            "Personal workspace membership is managed in server configuration.",
+            403,
+        )
     operation = str(operation or "").strip().lower()
     principal_id = str(principal_id or "").strip()
     if operation not in ("add", "role", "remove"):

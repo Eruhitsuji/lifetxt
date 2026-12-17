@@ -419,3 +419,20 @@ Linux is the official target; other OS are unofficial for this feature.
 Without verified prerequisites, chunk reads fail closed. Existing response
 fields and offset/limit clamping are preserved; other attachment operations
 retain their existing policies.
+
+## Personal workspace isolation
+
+Set `personal_owner` on a named workspace to the ID of its sole configured
+collaboration owner. Give it a separate source file from every other workspace.
+For example, add `"personal_owner": "alice"` to Alice's workspace and configure
+`"collaboration": {"members": {"alice": {"role": "owner"}}}`.
+Personal membership is managed in server configuration. Overlapping physical
+source files are rejected.
+
+Each Web server serves one selected workspace. Run separate authenticated
+collaboration processes for personal and shared workspaces, behind authenticated
+HTTPS or an authenticated encrypted tunnel. Verify that other users cannot access
+the personal workspace. Separately protect attachment, backup, log and other
+storage paths with OS permissions. Existing files and permissions are unchanged.
+Stop the services and review filesystem ownership and configuration when changing
+storage locations.

@@ -1,0 +1,18 @@
+schema_version: 1
+verification:
+  planned: []
+  executed:
+    - type: unit
+      command: python -m unittest tests.test_personal_workspace_isolation tests.test_web_collaboration tests.test_collaboration
+      result: 15 tests passed.
+      status: passed
+review_ledger:
+  - reviewer: Codex
+    review_type: self-review
+    result: Checked source overlap and membership boundaries.
+    completed_at: 2026-12-18
+release_evidence:
+  migration_notes: Existing workspaces remain unchanged without personal_owner.
+  rollback_plan: Revert the PR and review personal workspace configuration before restarting.
+  operations_evidence:
+    - Live deployment verification remains necessary.

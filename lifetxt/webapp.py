@@ -188,6 +188,23 @@ def create_app(paths=None, writable_path=None, config=None, read_only=False):
 
         app.state.writable_path = resolve_write_target(app.state.paths, writable_path)
     app.state.config = config or {}
+    from .collaboration import validate_personal_workspaces
+
+    validate_personal_workspaces(app.state.config)
+    if any(isinstance(d, dict) and "personal_owner" in d
+           for d in (app.state.config.get("workspaces") or {}).values()):
+        from .collaboration import selected_workspace_name, collaboration_enabled
+        from .workspace import resolve_workspace
+
+        selected = selected_workspace_name(app.state.config)
+        remote = app.state.config.get("remote") or {}
+        if not remote.get("enabled") or not collaboration_enabled(app.state.config, selected):
+            raise RuntimeError("Personal workspace isolation requires authenticated collaboration.")
+        manifest = resolve_workspace(app.state.config, selected)
+        expected = {os.path.realpath(p) for p in manifest["input_paths"]}
+        actual = {os.path.realpath(p) for p in app.state.paths}
+        if actual != expected or (not read_only and os.path.realpath(app.state.writable_path) != os.path.realpath(manifest["write_file"] or "")):
+            raise RuntimeError("Server paths must match the selected workspace.")
     preview_scope = capture_named_workspace_scope(app.state.paths, app.state.config)
     clock_path = app.state.config.get("_path")
     clock_config_path = (

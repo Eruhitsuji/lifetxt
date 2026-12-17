@@ -2,6 +2,14 @@ schema_version: 1
 
 traceability:
   chains:
+    - requirement_id: req-web-graph-edge-label-visibility
+      capability_id: cap-graph-link-foundation
+      task_issue: https://github.com/Eruhitsuji/lifetxt/issues/2060
+      pull_request: https://github.com/Eruhitsuji/lifetxt/pull/2059
+      tests_or_evidence:
+        - tests/test_web_ui_regressions_browser.py drives Graph initial navigation and checks that label mode changes do not fetch Graph again.
+      status: in_review
+
     - requirement_id: req-ubuntu-server-deployment-runbook
       capability_id: cap-ubuntu-server-deployment
       task_issue: https://github.com/Eruhitsuji/lifetxt/issues/2057

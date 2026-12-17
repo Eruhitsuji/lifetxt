@@ -238,13 +238,10 @@ try {
     links[href] = await evaluate("location.pathname");
   }
   await command("Emulation.setDeviceMetricsOverride", {width:390, height:844, deviceScaleFactor:1, mobile:true});
-  await command("Page.navigate", {url: baseURL + "/?lang=ja"});
-  for (let attempt = 0; attempt < 100; attempt++) {
-    if (await evaluate('document.readyState === "complete" && typeof loadGraphPanel === "function"')) break;
-    await delay(50);
-  }
-  await evaluate(`(() => {
-    const nativeFetch = window.fetch;
+  // Install the fixture before boot and open Graph through the initial URL.
+  // Switching views while startup is still refreshing can fetch Graph twice.
+  const graphFixture = await command("Page.addScriptToEvaluateOnNewDocument", {source: `(() => {
+    const nativeFetch = window.fetch.bind(window);
     window.__graphLabelRequests = 0;
     const nodes = [
       {id:"drawer-test",title:"Browser fixture"}, {id:"b",title:"表示タイトルの長いノード"},
@@ -260,12 +257,13 @@ try {
       }
       return nativeFetch(url, options);
     };
-    switchWorkspace("graph");
-  })()`);
+  })()`});
+  await command("Page.navigate", {url: baseURL + "/?lang=ja&view=graph"});
   for (let attempt = 0; attempt < 100; attempt++) {
     if (await evaluate('Boolean(document.querySelector("#graph-panel .graph-svg"))')) break;
     await delay(30);
   }
+  await command("Page.removeScriptToEvaluateOnNewDocument", {identifier: graphFixture.identifier});
   await evaluate(`(() => {
     const list = document.querySelector(".graph-relations");
     list.open = true;

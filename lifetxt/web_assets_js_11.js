@@ -146,6 +146,33 @@
       }
     }
 
+    function graphLabelBox(label, x, y, fontSize) {
+      const halfWidth = Array.from(label).length * fontSize / 2 + 3;
+      return {left: x - halfWidth, right: x + halfWidth, top: y - fontSize, bottom: y + 3};
+    }
+
+    function markCrowdedGraphLabels(edges, nodes, width, height) {
+      const occupied = nodes.filter(node => node.labelY !== null).map(node =>
+        graphLabelBox(node.label, node.p.x, node.p.y + node.labelY, 10)
+      );
+      // Keep labels on relationships to the selected root ahead of other edges.
+      const ordered = [...edges].sort((a, b) => Number(b.focused) - Number(a.focused));
+      for (const edge of ordered) {
+        const box = graphLabelBox(edge.label, edge.x, edge.y, 9);
+        const {left, right, top, bottom} = box;
+        edge.crowded = left < 0 || right > width || top < 0 || bottom > height ||
+          nodes.some(({p, radius}) => {
+            const dx = Math.max(left - p.x, 0, p.x - right);
+            const dy = Math.max(top - p.y, 0, p.y - bottom);
+            return Math.hypot(dx, dy) < radius + 2;
+          }) ||
+          occupied.some(other =>
+            left < other.right && right > other.left && top < other.bottom && bottom > other.top
+          );
+        if (!edge.crowded) occupied.push(box);
+      }
+    }
+
     function renderGraphSvg(nodes, edges, options = {}) {
       const compact = !!options.compact;
       const focusId = options.focusId || "";
@@ -174,15 +201,6 @@
         });
       }
       const defs = `<defs><marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="3" orient="auto"><path d="M0,0 L0,6 L7,3 z" fill="#94a3b8"/></marker></defs>`;
-      const edgeHtml = shownEdges.map(e => {
-        const a = positions[String(e.source)];
-        const b = positions[String(e.target)];
-        if (!a || !b) return "";
-        const mx = (a.x + b.x) / 2;
-        const my = (a.y + b.y) / 2;
-        return `<line class="graph-edge" x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}"></line>` +
-          `<text class="graph-edge-label" x="${mx}" y="${my - 4}" text-anchor="middle">${escapeHtml(truncateLabel(e.relation, compact ? 8 : 12))}</text>`;
-      }).join("");
       const shapes = shownNodes.filter(node => positions[String(node.id)]).map(node => {
         const id = String(node.id || "");
         const focused = id === String(focusId);
@@ -191,6 +209,20 @@
         return {node, id, p: positions[String(node.id)], focused, radius, label, labelY: radius + 13};
       });
       if (layout === "force" && !compact) placeForceNodeLabels(shapes, w, h);
+      const edgeShapes = shownEdges.flatMap(edge => {
+        const a = positions[String(edge.source)], b = positions[String(edge.target)];
+        if (!a || !b) return [];
+        return [{
+          a, b, x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 - 4,
+          label: truncateLabel(edge.relation, compact ? 8 : 12),
+          focused: String(edge.source) === String(focusId) || String(edge.target) === String(focusId),
+        }];
+      });
+      if (!compact) markCrowdedGraphLabels(edgeShapes, shapes, w, h);
+      const edgeHtml = edgeShapes.map(({a, b, x, y, label, crowded}) =>
+        `<line class="graph-edge" x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}"></line>` +
+        `<text class="graph-edge-label${crowded ? " graph-edge-label-crowded" : ""}" x="${x}" y="${y}" text-anchor="middle">${escapeHtml(label)}</text>`
+      ).join("");
       const nodeHtml = shapes.map(({node, id, p, radius, label, labelY}) => {
         const missing = !!node.missing;
         const nav = escapeHtml(jsLiteral(id));
@@ -204,7 +236,9 @@
       const more = (nodes || []).length > shownNodes.length
         ? `<text x="${w - 10}" y="${h - 10}" text-anchor="end" fill="#64748b" font-size="10">+${(nodes || []).length - shownNodes.length} more</text>`
         : "";
-      return `<svg class="graph-svg" viewBox="0 0 ${w} ${h}" role="img" aria-label="life.txt dependency graph">${defs}${edgeHtml}${nodeHtml}${more}</svg>`;
+      const labels = ["all", "none"].includes(options.edgeLabels) ? options.edgeLabels : "auto";
+      const labelMode = compact ? "" : ` data-edge-labels="${labels}"`;
+      return `<svg class="graph-svg"${labelMode} viewBox="0 0 ${w} ${h}" role="img" aria-label="life.txt dependency graph">${defs}${edgeHtml}${nodeHtml}${more}</svg>`;
     }
 
     // ── Graph layout presets + SVG/PNG export ─────────────────────
@@ -225,9 +259,14 @@
         b.classList.toggle("active", b.dataset.layout === _graphLayout);
       });
     }
+    function setGraphEdgeLabels(mode) {
+      const svg = document.querySelector("#graph-panel .graph-svg");
+      if (svg) svg.dataset.edgeLabels = mode;
+    }
     const GRAPH_EXPORT_CSS = "svg{background:#ffffff;font-family:sans-serif}" +
       ".graph-edge{stroke:#94a3b8;stroke-width:1.4;marker-end:url(#arrow);opacity:.8}" +
       ".graph-edge-label{fill:#68706a;font-size:9px}" +
+      '[data-edge-labels="auto"] .graph-edge-label-crowded,[data-edge-labels="none"] .graph-edge-label{display:none}' +
       ".graph-node circle{stroke:#fff;stroke-width:2}" +
       ".graph-node text{fill:#202421;font-size:10px;font-weight:700}" +
       ".graph-node.missing circle{fill:#ffffff;stroke:#9ca3af;stroke-dasharray:4 3}" +
@@ -413,7 +452,10 @@
         ))}` : "";
         const byId = new Map(nodes.map(node => [node.id, node]));
         panel.innerHTML = renderGraphRelations(byId, edges, graphRelationsExpanded, graphRelationSearch) +
-          renderGraphSvg(nodes, edges, {focusId: root, layout: _graphLayout}) +
+          renderGraphSvg(nodes, edges, {
+            focusId: root, layout: _graphLayout,
+            edgeLabels: document.getElementById("graph-edge-labels")?.value,
+          }) +
           `<div class="note" style="margin-top:.45rem">${nodes.length} nodes / ${edges.length} edges. Click a node to open it.${escapeHtml(missingNote)}${forceLabelHint}</div>`;
         const filter = panel.querySelector(".graph-relation-filter input");
         const count = panel.querySelector(".graph-relation-count");

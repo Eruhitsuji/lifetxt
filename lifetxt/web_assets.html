@@ -430,6 +430,13 @@ __LIFETXT_WEB_STYLES__  </style>
             <button class="graph-layout-btn" data-layout="lr" onclick="setGraphLayout('lr')" title="Layered left-to-right">LR</button>
             <button class="graph-layout-btn" data-layout="tb" onclick="setGraphLayout('tb')" title="Layered top-to-bottom">TB</button>
             <button class="graph-layout-btn" data-layout="force" onclick="setGraphLayout('force')" title="Force-directed layout (physics simulation)">Force</button>
+            <label class="web-field-label" for="graph-edge-labels"><span>Relationship labels</span>
+              <select id="graph-edge-labels" onchange="setGraphEdgeLabels(this.value)">
+                <option value="auto">Automatic labels</option>
+                <option value="all">Show all labels</option>
+                <option value="none">Hide all labels</option>
+              </select>
+            </label>
             <span style="flex:1"></span>
             <button class="graph-export-btn" onclick="exportGraphSvg()" title="Download graph as SVG"><span data-no-i18n>⇩ SVG</span></button>
             <button class="graph-export-btn" onclick="exportGraphPng()" title="Download graph as PNG"><span data-no-i18n>⇩ PNG</span></button>

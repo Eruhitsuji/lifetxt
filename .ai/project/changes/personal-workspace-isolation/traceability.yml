@@ -3,6 +3,7 @@ links:
   - requirement_id: req-personal-workspace-isolation
     capability_id: cap-ubuntu-server-deployment
     task_issue: https://github.com/Eruhitsuji/lifetxt/issues/2066
+    pull_request: https://github.com/Eruhitsuji/lifetxt/pull/2067
     tests_or_evidence:
       - tests/test_personal_workspace_isolation.py
     status: in_review

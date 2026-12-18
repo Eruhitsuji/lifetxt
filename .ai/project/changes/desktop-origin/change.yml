@@ -18,6 +18,7 @@ scope:
   out_of_scope:
   - Live deployment and data migration
   write_scope:
+  - .github/workflows/desktop-security-tests.yml
   - desktop/src-tauri/src/connections.rs
   - desktop/src-tauri/src/server_url.rs
   - desktop/src-tauri/dist/settings.js

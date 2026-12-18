@@ -1,6 +1,7 @@
 schema_version: 1
 verification:
   planned:
+  - Desktop security tests workflow on Windows, macOS and Linux
   - Independent security and integration review
   - Native Windows/macOS/Linux WebView acceptance and Rust CI
   executed:

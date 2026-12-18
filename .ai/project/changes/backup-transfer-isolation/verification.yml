@@ -1,0 +1,26 @@
+schema_version: 1
+verification:
+  planned:
+  - Independent implementation, security and integration review
+  - Required CI
+  executed:
+  - type: focused-unittest
+    command: python -m unittest tests.test_backup_transfer tests.test_backup_plan tests.test_deployment_profile tests.test_cli_taxonomy tests.test_server_init
+    result: 121 tests run, 1 skipped, all others passed.
+    status: passed
+    requirement_ids:
+    - req-backup-transfer-isolation
+  - type: syntax
+    command: python -m compileall -q lifetxt/_backup_transfer.py tests/test_backup_transfer.py
+    result: Passed.
+    status: passed
+review_ledger:
+- reviewer: Codex
+  review_type: self-review
+  result: Checked redaction, source change detection, retries and compatibility. Independent review pending.
+  completed_at: '2026-12-19'
+release_evidence:
+  migration_notes: No migration or deployment behavior change.
+  rollback_plan: Revert the PR.
+  operations_evidence:
+  - Local fake transport only; no live service accessed.

@@ -1,0 +1,24 @@
+schema_version: 1
+change:
+  id: backup-transfer-isolation
+  title: Isolated backup destination transfers
+  status: implemented
+  change_type: Feature
+  assurance_level: High
+  owner: Eruhitsuji
+  accountable_owner: Eruhitsuji
+  related_issue: https://github.com/Eruhitsuji/lifetxt/issues/2101
+  related_pull_request: https://github.com/Eruhitsuji/lifetxt/pull/2102
+  base_commit: 891d31cdb7f12dc74c069e857a9e769dfeba84d7
+scope:
+  in_scope:
+  - Coordinate explicitly invoked internal transfers and selective retries.
+  out_of_scope:
+  - Scheduler, server-init, public CLI, persistent state, remote verification and restore.
+  write_scope:
+  - lifetxt/_backup_transfer.py
+  - tests/test_backup_transfer.py
+  - docs/deployment/option-follow-up-design.md
+human_approvals_required:
+- Independent implementation, security and integration review
+- Merge authority approval

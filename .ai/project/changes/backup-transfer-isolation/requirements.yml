@@ -1,0 +1,10 @@
+schema_version: 1
+requirements:
+- id: req-backup-transfer-isolation
+  kind: ADDED
+  statement: Separate local verification and per-destination transfer outcomes.
+  acceptance_criteria:
+  - Retry failed destinations without repeating successful transfers in the same session.
+  - Reject duplicate resolved targets and redact transport details.
+  - Keep remote integrity unverified and existing scheduled behavior unchanged.
+  owner: Eruhitsuji

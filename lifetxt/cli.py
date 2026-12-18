@@ -4159,6 +4159,17 @@ def build_parser():
     )
     server_update_cmd.set_defaults(func=command_server_update)
 
+    profile_cmd = subparsers.add_parser(
+        "server-profile", help="Show a read-only deployment profile plan."
+    )
+    profile_cmd.add_argument(
+        "--mode", choices=("beginner-local", "dedicated-ubuntu", "cloud-vm", "team"),
+        default="beginner-local", help="Deployment profile (default: beginner-local).",
+    )
+    profile_cmd.add_argument("--server-config", metavar="PATH", help="Dedicated server JSON configuration.")
+    profile_cmd.add_argument("--format", choices=("text", "json"), default="text")
+    profile_cmd.set_defaults(func=command_server_profile)
+
     server_init_cmd = subparsers.add_parser(
         "server-init",
         help=(
@@ -10346,6 +10357,30 @@ def _format_server_init_step(step):
     if step["kind"] == "health":
         return "check health %s" % step["url"]
     return "%s %s" % (step.get("kind", "step"), step)
+
+
+def command_server_profile(args):
+    """Display a sanitized plan without applying deployment changes."""
+    from .deployment_profile import plan_profile
+
+    report, code = plan_profile(args.mode, args.server_config)
+    if args.format == "json":
+        write_text(None, json.dumps(report, ensure_ascii=False, indent=2) + "\n")
+    else:
+        lines = []
+        for key, value in report.items():
+            if key == "optional_features":
+                lines.append("Optional features (manual setup): " + ", ".join(
+                    item["name"] for item in value
+                ))
+            elif isinstance(value, dict):
+                lines.append(key + ": " + ", ".join(f"{k}={v}" for k, v in value.items()))
+            elif isinstance(value, list):
+                lines.append(key + ": " + ", ".join(value))
+            else:
+                lines.append(f"{key}: {value}")
+        write_text(None, "\n".join(lines) + "\n")
+    return code
 
 
 def command_server_init(args):

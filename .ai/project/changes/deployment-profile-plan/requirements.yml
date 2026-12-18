@@ -1,0 +1,10 @@
+schema_version: 1
+requirements:
+- id: req-deployment-profile-plan
+  kind: ADDED
+  statement: Display a sanitized read-only deployment profile plan.
+  acceptance_criteria:
+  - Default to beginner-local without starting services.
+  - Validate dedicated configuration and summarize artifact conflicts.
+  - Reject unsupported modes and omit secret values.
+  owner: Eruhitsuji

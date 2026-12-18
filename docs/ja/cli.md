@@ -252,7 +252,7 @@ audience、そしてこの表と同じカテゴリ分類を表示します。
 | Structure / Data Integrity | `check`、`integrity`、`maintenance`、`storage`、`ids`、`links`、`backlinks`、`sources`、`tag`、`lint`、`deps`、`diff`、`snapshot`、`undo`、`cleanup`、`files` |
 | Import / Export / Reports | `convert`、`import`、`export`、`import-ics`、`sync-ics`、`to-json`、`to-jsonl`、`to-csv`、`from-json`、`from-jsonl`、`from-csv`、`from-markdown`、`from-todo`、`to-ics`、`markdown`、`stats`、`plot`、`export-heatmap`、`standup`、`invoice`、`share`、`digest`、`report` |
 | Interfaces / Integration | `tui`、`fzf`、`web`、`serve`、`mcp`、`ai`、`completion`、`git-hook`、`watch`、`remote` |
-| Workspace / Configuration / Safety | `config`、`workspace`、`path`、`doctor`、`format`、`safety`、`capabilities`、`attachment`、`update`、`update-check`、`server-init`、`server-update`、`server-report`、`git-commit-worker`、`backup` |
+| Workspace / Configuration / Safety | `config`、`workspace`、`path`、`doctor`、`format`、`safety`、`capabilities`、`attachment`、`update`、`update-check`、`server-init`、`server-profile`、`server-update`、`server-report`、`git-commit-worker`、`backup` |
 | Personal Context | `context`、`memory`、`decisions`、`decision-review`、`change-feed`、`future-intent` |
 | Advanced / Experimental | `archive`、`batch`、`encrypt`、`decrypt`、`migrate`、`template`、`demo`、`vm`、`rrule` |
 
@@ -3593,3 +3593,16 @@ Bearer認証や`--insecure-public`は通信を暗号化しません。`serve`/`w
 ### 人間向け手順定義（`procedure`）
 
 読み取り専用の`procedure show FILE --id ROOT`と`procedure graph FILE --id ROOT --format text|mermaid|dot`でopt-in手順を検証・表示できます。例・上限・診断は[人間向け手順書](procedure-guidance.md)を参照してください。`procedure run start|show|next|choose|pause|resume|finish|abandon`で、別のCAS/eventログを使った人間向け案内も利用できます。必須のrevision/actor/request/step前提はguideを参照してください。
+
+### 構築モードの計画表示
+
+`lifetxt server-profile` は既定で簡単ローカルの計画を表示します。構築やサービス操作は行いません。
+
+```sh
+lifetxt server-profile
+lifetxt server-profile --mode dedicated-ubuntu --server-config server.json --format json
+```
+
+専用 Ubuntu では既存の `server-init` 設定を検証し、作成・同一・競合する成果物の件数を表示します。設定不足、競合、未対応の `cloud-vm` / `team` は非ゼロで終了します。設定値や生成内容は表示しません。
+
+簡単ローカルの実際の起動はリポジトリから `python3 scripts/local_server.py` を実行してください。ローカルバックアップは同一 PC のスナップショットです。VPN、HTTPS、遠隔バックアップ、メール、ICS の自動設定やデータ移行は行いません。専用構築の適用は別途 `server-init` の手順を確認してください。

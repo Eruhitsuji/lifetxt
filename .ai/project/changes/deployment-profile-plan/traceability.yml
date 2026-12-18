@@ -1,0 +1,14 @@
+schema_version: 1
+links:
+- requirement_id: req-deployment-profile-plan
+  capability_id: cap-ubuntu-server-deployment
+  task_issue: https://github.com/Eruhitsuji/lifetxt/issues/2092
+  pull_request: https://github.com/Eruhitsuji/lifetxt/pull/2093
+  tests_or_evidence:
+  - tests/test_deployment_profile.py
+  - tests/test_server_init.py
+  - docs/ja/cli.md
+  - docs/en/cli.md
+  status: in_review
+gaps:
+- Live deployments and cloud integrations are outside scope.

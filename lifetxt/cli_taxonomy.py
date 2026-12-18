@@ -422,6 +422,7 @@ CATEGORIES = OrderedDict(
                     "update",
                     "update-check",
                     "server-init",
+                    "server-profile",
                     "server-update",
                     "server-report",
                     "git-commit-worker",

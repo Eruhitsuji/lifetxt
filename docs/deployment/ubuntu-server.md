@@ -16,6 +16,8 @@ or the [Japanese quickstart](../ja/distribution.md#ubuntu-でローカルサー�
 It sets up a Web server in your systemd user session.
 For a dedicated AWS VM, follow the [AWS EC2 deployment guide](aws-ec2.md).
 
+For a cross-cutting comparison of localhost/VPN/HTTPS, Google Drive/S3 backups, email notifications, emailed reports, and calendar synchronization, see the [deployment options matrix (Japanese)](server-options-matrix.md). It distinguishes automatically generated artifacts from manual integrations and unimplemented features.
+
 ## What is normative, recommended, and example-only
 
 - **Normative** (do this, or accept the consequence documented alongside

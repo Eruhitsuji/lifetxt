@@ -2,6 +2,18 @@ schema_version: 1
 
 traceability:
   chains:
+    - requirement_id: req-server-options-deployment-matrix
+      capability_id: cap-ubuntu-server-deployment
+      task_issue: https://github.com/Eruhitsuji/lifetxt/issues/2083
+      pull_request: pending
+      changed_files_or_scope:
+        - docs/deployment/server-options-matrix.md
+        - docs/deployment/ubuntu-server.md
+        - .ai/project/TRACEABILITY.yml
+      tests_or_evidence:
+        - Static implementation audit of server_init.py, backup and report interfaces, and web transport policy
+        - Manual document consistency check; real deployment matrix testing not yet performed
+      status: in_review
     - requirement_id: req-web-standalone-origin
       capability_id: cap-web-secure-transport
       task_issue: https://github.com/Eruhitsuji/lifetxt/issues/2061

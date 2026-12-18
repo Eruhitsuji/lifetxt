@@ -1,6 +1,7 @@
 schema_version: 1
 verification:
   planned:
+  - Re-run Chromium proxy contract after preserving the public Host in its fixture.
   - Independent security and integration review
   - Native Windows/macOS/Linux WebView acceptance and Rust CI
   executed:

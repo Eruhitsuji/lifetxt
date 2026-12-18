@@ -178,6 +178,9 @@ class RevisionProxyBrowserTests(support.RevisionBrowserTests):
                         for k, v in self.headers.items()
                         if k.lower() not in {"host", "connection", "content-length"}
                     }
+                    # Preserve the public authority at the trusted test proxy.
+                    # The backend socket port differs from the browser's origin.
+                    headers["Host"] = "127.0.0.1:%d" % self.server.server_port
                     if (
                         fault == "missing"
                         and self.command == "POST"

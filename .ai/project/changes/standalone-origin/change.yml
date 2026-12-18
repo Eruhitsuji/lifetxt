@@ -18,6 +18,7 @@ scope:
   out_of_scope:
   - Live deployment and data migration
   write_scope:
+  - tests/test_web_revision_proxy_browser.py
   - lifetxt/webapp.py
   - tests/test_web_standalone_boundary.py
   - docs/en/web-transport-security.md

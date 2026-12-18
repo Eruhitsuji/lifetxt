@@ -3618,3 +3618,15 @@ lifetxt server-profile --mode dedicated-ubuntu --server-config server.json \
 ```
 
 `--access` と `--proxy` は各一つを選択します。複数の保存先やサービスは `--backup` と `--enable` を繰り返してください。既定は loopback のみです。簡単ローカルでは外部 Web 接続とプロキシを拒否します。公開 HTTPS には明示的なセキュリティ承認が必要です。現行 server-init は単一 remote と単一 ICS に対応しています。メール watcher の管理と複数転送には別実装が必要です。[設計案](../deployment/option-follow-up-design.md)も参照してください。
+
+### バックアップ保存先の事前検証
+
+`server-profile --backup-plan PATH` は JSON の `backup_schedule` をオフラインで検証します。
+
+```sh
+lifetxt server-profile --backup-plan server.json --format json
+```
+
+旧形式の `remote` と提案形式の `remotes` を検証できます。複数形式の各項目は `name`、`backend: "rclone"`、`target_env` を指定します。環境変数名は英大文字・数字・アンダースコアを使用し、先頭は英大文字またはアンダースコアです。識別名は小文字英字から始まる英小文字・数字・`_`・`-` の最大64文字です。
+
+検証は環境変数の値や接続先を読み取りません。結果に設定値やファイル名を表示しません。新形式は計画案であり、現時点の `server-init` は複数転送を生成しません。検証成功は遠隔接続や復元の成功を保証しません。

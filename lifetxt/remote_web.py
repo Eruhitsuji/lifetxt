@@ -180,7 +180,10 @@ def install_remote_web():
             validate_remote_storage(app.state.config, app.state.paths, writable_path)
         app.state.remote_session_store = BrowserSessionStore()
         principal_limiter = RateLimiter()
-        login_limiter = RateLimiter()
+        from .login_limiter import BrowserLoginLimiter
+
+        login_limiter = BrowserLoginLimiter()
+        app.state.browser_login_limiter = login_limiter
         backup_run_store = BackupRunStore()
         app.state.remote_backup_run_store = backup_run_store
 
@@ -227,7 +230,7 @@ def install_remote_web():
                             404,
                         )
                     login_limiter.check(
-                        "login:%s" % host,
+                        host,
                         int(
                             _remote(app.state.config).get(
                                 "browser_login_rate_limit_per_minute"
@@ -895,7 +898,7 @@ def install_remote_web():
 
         from .web_collaboration import install_standard_web_collaboration
 
-        install_standard_web_collaboration(app, app.state.remote_session_store)
+        install_standard_web_collaboration(app, app.state.remote_session_store, login_limiter)
         return app
 
     webapp.create_app = create_app

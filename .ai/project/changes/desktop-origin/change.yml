@@ -1,0 +1,29 @@
+schema_version: 1
+change:
+  id: desktop-origin
+  title: Desktop selected server origin
+  status: implemented
+  change_type: Security
+  assurance_level: High
+  owner: Eruhitsuji
+  accountable_owner: Eruhitsuji
+  related_issue: https://github.com/Eruhitsuji/lifetxt/issues/2062
+  related_pull_request: https://github.com/Eruhitsuji/lifetxt/pull/2082
+  base_commit: b777260176a7286cc9a564f5166a39c562d84889
+scope:
+  in_scope:
+  - Allow navigation only within the selected origin.
+  - Preserve HTTP profiles with a warning and normal certificate verification.
+  - Keep notification requests on the selected server without redirects.
+  out_of_scope:
+  - Live deployment and data migration
+  write_scope:
+  - .github/workflows/desktop-security-tests.yml
+  - desktop/src-tauri/src/connections.rs
+  - desktop/src-tauri/src/server_url.rs
+  - desktop/src-tauri/dist/settings.js
+  - desktop/src-tauri/dist/settings.html
+  - desktop/README.md
+human_approvals_required:
+- Independent security and integration review
+- Merge authority approval

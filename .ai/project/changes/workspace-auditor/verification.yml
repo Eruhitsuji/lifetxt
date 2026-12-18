@@ -1,0 +1,30 @@
+schema_version: 1
+verification:
+  planned:
+  - Independent security and integration review
+  - Native Windows/macOS/Linux WebView acceptance and Rust CI
+  executed:
+  - type: focused-python-regression
+    command: Python unittest with lifetxt.bootstrap_legacy_surfaces and 20 focused
+      modules
+    result: 228 tests passed.
+    status: passed
+    requirement_ids:
+    - req-workspace-membership-auditor
+  - type: javascript-syntax
+    command: node --check desktop/src-tauri/dist/settings.js
+    result: Passed.
+    status: passed
+    requirement_ids:
+    - req-workspace-membership-auditor
+review_ledger:
+- reviewer: Codex
+  review_type: self-review
+  result: Reviewed permission boundaries and compatibility. Independent review pending.
+  completed_at: '2026-12-18'
+release_evidence:
+  migration_notes: Existing profiles and workspaces remain compatible.
+  rollback_plan: Revert PR; remove auditor assignments before downgrade.
+  operations_evidence:
+  - Existing audit logging is best effort and may rotate. Server administrators retain
+    access to logs.

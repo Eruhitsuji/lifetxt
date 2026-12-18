@@ -1,0 +1,28 @@
+schema_version: 1
+change:
+  id: standalone-origin
+  title: Standalone browser origin protection
+  status: implemented
+  change_type: Security
+  assurance_level: High
+  owner: Eruhitsuji
+  accountable_owner: Eruhitsuji
+  related_issue: https://github.com/Eruhitsuji/lifetxt/issues/2061
+  related_pull_request: https://github.com/Eruhitsuji/lifetxt/pull/2082
+  base_commit: b777260176a7286cc9a564f5166a39c562d84889
+scope:
+  in_scope:
+  - Reject malformed or duplicate Host and unlisted configured hosts.
+  - Require same effective origin on unsafe standalone browser requests.
+  - Preserve originless clients and dedicated upload and collaboration checks.
+  out_of_scope:
+  - Live deployment and data migration
+  write_scope:
+  - tests/test_web_revision_proxy_browser.py
+  - lifetxt/webapp.py
+  - tests/test_web_standalone_boundary.py
+  - docs/en/web-transport-security.md
+  - docs/ja/web-transport-security.md
+human_approvals_required:
+- Independent security and integration review
+- Merge authority approval

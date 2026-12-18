@@ -40,12 +40,36 @@ pub fn validate(address: &str) -> Result<Url, &'static str> {
     Url::parse(address).map_err(|_| USAGE)
 }
 
+/// Only top-level navigation within the explicitly selected server is allowed.
+pub fn same_server(selected: &Url, destination: &Url) -> bool {
+    matches!(destination.scheme(), "http" | "https")
+        && destination.username().is_empty()
+        && destination.password().is_none()
+        && selected.origin() == destination.origin()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
 
     fn parse_args(args: &[&str]) -> Result<Option<Url>, &'static str> {
         parse(args.iter().copied().map(OsString::from))
+    }
+
+    #[test]
+    fn navigation_stays_on_selected_origin() {
+        let selected = Url::parse("https://office.example:8443/life/").unwrap();
+        for (address, allowed) in [
+            ("https://office.example:8443/login", true),
+            ("https://office.example:8443/life/desk", true),
+            ("https://office.example/", false),
+            ("http://office.example:8443/", false),
+            ("https://other.example:8443/", false),
+            ("https://user@office.example:8443/", false),
+            ("file:///tmp/a", false),
+        ] {
+            assert_eq!(same_server(&selected, &Url::parse(address).unwrap()), allowed);
+        }
     }
 
     #[test]

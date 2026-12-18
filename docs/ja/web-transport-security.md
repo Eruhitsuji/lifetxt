@@ -110,3 +110,15 @@ responseやgrant発行endpointにもno-storeを設定し、shared/proxy/CDN/serv
 [Ubuntu配置手順](../deployment/ubuntu-server.md)も参照してください。
 proxyの機構は公式の[Uvicorn設定](https://www.uvicorn.org/settings/)と
 [nginx header設定](https://nginx.org/en/docs/http/ngx_http_proxy_module.html#proxy_set_header)を参照します。
+
+## 単独 Web のブラウザー書き込み
+
+書き込み時の Origin は信頼済みプロキシを考慮した scheme・host・port と一致する必要があります。
+cross-site と same-site の Fetch Metadata は拒否します。Origin のない CLI は引き続き利用できます。
+DNS リバインディング対策には `web.allowed_hosts` を設定してください。添付と共有ログインには専用の検証が適用されます。
+
+Desktop のリモート接続は HTTPS と OS が信頼する証明書を推奨します。
+既存の HTTP プロファイルは利用できますが、通信は暗号化されません。
+接続先の scheme・host・port を変更する画面遷移は拒否されます。
+通知 API は選択した接続先を使用し、HTTP リダイレクトを追跡しません。
+証明書エラー時は OS の信頼設定とサーバ証明書を確認してください。

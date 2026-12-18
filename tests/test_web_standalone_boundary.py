@@ -119,3 +119,55 @@ class AllowedHostsTests(unittest.TestCase):
         r = c.post("/api/items/raw", json={"line": "[ ] T x"}, headers={"Host": "localhost", "Origin": "http://evil.test"})
         self.assertEqual(r.status_code, 403)
         self.assertEqual(r.json()["error"], "ORIGIN_NOT_ALLOWED")
+
+
+@unittest.skipIf(TestClient is None, "Web dependencies are not installed")
+class StandaloneOriginTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.path = Path(self.temp.name) / "life.txt"
+        self.path.write_text(TEXT, encoding="utf-8")
+        self.client = TestClient(create_app([self.path], self.path, config={}))
+
+    def test_origin_comparison_includes_scheme_port_and_ipv6(self):
+        for host, origin, expected in (
+            ("localhost:8000", "http://localhost:8000", 200),
+            ("localhost:8000", "https://localhost:8000", 403),
+            ("localhost:8000", "http://localhost:8001", 403),
+            ("[::1]:8000", "http://[::1]:8000", 200),
+            ("127.0.0.1", "http://127.0.0.1:80", 200),
+            ("localhost", "null", 403),
+        ):
+            with self.subTest(host=host, origin=origin):
+                response = self.client.post("/api/check-line", json={"line": "[ ] T x"},
+                                            headers={"Host": host, "Origin": origin})
+                self.assertEqual(response.status_code, expected)
+
+    def test_cross_site_and_spoofed_forwarding_are_denied_before_write(self):
+        for headers in (
+            {"Sec-Fetch-Site": "cross-site"},
+            {"Sec-Fetch-Site": "same-site"},
+            {"Origin": "https://evil.test", "X-Forwarded-Host": "evil.test",
+             "X-Forwarded-Proto": "https"},
+        ):
+            response = self.client.post("/api/items/raw", json={"line": "[ ] T x"},
+                                        headers=headers)
+            self.assertEqual(response.status_code, 403)
+        self.assertEqual(self.path.read_text(encoding="utf-8"), TEXT)
+
+    def test_invalid_and_duplicate_hosts_are_rejected(self):
+        for headers in (
+            {"Host": "localhost:bad"},
+            {"Host": "[::1"},
+            [("Host", "localhost"), ("Host", "evil.test")],
+        ):
+            self.assertEqual(self.client.get("/api/health", headers=headers).status_code, 421)
+
+    def test_originless_cli_and_trusted_proxy_remain_supported(self):
+        self.assertEqual(self.client.post("/api/check-line", json={"line": "[ ] T x"}).status_code, 200)
+        app = create_app([self.path], self.path, config={"remote": {"trusted_proxies": ["127.0.0.1/32"]}})
+        client = TestClient(app, client=("127.0.0.1", 1234))
+        headers = {"Host": "backend:8000", "X-Forwarded-Host": "public.example:8443",
+                   "X-Forwarded-Proto": "https", "Origin": "https://public.example:8443"}
+        self.assertEqual(client.post("/api/check-line", json={"line": "[ ] T x"}, headers=headers).status_code, 200)

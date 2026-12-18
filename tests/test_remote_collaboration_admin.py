@@ -226,6 +226,58 @@ class RemoteCollaborationAdminTests(unittest.TestCase):
         self.assertNotIn(self.temp.name, audit)
         self.assertNotIn('"token_env"', audit)
 
+    def test_workspace_auditor_is_isolated_and_cannot_administer(self):
+        current = load_config(self.config_path)
+        for principal in current["remote"]["principals"]:
+            if principal["id"] == "dave":
+                principal["token_env"] = "COLLAB_AUDITOR_TOKEN"
+        write_config(self.config_path, current, expected_revision=config_revision(self.config_path),
+                     require_revision=True)
+        os.environ["COLLAB_AUDITOR_TOKEN"] = "auditor-secret"
+        self.addCleanup(os.environ.pop, "COLLAB_AUDITOR_TOKEN", None)
+        revision = self.roster().json()["config_revision"]
+        self.assertEqual(200, self.mutate("add", "dave", "auditor", revision).status_code)
+        headers = dict(self.v2, Authorization="Bearer auditor-secret")
+        url = "/api/remote/v1/workspace/audit?workspace=team"
+        response = self.client.get(url, headers=headers)
+        self.assertEqual(200, response.status_code, response.text)
+        events = response.json()["events"]
+        self.assertTrue(any(e["action"] == "member.add" and e["target_role"] == "auditor" for e in events))
+        self.assertNotIn("secret", response.text)
+        for path in ("/api/remote/v1/snapshot", "/api/remote/v1/audit",
+                     "/api/items", "/api/remote/v1/workspace/members?workspace=team"):
+            self.assertEqual(403, self.client.get(path, headers=headers).status_code, path)
+        self.assertEqual(403, self.mutate("remove", "bob", revision=revision, headers=headers).status_code)
+        self.assertEqual(403, self.client.get(url, headers=self.owner).status_code)
+        self.assertEqual(404, self.client.get(url.replace("team", "other"), headers=headers).status_code)
+        with open(self.audit_path, "a", encoding="utf-8") as handle:
+            handle.write('{"schema":"remote-audit-event-v1.schema.json","action":"member.add",'
+                         '"at":"2026-12-18T00:00:00Z","detail":{"workspace_id":"other",'
+                         '"target_principal":"private"}}\n')
+            handle.write("invalid json\n")
+        self.assertNotIn("private", self.client.get(url, headers=headers).text)
+        revision = self.roster().json()["config_revision"]
+        self.assertEqual(200, self.mutate("remove", "dave", revision=revision).status_code)
+        self.assertEqual(403, self.client.get(url, headers=headers).status_code)
+
+    def test_auditor_requires_read_scope_and_configured_log(self):
+        current = load_config(self.config_path)
+        current["workspaces"]["team"]["collaboration"]["members"]["dave"] = {"role": "auditor"}
+        current["remote"].pop("audit_log")
+        write_config(self.config_path, current, expected_revision=config_revision(self.config_path),
+                     require_revision=True)
+        from lifetxt.collaboration import workspace_membership_audit
+        from lifetxt.remote_access import RemoteAccessError, principal_registry
+        fresh = load_config(self.config_path)
+        auditor = principal_registry(fresh)["dave"]
+        with self.assertRaises(RemoteAccessError) as error:
+            workspace_membership_audit(fresh, auditor, "team")
+        self.assertEqual("AUDIT_UNAVAILABLE", error.exception.code)
+        auditor["scopes"] = []
+        with self.assertRaises(RemoteAccessError) as error:
+            workspace_membership_audit(fresh, auditor, "team")
+        self.assertEqual("WORKSPACE_PERMISSION_DENIED", error.exception.code)
+
 
 if __name__ == "__main__":
     unittest.main()

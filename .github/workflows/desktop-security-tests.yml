@@ -1,0 +1,35 @@
+name: Desktop security tests
+
+on:
+  pull_request:
+    paths:
+      - 'desktop/src-tauri/**'
+      - '.github/workflows/desktop-security-tests.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  desktop:
+    name: Desktop Rust tests (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Install Linux WebView dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf
+      - name: Prepare test-only resource placeholder
+        run: python -c "from pathlib import Path; Path('desktop/src-tauri/resources/bin/test-placeholder.txt').write_text('test only')"
+      - name: Run Rust tests
+        working-directory: desktop/src-tauri
+        run: cargo test --locked

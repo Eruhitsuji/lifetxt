@@ -18,11 +18,12 @@ from .workspace import (
 )
 
 
-WORKSPACE_ROLES = frozenset(("owner", "editor", "viewer"))
+WORKSPACE_ROLES = frozenset(("owner", "editor", "viewer", "auditor"))
 ROLE_OPERATIONS = {
     "owner": frozenset(("read", "write", "member_admin")),
     "editor": frozenset(("read", "write")),
     "viewer": frozenset(("read",)),
+    "auditor": frozenset(("audit_review",)),
 }
 
 
@@ -183,6 +184,8 @@ def resolve_membership(config, principal, workspace_name=None):
             ),
         )
     )
+    if role == "auditor":
+        permissions["audit_review"] = "read" in scopes
     import hashlib
 
     workspace_id = hashlib.sha256(
@@ -248,7 +251,7 @@ def config_membership_diagnostics(config):
                     "error",
                     "C020",
                     "Workspace collaboration must be an object containing only 'members'.",
-                    "Use collaboration: {members: {principal_id: {role: owner|editor|viewer}}}.",
+                    "Use collaboration: {members: {principal_id: {role: owner|editor|viewer|auditor}}}.",
                     base,
                 )
             )
@@ -289,7 +292,7 @@ def config_membership_diagnostics(config):
                     diagnostic(
                         "error",
                         "C022",
-                        "Workspace member role must be owner, editor, or viewer.",
+                        "Workspace member role must be owner, editor, viewer, or auditor.",
                         "Use exactly one supported role for each member.",
                         path,
                     )
@@ -413,7 +416,7 @@ def change_membership(
     if operation in ("add", "role") and role not in WORKSPACE_ROLES:
         raise RemoteAccessError(
             "WORKSPACE_MEMBER_ROLE_INVALID",
-            "role must be owner, editor, or viewer.",
+            "role must be owner, editor, viewer, or auditor.",
             400,
         )
     registry = principal_registry(config)
@@ -541,3 +544,55 @@ def change_membership(
             ("revision_after", revision),
         )
     ), candidate
+
+
+def workspace_membership_audit(config, principal, workspace_name, limit=200):
+    """Read only membership events belonging to this auditor's workspace."""
+    import json
+    import os
+
+    membership = require_workspace_permission(config, principal, "audit_review", workspace_name)
+    remote = (config or {}).get("remote") or {}
+    path = remote.get("audit_log")
+    if not path:
+        raise RemoteAccessError("AUDIT_UNAVAILABLE", "Workspace audit log is not configured.", 503)
+    rows = []
+    try:
+        # Read a bounded tail. Discard a potentially partial first line.
+        with open(os.path.expanduser(str(path)), "rb") as handle:
+            handle.seek(0, os.SEEK_END)
+            size = handle.tell()
+            offset = max(0, size - 8 * 1024 * 1024)
+            handle.seek(offset)
+            if offset:
+                handle.readline()
+            for line in handle:
+                try:
+                    event = json.loads(line)
+                    detail = event.get("detail") or {}
+                    if (not isinstance(detail, dict)
+                        or event.get("schema") != "remote-audit-event-v1.schema.json"
+                        or event.get("action") not in ("member.add", "member.role", "member.remove")
+                        or detail.get("workspace_id") != membership["workspace_id"]):
+                        continue
+                    def safe_id(value):
+                        return value if isinstance(value, str) and re.fullmatch(r"[\w.:-]{1,128}", value) else None
+                    at = event.get("at")
+                    if not isinstance(at, str) or not re.fullmatch(r"[0-9T:+.Z-]{10,40}", at):
+                        continue
+                    outcome = event.get("outcome")
+                    rows.append({
+                        "at": at,
+                        "action": event["action"],
+                        "principal": safe_id(event.get("principal")),
+                        "target_principal": safe_id(detail.get("target_principal")),
+                        "target_role": detail.get("target_role") if detail.get("target_role") in WORKSPACE_ROLES else None,
+                        "outcome": outcome if type(outcome) is int else None,
+                    })
+                    if len(rows) > limit:
+                        del rows[0]
+                except (ValueError, TypeError, AttributeError):
+                    continue
+    except OSError:
+        raise RemoteAccessError("AUDIT_UNAVAILABLE", "Workspace audit log cannot be read.", 503)
+    return {"workspace": workspace_name, "events": list(reversed(rows)), "count": len(rows)}

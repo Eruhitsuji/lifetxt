@@ -1,0 +1,10 @@
+schema_version: 1
+requirements:
+- id: req-desktop-selected-origin
+  kind: MODIFIED
+  statement: Desktop selected server origin
+  acceptance_criteria:
+  - Allow navigation only within the selected origin.
+  - Preserve HTTP profiles with a warning and normal certificate verification.
+  - Keep notification requests on the selected server without redirects.
+  owner: Eruhitsuji

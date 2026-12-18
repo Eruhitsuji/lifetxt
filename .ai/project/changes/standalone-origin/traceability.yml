@@ -1,0 +1,15 @@
+schema_version: 1
+links:
+- requirement_id: req-web-standalone-origin
+  capability_id: cap-web-secure-transport
+  task_issue: https://github.com/Eruhitsuji/lifetxt/issues/2061
+  pull_request: https://github.com/Eruhitsuji/lifetxt/pull/2082
+  tests_or_evidence:
+  - lifetxt/webapp.py
+  - tests/test_web_standalone_boundary.py
+  - docs/en/web-transport-security.md
+  - docs/ja/web-transport-security.md
+  status: in_review
+gaps:
+- Opt-in host allowlist remains necessary for DNS rebinding protection.
+- Independent security and integration review and merge approval pending.

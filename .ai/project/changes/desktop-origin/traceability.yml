@@ -1,0 +1,17 @@
+schema_version: 1
+links:
+- requirement_id: req-desktop-selected-origin
+  capability_id: cap-desktop-app-companion-shell
+  task_issue: https://github.com/Eruhitsuji/lifetxt/issues/2062
+  pull_request: https://github.com/Eruhitsuji/lifetxt/pull/2082
+  tests_or_evidence:
+  - desktop/src-tauri/src/connections.rs
+  - desktop/src-tauri/src/server_url.rs
+  - desktop/src-tauri/dist/settings.js
+  - desktop/src-tauri/dist/settings.html
+  - desktop/README.md
+  status: in_review
+gaps:
+- Native WebView certificate and navigation verification remains required on Windows,
+  macOS and Linux.
+- Independent security and integration review and merge approval pending.

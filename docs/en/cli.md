@@ -4627,3 +4627,16 @@ See [Web transport security](web-transport-security.md) for deployment and upgra
 ### Human procedure definitions (`procedure`)
 
 Read-only `procedure show FILE --id ROOT` and `procedure graph FILE --id ROOT --format text|mermaid|dot` validate and display an opt-in procedure. See [Human procedure guidance](procedure-guidance.md) for examples, limits and diagnostics. Local `procedure run start|show|next|choose|pause|resume|finish|abandon` provides explicit human guidance with a separate CAS/event log; see the guide for mandatory revision/actor/request/step preconditions.
+
+### Deployment profile plans
+
+`lifetxt server-profile` displays the default beginner-local plan. It never starts services or applies changes.
+
+```sh
+lifetxt server-profile
+lifetxt server-profile --mode dedicated-ubuntu --server-config server.json --format json
+```
+
+The dedicated Ubuntu profile validates the existing `server-init` configuration and reports counts of created, identical, and conflicting artifacts. Missing configuration, conflicts, and unsupported `cloud-vm` or `team` modes return a nonzero exit code. Configuration values and generated contents are omitted.
+
+To start the local server, run `python3 scripts/local_server.py` from the repository. Its local backup is a snapshot on the same PC. VPN, HTTPS, off-host backups, email, ICS and data migration are not automatically configured. Review the separate `server-init` procedure before applying a dedicated deployment.

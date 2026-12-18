@@ -1,0 +1,27 @@
+schema_version: 1
+change:
+  id: deployment-profile-plan
+  title: Read-only deployment profile planning
+  status: implemented
+  change_type: Feature
+  assurance_level: High
+  owner: Eruhitsuji
+  accountable_owner: Eruhitsuji
+  related_issue: https://github.com/Eruhitsuji/lifetxt/issues/2092
+  related_pull_request: https://github.com/Eruhitsuji/lifetxt/pull/2093
+  base_commit: 883098b35ff9483853a5ab30deda21f324b229cb
+scope:
+  in_scope:
+  - Select a deployment profile and display a read-only plan.
+  - Reuse server-init validation and artifact classification.
+  out_of_scope:
+  - Applying plans, live deployment, external setup and migration.
+  write_scope:
+  - lifetxt/cli.py
+  - lifetxt/deployment_profile.py
+  - tests/test_deployment_profile.py
+  - docs/ja/cli.md
+  - docs/en/cli.md
+human_approvals_required:
+- Independent implementation, security and integration review
+- Merge authority approval

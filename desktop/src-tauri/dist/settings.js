@@ -36,6 +36,7 @@ function renderLanguage(data) {
   document.documentElement.lang = japanese ? "ja" : "en";
   document.title = japanese ? "lifetxt デスクトップ設定" : "lifetxt Desktop Settings";
   byId("language").value = data.language;
+  updateTransportWarning();
   for (const [node, english] of labels) node.textContent = japanese ? node.dataset.ja : english;
   byId("profiles").options[0].textContent = translated("New connection");
   byId("startup-profile").options[0].textContent = translated("Local workspace");
@@ -111,10 +112,22 @@ function syncProfileButtons() {
   byId("reconnect").disabled = !byId("active-connection").dataset.remote;
 }
 
+function updateTransportWarning() {
+  let http = false;
+  try {
+    const url = new URL(byId("profile-url").value);
+    http = url.protocol === "http:";
+  } catch {}
+  byId("http-warning").hidden = !http;
+}
+
+byId("profile-url").addEventListener("input", updateTransportWarning);
+
 function selectProfile(name) {
   byId("profiles").value = name;
   byId("profile-name").value = name;
   byId("profile-url").value = Object.hasOwn(profiles, name) ? profiles[name] : "";
+  updateTransportWarning();
   syncProfileButtons();
 }
 

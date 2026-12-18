@@ -106,19 +106,37 @@ pub fn notification_url(server: &Url) -> Url {
 }
 
 pub fn open_remote(app: &AppHandle, url: Url, preferences: &Preferences) -> tauri::Result<()> {
-    let window = if let Some(window) = app.get_webview_window("remote") {
-        window.navigate(url.clone())?;
-        window
-    } else {
-        let mut config = app.config().app.windows[0].clone();
-        config.label = "remote".into();
-        config.url = WebviewUrl::External(url.clone());
-        let window = WebviewWindowBuilder::from_config(app, &config)?
-            .always_on_top(preferences.always_on_top())
-            .visible(false)
-            .build()?;
-        window_state::restore(&window, preferences);
-        window
+    // Navigation callbacks consult the selected origin, including on reconnect.
+    let previous = app.state::<ActiveRemote>().0.lock().unwrap().clone();
+    set_active_remote(app, Some(url.clone()));
+    let result = (|| -> tauri::Result<WebviewWindow> {
+        if let Some(window) = app.get_webview_window("remote") {
+            window.navigate(url.clone())?;
+            Ok(window)
+        } else {
+            let mut config = app.config().app.windows[0].clone();
+            config.label = "remote".into();
+            config.url = WebviewUrl::External(url.clone());
+            let navigation_app = app.clone();
+            let window = WebviewWindowBuilder::from_config(app, &config)?
+                .on_navigation(move |destination| {
+                    let active = navigation_app.state::<ActiveRemote>();
+                    let selected = active.0.lock().unwrap();
+                    selected.as_ref().is_some_and(|server| server_url::same_server(server, destination))
+                })
+                .always_on_top(preferences.always_on_top())
+                .visible(false)
+                .build()?;
+            window_state::restore(&window, preferences);
+            Ok(window)
+        }
+    })();
+    let window = match result {
+        Ok(window) => window,
+        Err(error) => {
+            set_active_remote(app, previous);
+            return Err(error);
+        }
     };
     window.show()?;
     set_active_remote(app, Some(url));

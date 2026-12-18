@@ -61,6 +61,7 @@
         <div class="row profile-fields">
           <label><span data-ja="名前">Name</span> <input id="profile-name" maxlength="80" required></label>
           <label><span data-ja="サーバー URL">Server URL</span> <input id="profile-url" type="url" placeholder="https://lifetxt.example.com/" maxlength="4096" required></label>
+          <p id="http-warning" class="status" role="status" hidden data-ja="HTTP 通信は暗号化されません。HTTPS を推奨します。">HTTP traffic is unencrypted. HTTPS is recommended.</p>
         </div>
         <div class="buttons">
           <button type="submit" data-ja="接続先を保存">Save server</button><button type="button" class="secondary" id="connect" data-ja="接続">Connect</button><button type="button" class="secondary" id="check-server" data-ja="応答を確認">Check server</button><button type="button" class="secondary" id="delete-server" data-ja="削除">Remove</button>

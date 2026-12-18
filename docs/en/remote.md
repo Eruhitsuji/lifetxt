@@ -447,3 +447,22 @@ too. Excess attempts receive HTTP 429; retry after the window expires.
 Limits are not shared across workers or instances. Use HTTPS and an
 authenticated ingress for external access, and configure rate limiting at the
 proxy. Clients seen as the same peer share a limit.
+
+### Independent workspace membership review
+
+Assign a separate principal the workspace role `auditor` and the Remote
+`read` scope. Use a Remote principal with role `reader` and its own token
+environment variable. Configure `remote.audit_log` on protected storage.
+An auditor can review membership operations for that workspace through
+`GET /api/remote/v1/workspace/audit?workspace=team` with
+`X-Lifetxt-Remote-Version: 2`, or sign in at `/remote`. The role does not
+grant workspace content access or membership administration. Owners can assign
+the role in the member panel or with `remote member-role` and the current
+configuration revision.
+
+The endpoint returns a bounded recent portion of the configured audit log,
+filtered to the selected workspace. Audit appends are best effort and the log
+can rotate. An empty result does not prove no changes occurred. Protect and
+archive logs externally for durable evidence. Server administrators can change
+configuration and logs, so this role alone cannot enforce separation against
+a server administrator. Keep auditor credentials separate from owner credentials.

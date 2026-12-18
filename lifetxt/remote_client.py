@@ -448,7 +448,7 @@ def install_remote_client_cli():
             command.add_argument("--principal", required=True)
             if operation in ("add", "role"):
                 command.add_argument(
-                    "--role", required=True, choices=("owner", "editor", "viewer")
+                    "--role", required=True, choices=("owner", "editor", "viewer", "auditor")
                 )
             command.add_argument("--config-revision", required=True)
             command.add_argument("--profiles-file")

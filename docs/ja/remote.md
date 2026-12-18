@@ -446,3 +446,20 @@ chunk取得を拒否します。既存response fieldsとoffset/limit clampを維
 制限はプロセス内で管理します。複数ワーカーや複数インスタンスでは共有されません。
 外部公開では HTTPS と認証付き入口を使用し、プロキシ側にも試行制限を設定してください。
 プロキシ経由の接続が同じ接続元として集計される場合は、利用者全体が同じ枠を使います。
+
+### 共有 workspace の独立したメンバー監査
+
+別の principal に workspace の `auditor` ロールと Remote の `read` scope を設定します。
+Remote 側は `reader` ロールと専用のトークン環境変数を使用します。
+保護された保存先に `remote.audit_log` を設定してください。
+`X-Lifetxt-Remote-Version: 2` を指定して
+`GET /api/remote/v1/workspace/audit?workspace=team` を呼ぶか、
+`/remote` にログインして対象 workspace のメンバー操作を確認できます。
+このロールには workspace の内容閲覧やメンバー管理の権限はありません。
+Owner はメンバー画面または `remote member-role` と設定リビジョンで割り当てます。
+
+取得対象は監査ログの末尾にある対象 workspace の記録です。ログ追記は失敗する場合があり、
+ローテーションも行われます。空の結果は変更がなかった証明にはなりません。
+長期保存には外部で保護・保管してください。サーバ管理者は設定とログを変更できるため、
+サーバ管理者に対する職務分離には別途運用上の対策が必要です。
+監査担当と Owner の認証情報は分離してください。

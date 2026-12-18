@@ -89,7 +89,7 @@ from .web_read_service import limit_items as _service_limit_items
 from .web_read_service import read_life_inputs as _service_read_life_inputs
 from .web_read_service import sort_items as _service_sort_items
 from .web_read_service import sort_key_for_item as _service_sort_key_for_item
-from .web_transport import origin_parts
+from .web_transport import expected_origin, origin_parts
 from .web_assets import HTML_PAGE
 from .web_assets import DESK_HTML_PAGE, PLANNER_HTML_PAGE, STATE_HTML_PAGE
 from .web_assets import WEB_SESSION_UI
@@ -302,32 +302,41 @@ def create_app(paths=None, writable_path=None, config=None, read_only=False):
     _allowed_hosts = _normalize_allowed_hosts(
         ((config or {}).get("web") or {}).get("allowed_hosts")
     )
-    if _allowed_hosts:
-
-        @app.middleware("http")
-        async def _host_origin_guard(request: Request, call_next):
-            host = _request_hostname(request.headers.get("host", ""))
-            if host not in _allowed_hosts:
-                return JSONResponse(
-                    status_code=421,
-                    content={
-                        "error": "HOST_NOT_ALLOWED",
-                        "message": "Host header is not listed in web.allowed_hosts.",
-                    },
-                )
-            if request.method not in ("GET", "HEAD", "OPTIONS"):
-                origin = request.headers.get("origin")
-                if origin is not None:
-                    parts = origin_parts(origin)
-                    if parts is None or parts[1].lower() not in _allowed_hosts:
-                        return JSONResponse(
-                            status_code=403,
-                            content={
-                                "error": "ORIGIN_NOT_ALLOWED",
-                                "message": "Origin is not listed in web.allowed_hosts.",
-                            },
-                        )
+    @app.middleware("http")
+    async def _standalone_origin_guard(request: Request, call_next):
+        # Remote and standard collaboration enforce their own session contracts.
+        path = request.url.path
+        if path.startswith(("/api/remote/", "/api/web/")):
             return await call_next(request)
+        hosts = request.headers.getlist("host")
+        host_parts = origin_parts("http://" + hosts[0]) if len(hosts) == 1 else None
+        if host_parts is None or (_allowed_hosts and host_parts[1] not in _allowed_hosts):
+            return JSONResponse(
+                status_code=421,
+                content={"error": "HOST_NOT_ALLOWED", "message": "Invalid or unlisted Host header."},
+            )
+        # Uploads have a dedicated guard with private response headers.
+        if path == "/api/attachments/upload":
+            return await call_next(request)
+        if request.method not in ("GET", "HEAD", "OPTIONS"):
+            origins = request.headers.getlist("origin")
+            fetch_sites = request.headers.getlist("sec-fetch-site")
+            expected = expected_origin(request, config)
+            if (
+                len(origins) > 1
+                or len(fetch_sites) > 1
+                or (fetch_sites and fetch_sites[0].lower() not in ("same-origin", "none"))
+                or (origins and (
+                    origin_parts(origins[0]) is None
+                    or origin_parts(origins[0]) != origin_parts(expected)
+                ))
+                or expected is None
+            ):
+                return JSONResponse(
+                    status_code=403,
+                    content={"error": "ORIGIN_NOT_ALLOWED", "message": "A same-origin browser request is required."},
+                )
+        return await call_next(request)
 
     if read_only:
 

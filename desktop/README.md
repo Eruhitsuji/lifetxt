@@ -253,3 +253,10 @@ Recorded as explicit follow-up candidates rather than gaps:
   does not duplicate it.
 - Reducing the desktop installer's own version away from a 1:1 tie to the
   bundled lifetxt version (see `scripts/set_tauri_desktop_version.py`).
+
+Remote WebView navigation is confined to the selected server origin. Select a
+different saved profile explicitly to change servers. HTTPS certificate errors
+must be resolved through the server certificate and OS trust store. HTTP profiles
+remain available for compatibility and carry unencrypted traffic. Native
+notification requests do not follow redirects. Test certificate rejection and
+cross-origin navigation on Windows, macOS and Linux before release.

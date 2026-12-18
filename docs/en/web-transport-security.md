@@ -90,7 +90,7 @@ reached. The behavior below is covered by `tests/test_web_standalone_boundary.py
 
 | Access path | Expectation |
 | --- | --- |
-| `localhost`, `127.0.0.1`, `[::1]`, Desktop companion | Loopback HTTP. No application login unless `api.token` is set. The server does not validate the `Host` header for ordinary JSON routes, so a local process or a rebinding page can reach it; use `api.token` on shared machines. |
+| `localhost`, `127.0.0.1`, `[::1]`, Desktop companion | Loopback HTTP. No application login unless `api.token` is set. Host syntax is checked; configure `web.allowed_hosts` to reject unlisted hosts and use `api.token` on shared machines. |
 | Trusted reverse proxy (`remote.trusted_proxies`) | Effective scheme/host come only from that peer; the proxy must validate `Host` and overwrite forwarding headers. |
 | Untrusted peer | Forwarding headers are ignored; spoofing `X-Forwarded-Host` does not change the effective origin. |
 | `/api/health` | Reachable without credentials by design (used for readiness and Desktop checks); it exposes no item data. |
@@ -128,3 +128,17 @@ See [Web](web.md), [Remote Safe Mode](remote.md), and
 [Ubuntu deployment](../deployment/ubuntu-server.md). Proxy mechanics are described
 in the official [Uvicorn settings](https://www.uvicorn.org/settings/) and
 [nginx proxy header documentation](https://nginx.org/en/docs/http/ngx_http_proxy_module.html#proxy_set_header).
+
+## Standalone browser writes
+
+Unsafe standalone requests require the browser Origin to match the effective
+scheme, host and port. Cross-site and same-site Fetch Metadata are rejected.
+Origin-less CLI clients remain supported. Host allowlisting remains opt-in
+through `web.allowed_hosts`; configure it to protect against DNS rebinding.
+Uploads and authenticated collaboration retain their dedicated checks.
+
+Desktop remote connections should use HTTPS with a certificate trusted by the OS.
+Existing HTTP profiles remain available and carry unencrypted traffic.
+Top-level navigation outside the selected scheme, host and port is blocked.
+Native notification requests use the selected server and do not follow redirects.
+Verify certificate rejection and navigation on each supported OS WebView before release.

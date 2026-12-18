@@ -124,6 +124,7 @@ def _report_email_config():
 
 def _report_section():
     from .report_planning import OPTIONS
+    from .report_recent import BOOLEAN_OPTIONS, OPTIONS as RECENT_OPTIONS
 
     return {
         "type": "object",
@@ -141,6 +142,7 @@ def _report_section():
                     "ticket-attention",
                     "health",
                     "planning",
+                    "recent",
                 ]
             },
             "title": {"type": "string", "minLength": 1},
@@ -154,6 +156,28 @@ def _report_section():
                 for key, (_, maximum) in OPTIONS.items()
             },
         },
+        "allOf": [
+            {
+                "if": {"properties": {"type": {"const": "recent"}}},
+                "then": {
+                    "propertyNames": {
+                        "enum": [
+                            "type",
+                            "title",
+                            *RECENT_OPTIONS,
+                            *BOOLEAN_OPTIONS,
+                        ]
+                    },
+                    "properties": {
+                        **{
+                            key: {"type": "integer", "minimum": 1, "maximum": maximum}
+                            for key, (_, maximum) in RECENT_OPTIONS.items()
+                        },
+                        **{key: {"type": "boolean"} for key in BOOLEAN_OPTIONS},
+                    },
+                },
+            }
+        ],
     }
 
 

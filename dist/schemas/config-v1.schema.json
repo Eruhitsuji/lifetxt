@@ -634,6 +634,43 @@
           "sections": {
             "items": {
               "additionalProperties": true,
+              "allOf": [
+                {
+                  "if": {
+                    "properties": {
+                      "type": {
+                        "const": "recent"
+                      }
+                    }
+                  },
+                  "then": {
+                    "properties": {
+                      "include_notes": {
+                        "type": "boolean"
+                      },
+                      "limit": {
+                        "maximum": 100,
+                        "minimum": 1,
+                        "type": "integer"
+                      },
+                      "lookback_days": {
+                        "maximum": 90,
+                        "minimum": 1,
+                        "type": "integer"
+                      }
+                    },
+                    "propertyNames": {
+                      "enum": [
+                        "type",
+                        "title",
+                        "lookback_days",
+                        "limit",
+                        "include_notes"
+                      ]
+                    }
+                  }
+                }
+              ],
               "if": {
                 "properties": {
                   "type": {
@@ -657,7 +694,8 @@
                     "inbox",
                     "ticket-attention",
                     "health",
-                    "planning"
+                    "planning",
+                    "recent"
                   ]
                 }
               },

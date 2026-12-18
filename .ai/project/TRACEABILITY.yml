@@ -2,6 +2,23 @@ schema_version: 1
 
 traceability:
   chains:
+    - requirement_id: req-report-recent-activity
+      capability_id: cap-report-v2-composition
+      epic: https://github.com/Eruhitsuji/lifetxt/issues/600
+      task_issue: https://github.com/Eruhitsuji/lifetxt/issues/2097
+      pull_request: https://github.com/Eruhitsuji/lifetxt/pull/2085
+      changed_files_or_scope:
+        - lifetxt/report_recent.py
+        - lifetxt/report_v2.py
+        - lifetxt/schema_extensions_v5.py
+        - tests/test_report_recent.py
+        - docs/en/reports.md
+        - docs/ja/reports.md
+      tests_or_evidence:
+        - tests.test_report_recent verifies window, groups, options and rendering.
+        - tests.test_public_schema_contract and tests.test_schema_extensions_v2 verify schema parity.
+      status: in_review
+
     - requirement_id: req-server-options-deployment-matrix
       capability_id: cap-ubuntu-server-deployment
       task_issue: https://github.com/Eruhitsuji/lifetxt/issues/2083

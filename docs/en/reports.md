@@ -199,6 +199,7 @@ override for the rendered heading. Available types:
 | `stats` | `lifetxt.stats.build_stats()` | `group` (`daily`/`weekly`/`monthly`) |
 | `agenda` | `lifetxt.agenda.agenda_records()` | `range` (`period` default, `next-period`, `previous-period`) |
 | `planning` | agenda occurrences and dependency-aware next actions | `horizon_days` (default 14), `limit` (default 20 per group) |
+| `recent` | recent movement: completions, created/updated records, history events, notes, stalled work | `lookback_days` (default 7), `limit` (default 20 per group), `include_notes` (default true) |
 | `command-center` | `lifetxt.command_center.command_center()` | `horizon`, `next_actions_limit`, `inbox_limit`, `ticket_stale_after_days` |
 | `project-health` | `lifetxt.projects.portfolio()` | `include_archived` |
 | `next-actions` | the shared actionable-item definition | `limit` |
@@ -563,3 +564,19 @@ describes; adding `sections` is the only way to opt into Report v2.
 
 Use `lifetxt config explain reports.weekly.period` (replace `weekly` with your
 profile name) to inspect the registered configuration metadata.
+
+## Recent activity section
+
+Add a `recent` section so a reader, including a generative AI, can see what
+changed lately rather than only what is planned. Example:
+`{"type": "recent", "lookback_days": 7, "limit": 20}`.
+
+- The window ends on the report period's last day (report timezone) and covers
+  `lookback_days` days, inclusive.
+- Groups: completed tasks, habit records, created, updated, native history
+  events, notes/journal entries (body excerpt of up to 200 characters unless
+  `include_notes` is false), and in-progress work with no recent activity.
+- Records without `created:`/`updated:`/`done:` dates or history events cannot be
+  placed in the window; the section states how many open tasks are affected.
+- It is not compared with the previous period and requires a `private`
+  profile because titles and note excerpts are included.

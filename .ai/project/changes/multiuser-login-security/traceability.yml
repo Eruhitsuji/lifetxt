@@ -1,0 +1,11 @@
+schema_version: 1
+links:
+  - requirement_id: req-multiuser-login-security
+    capability_id: cap-ubuntu-server-deployment
+    task_issue: https://github.com/Eruhitsuji/lifetxt/issues/2068
+    tests_or_evidence:
+      - tests/test_browser_login_limiter.py
+      - tests/test_web_collaboration.py
+    status: in_review
+gaps:
+  - Distributed ingress limits require deployment configuration.

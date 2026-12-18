@@ -1,0 +1,18 @@
+schema_version: 1
+change:
+  id: multiuser-login-security
+  title: Shared browser login attempt limits
+  status: implemented
+  change_type: Security
+  assurance_level: High
+  owner: Eruhitsuji
+  accountable_owner: Eruhitsuji
+  related_issue: https://github.com/Eruhitsuji/lifetxt/issues/2068
+scope:
+  in_scope:
+    - Process-local browser login admission limits
+  out_of_scope:
+    - Identity provider and credential changes
+human_approvals_required:
+  - Independent security and integration review
+  - Merge authority approval

@@ -263,7 +263,7 @@ day in the previous 35 days has no record. If you configured a minimum version,
 the suggestion points to it. Use `on:` or another supported repeat anchor with
 the repeat rule so Planner can find planned days.
 
-Expand **Weekly habit review** in the Day view. It shows Monday through Sunday
+Expand **Weekly habit review** in the Day view. Each habit also shows a Monday–Sunday row with usual, minimum, rest, unrecorded, pending, and not-planned days. It shows Monday through Sunday
 for the selected date and counts usual, minimum, rest, unrecorded, and pending
 days for each recurring habit with a plan that week. Multiple occurrences on
 one day count once. The review applies the current repeat rule to the selected

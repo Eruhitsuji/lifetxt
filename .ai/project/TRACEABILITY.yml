@@ -6,7 +6,7 @@ traceability:
       capability_id: cap-web-secure-transport
       epic: null
       task_issue: https://github.com/Eruhitsuji/lifetxt/issues/2061
-      pull_request: PRURL
+      pull_request: https://github.com/Eruhitsuji/lifetxt/pull/2070
       changed_files_or_scope: ["Document and regression-test the standalone Web Host/auth/browser-write boundary; no behavior change."]
       tests_or_evidence:
         - tests/test_web_standalone_boundary.py
@@ -17,7 +17,7 @@ traceability:
       capability_id: cap-desktop-app-companion-shell
       epic: null
       task_issue: https://github.com/Eruhitsuji/lifetxt/issues/2062
-      pull_request: PRURL
+      pull_request: https://github.com/Eruhitsuji/lifetxt/pull/2070
       changed_files_or_scope: ["Document Desktop local/HTTPS/HTTP connection policy and verification status; no behavior change."]
       tests_or_evidence:
         - desktop/README.md

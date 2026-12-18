@@ -1,0 +1,9 @@
+schema_version: 1
+requirements:
+  - id: req-multiuser-login-security
+    kind: MODIFIED
+    statement: Bound browser login attempts across Web and Remote.
+    acceptance_criteria:
+      - Enforce peer and aggregate limits with bounded state.
+      - Restore admission after the time window.
+    owner: Eruhitsuji

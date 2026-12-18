@@ -86,3 +86,36 @@ class StandaloneWebBoundaryTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class AllowedHostsTests(unittest.TestCase):
+    def _client(self, hosts):
+        import tempfile
+        from pathlib import Path
+
+        d = tempfile.mkdtemp()
+        path = Path(d) / "life.txt"
+        path.write_text("[ ] T a id:a\n", encoding="utf-8")
+        cfg = {"web": {"allowed_hosts": hosts}} if hosts is not None else {}
+        try:
+            from fastapi.testclient import TestClient
+        except ImportError:
+            self.skipTest("Web extras not installed")
+        from lifetxt.webapp import create_app
+
+        return TestClient(create_app([path], path, config=cfg, read_only=False))
+
+    def test_default_is_unrestricted(self):
+        c = self._client(None)
+        self.assertEqual(c.get("/api/health", headers={"Host": "evil.test"}).status_code, 200)
+
+    def test_unknown_host_rejected(self):
+        c = self._client(["localhost"])
+        self.assertEqual(c.get("/api/health", headers={"Host": "evil.test"}).status_code, 421)
+        self.assertEqual(c.get("/api/health", headers={"Host": "localhost:8000"}).status_code, 200)
+
+    def test_cross_origin_write_rejected(self):
+        c = self._client(["localhost"])
+        r = c.post("/api/items/raw", json={"line": "[ ] T x"}, headers={"Host": "localhost", "Origin": "http://evil.test"})
+        self.assertEqual(r.status_code, 403)
+        self.assertEqual(r.json()["error"], "ORIGIN_NOT_ALLOWED")

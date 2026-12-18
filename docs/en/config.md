@@ -427,7 +427,7 @@ re-explained.
 | Workspaces | `workspaces`, `workspaces.*.sources`, `workspaces.*.write_file`, `workspace.max_total_source_bytes` |
 | Profiles | `profiles` |
 | Defaults | `defaults.timezone`, `defaults.person` |
-| Web server | `web.host`, `web.port` |
+| Web server | `web.host`, `web.port`, `web.allowed_hosts` |
 | Notifications | `notifications.email.smtp_pass_env`, `notifications.email.smtp_port` |
 | Identity | `ids.auto` |
 | Editing | `editor` |

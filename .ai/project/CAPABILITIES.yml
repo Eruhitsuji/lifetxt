@@ -882,6 +882,7 @@ capabilities:
       - req-planner-record-detail-view
       - req-planner-quick-capture-revision-parity
       - req-planner-form-control-style-consistency
+      - req-planner-habit-week-day-outcomes
     implementation_locations:
       - lifetxt/webapp.py
       - lifetxt/web_assets.py

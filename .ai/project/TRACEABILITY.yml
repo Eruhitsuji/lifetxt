@@ -2,6 +2,15 @@ schema_version: 1
 
 traceability:
   chains:
+    - requirement_id: req-planner-daily-priority-selection
+      capability_id: cap-web-mobile-planner
+      task_issue: https://github.com/Eruhitsuji/lifetxt/issues/2071
+      tests_or_evidence:
+        - tests/test_planner_daily_focus.py
+        - tests/test_web_planner_actions_browser.py
+        - tests/test_web_planner_revisions.py
+      status: in_review
+
     - requirement_id: req-web-graph-edge-label-visibility
       capability_id: cap-graph-link-foundation
       task_issue: https://github.com/Eruhitsuji/lifetxt/issues/2060

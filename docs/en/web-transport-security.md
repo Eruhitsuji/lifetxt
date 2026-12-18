@@ -99,13 +99,9 @@ reached. The behavior below is covered by `tests/test_web_standalone_boundary.py
 | `--read-only` | Refuses every mutation (403 `READ_ONLY`); it is not a privacy boundary. |
 
 On a shared computer, bind to loopback, set `api.token`, or use the Remote Safe
-Mode / shared-workspace login; do not rely on loopback alone. For an opt-in guard, set `web.allowed_hosts` (host names without ports; list
-`127.0.0.1`, `localhost` and `::1` explicitly). When non-empty, a request whose
-`Host` is not listed gets 421 `HOST_NOT_ALLOWED`, and a non-safe request whose
-`Origin` host is not listed gets 403 `ORIGIN_NOT_ALLOWED`. Requests without an
-`Origin` (CLI, scripts) are unaffected. The default is empty (unrestricted), so
-existing clients and proxies keep working until you enable it; behind a proxy,
-list the public name the proxy forwards in `Host`.
+Mode / shared-workspace login; do not rely on loopback alone. Adding `Host`
+allow-listing or Origin checks to ordinary JSON writes would change existing
+client and proxy behavior and is deferred to a separately approved, staged design.
 
 ## Sensitive URLs, logs and caches
 

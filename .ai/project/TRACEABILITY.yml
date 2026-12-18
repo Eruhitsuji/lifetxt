@@ -6,17 +6,6 @@ traceability:
       capability_id: cap-web-secure-transport
       epic: null
       task_issue: https://github.com/Eruhitsuji/lifetxt/issues/2061
-      pull_request: PRURL
-      changed_files_or_scope: ["Opt-in web.allowed_hosts Host/Origin guard; default unrestricted."]
-      tests_or_evidence:
-        - tests/test_web_standalone_boundary.py AllowedHostsTests
-        - tests.test_config_validation and tests.test_schema_extensions_v2
-      status: in_review
-
-    - requirement_id: req-web-standalone-boundary
-      capability_id: cap-web-secure-transport
-      epic: null
-      task_issue: https://github.com/Eruhitsuji/lifetxt/issues/2061
       pull_request: https://github.com/Eruhitsuji/lifetxt/pull/2070
       changed_files_or_scope: ["Document and regression-test the standalone Web Host/auth/browser-write boundary; no behavior change."]
       tests_or_evidence:
@@ -19635,6 +19624,16 @@ traceability:
         - tests.test_web_attachment_upload, tests.test_attachment_transactions_v4, tests.test_transaction_policy_v4, tests.test_remote_attachment_contracts_v6, tests.test_attachment_replay_windows_minimal -> Ran 59 tests, OK (skipped=1) on Windows 10
         - 289 Edge/Chromium revision probe; 298 same-ID replay and different-content resend rejected with no double apply; 299 auth 401/403, path-free responses, exact-limit 413/201 boundary
       release_or_deployment: null
+      status: in_review
+
+    - requirement_id: req-web-allowed-hosts-revert
+      capability_id: cap-web-secure-transport
+      epic: null
+      task_issue: https://github.com/Eruhitsuji/lifetxt/issues/2061
+      pull_request: https://github.com/Eruhitsuji/lifetxt/pull/2077
+      changed_files_or_scope: ["Revert of accidental direct push cc7b7cf6; the change is re-submitted in PR 2078."]
+      tests_or_evidence:
+        - Resulting tree equals the commit before cc7b7cf6 plus this record.
       status: in_review
 
   required_chain:

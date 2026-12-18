@@ -109,5 +109,55 @@ class DeploymentProfileTests(unittest.TestCase):
                 self.assertTrue(json.loads(out.getvalue())["read_only"])
 
 
+    def test_option_selection_is_guidance_and_preserves_defaults(self):
+        report, code = plan_profile(
+            backups=("drive", "s3", "drive"), services=("email-notify", "ics-sync")
+        )
+        self.assertEqual(code, 0)
+        self.assertFalse(report["selection_applied"])
+        self.assertTrue(report["requires_separate_configuration"])
+        selected = {
+            group: [item["id"] for item in entries if item["selected"]]
+            for group, entries in report["options"].items()
+        }
+        self.assertEqual(selected["backup"], ["drive", "s3"])
+        self.assertEqual(selected["services"], ["email-notify", "ics-sync"])
+        self.assertTrue(any("one remote" in warning for warning in report["warnings"]))
+        self.assertTrue(any("watcher" in warning for warning in report["warnings"]))
+        default, _ = plan_profile()
+        self.assertFalse(default["requires_separate_configuration"])
+
+    def test_access_and_invalid_selections(self):
+        for access in ("lan-https", "vpn-https", "public-https"):
+            report, code = plan_profile(access=access)
+            self.assertEqual((report["status"], code), ("migration-required", 1))
+        report, code = plan_profile("dedicated-ubuntu", access="public-https")
+        self.assertEqual((report["status"], code), ("config-required", 1))
+        self.assertTrue(any("human security approval" in w for w in report["warnings"]))
+        self.assertEqual(plan_profile(proxy="nginx")[1], 1)
+        self.assertEqual(plan_profile(access="ssh-tunnel")[1], 0)
+        for kwargs in ({"access": "secret"}, {"proxy": "secret"},
+                       {"backups": ("secret",)}, {"services": ("secret",)}):
+            report, code = plan_profile(**kwargs)
+            self.assertEqual((report["status"], code), ("invalid", 1))
+            self.assertNotIn("secret", json.dumps(report))
+
+    def test_cli_repeated_options(self):
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            code = cli.main([
+                "server-profile", "--mode", "dedicated-ubuntu",
+                "--access", "vpn-https", "--proxy", "nginx",
+                "--backup", "drive", "--backup", "s3",
+                "--enable", "email-report", "--enable", "ics-sync",
+                "--format", "json",
+            ])
+        report = json.loads(out.getvalue())
+        self.assertEqual((report["status"], code), ("config-required", 1))
+        self.assertFalse(report["selection_applied"])
+        self.assertTrue(any(x["selected"] and x["id"] == "nginx"
+                            for x in report["options"]["proxy"]))
+
+
 if __name__ == "__main__":
     unittest.main()

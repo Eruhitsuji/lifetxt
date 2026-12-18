@@ -13,6 +13,76 @@ OPTION_NAMES = (
 )
 
 
+# Selection metadata describes prerequisites only. It never changes server-init
+# configuration or proves that an external service has been configured.
+OPTION_CATALOG = {
+    "access": {
+        "loopback": ("built-in", "Same-PC access; other local processes can connect."),
+        "ssh-tunnel": ("manual", "Configure SSH access and forward the loopback port."),
+        "lan-https": ("manual", "Provide trusted TLS, authentication and firewall rules."),
+        "vpn-https": ("manual", "Configure VPN ACLs, TLS and application authentication."),
+        "public-https": ("manual", "Requires authenticated TLS and explicit human approval before exposure."),
+    },
+    "proxy": {
+        "none": ("built-in", "No reverse proxy selected."),
+        "nginx": ("dedicated-config", "Dedicated server-init can generate nginx configuration; TLS and credentials need review."),
+        "apache": ("manual", "Configure Apache and its startup ordering separately."),
+        "caddy": ("manual", "Configure Caddy and certificate management separately."),
+    },
+    "backup": {
+        "drive": ("dedicated-config", "Configure an rclone Google Drive remote and verify restore."),
+        "s3": ("dedicated-config", "Configure rclone S3, IAM, encryption and costs separately."),
+        "nas": ("manual", "Configure a reliable mount or transfer and verify recovery."),
+    },
+    "services": {
+        "email-notify": ("manual", "The notify watcher exists; a managed server-init watcher is not generated."),
+        "email-report": ("dedicated-config", "Configure reporting jobs and protected SMTP environment files."),
+        "ics-sync": ("dedicated-config", "Server-init supports one ICS feed; multiple feeds require separate implementation."),
+    },
+}
+
+
+def _selection_report(mode, access, proxy, backups, services):
+    selected = {
+        "access": (access,),
+        "proxy": (proxy,),
+        "backup": tuple(dict.fromkeys(backups)),
+        "services": tuple(dict.fromkeys(services)),
+    }
+    if any(
+        value not in OPTION_CATALOG[group]
+        for group, values in selected.items()
+        for value in values
+    ):
+        return None, "Unknown deployment option.", []
+    catalog = {
+        group: [
+            {
+                "id": name,
+                "support": support,
+                "selected": name in selected[group],
+                "requirement": requirement,
+            }
+            for name, (support, requirement) in entries.items()
+        ]
+        for group, entries in OPTION_CATALOG.items()
+    }
+    warnings = []
+    if access == "public-https":
+        warnings.append("Public exposure requires explicit human security approval and authentication.")
+    if len(selected["backup"]) > 1:
+        warnings.append("Server-init supports one remote target; multi-target transfer is not generated.")
+    if "email-notify" in selected["services"]:
+        warnings.append("A managed email notification watcher requires separate implementation.")
+    if "ics-sync" in selected["services"]:
+        warnings.append("Only a single ICS feed is supported by server-init.")
+    if mode == "beginner-local" and (access not in ("loopback", "ssh-tunnel") or proxy != "none"):
+        return catalog, "External web access or a proxy requires a dedicated deployment plan.", warnings
+    if mode == "beginner-local" and (backups or services or access == "ssh-tunnel"):
+        warnings.append("The local script does not configure these selected options.")
+    return catalog, None, warnings
+
+
 def _base(mode):
     return {
         "mode": mode,
@@ -47,13 +117,45 @@ def _classify_artifacts(plan):
     return dict(counts)
 
 
-def plan_profile(mode="beginner-local", server_config=None):
+def plan_profile(
+    mode="beginner-local", server_config=None, *, access="loopback", proxy="none",
+    backups=(), services=(),
+):
     """Return a sanitized plan and an exit code. Never execute generated steps."""
     from .server_init import ServerInitError, build_plan, load_config
 
+    backups, services = tuple(backups), tuple(services)
     report = _base(mode if mode in MODES else "unknown")
     if mode not in MODES:
         report.update(status="invalid", message="Unknown deployment mode.")
+        return report, 1
+    selection = _selection_report(mode, access, proxy, backups, services)
+    catalog, error, warnings = selection
+    if catalog is None:
+        report.update(status="invalid", message=error)
+        return report, 1
+    selected_services = set(services)
+    selected_backups = set(backups)
+    flags = (
+        access != "loopback" or proxy != "none",
+        bool(selected_backups),
+        "email-notify" in selected_services,
+        "email-report" in selected_services,
+        "ics-sync" in selected_services,
+    )
+    for feature, selected in zip(report["optional_features"], flags):
+        feature["selected_by_profile"] = selected
+    report.update(
+        options=catalog,
+        selection_applied=False,
+        requires_separate_configuration=(
+            access != "loopback" or proxy != "none" or bool(backups or services)
+        ),
+        warnings=warnings,
+        selection_note="Selections are guidance only. Server configuration is unchanged.",
+    )
+    if error:
+        report.update(status="migration-required", message=error)
         return report, 1
     if mode in ("cloud-vm", "team"):
         report.update(

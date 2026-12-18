@@ -4640,3 +4640,15 @@ lifetxt server-profile --mode dedicated-ubuntu --server-config server.json --for
 The dedicated Ubuntu profile validates the existing `server-init` configuration and reports counts of created, identical, and conflicting artifacts. Missing configuration, conflicts, and unsupported `cloud-vm` or `team` modes return a nonzero exit code. Configuration values and generated contents are omitted.
 
 To start the local server, run `python3 scripts/local_server.py` from the repository. Its local backup is a snapshot on the same PC. VPN, HTTPS, off-host backups, email, ICS and data migration are not automatically configured. Review the separate `server-init` procedure before applying a dedicated deployment.
+
+### Deployment option selections
+
+`server-profile` lists the available options and their prerequisites. Selection is guidance only and never modifies a server configuration.
+
+```sh
+lifetxt server-profile --mode dedicated-ubuntu --server-config server.json \
+  --access vpn-https --proxy nginx --backup drive --backup s3 \
+  --enable email-notify --enable ics-sync --format json
+```
+
+Use `--access` and `--proxy` for one choice each. Repeat `--backup` and `--enable` for multiple choices. The default is loopback with no proxy, backups or services selected. The local profile rejects external web access and proxy selections. Public HTTPS requires explicit security approval. Existing server-init supports one remote backup and one ICS feed. The managed email watcher and multi-target transfer need separate implementation. See [option design](../deployment/option-follow-up-design.md).

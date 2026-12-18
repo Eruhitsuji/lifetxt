@@ -198,14 +198,14 @@ try {
     assert.equal(result.count,2);
     assert.ok(result.scrollWidth<=width,JSON.stringify({width,lang,theme,result}));
     for(const row of result.rows){
-      assert.equal(row.buttons.length,2);
+      assert.equal(row.buttons.length,3);
       assert.ok(row.buttons.every(b=>b.height>=44 && b.width>=44));
       assert.ok(width<=480?row.actions.top>=row.content.bottom:row.actions.left>=row.content.right);
     }
-    for(let i=0;i<2;i++)assert.ok(Math.abs(result.rows[0].buttons[i].right-result.rows[1].buttons[i].right)<1,'operation columns align');
+    for(let i=0;i<3;i++)assert.ok(Math.abs(result.rows[0].buttons[i].right-result.rows[1].buttons[i].right)<1,'operation columns align');
     assert.equal(result.eventButtons,1);
     const buttons=result.labels[0];
-    assert.deepEqual(buttons,lang==='ja'?['完了を記録','詳細']:['Mark done','Details']);
+    assert.deepEqual(buttons,lang==='ja'?['完了を記録','詳細','重点にする']:['Mark done','Details','Set as focus']);
     const habitCards = await evaluate(`[...document.querySelectorAll('#habits .card')].map(card => ({
       paragraphs: [...card.querySelectorAll('.card-content p')].map(p => p.textContent),
       buttons: [...card.querySelectorAll('button')].map(button => button.textContent),

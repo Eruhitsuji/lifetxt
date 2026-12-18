@@ -270,6 +270,8 @@ one day count once. The review applies the current repeat rule to the selected
 week. Choose **Details** to inspect the habit and use the regular editing
 controls to adjust it.
 
+In Today's Tasks, each task that has an ID has a **Set as focus** toggle (up to 3). The selection is stored only in this browser, per date and display scope, never changes your records, and tasks that are completed, blocked or no longer open are ignored. If browser storage is unavailable the Planner still works.
+
 ### Planner write revisions
 
 Planner Quick Capture, Note/Journal creation and editing, Task completion and

@@ -1,6 +1,6 @@
 (() => {
   "use strict";
-  const copy={en:{detType:"Type",detStatus:"Status",detWhen:"When",detTitle:"Title",detDue:"Due date",detChangeDue:"Change due date",detEdit:"Edit all fields",detDetails:"Details (key:value per line)",detSave:"Save",detReqDate:"Choose a date.",detDoneAt:"Completion date and time",detDoneNow:"Complete now",detDoneAt2:"Complete at selected time",detMarkDone:"Mark as done",detSaved:"Saved.",skip:"Skip to Planner",web:"Back to top page",eyebrow:"Your day, in one place",title:"Day Planner",weekTitle:"Week Planner",today:"Today",choose:"Choose date",day:"Day",week:"Week",previousDay:"Previous day",nextDay:"Next day",previousWeek:"Previous week",nextWeek:"Next week",weekOf:"Week of",selected:"Selected",todayMarker:"TODAY",past:"Past",todayState:"Today",future:"Future",schedule:"Schedule",tasks:"Tasks",habits:"Habits",habitCue:"Cue",habitMinimum:"Minimum version",habitRecordMinimum:"Record minimum",habitMinimumRecorded:"Minimum version recorded",habitRest:"Rest today",habitRestRecorded:"Rest day recorded",habitUndoRest:"Undo rest",notes:"Notes",journal:"Journal",reviewActivity:"Review / Activity",moreReview:"Show more",newNote:"＋ Add a note",writeJournal:"Write today's journal",capture:"＋ Quick Capture",prompt:"What do you want to remember?",submitCapture:"Capture",labelTitle:"Title",labelBody:"Details / journal",save:"Save",close:"Close",empty:"Nothing here for this day.",emptyDate:"No dated items.",showDay:"Open day view",event:"Event",reminder:"Reminder",deadline:"Deadline",task:"Task",done:"Mark done",detail:"Details",saved:"Saved.",captured:"Captured.",readonly:"This workspace is read-only. Changes are disabled.",loading:"Loading…",error:"Could not load the Planner: ",captureError:"Capture failed: ",saveError:"Could not save: ",journalRequired:"Enter journal text before saving."},ja:{detType:"種別",detStatus:"状態",detWhen:"日時",detTitle:"タイトル",detDue:"期限",detChangeDue:"期限を変更",detEdit:"すべて編集",detDetails:"詳細(1行に key:value)",detSave:"保存",detReqDate:"日付を選んでください。",detDoneAt:"完了日時",detDoneNow:"今すぐ完了",detDoneAt2:"指定した日時で完了",detMarkDone:"完了にする",detSaved:"保存しました。",skip:"Plannerへ移動",web:"トップへ",eyebrow:"今日をひとつの画面に",title:"デイリープランナー",weekTitle:"週間プランナー",today:"今日",choose:"日付を選ぶ",day:"日",week:"週",previousDay:"前の日",nextDay:"次の日",previousWeek:"前の週",nextWeek:"次の週",weekOf:"週の期間",selected:"選択中",todayMarker:"今日",past:"過去",todayState:"今日",future:"未来",schedule:"予定",tasks:"タスク",habits:"習慣",habitCue:"きっかけ",habitMinimum:"最小版",habitRecordMinimum:"最小版を記録",habitMinimumRecorded:"最小版を記録済み",habitRest:"今日は休む",habitRestRecorded:"休みを記録済み",habitUndoRest:"休みを取り消す",notes:"メモ",journal:"日誌",reviewActivity:"レビュー / アクティビティ",moreReview:"さらに表示",newNote:"＋ メモを追加",writeJournal:"今日の日誌を書く",capture:"＋ クイックキャプチャ",prompt:"覚えておきたいことは何ですか？",submitCapture:"記録",labelTitle:"タイトル",labelBody:"詳細 / 日誌",save:"保存",close:"閉じる",empty:"この日の記録はありません。",emptyDate:"予定はありません。",showDay:"日表示を開く",event:"予定",reminder:"リマインダー",deadline:"期限",task:"タスク",done:"完了を記録",saved:"保存しました。",captured:"記録しました。",readonly:"このworkspaceは読み取り専用です。変更できません。",loading:"読み込み中…",error:"Plannerを読み込めませんでした：",captureError:"記録できませんでした：",saveError:"保存できませんでした：",journalRequired:"日誌の内容を入力してください。",detail:"詳細"}};
+  const copy={en:{detType:"Type",detStatus:"Status",detWhen:"When",detTitle:"Title",detDue:"Due date",detChangeDue:"Change due date",detEdit:"Edit all fields",detDetails:"Details (key:value per line)",detSave:"Save",detReqDate:"Choose a date.",detDoneAt:"Completion date and time",detDoneNow:"Complete now",detDoneAt2:"Complete at selected time",detMarkDone:"Mark as done",detSaved:"Saved.",skip:"Skip to Planner",web:"Back to top page",eyebrow:"Your day, in one place",title:"Day Planner",weekTitle:"Week Planner",today:"Today",choose:"Choose date",day:"Day",week:"Week",previousDay:"Previous day",nextDay:"Next day",previousWeek:"Previous week",nextWeek:"Next week",weekOf:"Week of",selected:"Selected",todayMarker:"TODAY",past:"Past",todayState:"Today",future:"Future",schedule:"Schedule",tasks:"Tasks",habits:"Habits",habitCue:"Cue",habitMinimum:"Minimum version",habitRecordMinimum:"Record minimum",habitMinimumRecorded:"Minimum version recorded",habitRest:"Rest today",habitRestRecorded:"Rest day recorded",habitUndoRest:"Undo rest",notes:"Notes",journal:"Journal",reviewActivity:"Review / Activity",moreReview:"Show more",newNote:"＋ Add a note",writeJournal:"Write today's journal",capture:"＋ Quick Capture",prompt:"What do you want to remember?",submitCapture:"Capture",labelTitle:"Title",labelBody:"Details / journal",save:"Save",close:"Close",empty:"Nothing here for this day.",emptyDate:"No dated items.",showDay:"Open day view",event:"Event",reminder:"Reminder",deadline:"Deadline",task:"Task",done:"Mark done",detail:"Details",focusAdd:"Set as focus",focusRemove:"Remove focus",focusCount:"Today's focus",focusFull:"Up to 3 focus tasks.",saved:"Saved.",captured:"Captured.",readonly:"This workspace is read-only. Changes are disabled.",loading:"Loading…",error:"Could not load the Planner: ",captureError:"Capture failed: ",saveError:"Could not save: ",journalRequired:"Enter journal text before saving."},ja:{detType:"種別",detStatus:"状態",detWhen:"日時",detTitle:"タイトル",detDue:"期限",detChangeDue:"期限を変更",detEdit:"すべて編集",detDetails:"詳細(1行に key:value)",detSave:"保存",detReqDate:"日付を選んでください。",detDoneAt:"完了日時",detDoneNow:"今すぐ完了",detDoneAt2:"指定した日時で完了",detMarkDone:"完了にする",detSaved:"保存しました。",skip:"Plannerへ移動",web:"トップへ",eyebrow:"今日をひとつの画面に",title:"デイリープランナー",weekTitle:"週間プランナー",today:"今日",choose:"日付を選ぶ",day:"日",week:"週",previousDay:"前の日",nextDay:"次の日",previousWeek:"前の週",nextWeek:"次の週",weekOf:"週の期間",selected:"選択中",todayMarker:"今日",past:"過去",todayState:"今日",future:"未来",schedule:"予定",tasks:"タスク",habits:"習慣",habitCue:"きっかけ",habitMinimum:"最小版",habitRecordMinimum:"最小版を記録",habitMinimumRecorded:"最小版を記録済み",habitRest:"今日は休む",habitRestRecorded:"休みを記録済み",habitUndoRest:"休みを取り消す",notes:"メモ",journal:"日誌",reviewActivity:"レビュー / アクティビティ",moreReview:"さらに表示",newNote:"＋ メモを追加",writeJournal:"今日の日誌を書く",capture:"＋ クイックキャプチャ",prompt:"覚えておきたいことは何ですか？",submitCapture:"記録",labelTitle:"タイトル",labelBody:"詳細 / 日誌",save:"保存",close:"閉じる",empty:"この日の記録はありません。",emptyDate:"予定はありません。",showDay:"日表示を開く",event:"予定",reminder:"リマインダー",deadline:"期限",task:"タスク",done:"完了を記録",saved:"保存しました。",captured:"記録しました。",readonly:"このworkspaceは読み取り専用です。変更できません。",loading:"読み込み中…",error:"Plannerを読み込めませんでした：",captureError:"記録できませんでした：",saveError:"保存できませんでした：",journalRequired:"日誌の内容を入力してください。",detail:"詳細",focusAdd:"重点にする",focusRemove:"重点を外す",focusCount:"今日の重点",focusFull:"重点は3件までです。"}};
   const displayCopy = {
     en: {allDay:"All day", dueLabel:"Due: ", stateProgress:"In progress", stateDone:"Done", stateCanceled:"Canceled", stateDeferred:"Deferred", stateTentative:"Tentative", habitOpen:"Not recorded", habitDone:"✓ Done", reviewEvents:"Recorded changes: ", event_completed:"Completed", event_reopened:"Reopened", event_canceled:"Canceled", event_schedule_changed:"Rescheduled", event_created:"Created", event_status_changed:"Status changed"},
     ja: {allDay:"終日", dueLabel:"期限: ", stateProgress:"進行中", stateDone:"完了", stateCanceled:"中止", stateDeferred:"延期", stateTentative:"未確定", habitOpen:"未記録", habitDone:"✓ 完了", reviewEvents:"記録された変更: ", event_completed:"完了", event_reopened:"再開", event_canceled:"中止", event_schedule_changed:"日程変更", event_created:"作成", event_status_changed:"状態変更"}
@@ -767,6 +767,65 @@
   }
   const vals=(item,key)=>Array.isArray(item?.details?.[key])?item.details[key]:item?.details?.[key]?[item.details[key]]:[];
   const pathFor=i=>i.id?"/api/items/id/"+encodeURIComponent(i.id):i.line&&i.editable?"/api/items/"+encodeURIComponent(i.line):null;
+  const FOCUS_KEY = "lifetxt_planner_focus_v1", FOCUS_MAX = 3, syncers = [];
+  function focusScopeKey() { return [date, scopeArea || "", scopeView || ""].join("|"); }
+  function readFocusIds() {
+    try {
+      const all = JSON.parse(localStorage.getItem(FOCUS_KEY) || "{}");
+      const ids = all && all[focusScopeKey()];
+      return Array.isArray(ids) ? ids.filter(x => typeof x === "string" && x) : [];
+    } catch (_) { return []; }
+  }
+  function writeFocusIds(ids) {
+    try {
+      let all = {};
+      try { all = JSON.parse(localStorage.getItem(FOCUS_KEY) || "{}") || {}; } catch (_) { all = {}; }
+      const key = focusScopeKey();
+      if (ids.length) all[key] = ids; else delete all[key];
+      const keys = Object.keys(all);
+      if (keys.length > 60) for (const old of keys.slice(0, keys.length - 60)) delete all[old];
+      localStorage.setItem(FOCUS_KEY, JSON.stringify(all));
+      return true;
+    } catch (_) { return false; }
+  }
+  function visibleFocusIds(rows) {
+    const open = new Set(rows.map(r => r.id).filter(Boolean));
+    return readFocusIds().filter(id => open.has(id)).slice(0, FOCUS_MAX);
+  }
+  function renderFocusCount(rows) {
+    const line = $("focus-count");
+    if (!line) return;
+    const show = dayPosition() === "today" && rows.some(r => r.id);
+    line.hidden = !show;
+    line.textContent = show ? t.focusCount + ": " + visibleFocusIds(rows).length + " / " + FOCUS_MAX : "";
+  }
+  function addFocusToggle(node, item, rows) {
+    if (!syncers.length || syncers.owner !== rows) { syncers.length = 0; syncers.owner = rows; }
+    const button = mk("button", "", "");
+    button.type = "button";
+    const sync = () => {
+      const on = visibleFocusIds(rows).includes(item.id);
+      button.setAttribute("aria-pressed", on ? "true" : "false");
+      button.textContent = on ? t.focusRemove : t.focusAdd;
+      button.setAttribute("aria-label", button.textContent + ": " + item.title);
+      if (node.classList) node.classList.toggle("focus-selected", on);
+    };
+    button.addEventListener("click", event => {
+      event.stopPropagation();
+      const ids = visibleFocusIds(rows), at = ids.indexOf(item.id);
+      if (at >= 0) ids.splice(at, 1);
+      else if (ids.length >= FOCUS_MAX) { feedback.text = t.focusFull; return; }
+      else ids.push(item.id);
+      writeFocusIds(ids);
+      renderFocusCount(rows);
+      syncers.forEach(fn => fn());
+    });
+    syncers.push(sync);
+    sync();
+    let actions = node.querySelector(".card-actions");
+    if (!actions) { actions = mk("div", "card-actions"); node.append(actions); }
+    actions.append(button);
+  }
   function card(target, title, meta, action, label, detail, guidance = [], additionalActions = []) {
     const node = document.createElement("article");
     node.className = "card";
@@ -1020,7 +1079,7 @@
       sourceRevision=tasks.source_revision||habits.source_revision||notes.source_revision||(recordRevisions.get(tasks)||'').replace(/^"|"$/g,'');
       list($('schedule'),(agenda.records||[]).filter(x=>["E","R","D"].includes(x.type)),x=>card($('schedule'),x.title,scheduleMeta(x),null,null,x));
       const refs=[...(day.due_today||[]),...(date===today?(day.next_actions||[]):[])].filter(x=>x.kind==="T"&&!x.blocked);const rows=(tasks.items||[]).filter(i=>refs.some(r=>(r.id&&r.id===i.id)||(r.source===i.source&&r.line===i.line)||r.title===i.title));
-      list($('tasks'),rows,i=>{const action=dayPosition()==="today"&&writable&&i.editable?async()=>{showCompletion(i)}:null;card($('tasks'),i.title,taskMeta(i),action,action?t.done:"",i)});
+      list($('tasks'),rows,i=>{const action=dayPosition()==="today"&&writable&&i.editable?async()=>{showCompletion(i)}:null;const node=card($('tasks'),i.title,taskMeta(i),action,action?t.done:"",i);if(dayPosition()==="today"&&i.id)addFocusToggle(node,i,rows)});renderFocusCount(rows);
       const habitEntries = [];
       list($('habits'), (habits.items || []).filter(i => !['[x]', '[-]'].includes(i.status)), i => {
         const selectedDate = date;

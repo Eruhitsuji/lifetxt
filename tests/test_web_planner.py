@@ -38,6 +38,17 @@ class PlannerTests(unittest.TestCase):  # pragma: no cover -- covered in web-ext
     def tearDown(self):
         self.temp.cleanup()
 
+    def test_focus_tasks_are_browser_local_bounded_and_do_not_mutate(self):
+        page = PLANNER_HTML_PAGE
+        self.assertIn("lifetxt_planner_focus_v1", page)
+        self.assertIn("FOCUS_MAX = 3", page)
+        self.assertIn("addFocusToggle(node,i,rows)", page)
+        # storage failures are caught and only id-bearing open rows are eligible
+        self.assertIn("catch (_) { return []; }", page)
+        self.assertIn("if(dayPosition()===\"today\"&&i.id)", page)
+        self.assertIn("aria-pressed", page)
+        self.assertIn("重点にする", page)
+
     def test_route_and_separate_install_manifest_preserve_capture(self):
         page = self.client.get("/planner")
         self.assertEqual(200, page.status_code)

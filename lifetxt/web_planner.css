@@ -173,3 +173,4 @@ dialog form{gap:16px;padding:22px}dialog input,dialog textarea{padding:12px}
 .week-day:has(>.week-empty){display:flex;flex-wrap:wrap;align-items:center;gap:0 12px;padding-block:6px}
 .week-day>.week-empty{margin:0;font-size:.85rem}
 .density-none{visibility:hidden}
+.card.focus-selected{border-inline-start:4px solid var(--accent)}.focus-count{margin:0 0 8px;font-weight:600}

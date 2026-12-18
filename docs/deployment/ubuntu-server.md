@@ -13,7 +13,7 @@ this repository.
 For a first setup on the Ubuntu computer where you will open the browser,
 follow the [local server quickstart](../en/distribution.md#local-server-quickstart-on-ubuntu)
 or the [Japanese quickstart](../ja/distribution.md#ubuntu-でローカルサーバーを始める).
-It sets up a Web server in your systemd user session.
+This is the **beginner/local mode from #2054**: one command, no sudo, a loopback-only Web server in the user's systemd session, and a local manual snapshot command. It is a supported starting mode, **not** a partial execution of the privileged `server-init` production bootstrap; it does not automatically set up VPN, HTTPS, public access, or off-host backups. Review the [options matrix and progression boundaries](server-options-matrix.md#11-最初に選ぶ構築モード2054を正式に包含) before choosing a dedicated always-on server or migrating data.
 For a dedicated AWS VM, follow the [AWS EC2 deployment guide](aws-ec2.md).
 
 For a cross-cutting comparison of localhost/VPN/HTTPS, Google Drive/S3 backups, email notifications, emailed reports, and calendar synchronization, see the [deployment options matrix (Japanese)](server-options-matrix.md). It distinguishes automatically generated artifacts from manual integrations and unimplemented features.

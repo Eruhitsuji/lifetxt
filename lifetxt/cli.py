@@ -4166,6 +4166,12 @@ def build_parser():
         "--mode", choices=("beginner-local", "dedicated-ubuntu", "cloud-vm", "team"),
         default="beginner-local", help="Deployment profile (default: beginner-local).",
     )
+    from .deployment_profile import OPTION_CATALOG
+
+    profile_cmd.add_argument("--access", choices=OPTION_CATALOG["access"], default="loopback")
+    profile_cmd.add_argument("--proxy", choices=OPTION_CATALOG["proxy"], default="none")
+    profile_cmd.add_argument("--backup", choices=OPTION_CATALOG["backup"], action="append", default=[])
+    profile_cmd.add_argument("--enable", choices=OPTION_CATALOG["services"], action="append", default=[])
     profile_cmd.add_argument("--server-config", metavar="PATH", help="Dedicated server JSON configuration.")
     profile_cmd.add_argument("--format", choices=("text", "json"), default="text")
     profile_cmd.set_defaults(func=command_server_profile)
@@ -10363,14 +10369,28 @@ def command_server_profile(args):
     """Display a sanitized plan without applying deployment changes."""
     from .deployment_profile import plan_profile
 
-    report, code = plan_profile(args.mode, args.server_config)
+    report, code = plan_profile(
+        args.mode, args.server_config, access=args.access, proxy=args.proxy,
+        backups=args.backup, services=args.enable,
+    )
     if args.format == "json":
         write_text(None, json.dumps(report, ensure_ascii=False, indent=2) + "\n")
     else:
         lines = []
         for key, value in report.items():
-            if key == "optional_features":
-                lines.append("Optional features (manual setup): " + ", ".join(
+            if key == "optional_features" and "options" in report:
+                continue
+            if key == "options":
+                lines.append("Available options:")
+                for group, entries in value.items():
+                    for item in entries:
+                        mark = "*" if item["selected"] else "-"
+                        lines.append(
+                            f"  {mark} {group}/{item['id']} [{item['support']}] "
+                            + item["requirement"]
+                        )
+            elif key == "optional_features":
+                lines.append("Optional features: " + ", ".join(
                     item["name"] for item in value
                 ))
             elif isinstance(value, dict):

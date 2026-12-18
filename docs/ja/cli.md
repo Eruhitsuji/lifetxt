@@ -3606,3 +3606,15 @@ lifetxt server-profile --mode dedicated-ubuntu --server-config server.json --for
 専用 Ubuntu では既存の `server-init` 設定を検証し、作成・同一・競合する成果物の件数を表示します。設定不足、競合、未対応の `cloud-vm` / `team` は非ゼロで終了します。設定値や生成内容は表示しません。
 
 簡単ローカルの実際の起動はリポジトリから `python3 scripts/local_server.py` を実行してください。ローカルバックアップは同一 PC のスナップショットです。VPN、HTTPS、遠隔バックアップ、メール、ICS の自動設定やデータ移行は行いません。専用構築の適用は別途 `server-init` の手順を確認してください。
+
+### 構築オプションの選択
+
+`server-profile` は選択肢と前提条件を表示します。選択内容は案内用で、サーバー設定には反映されません。
+
+```sh
+lifetxt server-profile --mode dedicated-ubuntu --server-config server.json \
+  --access vpn-https --proxy nginx --backup drive --backup s3 \
+  --enable email-notify --enable ics-sync --format json
+```
+
+`--access` と `--proxy` は各一つを選択します。複数の保存先やサービスは `--backup` と `--enable` を繰り返してください。既定は loopback のみです。簡単ローカルでは外部 Web 接続とプロキシを拒否します。公開 HTTPS には明示的なセキュリティ承認が必要です。現行 server-init は単一 remote と単一 ICS に対応しています。メール watcher の管理と複数転送には別実装が必要です。[設計案](../deployment/option-follow-up-design.md)も参照してください。

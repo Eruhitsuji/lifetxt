@@ -22278,6 +22278,15 @@ traceability:
       tests_or_evidence: [tests.test_browser_login_limiter, tests.test_web_collaboration]
       status: in_review
 
+    - requirement_id: req-planner-habit-week-day-outcomes
+      capability_id: cap-web-mobile-planner
+      task_issue: https://github.com/Eruhitsuji/lifetxt/issues/2073
+      pull_request: https://github.com/Eruhitsuji/lifetxt/pull/2074
+      tests_or_evidence:
+        - tests/test_planner_habit_week_days.py
+        - tests/test_web_planner.py
+      status: in_review
+
   gap_policy:
     missing_link_action: create_follow_up_issue_or_approved_exception
 

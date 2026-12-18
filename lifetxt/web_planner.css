@@ -57,6 +57,16 @@ h2{font-size:.95rem;font-weight:720;letter-spacing:.02em;color:var(--muted);text
   cursor: pointer;
   font-weight: 650;
 }
+
+.habit-week-card{display:grid;grid-template-columns:minmax(0,1fr)}
+.habit-week-card .card-actions{justify-self:end}
+.habit-day-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(72px,100%),1fr));gap:5px;list-style:none;margin:10px 0 0;padding:0}
+.habit-day-cell{display:grid;align-content:start;gap:3px;border:1px solid var(--line);border-radius:8px;padding:6px;overflow-wrap:anywhere;font-size:.75rem;color:var(--muted)}
+.habit-day-cell time{font-weight:700;color:var(--ink)}
+.habit-day-cell[data-outcome="usual"],.habit-day-cell[data-outcome="minimum"]{border-color:var(--ok,var(--line))}
+.habit-day-cell[data-outcome="missed"]{border-style:dashed}
+.habit-day-cell[data-outcome="off"]{opacity:.75}
+
 .habit-resume {
   border-inline-start: 3px solid var(--accent);
   padding-inline-start: 8px;

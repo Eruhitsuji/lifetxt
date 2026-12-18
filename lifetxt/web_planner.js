@@ -944,6 +944,33 @@
     }catch(e){if(generation===loadGeneration)feedback.text=t.error+e.message}
     finally{if(generation===loadGeneration){notesBusy=false;renderNotes()}}
   }
+  const habitDayCopy = {
+    en: {usual:"Usual", minimum:"Minimum", rest:"Rest", missed:"Unrecorded", pending:"Pending", off:"Not planned"},
+    ja: {usual:"通常版", minimum:"最小版", rest:"休み", missed:"未記録", pending:"記録待ち", off:"予定なし"},
+  };
+  function habitWeekDays(item, start, planned) {
+    const plannedDays = new Set(planned);
+    return Array.from({length:7}, (_, offset) => {
+      const day = dayDate(start, offset);
+      return {day, outcome:plannedDays.has(day) ? habitOutcome(item, day) : "off"};
+    });
+  }
+  function appendHabitWeekDays(node, item, start, planned) {
+    const grid = mk("ul", "habit-day-grid"), labels = habitDayCopy[lang];
+    const formatter = new Intl.DateTimeFormat(lang === "ja" ? "ja-JP" : "en-US",
+      {weekday:"short", timeZone:"UTC"});
+    for (const {day, outcome} of habitWeekDays(item, start, planned)) {
+      const cell = mk("li", "habit-day-cell");
+      cell.dataset.outcome = outcome;
+      const weekday = formatter.format(new Date(day + "T00:00:00Z"));
+      const dateLabel = mk("time", "", weekday + " " + Number(day.slice(8)));
+      dateLabel.dateTime = day;
+      cell.append(dateLabel, mk("span", "", labels[outcome]));
+      grid.append(cell);
+    }
+    node.firstElementChild.append(grid);
+    node.classList.add("habit-week-card");
+  }
   function habitOutcome(item, day) {
     if (vals(item, "done").some(value => value.slice(0, 10) === day)) {
       return vals(item, "habit_minimum_done").includes(day) ? "minimum" : "usual";
@@ -993,12 +1020,13 @@
         if (!week.length) continue;
         const counts = {usual: 0, minimum: 0, rest: 0, missed: 0, pending: 0};
         for (const day of week) counts[habitOutcome(item, day)]++;
-        card($("habit-week-items"), item.title, "", null, "", item, [
+        const weekCard = card($("habit-week-items"), item.title, "", null, "", item, [
           t.habitWeekPlanned + " " + week.length,
           [t.habitWeekUsual + " " + counts.usual, t.habitWeekMinimum + " " + counts.minimum,
             t.habitWeekRest + " " + counts.rest].join(" · "),
           [t.habitWeekMissed + " " + counts.missed, t.habitWeekPending + " " + counts.pending].join(" · "),
         ]);
+        appendHabitWeekDays(weekCard, item, start, week);
         shown++;
       }
       status.textContent = weekLabel(start, end) + (shown ? "" : " · " + t.habitWeekEmpty);

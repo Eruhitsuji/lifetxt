@@ -1,0 +1,10 @@
+schema_version: 1
+requirements:
+- id: req-backup-plan-validation
+  kind: ADDED
+  statement: Validate backup destination declarations without resolving credentials.
+  acceptance_criteria:
+  - Accept legacy and proposed formats and reject conflicting or duplicate declarations.
+  - Omit paths and values from validation results.
+  - Do not invoke transports or change server-init behavior.
+  owner: Eruhitsuji

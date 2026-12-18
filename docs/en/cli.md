@@ -4652,3 +4652,15 @@ lifetxt server-profile --mode dedicated-ubuntu --server-config server.json \
 ```
 
 Use `--access` and `--proxy` for one choice each. Repeat `--backup` and `--enable` for multiple choices. The default is loopback with no proxy, backups or services selected. The local profile rejects external web access and proxy selections. Public HTTPS requires explicit security approval. Existing server-init supports one remote backup and one ICS feed. The managed email watcher and multi-target transfer need separate implementation. See [option design](../deployment/option-follow-up-design.md).
+
+### Validate backup destination declarations
+
+`server-profile --backup-plan PATH` validates the JSON `backup_schedule` section offline.
+
+```sh
+lifetxt server-profile --backup-plan server.json --format json
+```
+
+The validator accepts the legacy `remote` and proposed `remotes` forms. Each proposed entry requires `name`, `backend: "rclone"` and `target_env`. Environment variable names start with an uppercase ASCII letter or underscore and contain uppercase letters, digits or underscores. Names start with a lowercase ASCII letter and contain lowercase letters, digits, underscores or hyphens, up to 64 characters.
+
+Validation does not read environment values or contact destinations. Configuration values and file paths are omitted from the result. The proposed format is not yet supported for multi-target transfer by `server-init`. Validation does not verify connectivity or recovery.

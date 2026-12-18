@@ -22417,6 +22417,16 @@ traceability:
         - docs/deployment/option-follow-up-design.md
       status: in_review
 
+    - requirement_id: req-backup-plan-validation
+      capability_id: cap-ubuntu-server-deployment
+      epic: https://github.com/Eruhitsuji/lifetxt/issues/2086
+      task_issue: https://github.com/Eruhitsuji/lifetxt/issues/2099
+      pull_request: https://github.com/Eruhitsuji/lifetxt/pull/2100
+      tests_or_evidence:
+        - tests/test_backup_plan.py
+        - tests/test_deployment_profile.py
+      status: in_review
+
   gap_policy:
     missing_link_action: create_follow_up_issue_or_approved_exception
 

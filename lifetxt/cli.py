@@ -4173,6 +4173,10 @@ def build_parser():
     profile_cmd.add_argument("--backup", choices=OPTION_CATALOG["backup"], action="append", default=[])
     profile_cmd.add_argument("--enable", choices=OPTION_CATALOG["services"], action="append", default=[])
     profile_cmd.add_argument("--server-config", metavar="PATH", help="Dedicated server JSON configuration.")
+    profile_cmd.add_argument(
+        "--backup-plan", metavar="PATH",
+        help="Validate backup destination declarations in a JSON configuration offline.",
+    )
     profile_cmd.add_argument("--format", choices=("text", "json"), default="text")
     profile_cmd.set_defaults(func=command_server_profile)
 
@@ -10373,6 +10377,14 @@ def command_server_profile(args):
         args.mode, args.server_config, access=args.access, proxy=args.proxy,
         backups=args.backup, services=args.enable,
     )
+    if args.backup_plan is not None:
+        from .backup_plan import inspect_backup_plan
+
+        backup_report, backup_code = inspect_backup_plan(args.backup_plan)
+        report["backup_plan"] = backup_report
+        if backup_code:
+            report["status"] = "invalid"
+            code = 1
     if args.format == "json":
         write_text(None, json.dumps(report, ensure_ascii=False, indent=2) + "\n")
     else:

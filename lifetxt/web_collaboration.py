@@ -104,7 +104,9 @@ def install_standard_web_collaboration(app, session_store, login_limiter=None):
     validate_session_configuration(config)
     app.state.standard_web_collaboration_enabled = True
     app.state.standard_web_session_store = session_store
-    limiter = login_limiter or RateLimiter()
+    from .login_limiter import BrowserLoginLimiter
+
+    limiter = login_limiter or BrowserLoginLimiter()
     principal_limiter = RateLimiter()
 
     def _expected_origin(request):
@@ -208,7 +210,10 @@ catch(problem){error.textContent=problem.message||'Sign-in failed.';}});
                 return JSONResponse({"error": "NOT_FOUND"}, status_code=404)
             host = request.client.host if request.client else None
             require_https(request.headers, host, app.state.config, request.url.scheme)
-            limiter.check("standard-web-login:%s" % host, 10)
+            limiter.check(
+                host,
+                int(_remote(app.state.config).get("browser_login_rate_limit_per_minute") or 10),
+            )
             require_origin(
                 request.headers.get("origin"), _expected_origin(request), app.state.config
             )

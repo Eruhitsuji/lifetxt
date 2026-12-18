@@ -22249,6 +22249,13 @@ traceability:
       tests_or_evidence: [tests.test_personal_workspace_isolation]
       status: in_review
 
+    - requirement_id: req-multiuser-login-security
+      capability_id: cap-ubuntu-server-deployment
+      task_issue: https://github.com/Eruhitsuji/lifetxt/issues/2068
+      pull_request: https://github.com/Eruhitsuji/lifetxt/pull/2069
+      tests_or_evidence: [tests.test_browser_login_limiter, tests.test_web_collaboration]
+      status: in_review
+
   gap_policy:
     missing_link_action: create_follow_up_issue_or_approved_exception
 

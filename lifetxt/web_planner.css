@@ -173,3 +173,13 @@ dialog form{gap:16px;padding:22px}dialog input,dialog textarea{padding:12px}
 .week-day:has(>.week-empty){display:flex;flex-wrap:wrap;align-items:center;gap:0 12px;padding-block:6px}
 .week-day>.week-empty{margin:0;font-size:.85rem}
 .density-none{visibility:hidden}
+
+.daily-focus[hidden]{display:none}
+.daily-focus{border:1px solid var(--line);border-radius:14px;padding:12px;margin-bottom:16px}
+.daily-focus h3{margin:0 0 6px;font-size:1rem}
+.daily-focus p{color:var(--muted);margin:6px 0}
+.daily-focus-controls,.daily-focus-actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.daily-focus-controls select{flex:1;min-width:0;min-height:44px;max-width:100%;font:inherit;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:8px}
+.daily-focus form{display:grid;gap:6px}
+.daily-focus-row{display:grid;gap:6px;padding:10px 0;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
+.daily-focus :focus-visible{outline:3px solid var(--focus-ring);outline-offset:2px}

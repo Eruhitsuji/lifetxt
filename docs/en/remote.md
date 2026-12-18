@@ -436,3 +436,14 @@ the personal workspace. Separately protect attachment, backup, log and other
 storage paths with OS permissions. Existing files and permissions are unchanged.
 Stop the services and review filesystem ownership and configuration when changing
 storage locations.
+
+### Browser login attempt limits
+
+Standard Web and Remote browser login share a process-local attempt budget.
+The per-peer limit is `remote.browser_login_rate_limit_per_minute` (default 10).
+The aggregate limit is 120 attempts per 60 seconds. Successful attempts count
+too. Excess attempts receive HTTP 429; retry after the window expires.
+
+Limits are not shared across workers or instances. Use HTTPS and an
+authenticated ingress for external access, and configure rate limiting at the
+proxy. Clients seen as the same peer share a limit.

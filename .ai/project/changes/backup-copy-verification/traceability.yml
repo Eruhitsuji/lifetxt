@@ -1,0 +1,11 @@
+schema_version: 1
+links:
+- requirement_id: req-backup-copy-verification
+  capability_id: cap-ubuntu-server-deployment
+  task_issue: https://github.com/Eruhitsuji/lifetxt/issues/2103
+  pull_request: https://github.com/Eruhitsuji/lifetxt/pull/2104
+  tests_or_evidence:
+  - tests/test_backup_copy_verification.py
+  status: in_review
+gaps:
+- Isolated restore and scheduled deployment integration remain separate work.

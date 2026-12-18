@@ -278,10 +278,6 @@ def schema_bundle_v5():
                             "type": "object",
                             "additionalProperties": True,
                             "properties": {
-                                "allowed_hosts": {
-                                    "type": "array",
-                                    "items": {"type": "string", "minLength": 1},
-                                },
                                 "top_clock": {
                                     "type": "object",
                                     "additionalProperties": True,

@@ -748,13 +748,6 @@
     "web": {
       "additionalProperties": true,
       "properties": {
-        "allowed_hosts": {
-          "items": {
-            "minLength": 1,
-            "type": "string"
-          },
-          "type": "array"
-        },
         "top_clock": {
           "additionalProperties": true,
           "properties": {

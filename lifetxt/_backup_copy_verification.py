@@ -71,7 +71,11 @@ def _check_backup_copy(path, target, *, rclone_bin="rclone", timeout=300):
             if not verify_backup(candidate).ok:
                 return result("copy_invalid")
             copied = _digest(candidate)
-            if _digest(path) != before:
+            try:
+                current = _digest(path)
+            except OSError:
+                return result("source_changed")
+            if current != before:
                 return result("source_changed")
             if copied != before:
                 return result("mismatch")

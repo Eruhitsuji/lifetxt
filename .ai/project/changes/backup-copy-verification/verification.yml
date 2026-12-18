@@ -6,7 +6,7 @@ verification:
   executed:
   - type: focused-unittest
     command: python -m unittest tests.test_backup_copy_verification tests.test_backup_transfer tests.test_backup_plan tests.test_deployment_profile tests.test_cli_taxonomy tests.test_server_init
-    result: 130 tests run, 1 skipped, all others passed.
+    result: 131 tests run, 1 skipped, all others passed.
     status: passed
     requirement_ids:
     - req-backup-copy-verification

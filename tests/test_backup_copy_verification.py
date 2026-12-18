@@ -104,6 +104,20 @@ class BackupCopyVerificationTests(unittest.TestCase):
         with mock.patch("lifetxt._backup_copy_verification._run", side_effect=changed):
             self.assertEqual(self.check()["status"], "source_changed")
 
+    def test_source_removed_during_download(self):
+        from lifetxt.backup_remote import RcloneResult
+
+        def removed(_prefix, args, _timeout):
+            if args[0] == "lsjson":
+                metadata = {"IsDir": False, "Size": self.archive.stat().st_size}
+                return RcloneResult(True, json.dumps(metadata), "", 0)
+            Path(args[2]).write_bytes(self.archive.read_bytes())
+            self.archive.unlink()
+            return RcloneResult(True, "", "", 0)
+
+        with mock.patch("lifetxt._backup_copy_verification._run", side_effect=removed):
+            self.assertEqual(self.check()["status"], "source_changed")
+
     def test_directory_and_malformed_stat_never_download(self):
         from lifetxt.backup_remote import RcloneResult
 

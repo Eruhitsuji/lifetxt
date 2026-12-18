@@ -89,6 +89,7 @@ from .web_read_service import limit_items as _service_limit_items
 from .web_read_service import read_life_inputs as _service_read_life_inputs
 from .web_read_service import sort_items as _service_sort_items
 from .web_read_service import sort_key_for_item as _service_sort_key_for_item
+from .web_transport import origin_parts
 from .web_assets import HTML_PAGE
 from .web_assets import DESK_HTML_PAGE, PLANNER_HTML_PAGE, STATE_HTML_PAGE
 from .web_assets import WEB_SESSION_UI
@@ -164,6 +165,23 @@ def _quiet_stdout():
     finally:
         sys.stdout = original
 
+
+
+def _normalize_allowed_hosts(value):
+    """Lower-cased host names from web.allowed_hosts; empty means unrestricted."""
+    if not isinstance(value, (list, tuple)):
+        return frozenset()
+    return frozenset(
+        str(v).strip().strip("[]").lower() for v in value if str(v).strip()
+    )
+
+
+def _request_hostname(host_header):
+    """Host name (no port, IPv6 brackets removed) of a Host header value."""
+    host = (host_header or "").strip().lower()
+    if host.startswith("["):
+        return host[1:].split("]", 1)[0]
+    return host.rsplit(":", 1)[0] if host.count(":") == 1 else host
 
 def create_app(paths=None, writable_path=None, config=None, read_only=False):
     try:
@@ -280,6 +298,36 @@ def create_app(paths=None, writable_path=None, config=None, read_only=False):
             config=app.state.config,
             create=bool(create and not app.state.read_only),
         )
+
+    _allowed_hosts = _normalize_allowed_hosts(
+        ((config or {}).get("web") or {}).get("allowed_hosts")
+    )
+    if _allowed_hosts:
+
+        @app.middleware("http")
+        async def _host_origin_guard(request: Request, call_next):
+            host = _request_hostname(request.headers.get("host", ""))
+            if host not in _allowed_hosts:
+                return JSONResponse(
+                    status_code=421,
+                    content={
+                        "error": "HOST_NOT_ALLOWED",
+                        "message": "Host header is not listed in web.allowed_hosts.",
+                    },
+                )
+            if request.method not in ("GET", "HEAD", "OPTIONS"):
+                origin = request.headers.get("origin")
+                if origin is not None:
+                    parts = origin_parts(origin)
+                    if parts is None or parts[1].lower() not in _allowed_hosts:
+                        return JSONResponse(
+                            status_code=403,
+                            content={
+                                "error": "ORIGIN_NOT_ALLOWED",
+                                "message": "Origin is not listed in web.allowed_hosts.",
+                            },
+                        )
+            return await call_next(request)
 
     if read_only:
 

@@ -1,0 +1,10 @@
+schema_version: 1
+requirements:
+- id: req-backup-copy-verification
+  kind: ADDED
+  statement: Verify a downloaded backup in private temporary staging.
+  acceptance_criteria:
+  - Check object type and size before download and validate the archive and its hash.
+  - Remove temporary files on success and failure.
+  - Report redacted failures and avoid remote deletion or restore.
+  owner: Eruhitsuji

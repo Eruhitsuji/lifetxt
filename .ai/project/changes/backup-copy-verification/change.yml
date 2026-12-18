@@ -1,0 +1,24 @@
+schema_version: 1
+change:
+  id: backup-copy-verification
+  title: Isolated backup copy verification
+  status: implemented
+  change_type: Feature
+  assurance_level: High
+  owner: Eruhitsuji
+  accountable_owner: Eruhitsuji
+  related_issue: https://github.com/Eruhitsuji/lifetxt/issues/2103
+  related_pull_request: https://github.com/Eruhitsuji/lifetxt/pull/2104
+  base_commit: c122284bc547d877e14172779995e0ee83895453
+scope:
+  in_scope:
+  - Verify one downloaded backup against the local archive in temporary staging.
+  out_of_scope:
+  - Scheduled execution, server-init, restore, live service testing and deployment.
+  write_scope:
+  - lifetxt/_backup_copy_verification.py
+  - tests/test_backup_copy_verification.py
+  - docs/deployment/option-follow-up-design.md
+human_approvals_required:
+- Independent implementation, security and integration review
+- Merge authority approval

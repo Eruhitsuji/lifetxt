@@ -246,6 +246,18 @@ CONFIG_REGISTRY = OrderedDict(
             ),
         ),
         (
+            "web.allowed_hosts",
+            _entry(
+                "array",
+                [],
+                "Opt-in allow-list of Host names (without port). When non-empty, requests "
+                "whose Host is not listed get 421, and non-safe requests whose Origin host "
+                "is not listed get 403. List loopback names (127.0.0.1, localhost, ::1) "
+                "explicitly. Empty keeps the previous unrestricted behavior.",
+                restart_required=True,
+            ),
+        ),
+        (
             "web.port",
             _entry(
                 "integer",

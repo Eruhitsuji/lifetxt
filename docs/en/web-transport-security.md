@@ -83,6 +83,26 @@ untrusted peer fails. Restart the service after changing trusted proxies. Older
 versions handled Uvicorn proxy headers independently; do not rely on that implicit
 trust after upgrading, and review proxy behavior before downgrading.
 
+## Standalone Web boundary (no shared workspace)
+
+Without shared-workspace membership, protection depends on how the server is
+reached. The behavior below is covered by `tests/test_web_standalone_boundary.py`.
+
+| Access path | Expectation |
+| --- | --- |
+| `localhost`, `127.0.0.1`, `[::1]`, Desktop companion | Loopback HTTP. No application login unless `api.token` is set. The server does not validate the `Host` header for ordinary JSON routes, so a local process or a rebinding page can reach it; use `api.token` on shared machines. |
+| Trusted reverse proxy (`remote.trusted_proxies`) | Effective scheme/host come only from that peer; the proxy must validate `Host` and overwrite forwarding headers. |
+| Untrusted peer | Forwarding headers are ignored; spoofing `X-Forwarded-Host` does not change the effective origin. |
+| `/api/health` | Reachable without credentials by design (used for readiness and Desktop checks); it exposes no item data. |
+| Bearer API (`api.token`) | Required for all other `/api/*` reads and writes; missing or wrong tokens return 401 and leave data untouched. |
+| Browser attachment upload | Requires the upload marker, same-origin `Origin`, and rejects cross-site Fetch Metadata. |
+| `--read-only` | Refuses every mutation (403 `READ_ONLY`); it is not a privacy boundary. |
+
+On a shared computer, bind to loopback, set `api.token`, or use the Remote Safe
+Mode / shared-workspace login; do not rely on loopback alone. Adding `Host`
+allow-listing or Origin checks to ordinary JSON writes would change existing
+client and proxy behavior and is deferred to a separately approved, staged design.
+
 ## Sensitive URLs, logs and caches
 
 Use HTTPS for a capability or signed URL's destination too; do not put API tokens

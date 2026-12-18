@@ -75,6 +75,22 @@ HTTPSのsame-origin upload成功、cross-origin拒否、信頼しない接続元
 proxy headerを独立して処理していたため、upgrade後はその暗黙の信頼に依存しないでください。
 downgrade前もproxyの動作確認が必要です。
 
+## 単独Web（共有ワークスペースなし）の保護範囲
+
+共有ワークスペースを使わない場合の保護は接続経路に依存します。以下の動作は `tests/test_web_standalone_boundary.py` で確認しています。
+
+| 接続経路 | 期待動作 |
+| --- | --- |
+| `localhost`、`127.0.0.1`、`[::1]`、Desktopコンパニオン | ループバックHTTP。`api.token` を設定しない限りログインはありません。通常のJSON経路では `Host` を検証しないため、同一端末のプロセスやDNSリバインディングのページから到達できます。共有端末では `api.token` を使ってください。 |
+| 信頼するリバースプロキシ（`remote.trusted_proxies`） | 実効スキーム/ホストはそのピアからのみ採用します。プロキシ側で `Host` を検証し、転送ヘッダーを上書きしてください。 |
+| 信頼しないピア | 転送ヘッダーは無視され、`X-Forwarded-Host` を偽装しても実効Originは変わりません。 |
+| `/api/health` | 準備確認とDesktop確認のため認証なしで到達できます。項目データは返しません。 |
+| Bearer API（`api.token`） | その他の `/api/*` の読み書きに必須。欠落・誤りは401でデータは変更されません。 |
+| ブラウザー添付アップロード | アップロード印、同一Origin、cross-siteのFetch Metadata拒否が必要です。 |
+| `--read-only` | すべての変更を拒否（403 `READ_ONLY`）。プライバシー境界ではありません。 |
+
+共有コンピューターではループバック束縛に加えて `api.token` を設定するか、Remote Safe Mode/共有ワークスペースのログインを使い、ループバックだけに頼らないでください。通常のJSON書き込みへの `Host` 許可リストやOrigin検査の追加は既存クライアントやプロキシの動作を変えるため、段階導入の設計を別途承認してから行います。
+
 ## 機密URL・ログ・キャッシュ
 
 capability・署名付きURLのアクセス先もHTTPSを使用し、API tokenをquery stringに入れないで

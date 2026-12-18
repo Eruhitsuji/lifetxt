@@ -51,7 +51,7 @@
 | --- | --- | --- |
 | 定期ローカル `.ltbackup` | **A** | `backup_schedule`でsources・interval・keep_lastを設定、systemd timer/serviceを生成。 |
 | 外付けHDD、NAS、別サーバー | **B** | マウント、所有権、転送方法、切断時の失敗処理をOS側で設定。 |
-| Google Drive | **A+B** | rcloneに設定した**単一target**へ転送可能。rcloneのOAuth設定はサービスユーザー側で別途実施。 |
+| Google Drive | **A+B** | rcloneに設定した**単一target**へ転送可能。rcloneのOAuth設定はサービスユーザー側で別途実施。**2026年の重要な注意**: rclone公式は共有Google Drive `client_id`の2026年中の廃止を案内しており、独自`client_id`の使用を求めている。既存remoteの確認・移行・復元試験が必要（認証情報は共有しない）。 |
 | Amazon S3/S3互換 | **A+B** | rcloneのS3 backendを単一targetに指定可能。バケット・IAM・請求・暗号化は外部構成。 |
 | rclone crypt | **B** | 保存前暗号化remoteは手動で作成できる。`.ltbackup`アーカイブ自体はlifetxtで暗号化しない。 |
 | S3 Versioning/Object Lock | **B** | 保存先の独立した保護機能。lifetxtが保持期間やObject Lockを自動構成するわけではない。 |

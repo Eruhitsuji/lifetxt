@@ -6,6 +6,16 @@ traceability:
       capability_id: cap-web-secure-transport
       epic: null
       task_issue: https://github.com/Eruhitsuji/lifetxt/issues/2061
+      pull_request: https://github.com/Eruhitsuji/lifetxt/pull/2077
+      changed_files_or_scope: ["Revert of accidental direct push cc7b7cf6; the change is re-submitted in PR 2078."]
+      tests_or_evidence:
+        - Resulting tree equals the commit before cc7b7cf6 plus this record.
+      status: in_review
+
+    - requirement_id: req-web-standalone-boundary
+      capability_id: cap-web-secure-transport
+      epic: null
+      task_issue: https://github.com/Eruhitsuji/lifetxt/issues/2061
       pull_request: https://github.com/Eruhitsuji/lifetxt/pull/2070
       changed_files_or_scope: ["Document and regression-test the standalone Web Host/auth/browser-write boundary; no behavior change."]
       tests_or_evidence:

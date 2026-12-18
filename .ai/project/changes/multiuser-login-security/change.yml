@@ -8,6 +8,7 @@ change:
   owner: Eruhitsuji
   accountable_owner: Eruhitsuji
   related_issue: https://github.com/Eruhitsuji/lifetxt/issues/2068
+  related_pull_request: https://github.com/Eruhitsuji/lifetxt/pull/2069
 scope:
   in_scope:
     - Process-local browser login admission limits

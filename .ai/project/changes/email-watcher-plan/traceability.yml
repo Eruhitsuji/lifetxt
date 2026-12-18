@@ -1,0 +1,12 @@
+schema_version: 1
+links:
+- requirement_id: req-email-watcher-plan
+  capability_id: cap-ubuntu-server-deployment
+  task_issue: https://github.com/Eruhitsuji/lifetxt/issues/2105
+  pull_request: https://github.com/Eruhitsuji/lifetxt/pull/2106
+  tests_or_evidence:
+  - tests/test_email_watcher_plan.py
+  - tests/test_server_init.py
+  status: in_review
+gaps:
+- Server-init integration and live SMTP delivery remain unverified.

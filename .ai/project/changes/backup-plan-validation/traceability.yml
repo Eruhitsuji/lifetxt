@@ -1,0 +1,13 @@
+schema_version: 1
+links:
+- requirement_id: req-backup-plan-validation
+  capability_id: cap-ubuntu-server-deployment
+  task_issue: https://github.com/Eruhitsuji/lifetxt/issues/2099
+  pull_request: https://github.com/Eruhitsuji/lifetxt/pull/2100
+  tests_or_evidence:
+  - tests/test_backup_plan.py
+  - tests/test_deployment_profile.py
+  - tests/test_server_init.py
+  status: in_review
+gaps:
+- Transfer, remote verification and restore are not implemented.

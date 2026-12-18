@@ -1,0 +1,29 @@
+schema_version: 1
+change:
+  id: workspace-auditor
+  title: Independent workspace membership audit
+  status: implemented
+  change_type: Security
+  assurance_level: High
+  owner: Eruhitsuji
+  accountable_owner: Eruhitsuji
+  related_issue: https://github.com/Eruhitsuji/lifetxt/issues/2081
+  related_pull_request: https://github.com/Eruhitsuji/lifetxt/pull/2082
+  base_commit: b777260176a7286cc9a564f5166a39c562d84889
+scope:
+  in_scope:
+  - Require workspace auditor membership and read scope.
+  - Return only bounded, sanitized membership events for that workspace.
+  - Deny workspace data and membership changes to auditors.
+  out_of_scope:
+  - Live deployment and data migration
+  write_scope:
+  - lifetxt/collaboration.py
+  - lifetxt/remote_web.py
+  - lifetxt/remote_client.py
+  - tests/test_remote_collaboration_admin.py
+  - docs/en/remote.md
+  - docs/ja/remote.md
+human_approvals_required:
+- Independent security and integration review
+- Merge authority approval

@@ -1,0 +1,18 @@
+schema_version: 1
+links:
+- requirement_id: req-workspace-membership-auditor
+  capability_id: cap-multi-person-workspace-collaboration
+  task_issue: https://github.com/Eruhitsuji/lifetxt/issues/2081
+  pull_request: https://github.com/Eruhitsuji/lifetxt/pull/2082
+  tests_or_evidence:
+  - lifetxt/collaboration.py
+  - lifetxt/remote_web.py
+  - lifetxt/remote_client.py
+  - tests/test_remote_collaboration_admin.py
+  - docs/en/remote.md
+  - docs/ja/remote.md
+  status: in_review
+gaps:
+- Existing audit logging is best effort and may rotate. Server administrators retain
+  access to logs.
+- Independent security and integration review and merge approval pending.

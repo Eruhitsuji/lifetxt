@@ -2,6 +2,45 @@ schema_version: 1
 
 traceability:
   chains:
+    - requirement_id: req-web-standalone-origin
+      capability_id: cap-web-secure-transport
+      task_issue: https://github.com/Eruhitsuji/lifetxt/issues/2061
+      pull_request: https://github.com/Eruhitsuji/lifetxt/pull/2082
+      changed_files_or_scope:
+        - lifetxt/webapp.py
+        - tests/test_web_standalone_boundary.py
+        - docs/en/web-transport-security.md
+        - docs/ja/web-transport-security.md
+      tests_or_evidence:
+        - .ai/project/changes/standalone-origin/verification.yml
+      status: in_review
+    - requirement_id: req-desktop-selected-origin
+      capability_id: cap-desktop-app-companion-shell
+      task_issue: https://github.com/Eruhitsuji/lifetxt/issues/2062
+      pull_request: https://github.com/Eruhitsuji/lifetxt/pull/2082
+      changed_files_or_scope:
+        - desktop/src-tauri/src/connections.rs
+        - desktop/src-tauri/src/server_url.rs
+        - desktop/src-tauri/dist/settings.js
+        - desktop/src-tauri/dist/settings.html
+        - desktop/README.md
+      tests_or_evidence:
+        - .ai/project/changes/desktop-origin/verification.yml
+      status: in_review
+    - requirement_id: req-workspace-membership-auditor
+      capability_id: cap-multi-person-workspace-collaboration
+      task_issue: https://github.com/Eruhitsuji/lifetxt/issues/2081
+      pull_request: https://github.com/Eruhitsuji/lifetxt/pull/2082
+      changed_files_or_scope:
+        - lifetxt/collaboration.py
+        - lifetxt/remote_web.py
+        - lifetxt/remote_client.py
+        - tests/test_remote_collaboration_admin.py
+        - docs/en/remote.md
+        - docs/ja/remote.md
+      tests_or_evidence:
+        - .ai/project/changes/workspace-auditor/verification.yml
+      status: in_review
     - requirement_id: req-web-standalone-boundary
       capability_id: cap-web-secure-transport
       epic: null

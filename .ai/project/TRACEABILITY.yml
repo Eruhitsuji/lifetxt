@@ -6,7 +6,7 @@ traceability:
       capability_id: cap-web-secure-transport
       epic: null
       task_issue: https://github.com/Eruhitsuji/lifetxt/issues/2061
-      pull_request: PRURL
+      pull_request: https://github.com/Eruhitsuji/lifetxt/pull/2078
       changed_files_or_scope: ["Opt-in web.allowed_hosts Host/Origin guard; default unrestricted."]
       tests_or_evidence:
         - tests/test_web_standalone_boundary.py AllowedHostsTests

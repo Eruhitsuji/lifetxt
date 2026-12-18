@@ -26,6 +26,7 @@ import json as json_module
 from collections import OrderedDict
 
 from . import report_planning
+from . import report_recent
 
 REPORT_SCHEMA_V2 = "lifetxt-report-v2"
 PERIODS = ("daily", "weekly", "monthly")
@@ -333,6 +334,7 @@ SECTION_PROVIDERS = OrderedDict(
         ("health", _provider_health),
         ("priority-matrix", _provider_priority_matrix),
         ("planning", report_planning.build_planning_section),
+        ("recent", report_recent.build_recent_section),
     )
 )
 
@@ -348,6 +350,7 @@ _SECTION_TITLES = {
     "health": "Health",
     "priority-matrix": "Priority Matrix",
     "planning": "Planning",
+    "recent": "Recent activity",
 }
 
 
@@ -401,6 +404,28 @@ def validate_sections(sections, audience="private"):
                         "Planning section %s must be an integer from 1 to %d."
                         % (key, maximum)
                     )
+        if section_type == "recent":
+            unknown = sorted(
+                set(entry)
+                - _reserved_option_keys()
+                - report_recent.OPTIONS.keys()
+                - set(report_recent.BOOLEAN_OPTIONS)
+            )
+            if unknown:
+                raise ReportError(
+                    "Recent section has unknown option(s): %s." % ", ".join(unknown)
+                )
+            for key, (_, maximum) in report_recent.OPTIONS.items():
+                if key in entry and (
+                    type(entry[key]) is not int or not 1 <= entry[key] <= maximum
+                ):
+                    raise ReportError(
+                        "Recent section %s must be an integer from 1 to %d."
+                        % (key, maximum)
+                    )
+            for key in report_recent.BOOLEAN_OPTIONS:
+                if key in entry and not isinstance(entry[key], bool):
+                    raise ReportError("Recent section %s must be true or false." % key)
     return sections
 
 
@@ -597,7 +622,7 @@ def build_report_model(
         )
         entry["data"] = data
 
-        if previous_context is not None and section_type != "planning":
+        if previous_context is not None and section_type not in ("planning", "recent"):
             previous_data = provider(previous_context, options)
             if audience == "external":
                 previous_data = redact_for_external_audience(previous_data)
@@ -675,6 +700,8 @@ def _flatten_for_bullets(value, depth=0):
 def _render_section_markdown(section_type, data):
     if section_type == "planning":
         return report_planning.render_planning_markdown(data)
+    if section_type == "recent":
+        return report_recent.render_recent_markdown(data)
     lines = []
     if section_type == "priority-matrix":
         counts = data.get("counts") or {}

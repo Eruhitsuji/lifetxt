@@ -193,6 +193,7 @@ aggregation を組み合わせる composition layer です。v2 profile はこ�
 | `stats` | `lifetxt.stats.build_stats()` | `group` (`daily`/`weekly`/`monthly`) |
 | `agenda` | `lifetxt.agenda.agenda_records()` | `range` (既定 `period`、`next-period`、`previous-period`) |
 | `planning` | 予定・繰り返しと、依存関係を考慮した次の行動 | `horizon_days` (既定14日)、`limit` (区分ごとに既定20件) |
+| `recent` | 直近の動き: 完了・作成・更新・履歴イベント・ノート・停滞中の作業 | `lookback_days` (既定7日)、`limit` (区分ごとに既定20件)、`include_notes` (既定 true) |
 | `command-center` | `lifetxt.command_center.command_center()` | `horizon`、`next_actions_limit`、`inbox_limit`、`ticket_stale_after_days` |
 | `project-health` | `lifetxt.projects.portfolio()` | `include_archived` |
 | `next-actions` | 既存の actionable item 定義 | `limit` |
@@ -538,3 +539,15 @@ profile は `report validate` と同一の validator を通して失敗します
 とおり動作し続け、`sections` を追加した場合のみ Report v2 が有効になります。
 
 登録済み設定 metadata は、例えば `lifetxt config explain reports.weekly.period` で確認できます。
+
+## 直近の活動セクション
+
+`recent` セクションを加えると、予定だけでなく「最近何が変わったか」を人や生成AIが
+把握できます。例: `{"type": "recent", "lookback_days": 7, "limit": 20}`。
+
+- 期間の最終日 (レポートのタイムゾーン) までの `lookback_days` 日間を対象にします。
+- 区分: 完了したタスク、習慣の記録、作成、更新、履歴イベント、ノート・日記
+  (本文は最大200文字の抜粋。`include_notes` が false なら除外)、直近の動きがない進行中の作業。
+- `created:`/`updated:`/`done:` や履歴イベントのない項目は期間に割り当てられないため、
+  該当する未完了タスクの件数を明記します。
+- 前期間との比較は行わず、タイトルとノート抜粋を含むため `private` 専用です。

@@ -105,6 +105,21 @@ An explicit `--server-url` overrides the saved startup connection. The
 health check queries `/api/health` on the server origin. Sign-in remains in
 the server's Web UI.
 
+### Connection policy and verification (#2062)
+
+| Connection | Behavior |
+| --- | --- |
+| Local companion | Spawned on `127.0.0.1` with a reserved port; plain HTTP on loopback only. |
+| Saved or `--server-url` profile, HTTPS | Normal path. The certificate must be trusted by the OS WebView; an invalid certificate is rejected by the WebView and is not bypassed. |
+| Saved or `--server-url` profile, HTTP | Accepted for existing LAN/VPN profiles (compatibility). Traffic is not encrypted; use only on a trusted network. Userinfo (`user:pass@`) and non-HTTP(S) schemes are refused. |
+| Notification polling | Uses the same origin and path prefix as the connected profile (`/api/notifications`, `/api/config`), separate from page browsing. |
+
+The URL parsing, profile and notification-URL rules are covered by Rust unit
+tests (`server_url.rs`, `connections.rs`). Per-OS WebView checks of invalid
+certificates and HTTP warnings are manual and unverified here; changing the HTTP
+policy (for example a warning banner or refusal) needs a separately approved
+migration plan.
+
 ## Desktop window settings
 
 Use the native **Desktop** menu. It appears in the system menu bar on

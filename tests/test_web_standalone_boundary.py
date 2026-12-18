@@ -97,7 +97,10 @@ class AllowedHostsTests(unittest.TestCase):
         path = Path(d) / "life.txt"
         path.write_text("[ ] T a id:a\n", encoding="utf-8")
         cfg = {"web": {"allowed_hosts": hosts}} if hosts is not None else {}
-        from fastapi.testclient import TestClient
+        try:
+            from fastapi.testclient import TestClient
+        except ImportError:
+            self.skipTest("Web extras not installed")
         from lifetxt.webapp import create_app
 
         return TestClient(create_app([path], path, config=cfg, read_only=False))

@@ -35,7 +35,14 @@
 <p id="flow-status" role="status" aria-live="polite"></p><div id="flow-result" aria-busy="false"></div>
 </details></section>
 <section class="panel"><h2 data-i18n="schedule">Schedule</h2><div id="schedule" aria-live="polite"></div></section>
-<section class="panel"><h2 data-i18n="tasks">Tasks</h2><div id="tasks" aria-live="polite"></div></section>
+<section class="panel"><h2 data-i18n="tasks">Tasks</h2>
+<div id="daily-focus" class="daily-focus" hidden aria-labelledby="daily-focus-heading">
+<h3 id="daily-focus-heading"></h3><p id="daily-focus-help"></p>
+<div id="daily-focus-items"></div>
+<form id="daily-focus-form"><label for="daily-focus-select" id="daily-focus-label"></label>
+<div class="daily-focus-controls"><select id="daily-focus-select"></select><button id="daily-focus-add" type="submit"></button></div></form>
+<p id="daily-focus-status" role="status" aria-live="polite"></p>
+</div><div id="tasks" aria-live="polite"></div></section>
 <section class="panel"><h2 data-i18n="habits">Habits</h2><div id="habits" aria-live="polite"></div>
 <details id="habit-weekly"><summary data-i18n="habitWeek">Weekly habit review</summary>
 <p data-i18n="habitWeekBasis">Planned days use the current repeat rule. Days without records are pending from today onward.</p>

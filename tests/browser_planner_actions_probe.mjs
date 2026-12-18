@@ -23,6 +23,12 @@ const habits = [
   source: 'fixture.txt', editable: true,
 }));
 let readOnly = false;
+let focusScenario = false;
+let focusBlocked = false;
+const focusTasks = Array.from({length: 4}, (_, i) => ({
+  id: "focus-" + i, title: "Focus " + i, type: "T", status: "[ ]",
+  line: i + 50, source: "fixture.txt", editable: true, details: {id: ["focus-" + i]},
+}));
 let habitReviewScenario = "";
 const habitReviewRows = [
   {id:"restart", details:{habit_minimum:["Read a word"], done:["2031-02-03T09:00:00Z"]}, days:["02","03","04","05","05","06","07"]},
@@ -41,10 +47,12 @@ const server = http.createServer((request,response)=>{
   let result={items:[]};
   if(url.pathname==='/api/config')result={today:habitReviewScenario ? '2031-02-05' : '2031-02-03',web:{language:'en'}};
   if(url.pathname==='/api/health')result={read_only:readOnly,writable_path:'fixture.txt'};
-  if(url.pathname==='/api/command-center')result={due_today:tasks.map(i=>({...i,kind:'T'}))};
+  if(url.pathname==='/api/command-center')result=focusScenario
+    ? {next_actions:focusTasks.filter((_,i)=>!focusBlocked||i!==1).map(i=>({...i,kind:'T'}))}
+    : {due_today:tasks.map(i=>({...i,kind:'T'}))};
   if (url.pathname === '/api/items') {
     const kind = url.searchParams.get('type');
-    result = {items: kind === 'T' ? tasks : kind === 'H' ? (habitReviewScenario ? habitReviewRows : habits) : []};
+    result = {items: kind === 'T' ? (focusScenario ? focusTasks : tasks) : kind === 'H' ? (habitReviewScenario ? habitReviewRows : habits) : []};
   }
   if(url.pathname==='/api/agenda')result={records:[{type:'E',title:'Event',status:'[ ]'}]};
   if (url.pathname === "/api/agenda" && url.searchParams.get("type") === "H") {
@@ -242,6 +250,40 @@ try {
     assert.equal(await evaluate(`document.querySelector('#detail-dialog').open`),true);
     results.push({width,lang,theme,form,...result});
   }
+  focusScenario = true;
+  const focusUrl = `http://127.0.0.1:${port}/planner?lang=ja`;
+  let focusVisit = 0;
+  async function openFocus(url = focusUrl) {
+    url += "&visit=" + (++focusVisit);
+    await command("Page.navigate", {url});
+    for (let i = 0; i < 100; i++) {
+      if (await evaluate(`location.href === ${JSON.stringify(url)} && !document.querySelector('#daily-focus')?.hidden && document.querySelector('#daily-focus-select')?.options.length > 0`)) return;
+      await delay(30);
+    }
+    throw Error("Daily focus did not load");
+  }
+  await openFocus();
+  assert.equal(await evaluate(`document.querySelector('#daily-focus-heading').textContent`), "今日の重点タスク");
+  await evaluate(`for(let i=0;i<3;i++){document.querySelector('#daily-focus-form').requestSubmit()}`);
+  assert.equal(await evaluate(`document.querySelectorAll('#daily-focus-items article').length`), 3);
+  assert.equal(await evaluate(`document.querySelector('#daily-focus-add').disabled`), true);
+  await openFocus();
+  assert.equal(await evaluate(`document.querySelectorAll('#daily-focus-items article').length`), 3);
+  await evaluate(`document.querySelector('#daily-focus-items article button:last-child')?.focus()`);
+  await evaluate(`[...document.querySelectorAll('#daily-focus-items button')].find(b=>b.textContent==='解除').click()`);
+  assert.equal(await evaluate(`document.querySelectorAll('#daily-focus-items article').length`), 2);
+  focusBlocked = true;
+  await openFocus();
+  assert.equal(await evaluate(`document.querySelectorAll('#daily-focus-items article').length`), 1);
+  await command("Page.navigate", {url: focusUrl + "&date=2031-02-04"});
+  for (let i=0;i<100;i++) {
+    if (await evaluate(`location.search.includes('2031-02-04') && document.querySelector('#daily-focus')?.hidden`)) break;
+    await delay(30);
+  }
+  assert.equal(await evaluate(`document.querySelector('#daily-focus').hidden`), true);
+  assert.equal(requests.filter(r=>r.method !== "GET").length, 0, "focus selection never writes to server");
+  focusScenario = false;
+  focusBlocked = false;
   for (const [date, status] of [
     ['2031-02-02', 'Minimum version recorded'],
     ['2031-02-04', 'Not recorded'],

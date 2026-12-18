@@ -856,6 +856,7 @@ capabilities:
     status: active
     owner: Eruhitsuji
     source_requirements:
+      - req-planner-daily-priority-selection
       - req-web-planner-top-navigation
       - req-web-planner-flow-form-spacing
       - req-web-planner-card-actions

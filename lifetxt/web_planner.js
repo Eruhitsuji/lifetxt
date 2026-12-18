@@ -144,6 +144,114 @@
     $("flow-disclosure").open = true;
     $("flow-heading").focus();
   }
+  const dailyFocusCopy = {
+    en: {title:"Today's priorities", help:"Choose up to 3 actionable tasks for today. Choices are stored in this browser.", label:"Add a task", add:"Add", remove:"Remove", empty:"No priorities selected.", full:"Three tasks selected.", unavailable:"Browser storage is unavailable. Choices last until this page closes.", count:"Selected"},
+    ja: {title:"今日の重点タスク", help:"今日取り組む実行可能なタスクを最大3件選びます。選択はこのブラウザに保存されます。", label:"タスクを追加", add:"追加", remove:"解除", empty:"重点タスクは未選択です。", full:"3件を選択済みです。", unavailable:"ブラウザに保存できません。選択はこのページを開いている間だけ保持されます。", count:"選択中"}
+  };
+  let focusWorkspace = "", dailyFocusMemory = new Map(), dailyFocusState = null;
+  function dailyFocusKey() {
+    return JSON.stringify(["lifetxt_daily_focus_v1", focusWorkspace, today, scopeArea, scopeView]);
+  }
+  function focusTaskKey(item) {
+    const ids = vals(item, "id");
+    return ids.length === 1 && typeof ids[0] === "string" && ids[0].trim()
+      ? JSON.stringify([item.source || "", ids[0]]) : "";
+  }
+  function focusCandidates(day, tasks) {
+    const refs = (day.next_actions || []).filter(ref => ref.kind === "T" && !ref.blocked);
+    const items = (tasks.items || []).filter(item => item.type === "T" &&
+      refs.some(ref => ref.title === item.title && ref.line != null &&
+        ref.line === item.line && (ref.source || "") === (item.source || "")));
+    const counts = new Map();
+    for (const item of (tasks.items || []).filter(item => item.type === "T")) {
+      const key = focusTaskKey(item);
+      if (key) counts.set(key, (counts.get(key) || 0) + 1);
+    }
+    return new Map(items.map(item => [focusTaskKey(item), item]).filter(([key]) => key && counts.get(key) === 1));
+  }
+  function readDailyFocus(key) {
+    if (dailyFocusMemory.has(key)) return dailyFocusMemory.get(key);
+    if (!focusWorkspace) return {keys:[], persisted:false};
+    try {
+      const raw = localStorage.getItem(key);
+      const parsed = raw ? JSON.parse(raw) : [];
+      return {keys: Array.isArray(parsed) ? [...new Set(parsed.filter(v => typeof v === "string"))].slice(0, 3) : [], persisted:true};
+    } catch (_) { return {keys:[], persisted:false}; }
+  }
+  function writeDailyFocus(key, keys) {
+    let persisted = true;
+    try {
+      if (!focusWorkspace) throw Error("Workspace identity unavailable");
+      localStorage.setItem(key, JSON.stringify(keys));
+    } catch (_) { persisted = false; }
+    const state = {keys, persisted};
+    dailyFocusMemory.set(key, state);
+    return state;
+  }
+  function renderDailyFocus(day, tasks, generation) {
+    const panel = $("daily-focus"), copy = dailyFocusCopy[lang];
+    panel.hidden = view !== "day" || date !== today;
+    if (panel.hidden) return;
+    const key = dailyFocusKey(), candidates = focusCandidates(day, tasks);
+    const stored = readDailyFocus(key);
+    dailyFocusState = {key, candidates, generation, keys:stored.keys.filter(id => candidates.has(id)), persisted:stored.persisted};
+    if (dailyFocusState.keys.length !== stored.keys.length) {
+      const cleaned = writeDailyFocus(key, dailyFocusState.keys);
+      dailyFocusState.persisted = cleaned.persisted;
+    }
+    $("daily-focus-heading").textContent = copy.title;
+    $("daily-focus-help").textContent = copy.help;
+    $("daily-focus-label").textContent = copy.label;
+    $("daily-focus-add").textContent = copy.add;
+    drawDailyFocus();
+  }
+  function drawDailyFocus() {
+    const state = dailyFocusState, copy = dailyFocusCopy[lang];
+    if (!state || state.generation !== loadGeneration || state.key !== dailyFocusKey()) return;
+    const target = $("daily-focus-items"), select = $("daily-focus-select");
+    target.replaceChildren(); select.replaceChildren();
+    const change = keys => {
+      if (state !== dailyFocusState || state.generation !== loadGeneration || state.key !== dailyFocusKey()) return;
+      const saved = writeDailyFocus(state.key, keys);
+      state.keys = saved.keys; state.persisted = saved.persisted;
+      drawDailyFocus();
+    };
+    for (const id of state.keys) {
+      const item = state.candidates.get(id);
+      if (!item) continue;
+      const row = mk("article", "daily-focus-row"), actions = mk("div", "daily-focus-actions");
+      row.append(mk("strong", "", item.title));
+      const remove = mk("button", "", copy.remove);
+      remove.type = "button"; remove.setAttribute("aria-label", copy.remove + ": " + item.title);
+      remove.onclick = () => { change(state.keys.filter(value => value !== id)); select.focus(); };
+      if (writable && item.editable) {
+        const done = mk("button", "", t.done); done.type = "button";
+        done.onclick = () => showCompletion(item); actions.append(done);
+      }
+      const detail = mk("button", "", t.detail); detail.type = "button";
+      detail.onclick = () => showDetail(item);
+      actions.append(remove, detail); row.append(actions); target.append(row);
+    }
+    if (!state.keys.length) target.append(mk("p", "", copy.empty));
+    for (const [id, item] of state.candidates) {
+      if (state.keys.includes(id)) continue;
+      const option = mk("option", "", item.title); option.value = id; select.append(option);
+    }
+    select.disabled = $("daily-focus-add").disabled = state.keys.length >= 3 || !select.childElementCount;
+    $("daily-focus-status").textContent = copy.count + " " + state.keys.length + " / 3" +
+      (state.keys.length >= 3 ? " · " + copy.full : "") + (!state.persisted ? " · " + copy.unavailable : "");
+  }
+  $("daily-focus-form").onsubmit = event => {
+    event.preventDefault();
+    const state = dailyFocusState, id = $("daily-focus-select").value;
+    if (!state || state.generation !== loadGeneration || state.key !== dailyFocusKey() ||
+        !state.candidates.has(id) || state.keys.includes(id) || state.keys.length >= 3) return;
+    const saved = writeDailyFocus(state.key, [...state.keys, id]);
+    state.keys = saved.keys; state.persisted = saved.persisted; drawDailyFocus();
+    const next = $("daily-focus-select");
+    if (!next.disabled) next.focus();
+    else $("daily-focus-items").querySelector("button")?.focus();
+  };
   const defaultTimeBands = {morning:"05:00", daytime:"11:00", evening:"18:00"};
   let focusMode = "auto", workspaceClock = null, clockSyncPending = false;
   let focusAgenda = [], focusReview = null, focusDataReady = false;
@@ -1037,7 +1145,7 @@
     }
   }
 
-  async function load(){focusDataReady=false;focusAgenda=[];focusReview=null;renderReview(null);resetFlow();updateFocus();const generation=++loadGeneration;resetTimeReview();notesBusy=false;notesPage=null;noteRows=[];renderNotes();if(!date)return;$('date').value=date;updateTemporalContext();$('date').setAttribute("aria-label",view!=="day"?t.anchorDate:t.choose);updateUrl();$('day-view').hidden=view!=="day";$('week-view').hidden=view!=="week";$('month-view').hidden=view!=="month";$('dock').hidden=view!=="day";$('view-day').setAttribute("aria-pressed",String(view==="day"));$('view-week').setAttribute("aria-pressed",String(view==="week"));$('view-month').setAttribute("aria-pressed",String(view==="month"));$('title').textContent=view==="week"?t.weekTitle:view==="month"?t.monthTitle:t.title;$('prev').setAttribute("aria-label",view==="week"?t.previousWeek:view==="month"?t.previousMonth:t.previousDay);$('next').setAttribute("aria-label",view==="week"?t.nextWeek:view==="month"?t.nextMonth:t.nextDay);if(view==="week"){await loadWeek();return}if(view==="month"){await loadMonth();return}feedback.text=t.loading;
+  async function load(){dailyFocusState=null;$("daily-focus").hidden=true;focusDataReady=false;focusAgenda=[];focusReview=null;renderReview(null);resetFlow();updateFocus();const generation=++loadGeneration;resetTimeReview();notesBusy=false;notesPage=null;noteRows=[];renderNotes();if(!date)return;$('date').value=date;updateTemporalContext();$('date').setAttribute("aria-label",view!=="day"?t.anchorDate:t.choose);updateUrl();$('day-view').hidden=view!=="day";$('week-view').hidden=view!=="week";$('month-view').hidden=view!=="month";$('dock').hidden=view!=="day";$('view-day').setAttribute("aria-pressed",String(view==="day"));$('view-week').setAttribute("aria-pressed",String(view==="week"));$('view-month').setAttribute("aria-pressed",String(view==="month"));$('title').textContent=view==="week"?t.weekTitle:view==="month"?t.monthTitle:t.title;$('prev').setAttribute("aria-label",view==="week"?t.previousWeek:view==="month"?t.previousMonth:t.previousDay);$('next').setAttribute("aria-label",view==="week"?t.nextWeek:view==="month"?t.nextMonth:t.nextDay);if(view==="week"){await loadWeek();return}if(view==="month"){await loadMonth();return}feedback.text=t.loading;
     document.querySelectorAll("#habits .habit-resume").forEach(hint => hint.remove());
     $("habit-week-items").replaceChildren();
     $("habit-week-status").textContent = "";
@@ -1047,6 +1155,7 @@
       focusAgenda=agenda.records||[];focusReview=review;focusDataReady=true;
       sourceRevision=tasks.source_revision||habits.source_revision||notes.source_revision||(recordRevisions.get(tasks)||'').replace(/^"|"$/g,'');
       list($('schedule'),(agenda.records||[]).filter(x=>["E","R","D"].includes(x.type)),x=>card($('schedule'),x.title,scheduleMeta(x),null,null,x));
+      renderDailyFocus(day, tasks, generation);
       const refs=[...(day.due_today||[]),...(date===today?(day.next_actions||[]):[])].filter(x=>x.kind==="T"&&!x.blocked);const rows=(tasks.items||[]).filter(i=>refs.some(r=>(r.id&&r.id===i.id)||(r.source===i.source&&r.line===i.line)||r.title===i.title));
       list($('tasks'),rows,i=>{const action=dayPosition()==="today"&&writable&&i.editable?async()=>{showCompletion(i)}:null;card($('tasks'),i.title,taskMeta(i),action,action?t.done:"",i)});
       const habitEntries = [];
@@ -1184,7 +1293,7 @@
     $('new-note').onclick=()=>openEditor('N');$('edit-journal').onclick=async()=>{const j=(await api('/api/items?type=J')).items||[];openEditor('J',j.find(i=>vals(i,'on').some(d=>String(d).slice(0,10)===date))||null)};
     $('editor-form').onsubmit=async e=>{e.preventDefault();if(!edit||pending)return;const {kind,item,revision:expectedRevision}=edit,body=$('editor-body').value.trim();if(kind==='J'&&!body){$('editor-feedback').textContent=t.journalRequired;return}const details={...(item?.details||{})};if(body)details.body=[body];else delete details.body;if(kind==='J'&&!details.on)details.on=[date];const payload={status:'[N]',type:kind,title:$('editor-title').value.trim(),details};pending=true;const button=$('editor-form').querySelector('[type=submit]');button.disabled=true;try{await api(item?pathFor(item):'/api/items',{expectedRevision,method:item?'PUT':'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});$('editor').close();feedback.text=t.saved;await load()}catch(err){$('editor-feedback').textContent=t.saveError+err.message}finally{pending=false;button.disabled=false}};
     $('time-review-mode').onchange=renderTimeReviewPrompts;$('time-review-flow').onclick=openTimeReviewFlow;
-    document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>$(b.dataset.close).close());const [config,health,areas,views]=await Promise.all([api('/api/config'),api('/api/health'),api('/api/areas'),api('/api/saved-views')]);today=config.today;acceptWorkspaceClock(config,clockStarted);plannerDefaults=normalizePlannerPreference(config.web?.planner);const scopeSelect=$("scope");(areas.areas||[]).forEach(a=>{const o=document.createElement("option");o.value="area:"+a.name;o.textContent="Area: "+a.name;scopeSelect.append(o)});(views.views||[]).forEach(v=>{const o=document.createElement("option");o.value="saved_view:"+v.name;o.textContent="Saved View: "+v.name;scopeSelect.append(o)});scopeSelect.value=scopeArea?("area:"+scopeArea):scopeView?("saved_view:"+scopeView):"";scopeSelect.onchange=()=>{const value=scopeSelect.value;scopeArea=value.startsWith("area:")?value.slice(5):"";scopeView=value.startsWith("saved_view:")?value.slice(11):"";updateUrl();load()};writable=!health.read_only&&(health.can_write ?? Boolean(health.writable_path));['open-capture','new-note','edit-journal'].forEach(id=>$(id).disabled=!writable);if(!writable)feedback.text=t.readonly;date=/^\d{4}-\d\d-\d\d$/.test(params.get('date')||'')?params.get('date'):today;applyPlannerPreference();await load();document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")resumeClock();else{workspaceClock=null;updateFocus();}});window.addEventListener("focus",resumeClock);todaySyncTimer=setInterval(syncToday,60000)}
+    document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>$(b.dataset.close).close());const [config,health,areas,views]=await Promise.all([api('/api/config'),api('/api/health'),api('/api/areas'),api('/api/saved-views')]);focusWorkspace=(health.paths?.length||health.writable_path)?JSON.stringify([health.user||'',health.paths||[],health.writable_path||'']):'';today=config.today;acceptWorkspaceClock(config,clockStarted);plannerDefaults=normalizePlannerPreference(config.web?.planner);const scopeSelect=$("scope");(areas.areas||[]).forEach(a=>{const o=document.createElement("option");o.value="area:"+a.name;o.textContent="Area: "+a.name;scopeSelect.append(o)});(views.views||[]).forEach(v=>{const o=document.createElement("option");o.value="saved_view:"+v.name;o.textContent="Saved View: "+v.name;scopeSelect.append(o)});scopeSelect.value=scopeArea?("area:"+scopeArea):scopeView?("saved_view:"+scopeView):"";scopeSelect.onchange=()=>{const value=scopeSelect.value;scopeArea=value.startsWith("area:")?value.slice(5):"";scopeView=value.startsWith("saved_view:")?value.slice(11):"";updateUrl();load()};writable=!health.read_only&&(health.can_write ?? Boolean(health.writable_path));['open-capture','new-note','edit-journal'].forEach(id=>$(id).disabled=!writable);if(!writable)feedback.text=t.readonly;date=/^\d{4}-\d\d-\d\d$/.test(params.get('date')||'')?params.get('date'):today;applyPlannerPreference();await load();document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")resumeClock();else{workspaceClock=null;updateFocus();}});window.addEventListener("focus",resumeClock);todaySyncTimer=setInterval(syncToday,60000)}
   function bootError(e){feedback.text=t.error+e.message;['open-capture','new-note','edit-journal'].forEach(id=>$(id).disabled=true)}
   $('flow-form').addEventListener('submit',requestFlow);['flow-start','flow-end'].forEach(id=>$(id).addEventListener('input',resetFlow));$('flow-disclosure').addEventListener('toggle',()=>{if(!$('flow-disclosure').open)resetFlow()});
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',()=>boot().catch(bootError),{once:true});else boot().catch(bootError);

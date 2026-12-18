@@ -178,6 +178,15 @@ from the full UI, browser back/reload, and error input retention. These do not
 certify VoiceOver/TalkBack, real iOS safe areas or home-screen installation.
 No service worker, offline cache or write queue is added.
 
+### Today's priority tasks
+
+In the Day view of `/planner`, use **Today's priorities** to select up to three
+actionable tasks. Remove a selection with **Remove**. Completion and details use
+the existing Planner controls. Choices are stored in the browser by date and
+display scope without changing life.txt. Completed, deleted or blocked tasks
+are removed on reload. Tasks without IDs cannot be selected. If browser storage
+or workspace identity is unavailable, choices last only while the page is open.
+
 ### Mobile Day Planner
 
 Choose **Back to top page** in the header to open the main Web UI in the Planner's current language.

@@ -5,7 +5,7 @@ traceability:
     - requirement_id: req-server-options-deployment-matrix
       capability_id: cap-ubuntu-server-deployment
       task_issue: https://github.com/Eruhitsuji/lifetxt/issues/2083
-      pull_request: pending
+      pull_request: https://github.com/Eruhitsuji/lifetxt/pull/2084
       changed_files_or_scope:
         - docs/deployment/server-options-matrix.md
         - docs/deployment/ubuntu-server.md

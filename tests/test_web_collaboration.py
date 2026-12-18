@@ -99,6 +99,23 @@ class WebCollaborationTests(unittest.TestCase):
         self.assertEqual(200, client.post(BROWSER + "/logout", headers=headers).status_code)
         self.assertEqual(401, client.get(BROWSER + "/session", headers={"Cookie": f"lifetxt_web_session={cookie}"}).status_code)
 
+    def test_web_and_remote_share_login_budget(self):
+        client = self.client()
+        self.app.state.config["remote"]["browser_ui"] = True
+        self.app.state.config["remote"]["browser_login_rate_limit_per_minute"] = 2
+        self.login(client, "alice")
+        response = client.post(
+            "/api/remote/v1/browser/login",
+            headers={"Origin": ORIGIN, "X-Lifetxt-Remote-Version": "2"},
+            json={"token": "invalid"},
+        )
+        self.assertEqual(401, response.status_code, response.text)
+        response = client.post(
+            BROWSER + "/login", headers={"Origin": ORIGIN},
+            json={"token": "fixture-bob"},
+        )
+        self.assertEqual(429, response.status_code, response.text)
+
     def test_stale_edit_cannot_overwrite_accepted_write(self):
         first, second = self.client(), self.client()
         first_headers = self.login(first, "alice")

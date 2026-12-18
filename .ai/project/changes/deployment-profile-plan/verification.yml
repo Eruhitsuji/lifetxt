@@ -4,6 +4,12 @@ verification:
   - Independent implementation, security and integration review
   - Required CI and Ruff
   executed:
+  - type: cli-taxonomy-regression
+    command: python -m unittest tests.test_cli_taxonomy tests.test_deployment_profile tests.test_server_init
+    result: 103 tests run, 1 skipped, all others passed. Added server-profile to the CLI taxonomy and synchronized the documentation category tables after CI failure.
+    status: passed
+    requirement_ids:
+    - req-deployment-profile-plan
   - type: focused-unittest
     command: python -m unittest tests.test_server_init tests.test_deployment_profile
     result: 65 tests passed

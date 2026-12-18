@@ -18,6 +18,7 @@ scope:
   - Applying plans, live deployment, external setup and migration.
   write_scope:
   - lifetxt/cli.py
+  - lifetxt/cli_taxonomy.py
   - lifetxt/deployment_profile.py
   - tests/test_deployment_profile.py
   - docs/ja/cli.md

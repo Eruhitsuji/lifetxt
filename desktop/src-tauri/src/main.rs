@@ -554,6 +554,7 @@ fn main() {
 #[cfg(test)]
 mod navigation_tests {
     use super::*;
+    use crate::preferences::StartupPage;
 
     #[test]
     fn pending_navigation_overrides_startup_once() {

@@ -1,0 +1,10 @@
+schema_version: 1
+links:
+- requirement_id: req-email-watcher-server-init
+  capability_id: cap-ubuntu-server-deployment
+  task_issue: https://github.com/Eruhitsuji/lifetxt/issues/2132
+  pull_request: https://github.com/Eruhitsuji/lifetxt/pull/2134
+  tests_or_evidence:
+  - tests/test_server_init_email_notify.py
+  - tests/test_email_watcher_plan.py
+  status: in_review

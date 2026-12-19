@@ -1,0 +1,27 @@
+schema_version: 1
+change:
+  id: email-watcher-server-init
+  title: Opt-in email watcher server-init integration
+  status: implemented
+  change_type: Feature
+  assurance_level: High
+  owner: Eruhitsuji
+  accountable_owner: Eruhitsuji
+  related_issue: https://github.com/Eruhitsuji/lifetxt/issues/2132
+  related_pull_request: https://github.com/Eruhitsuji/lifetxt/pull/2134
+  scope:
+    in_scope:
+    - Generate an opt-in email watcher unit and coordinate updates.
+    - Stop and disable only an unchanged recognized unit on explicit request.
+    out_of_scope:
+    - Production deployment and real email delivery.
+    write_scope:
+    - lifetxt
+    - tests
+    - docs/deployment/ubuntu-server.md
+    - .ai/project/TRACEABILITY.yml
+    - .ai/project/changes/email-watcher-server-init
+  human_approvals_required:
+  - Independent implementation, security and integration review
+  - Human merge approval
+  - Separate approval for live operations

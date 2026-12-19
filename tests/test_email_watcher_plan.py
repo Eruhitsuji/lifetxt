@@ -53,7 +53,8 @@ class EmailWatcherPlanTests(unittest.TestCase):
             "StandardError=null",
         ):
             self.assertIn(expected, content)
-        self.assertNotIn("--email-to", content)
+        self.assertIn("--email-to-env LIFETXT_NOTIFY_TO", content)
+        self.assertNotIn("@", content)
         self.assertNotIn("SMTP_PASS=", json.dumps(plan))
         self.assertIn("verify-unit-ownership-and-conflicts", plan["preconditions"])
 

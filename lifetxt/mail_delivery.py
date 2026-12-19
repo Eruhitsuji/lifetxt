@@ -12,6 +12,7 @@ from __future__ import annotations
 import json
 import os
 import smtplib
+import ssl
 from email.mime.text import MIMEText
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
@@ -38,7 +39,7 @@ def validate_smtp_port(value):
     return value
 
 
-def _deliver_smtp_message(mime, to_addrs, smtp_host, smtp_user, smtp_pass, port=None):
+def _deliver_smtp_message(mime, to_addrs, smtp_host, smtp_user, smtp_pass, port=None, *, verify_tls=False):
     """Open one STARTTLS SMTP connection, authenticate, and send ``mime``.
 
     The sole SMTP transport implementation shared by every mail-delivery
@@ -50,7 +51,10 @@ def _deliver_smtp_message(mime, to_addrs, smtp_host, smtp_user, smtp_pass, port=
     """
     connect_args = (smtp_host, port) if port is not None else (smtp_host,)
     with smtplib.SMTP(*connect_args, timeout=10) as smtp:
-        smtp.starttls()
+        if verify_tls:
+            smtp.starttls(context=ssl.create_default_context())
+        else:
+            smtp.starttls()
         smtp.login(smtp_user, smtp_pass)
         smtp.sendmail(smtp_user, to_addrs, mime.as_string())
 

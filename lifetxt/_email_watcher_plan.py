@@ -56,6 +56,7 @@ def _email_watcher_plan(
     service_user=None,
     service_group=None,
     interval=30,
+    smtp_port=None,
     existing_units=None,
 ):
     """Return an unapplied systemd plan, never an instruction to overwrite a unit."""
@@ -73,6 +74,14 @@ def _email_watcher_plan(
     group = _account(service_group, "service_group")
     if isinstance(interval, bool) or not isinstance(interval, int) or not 1 <= interval <= 86400:
         raise _WatcherPlanError("interval must be an integer from 1 to 86400.")
+    if smtp_port is not None:
+        from .mail_delivery import validate_smtp_port
+
+        try:
+            validate_smtp_port(smtp_port)
+        except ValueError:
+            raise _WatcherPlanError("Invalid SMTP port.") from None
+    port_option = "" if smtp_port is None else " --smtp-port %d" % smtp_port
     if existing_units is not None and _UNIT in existing_units:
         raise _WatcherPlanError("The watcher unit already exists; review ownership first.")
 
@@ -88,7 +97,7 @@ User={user}
 Group={group}
 WorkingDirectory={root}
 EnvironmentFile={env}
-ExecStart={exe} notify {source} --config {app} --watch --email --interval {interval} --state-file /var/lib/{_STATE}/seen.json
+ExecStart={exe} notify {source} --config {app} --watch --email --email-to-env LIFETXT_NOTIFY_TO --smtp-verify-tls{port_option} --interval {interval} --state-file /var/lib/{_STATE}/seen.json
 StateDirectory={_STATE}
 StateDirectoryMode=0700
 Restart=on-failure

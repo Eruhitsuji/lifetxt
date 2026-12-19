@@ -309,6 +309,53 @@ def _occurrence_item(item, series_start, moment):
     )
 
 
+def validate_ics_snapshot(text, *, require_events=False):
+    """Reject incomplete calendar envelopes before a sync can write anything.
+
+    This checks component boundaries and event identities. It cannot establish
+    whether a remote publisher returned its complete calendar.
+    """
+    stack = []
+    calendars = 0
+    events = 0
+    event_uids = set()
+    current_uid = None
+    for line in _unfold_lines(text):
+        parsed = _parse_property(line)
+        if parsed is None:
+            raise ValueError("Invalid iCalendar snapshot.")
+        name, _params, value = parsed
+        component = value.upper()
+        if name == "BEGIN":
+            if not stack:
+                if component != "VCALENDAR" or calendars:
+                    raise ValueError("Invalid iCalendar snapshot.")
+                calendars += 1
+            elif component == "VCALENDAR" or (component == "VEVENT" and stack != ["VCALENDAR"]):
+                raise ValueError("Invalid iCalendar snapshot.")
+            if component == "VEVENT":
+                current_uid = None
+            stack.append(component)
+        elif name == "END":
+            if not stack or stack[-1] != component:
+                raise ValueError("Invalid iCalendar snapshot.")
+            if component == "VEVENT":
+                if require_events and (not current_uid or current_uid in event_uids):
+                    raise ValueError("Invalid or duplicate iCalendar event identity.")
+                if current_uid:
+                    event_uids.add(current_uid)
+                events += 1
+            stack.pop()
+        elif not stack:
+            raise ValueError("Invalid iCalendar snapshot.")
+        elif stack[-1] == "VEVENT" and name == "UID":
+            if current_uid is not None:
+                raise ValueError("Duplicate iCalendar event identity.")
+            current_uid = value
+    if stack or calendars != 1 or (require_events and not events):
+        raise ValueError("Incomplete or empty iCalendar snapshot.")
+
+
 def _parse_vevents(text):
     events = []
     current = None

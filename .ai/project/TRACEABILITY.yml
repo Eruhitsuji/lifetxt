@@ -2,6 +2,17 @@ schema_version: 1
 
 traceability:
   chains:
+    - requirement_id: req-ics-snapshot-integrity
+      capability_id: cap-ubuntu-server-deployment
+      task_issue: https://github.com/Eruhitsuji/lifetxt/issues/2138
+      pull_request: https://github.com/Eruhitsuji/lifetxt/pull/2139
+      changed_files_or_scope:
+        - lifetxt/cli.py
+        - lifetxt/ics.py
+        - tests/test_sync_ics_integrity.py
+      tests_or_evidence:
+        - tests/test_sync_ics_integrity.py
+      status: in_review
     - requirement_id: req-email-watcher-server-init
       capability_id: cap-ubuntu-server-deployment
       task_issue: https://github.com/Eruhitsuji/lifetxt/issues/2132

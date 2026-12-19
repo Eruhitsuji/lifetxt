@@ -11,6 +11,7 @@ import re
 import sys
 import types
 from collections import OrderedDict
+from http.client import HTTPException
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
@@ -74,7 +75,7 @@ from .sarif import render_sarif
 from .diagnostic_render import render_diagnostic_rich, render_diagnostics_summary
 from .cli_taxonomy import render_success_guidance as _render_success_guidance
 from .i18n import register_messages as _register_messages, translate as _t
-from .ics import items_from_ics_text
+from .ics import items_from_ics_text, validate_ics_snapshot
 from .init_presets import DEFAULT_PRESET as _INIT_DEFAULT_PRESET
 from .init_presets import (
     preset_names,
@@ -6748,28 +6749,30 @@ def _add_preset_detail(details, key, value):
 def command_sync_ics(args):
     sources = _ics_sync_sources(args)
     items = []
+    cached_sources = []
+    require_events = bool(getattr(args, "soft_delete_missing", False))
     for index, source in enumerate(sources, 1):
         data = fetch_url(source["url"], args.timeout, args.user_agent, index)
-        cache_dir = args.cache_dir or _sync_config(args).get("cache_dir")
-        if cache_dir and not args.dry_run:
-            cache_name = _ics_cache_name(source, index)
-            write_bytes(os.path.join(cache_dir, cache_name), data)
-        project = args.project if args.project is not None else source.get("project")
-        if project is None:
-            project = _sync_config(args).get("project")
-        tags = list(args.tag) if args.tag else list(source.get("tags", []))
-        if not tags:
-            tags = list(_sync_config(args).get("tags", []))
-        items.extend(
-            items_from_ics_text(
-                decode_ics_bytes(data),
-                project=project,
-                tags=tags,
-                expand=bool(getattr(args, "expand_rrule", False)),
-                expand_until=_expand_horizon(args),
-                expand_count=getattr(args, "expand_count", None),
+        try:
+            text = data.decode("utf-8-sig")
+            validate_ics_snapshot(text, require_events=require_events)
+            project = args.project if args.project is not None else source.get("project")
+            if project is None:
+                project = _sync_config(args).get("project")
+            tags = list(args.tag) if args.tag else list(source.get("tags", []))
+            if not tags:
+                tags = list(_sync_config(args).get("tags", []))
+            items.extend(
+                items_from_ics_text(
+                    text, project=project, tags=tags,
+                    expand=bool(getattr(args, "expand_rrule", False)),
+                    expand_until=_expand_horizon(args),
+                    expand_count=getattr(args, "expand_count", None),
+                )
             )
-        )
+        except (UnicodeError, ValueError):
+            raise ValueError("Invalid or incomplete iCalendar source #%d." % index) from None
+        cached_sources.append((source, index, data))
 
     items = _dedupe_items_by_detail_id(items)
     output = _validated_life_text_or_exit(items)
@@ -6788,6 +6791,10 @@ def command_sync_ics(args):
             id_key=id_key_from_config(_config(args)),
             soft_delete_missing=getattr(args, "soft_delete_missing", False),
         )
+    cache_dir = args.cache_dir or _sync_config(args).get("cache_dir")
+    if cache_dir and not args.dry_run:
+        for source, index, data in cached_sources:
+            write_bytes(os.path.join(cache_dir, _ics_cache_name(source, index)), data)
     if args.dry_run:
         write_text(None, output)
     else:
@@ -18575,12 +18582,10 @@ def fetch_url(url, timeout, user_agent, index):
         raise ValueError(
             "Failed to fetch iCalendar source #%d: HTTP %s." % (index, exc.code)
         )
-    except URLError as exc:
+    except (URLError, HTTPException, OSError):
         raise ValueError(
-            "Failed to fetch iCalendar source #%d: %s." % (index, exc.reason)
-        )
-    except OSError as exc:
-        raise ValueError("Failed to fetch iCalendar source #%d: %s." % (index, exc))
+            "Failed to fetch iCalendar source #%d: incomplete or unavailable response." % index
+        ) from None
 
 
 def decode_ics_bytes(data):

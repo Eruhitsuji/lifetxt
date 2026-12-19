@@ -600,6 +600,9 @@ away, and **Startup Page (Next Launch)** chooses Home, Desk, Planner, or
 Capture for future local launches. Both preferences are saved on this
 device. A launch with `--server-url` opens the supplied URL.
 
+Use **Open Capture** in the tray or Desktop menu to open Capture for the
+current local or remote connection.
+
 **Desktop → Settings** manages tray behavior, launch at login, desktop
 notifications, and saved server connections. **Updates → Check for updates**
 compares the installed version with the latest official release. Use

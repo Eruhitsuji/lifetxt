@@ -92,6 +92,20 @@ pub fn notification_base(server: &Url) -> Url {
     target
 }
 
+pub fn capture_url(server: &Url) -> Url {
+    let mut target = notification_base(server);
+    let path = format!("{}capture", target.path());
+    target.set_path(&path);
+    let query: Vec<_> = server
+        .query_pairs()
+        .filter(|(key, _)| key == "lang")
+        .collect();
+    if !query.is_empty() {
+        target.query_pairs_mut().extend_pairs(query);
+    }
+    target
+}
+
 pub fn notification_url(server: &Url) -> Url {
     let mut target = notification_base(server);
     let query: Vec<_> = server
@@ -122,7 +136,9 @@ pub fn open_remote(app: &AppHandle, url: Url, preferences: &Preferences) -> taur
                 .on_navigation(move |destination| {
                     let active = navigation_app.state::<ActiveRemote>();
                     let selected = active.0.lock().unwrap();
-                    selected.as_ref().is_some_and(|server| server_url::same_server(server, destination))
+                    selected
+                        .as_ref()
+                        .is_some_and(|server| server_url::same_server(server, destination))
                 })
                 .always_on_top(preferences.always_on_top())
                 .visible(false)
@@ -168,9 +184,25 @@ mod tests {
     }
 
     #[test]
+    fn capture_keeps_origin_prefix_and_language_only() {
+        for (server, expected) in [
+            ("https://office/", "https://office/capture"),
+            (
+                "https://office/life/desk?lang=ja&token=secret#top",
+                "https://office/life/capture?lang=ja",
+            ),
+            (
+                "http://office:8080/life/capture?lang=en",
+                "http://office:8080/life/capture?lang=en",
+            ),
+        ] {
+            assert_eq!(capture_url(&Url::parse(server).unwrap()).as_str(), expected);
+        }
+    }
+
+    #[test]
     fn notification_api_stays_under_the_configured_https_deployment() {
-        let url =
-            Url::parse("https://office:8443/life/planner?lang=ja&token=secret#top").unwrap();
+        let url = Url::parse("https://office:8443/life/planner?lang=ja&token=secret#top").unwrap();
         let base = notification_base(&url);
         assert_eq!(
             base.join("api/notifications").unwrap().as_str(),

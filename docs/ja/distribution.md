@@ -610,6 +610,9 @@ installer を download -> lifetxt Desktop を install -> 起動 -> app が表示
 ローカル起動時に開く画面を Home・Desk・Planner・Capture から選べます。
 設定は端末ごとに保存され、`--server-url` で起動した場合は指定した URL を開きます。
 
+トレイまたは Desktop メニューの **入力画面を開く** から、現在のローカル・
+リモート接続の Capture を開けます。
+
 **Desktop → Settings** から、常駐・ログイン時の起動・デスクトップ通知・接続先を
 設定できます。**Updates → Check for updates** では、インストール済みの版と
 最新の公式リリースを比較できます。**Open official downloads** から OS に

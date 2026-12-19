@@ -97,7 +97,7 @@ section > h2 + p { margin: 0 0 .9rem; }
 #advanced-settings { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
 #advanced-settings fieldset { display: grid; align-content: start; gap: .75rem; padding: 1rem; margin: 0; }
 #advanced-settings fieldset:first-child { grid-column: 1 / -1; }
-#advanced-settings > button { justify-self: start; }
+#advanced-settings > button { grid-column: 1 / -1; justify-self: start; align-self: start; }
 #skill-editor { display: grid; gap: .7rem; }
 #skill-editor > div { gap: .7rem; }
 #goal-editor, #reward-editor { margin: 0; padding-inline-start: 1.2rem; }

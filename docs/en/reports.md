@@ -580,3 +580,5 @@ changed lately rather than only what is planned. Example:
   placed in the window; the section states how many open tasks are affected.
 - It is not compared with the previous period and requires a `private`
   profile because titles and note excerpts are included.
+
+With `layout: structured`, the email body ends with a short "About this report" guide for readers or AI assistants unfamiliar with lifetxt, linking the format specification, this report guide, and the Assistant Prompt Profile on GitHub.

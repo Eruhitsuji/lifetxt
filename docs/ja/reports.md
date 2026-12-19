@@ -551,3 +551,5 @@ profile は `report validate` と同一の validator を通して失敗します
 - `created:`/`updated:`/`done:` や履歴イベントのない項目は期間に割り当てられないため、
   該当する未完了タスクの件数を明記します。
 - 前期間との比較は行わず、タイトルとノート抜粋を含むため `private` 専用です。
+
+`layout: structured` のメール本文末尾には、lifetxt を知らない読者や生成AI向けの「About this report」ガイド（フォーマット仕様・本レポートガイド・Assistant Prompt Profile の GitHub URL）が付きます。

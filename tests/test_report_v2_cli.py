@@ -202,9 +202,7 @@ class ReportV2CliEndToEndTests(unittest.TestCase):
     ):
         with _TempWorkspace() as ws:
             with open(ws.life_path, "w", encoding="utf-8") as handle:
-                handle.write(
-                    "[ ] T Report importance:high priority:C due:2026-08-27\n"
-                )
+                handle.write("[ ] T Report importance:high priority:C due:2026-08-27\n")
             config_path = ws.write_config(
                 {
                     "weekly": {
@@ -237,9 +235,7 @@ class ReportV2CliEndToEndTests(unittest.TestCase):
     @mock.patch.object(
         report_cli, "timezone_today", return_value=datetime.date(2026, 8, 26)
     )
-    def test_scope_restricts_every_section_to_the_scoped_project(
-        self, _timezone_today
-    ):
+    def test_scope_restricts_every_section_to_the_scoped_project(self, _timezone_today):
         with _TempWorkspace() as ws:
             config_path = ws.write_config(
                 {
@@ -477,6 +473,25 @@ class ReportSendTests(unittest.TestCase):
             out, code = _run(["preview", *period], config_path)
             self.assertEqual(code, 0)
             self.assertNotIn("report_schema:", out)
+
+    def test_structured_email_appends_ai_guide_with_urls(self):
+        with _TempWorkspace() as ws:
+            config_path = ws.write_config(
+                {
+                    "weekly": {
+                        "period": "weekly",
+                        "frontmatter": False,
+                        "email": {"to": "me@example.com", "layout": "structured"},
+                    }
+                }
+            )
+            out, code = _run(
+                ["send", "weekly", "--date", "2026-08-26", "--dry-run"], config_path
+            )
+            self.assertEqual(code, 0)
+            self.assertIn("About this report", out)
+            self.assertIn("docs/en/life_txt_format_spec.md", out)
+            self.assertIn("prompts/lifetxt-assistant.md", out)
 
     def test_send_requires_email_config(self):
         with _TempWorkspace() as ws:

@@ -22456,6 +22456,16 @@ traceability:
         - tests/test_server_init.py
       status: in_review
 
+    - requirement_id: req-ics-feed-plan
+      capability_id: cap-ubuntu-server-deployment
+      epic: https://github.com/Eruhitsuji/lifetxt/issues/2088
+      task_issue: https://github.com/Eruhitsuji/lifetxt/issues/2107
+      pull_request: https://github.com/Eruhitsuji/lifetxt/pull/2109
+      tests_or_evidence:
+        - tests/test_ics_feed_plan.py
+        - tests/test_server_init.py
+      status: in_review
+
   gap_policy:
     missing_link_action: create_follow_up_issue_or_approved_exception
 

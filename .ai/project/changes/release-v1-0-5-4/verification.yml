@@ -1,0 +1,27 @@
+schema_version: 1
+verification:
+  checks:
+  - type: baseline
+    result: Base main 67fedc5920aef413ad961f8af7f2750eb6842499 passed push CI (run 50447176462).
+    status: passed
+  - type: local_tests
+    result: 42 focused tests passed, including Core import, tag/version mapping, Mini and Desktop checks, policy CLI, traceability and change-package validation.
+    status: passed
+  - type: packaging
+    result: Tag parity passed. uv built wheel and sdist. A clean Python 3.12 environment installed the wheel and reported 1.0.5.4 via runtime, metadata and both CLI entry points.
+    status: passed
+  - type: policy_and_docs
+    result: Strict release policy with jsonschema, CLI safety release-gate, release documentation validation and git diff --check passed.
+    status: passed
+  - type: integration
+    result: PR CI, exact-source main CI and 14-target preflight remain to be confirmed. Local Cargo is unavailable.
+
+    status: not_run
+  reviews:
+  - reviewer: Independent audit and Merge Authority
+    result: pending
+  - reviewer: Release Authority
+    result: pending
+release_evidence:
+  publication: not_run
+  recovery: Revert unpublished preparation or follow immutable retry and correction rules after publication.

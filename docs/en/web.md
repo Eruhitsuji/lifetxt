@@ -2054,6 +2054,10 @@ After switching a preset or resetting to standard, use **Undo layout change** to
 
 The header's display scope selects **All items**, an Area or a saved view. It applies to the calendar, next event, tasks, attention, habits, messages and notes, deadlines and summary. A saved view selects items by its query, sort order and limit. Search, saved searches, pinned items, focus work and Status are not narrowed. **Quick add still writes to the same file.** The choice stays in this browser; if the saved scope no longer exists, Desk shows all items and says so.
 
+The expand button in Quick capture opens the same draft in a larger dialog. Under **Settings → Screen layout → Quick add → Widget customization**, use **Visible buttons** to show or hide expand, add, new item, mood, journal and resume actions.
+
+Use **Add in dialog** in Quick capture to enter an item type, title and details. The quick input draft is retained.
+
 ### Time alerts
 
 **Alerts** in the header enables notices before events, at the end of a Pomodoro focus or break period, and for message reminders (`notify_at` and related keys). Everything is off at first. Enter up to eight comma-separated lead times from 0 to 1440 minutes, where 0 means the start. Each lead triggers once. Choose sound and browser notifications separately for each type. Browser notifications require permission. Optional quiet hours suppress sound and browser notifications, including across midnight. On-screen notices remain visible. Events use the current display scope and cover today and tomorrow. Alerts work only while Desk is open and hidden tabs may delay them. Where the notification API is unavailable, Desk reports that reminders cannot be used. Share view shows only the kind of notice.

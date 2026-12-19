@@ -2,6 +2,20 @@ schema_version: 1
 
 traceability:
   chains:
+    - requirement_id: req-email-watcher-server-init
+      capability_id: cap-ubuntu-server-deployment
+      task_issue: https://github.com/Eruhitsuji/lifetxt/issues/2132
+      pull_request: https://github.com/Eruhitsuji/lifetxt/pull/2134
+      changed_files_or_scope:
+        - lifetxt/server_init.py
+        - lifetxt/_email_watcher_plan.py
+        - lifetxt/cli.py
+        - lifetxt/mail_delivery.py
+        - tests/test_server_init_email_notify.py
+      tests_or_evidence:
+        - tests/test_server_init_email_notify.py
+        - tests/test_email_watcher_plan.py
+      status: in_review
     - requirement_id: req-deployment-plan-detail
       capability_id: cap-ubuntu-server-deployment
       task_issue: https://github.com/Eruhitsuji/lifetxt/issues/2130

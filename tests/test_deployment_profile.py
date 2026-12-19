@@ -25,6 +25,13 @@ class DeploymentProfileTests(unittest.TestCase):
         path.write_text(json.dumps(data), encoding="utf-8")
         return path
 
+    def test_catalog_distinguishes_preview_from_installation(self):
+        report, _ = plan_profile(services=("email-notify", "ics-sync"))
+        services = {item["id"]: item for item in report["options"]["services"]}
+        self.assertIn("preview", services["email-notify"]["requirement"])
+        self.assertIn("preview", services["ics-sync"]["requirement"])
+        self.assertFalse(report["selection_applied"])
+
     def test_default_is_local_and_does_not_start_services(self):
         with mock.patch("subprocess.run", side_effect=AssertionError("process")), mock.patch(
             "socket.create_connection", side_effect=AssertionError("network")

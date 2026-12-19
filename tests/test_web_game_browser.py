@@ -71,7 +71,12 @@ class GameBrowserTests(unittest.TestCase):
                         errors = []
                         page.on("pageerror", lambda error: errors.append(str(error)))
                         base = f"http://127.0.0.1:{port}"
+                        page.goto(base + "/?lang=ja")
+                        page.locator("#nav-more-summary").click()
+                        page.locator('#nav-more a[href="/game"]').click()
+                        expect(page).to_have_url(re.compile(r"/game(?:\?|$)"))
                         page.goto(base + "/game?lang=ja")
+                        expect(page.get_by_role("link", name="トップへ戻る")).to_have_attribute("href", "/?lang=ja")
                         expect(page.locator("#content")).to_be_hidden()
                         page.locator("#enabled").check()
                         page.locator("#save").click()
@@ -145,7 +150,11 @@ class GameBrowserTests(unittest.TestCase):
                         page.locator("#detail-close").click()
                         expect(page.locator("#detail-dialog")).to_be_hidden()
                         page.goto(base + "/desk?lang=ja&preset=game")
+                        expect(page.locator("#open-game")).to_have_count(0)
                         expect(page.locator("#gameprogress .game-ring")).to_be_visible()
+                        expect(page.locator("#gameprogress .game-widget-link")).to_have_attribute(
+                            "href", "/game?lang=ja"
+                        )
                         expect(page.locator("#gameweekly .game-metric").first).to_be_visible()
                         expect(page.locator("#gamegoals")).to_contain_text("Today task")
                         self.assertTrue(page.locator("#focuswork-zone").is_visible())

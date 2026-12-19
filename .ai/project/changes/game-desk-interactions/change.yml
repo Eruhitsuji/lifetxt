@@ -20,6 +20,10 @@ scope:
   write_scope:
     - lifetxt/web_game*
     - lifetxt/web_desk.js
+    - lifetxt/web_desk.html
+    - lifetxt/web_assets.html
+    - lifetxt/web_assets_js_01.js
+    - tests/test_web_assets.py
     - tests/test_web_game*
     - docs/en/web.md
     - docs/ja/web.md

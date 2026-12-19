@@ -33,7 +33,8 @@
   $("subtitle").textContent = ja ? "日々の達成、目標、成長をひと目で確認できます。" : "Your daily progress, goals and growth at a glance.";
   for (const option of $("scope").options) option.textContent = labels[option.value];
   const query = "?lang=" + lang;
-  $("navigation").append(LifeGameView.link(labels.desk, "/desk" + query),
+  $("navigation").append(LifeGameView.link(ja ? "トップへ戻る" : "Back to top", "/" + query),
+    LifeGameView.link(labels.desk, "/desk" + query),
     LifeGameView.link(ja ? "ゲーム用 Desk プリセット" : "Game Desk preset", "/desk" + query + "&preset=game"));
   $("focus-link").append(LifeGameView.link(labels.focusLink, "/desk" + query + "&preset=focus#focuswork-zone"));
   function formFrom(config) {

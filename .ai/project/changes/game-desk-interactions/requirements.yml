@@ -7,6 +7,8 @@ requirements:
       - Desk opens its existing item dialog with its permission and revision checks.
       - Game opens an in-place read-only detail dialog and retains link navigation for modified clicks.
       - Game forms, cards and dialogs have responsive spacing and keyboard access.
+      - Remove the redundant Desk toolbar Game link while retaining widget links.
+      - Link Top and Game reciprocally with localized navigation.
     constraints:
       - Preserve existing APIs, layouts and data permissions.
     owner: Eruhitsuji

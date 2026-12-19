@@ -5045,8 +5045,6 @@
     const readList = path => readOnce(listReads, path, path => readPath(scopedList(path)));
     $("desk-date").value = selectedDate();
     $("open-top").href = "/?lang=" + lang;
-    $("open-game").href = "/game?lang=" + lang;
-    $("open-game").textContent = t.gameLink;
     window.addEventListener("storage", event => {
       if (event.key === null || event.key.startsWith(LifeGame.key) || event.key.startsWith(LifeGame.advancedPrefix)) {
         for (const name of ["gameprogress", "gamequests", "gameweekly", "gameskills", "gamegoals"]) loadInfoPanel(name);

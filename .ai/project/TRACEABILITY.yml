@@ -9,8 +9,12 @@ traceability:
       changed_files_or_scope:
         - lifetxt/web_game*
         - lifetxt/web_desk.js
+        - lifetxt/web_desk.html
+        - lifetxt/web_assets.html
+        - lifetxt/web_assets_js_01.js
       tests_or_evidence:
         - tests/test_web_game_browser.py
+        - tests/test_web_assets.py
       status: implemented
     - requirement_id: req-web-game-phase-4-5
       capability_id: cap-web-game

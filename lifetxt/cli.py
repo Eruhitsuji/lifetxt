@@ -3055,6 +3055,10 @@ def build_parser():
         help="Recipient email address(es), comma-separated. Defaults to notifications.email.to.",
     )
     notify.add_argument(
+        "--email-to-env", metavar="ENVVAR",
+        help="Read notification recipients from this environment variable.",
+    )
+    notify.add_argument(
         "--email-subject",
         help="Base subject for notification email. Defaults to notifications.email.subject.",
     )
@@ -3072,6 +3076,10 @@ def build_parser():
         "--smtp-pass-env",
         metavar="ENVVAR",
         help="Environment variable with the SMTP password for --email.",
+    )
+    notify.add_argument(
+        "--smtp-verify-tls", action="store_true",
+        help="Verify the SMTP STARTTLS certificate using the system trust store.",
     )
     notify.add_argument(
         "--smtp-port",
@@ -13042,7 +13050,15 @@ def _send_notification_email_batch(records, recipient, args, email_config, outpu
         output.flush()
         return False
 
-    to_value = getattr(args, "email_to", None) or email_config.get("to")
+    recipient_env = getattr(args, "email_to_env", None)
+    if recipient_env:
+        import re
+
+        if not re.fullmatch(r"[A-Z_][A-Z0-9_]*", recipient_env):
+            raise ValueError("Invalid notification recipient environment variable name.")
+        to_value = os.environ.get(recipient_env)
+    else:
+        to_value = getattr(args, "email_to", None) or email_config.get("to")
     to_addrs = _split_email_addresses(to_value)
     if not to_addrs:
         raise ValueError(
@@ -13103,7 +13119,12 @@ def _send_notification_email_batch(records, recipient, args, email_config, outpu
     mime["Subject"] = subject
     mime["From"] = smtp_user
     mime["To"] = ", ".join(to_addrs)
-    _deliver_smtp_message(mime, to_addrs, smtp_host, smtp_user, smtp_pass, port=port)
+    if getattr(args, "smtp_verify_tls", False):
+        _deliver_smtp_message(
+            mime, to_addrs, smtp_host, smtp_user, smtp_pass, port=port, verify_tls=True
+        )
+    else:
+        _deliver_smtp_message(mime, to_addrs, smtp_host, smtp_user, smtp_pass, port=port)
     output.write("Sent notification email to %s.\n" % ", ".join(to_addrs))
     output.flush()
     return True

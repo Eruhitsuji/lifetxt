@@ -199,8 +199,7 @@ class DeskPageTests(unittest.TestCase):
     def test_alerts_are_off_by_default_and_hidden_titles_in_share_view(self):
         text = self.client.get("/desk").text
         self.assertIn(
-            "let alerts = {events: false, lead: 10, pomodoro: false, "
-            "reminders: false, sound: false, system: false};",
+            "let alerts = {events: false, leads: [10], pomodoro: false, ",
             text,
         )
         self.assertIn(

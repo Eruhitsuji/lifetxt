@@ -2,11 +2,11 @@
 (function (root) {
   "use strict";
   const words = {
-    ja: {enable: "ゲーム機能を有効にしてください。", open: "ゲームページ", level: "レベル", xp: "経験値",
+    ja: {enable: "クエスト機能を有効にしてください。", open: "クエストページ", level: "レベル", xp: "経験値",
       quests: "今日のクエスト", empty: "対象のクエストはありません。", task: "タスク", habit: "習慣",
       first: "初めての達成", tasks5: "タスク5件", habits7: "習慣7回", level5: "レベル5", earned: "取得済み",
       locked: "未取得", history: "経験値履歴", noHistory: "対象の完了記録はありません。", focus: "ポモドーロ・集中管理"},
-    en: {enable: "Enable game features to see this widget.", open: "Game page", level: "Level", xp: "Experience",
+    en: {enable: "Enable quest features to see this widget.", open: "Quest page", level: "Level", xp: "Experience",
       quests: "Today's quests", empty: "No matching quests.", task: "Task", habit: "Habit",
       first: "First completion", tasks5: "Five tasks", habits7: "Seven habit days", level5: "Level 5", earned: "Earned",
       locked: "Locked", history: "Experience history", noHistory: "No dated completions.", focus: "Pomodoro and focus"}

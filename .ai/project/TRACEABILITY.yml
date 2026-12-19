@@ -2,6 +2,28 @@ schema_version: 1
 
 traceability:
   chains:
+    - requirement_id: req-web-desk-flexible-alerts
+      capability_id: cap-web-desk
+      task_issue: https://github.com/Eruhitsuji/lifetxt/issues/2154
+      changed_files_or_scope:
+        - lifetxt/web_desk.js
+        - docs/ja/web.md; docs/en/web.md
+      tests_or_evidence:
+        - tests/test_web_desk_alerts.py
+        - tests/test_web_desk.py
+      status: implemented
+    - requirement_id: req-web-quest-naming
+      capability_id: cap-web-game
+      task_issue: https://github.com/Eruhitsuji/lifetxt/issues/2155
+      changed_files_or_scope:
+        - lifetxt/web_game*
+        - lifetxt/web_desk*
+        - lifetxt/web_assets*
+        - docs/ja/web.md; docs/en/web.md
+      tests_or_evidence:
+        - tests/test_web_game_browser.py
+        - tests/test_web_assets.py
+      status: implemented
     - requirement_id: req-game-advanced-save-size
       capability_id: cap-web-game
       task_issue: https://github.com/Eruhitsuji/lifetxt/issues/2152

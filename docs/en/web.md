@@ -2056,12 +2056,12 @@ The header's display scope selects **All items**, an Area or a saved view. It ap
 
 ### Time alerts
 
-**Alerts** in the header turns on notices before an event starts (at the start, or 5, 10, 15 or 30 minutes before), at the end of a Pomodoro focus or break period, and for message reminders (`notify_at` and related keys). Everything is off at first. Besides the on-screen notice you can add a sound and browser notifications, which need your permission. Event notices cover today's timed events and reminders in the current display scope. Alerts work only while Desk is open, and a browser may delay them in a hidden tab. Where the notification API is unavailable, such as a multi-user collaboration server, Desk says that reminders cannot be used. The share view shows only the kind of notice.
+**Alerts** in the header enables notices before events, at the end of a Pomodoro focus or break period, and for message reminders (`notify_at` and related keys). Everything is off at first. Enter up to eight comma-separated lead times from 0 to 1440 minutes, where 0 means the start. Each lead triggers once. Choose sound and browser notifications separately for each type. Browser notifications require permission. Optional quiet hours suppress sound and browser notifications, including across midnight. On-screen notices remain visible. Events use the current display scope and cover today and tomorrow. Alerts work only while Desk is open and hidden tabs may delay them. Where the notification API is unavailable, Desk reports that reminders cannot be used. Share view shows only the kind of notice.
 
 
-## Game and focus management (`/game`)
+## Quests and focus management (`/game`)
 
-Open `/game?lang=en`, enable game features in Settings, and save. Choose unassigned records, a named person, or all visible records. Settings are stored per browser. Take care with the selected scope on shared devices.
+Open `/game?lang=en`, enable quest features in Settings, and save. Choose unassigned records, a named person, or all visible records. Settings are stored per browser. Take care with the selected scope on shared devices.
 
 Completed tasks with an ID and `done:` earn 15 XP by default. Habits earn 10 XP per recorded day and half for a minimum completion. Rest days earn no XP. Scheduling an event earns no XP. Duplicate IDs, missing dates and future-dated completions are excluded. Undoing completion recalculates XP. Changing points also recalculates past totals. The default level interval is 100 XP.
 
@@ -2069,11 +2069,11 @@ Quests show tasks due today or earlier and habits without a completion or rest r
 
 Open **Pomodoro and focus** to use the existing Desk focus preset. Set focus, short and long break lengths, then start, pause, resume or stop the timer. Completed focus sessions use the existing Desk recording behavior.
 
-In **Desk → Settings → Screen layout**, add Game progress and Game quests. The existing Focus work widget remains available. Disabling game features leaves normal Desk and focus controls available.
+In **Desk → Settings → Screen layout**, add Quest progress and Quests. The existing Focus work widget remains available. Disabling quest features leaves normal Desk and focus controls available.
 
 ### Areas, goals, weekly quests and rewards
 
-In **Game → Advanced settings**, enter area names and `project:` or `tag:` values separated by commas. Rules match exactly in order. Each completion awards XP to the first matching area only. Expand an area to see its contributing records and matching values.
+In **Quests → Advanced settings**, enter area names and `project:` or `tag:` values separated by commas. Rules match exactly in order. Each completion awards XP to the first matching area only. Expand an area to see its contributing records and matching values.
 
 Add existing tasks or notes as goals. The goal itself counts if it is a task. Progress follows children through `parent:`, prerequisites through `depends_on:`, and incoming `blocks:` links. Cancelled tasks are excluded and each task counts once. Expand a goal to inspect its numerator and denominator and any unresolved or cyclic references. Percentages use resolved tasks only.
 
@@ -2081,8 +2081,8 @@ Weekly quests show XP and completed tasks from Monday through today. Both target
 
 Advanced settings and claims are stored in the browser separately for each scope. With standard Web collaboration login enabled, they are also separated by principal and workspace. Clearing browser storage removes them. Records and permissions remain unchanged. Add Weekly quests, Growth by area and Goal progress through the Desk screen layout settings.
 
-Choose **Desk → Settings → Screen layout → Preset → Game** for progress, weekly quests, areas, goals, tasks, focus, habits and calendar. You can also open `/desk?lang=en&preset=game`. Enable game features in `/game` first to see the projections.
+Choose **Desk → Settings → Screen layout → Preset → Quests** for progress, weekly quests, areas, goals, tasks, focus, habits and calendar. You can also open `/desk?lang=en&preset=game`. Enable game features in `/game` first to see the projections.
 
-Open item details in place from game quests, goal tasks and area records. Desk uses its existing detail dialog and offers editing when permitted. The Game page shows a read-only detail dialog with a link to the full interface. Links also support opening in a new tab.
+Open item details in place from quests, goal tasks and area records. Desk uses its existing detail dialog and offers editing when permitted. The Quest page shows a read-only detail dialog with a link to the full interface. Links also support opening in a new tab.
 
-Open Game from Top → Features → Review your activity. The Game page links back to Top. The Desk toolbar omits the Game link; game widgets retain their link to settings.
+Open Quests from Top → Features → Review your activity. The Quest page links back to Top. The Desk toolbar omits the Quest link; quest widgets retain their link to settings.

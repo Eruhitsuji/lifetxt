@@ -22516,7 +22516,7 @@ traceability:
       capability_id: cap-web-desk
       epic: https://github.com/Eruhitsuji/lifetxt/issues/1829
       task_issue: https://github.com/Eruhitsuji/lifetxt/issues/2159
-      pull_request: null
+      pull_request: https://github.com/Eruhitsuji/lifetxt/pull/2162
       tests_or_evidence:
         - tests/test_web_desk_design_collection.py
       status: in_review
@@ -22525,7 +22525,7 @@ traceability:
       capability_id: cap-web-desk
       epic: https://github.com/Eruhitsuji/lifetxt/issues/1829
       task_issue: https://github.com/Eruhitsuji/lifetxt/issues/2160
-      pull_request: null
+      pull_request: https://github.com/Eruhitsuji/lifetxt/pull/2162
       tests_or_evidence:
         - tests/test_web_desk_design_collection.py
       status: in_review
@@ -22534,7 +22534,7 @@ traceability:
       capability_id: cap-web-desk
       epic: https://github.com/Eruhitsuji/lifetxt/issues/1829
       task_issue: https://github.com/Eruhitsuji/lifetxt/issues/2161
-      pull_request: null
+      pull_request: https://github.com/Eruhitsuji/lifetxt/pull/2162
       tests_or_evidence:
         - tests/test_web_desk_design_collection.py
       status: in_review

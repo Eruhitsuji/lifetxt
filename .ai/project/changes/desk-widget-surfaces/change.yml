@@ -8,7 +8,8 @@ change:
   owner: Eruhitsuji
   accountable_owner: Eruhitsuji
   related_issue: https://github.com/Eruhitsuji/lifetxt/issues/2161
-  related_pull_request: []
+  related_pull_request:
+  - https://github.com/Eruhitsuji/lifetxt/pull/2162
   base_commit: 4d30993bcd2f25525bc0863bc15164ade17c8417
   target_release: null
 scope:

@@ -8,6 +8,7 @@ existing files by default.
 
 import json
 import os
+import posixpath
 import re
 from collections import OrderedDict
 
@@ -262,10 +263,14 @@ def _email_notify_plan(config):
     from ._email_watcher_plan import _email_watcher_plan
 
     settings = config["email_notify"]
+    # These are paths in the target Ubuntu system, regardless of the host OS.
+    root = config["data_root"]
+    python = config.get("python")
+    executable = posixpath.join(posixpath.dirname(python), "lifetxt") if python else "lifetxt"
     return _email_watcher_plan(
-        enabled=True, data_root=config["data_root"],
-        executable=_lifetxt_executable(config), input_path=_life_txt_path(config),
-        application_config=_application_config_path(config),
+        enabled=True, data_root=root,
+        executable=executable, input_path=config.get("life_txt_path") or posixpath.join(root, "life.txt"),
+        application_config=config.get("application_config_path") or posixpath.join(root, ".lifetxt.json"),
         environment_file=settings.get("environment_file"),
         service_user=config.get("service_user"), service_group=config.get("service_group"),
         interval=settings.get("interval", 30), smtp_port=settings.get("smtp_port"),
@@ -291,7 +296,8 @@ def _validate_email_notify_config(config, source_path):
     try:
         _email_notify_plan(config)
         env_path = settings["environment_file"]
-        if os.path.commonpath([os.path.abspath(config["data_root"]), env_path]) == os.path.abspath(config["data_root"]):
+        root = posixpath.normpath(config["data_root"])
+        if posixpath.commonpath([root, env_path]) == root:
             raise ValueError("Environment file must be outside the service data directory.")
         from ._email_watcher_plan import _safe_path
 

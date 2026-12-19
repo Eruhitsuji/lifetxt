@@ -1,0 +1,9 @@
+schema_version: 1
+requirements:
+- id: req-email-path-portability
+  kind: MODIFIED
+  statement: Compare Ubuntu service paths using POSIX semantics on all hosts.
+  acceptance_criteria:
+  - Reject environment files inside the data root.
+  - Run pure path checks on all hosts and filesystem integration on POSIX.
+  owner: Eruhitsuji

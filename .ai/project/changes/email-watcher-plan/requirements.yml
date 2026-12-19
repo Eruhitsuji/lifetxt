@@ -1,0 +1,10 @@
+schema_version: 1
+requirements:
+- id: req-email-watcher-plan
+  kind: ADDED
+  statement: Plan one email notification watcher without changing deployment behavior.
+  acceptance_criteria:
+  - Validate systemd-safe paths and non-root service accounts.
+  - Keep secrets and recipient values out of unit text and suppress sensitive output.
+  - Describe state ownership, restart and operational preconditions without applying the plan.
+  owner: Eruhitsuji

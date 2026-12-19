@@ -1,0 +1,25 @@
+schema_version: 1
+change:
+  id: email-watcher-plan
+  title: Offline email watcher systemd plan
+  status: implemented
+  change_type: Feature
+  assurance_level: High
+  owner: Eruhitsuji
+  accountable_owner: Eruhitsuji
+  related_issue: https://github.com/Eruhitsuji/lifetxt/issues/2105
+  related_pull_request: https://github.com/Eruhitsuji/lifetxt/pull/2106
+  base_commit: 725341b24144e1aa8147264b173b94f990ce642c
+scope:
+  in_scope:
+  - Generate a single watcher unit and state directory plan without applying it.
+  out_of_scope:
+  - Server-init integration, systemd operations, SMTP delivery and live verification.
+  write_scope:
+  - lifetxt/_email_watcher_plan.py
+  - tests/test_email_watcher_plan.py
+  - docs/deployment/option-follow-up-design.md
+human_approvals_required:
+- Independent implementation, security and integration review
+- Merge authority approval
+- Security and operations approval before deployment integration

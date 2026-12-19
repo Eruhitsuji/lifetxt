@@ -1,0 +1,24 @@
+schema_version: 1
+change:
+  id: ics-feed-merge
+  title: Ownership checked ICS feed text merge
+  status: implemented
+  change_type: Feature
+  assurance_level: High
+  owner: Eruhitsuji
+  accountable_owner: Eruhitsuji
+  related_issue: https://github.com/Eruhitsuji/lifetxt/issues/2111
+  related_pull_request: https://github.com/Eruhitsuji/lifetxt/pull/2112
+  base_commit: 46a5fe587e2899a32c8f9e68ce4b611bd073e54d
+scope:
+  in_scope:
+  - Check feed ownership and produce a text-only merge preview.
+  out_of_scope:
+  - File writes, fetching, soft deletion and deployment integration.
+  write_scope:
+  - lifetxt/_ics_feed_merge.py
+  - tests/test_ics_feed_merge.py
+  - docs/deployment/option-follow-up-design.md
+human_approvals_required:
+- Independent implementation, security and integration review
+- Merge authority approval

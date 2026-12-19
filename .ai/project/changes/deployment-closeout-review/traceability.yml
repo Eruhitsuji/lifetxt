@@ -1,0 +1,10 @@
+schema_version: 1
+links:
+- requirement_id: req-deployment-closeout-guidance
+  capability_id: cap-ubuntu-server-deployment
+  task_issue: https://github.com/Eruhitsuji/lifetxt/issues/2125
+  pull_request: https://github.com/Eruhitsuji/lifetxt/pull/2126
+  tests_or_evidence:
+  - tests/test_deployment_profile.py
+  - docs/deployment/closeout-review.md
+  status: in_review

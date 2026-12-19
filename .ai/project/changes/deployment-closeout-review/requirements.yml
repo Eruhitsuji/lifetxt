@@ -1,0 +1,8 @@
+schema_version: 1
+requirements:
+- id: req-deployment-closeout-guidance
+  kind: ADDED
+  statement: Describe preview support and outstanding operational checks accurately.
+  acceptance_criteria:
+  - Distinguish preview from installation in the option catalog and closeout document.
+  owner: Eruhitsuji

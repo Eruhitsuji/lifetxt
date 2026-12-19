@@ -2,6 +2,17 @@ schema_version: 1
 
 traceability:
   chains:
+    - requirement_id: req-deployment-closeout-guidance
+      capability_id: cap-ubuntu-server-deployment
+      task_issue: https://github.com/Eruhitsuji/lifetxt/issues/2125
+      pull_request: https://github.com/Eruhitsuji/lifetxt/pull/2126
+      changed_files_or_scope:
+        - lifetxt/deployment_profile.py
+        - tests/test_deployment_profile.py
+        - docs/deployment/closeout-review.md
+      tests_or_evidence:
+        - tests/test_deployment_profile.py
+      status: in_review
     - requirement_id: req-deployment-integrated-preview
       capability_id: cap-ubuntu-server-deployment
       task_issue: https://github.com/Eruhitsuji/lifetxt/issues/2117

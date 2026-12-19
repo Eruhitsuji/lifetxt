@@ -1,0 +1,24 @@
+schema_version: 1
+change:
+  id: deployment-closeout-review
+  title: Deployment preview closeout guidance
+  status: implemented
+  change_type: Documentation
+  assurance_level: Low
+  owner: Eruhitsuji
+  accountable_owner: Eruhitsuji
+  related_issue: https://github.com/Eruhitsuji/lifetxt/issues/2125
+  related_pull_request: https://github.com/Eruhitsuji/lifetxt/pull/2126
+  scope:
+    in_scope:
+    - Clarify preview availability and deployment closeout evidence.
+    out_of_scope:
+    - Deployment behavior and production changes.
+    write_scope:
+    - lifetxt/deployment_profile.py
+    - tests/test_deployment_profile.py
+    - docs/deployment/closeout-review.md
+    - .ai/project/TRACEABILITY.yml
+    - .ai/project/changes/deployment-closeout-review
+  human_approvals_required:
+  - Human merge approval

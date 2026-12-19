@@ -2,6 +2,16 @@ schema_version: 1
 
 traceability:
   chains:
+    - requirement_id: req-game-advanced-save-size
+      capability_id: cap-web-game
+      task_issue: https://github.com/Eruhitsuji/lifetxt/issues/2152
+      pull_request: https://github.com/Eruhitsuji/lifetxt/pull/2153
+      changed_files_or_scope:
+        - lifetxt/web_game.css
+        - tests/test_web_game_browser.py
+      tests_or_evidence:
+        - tests/test_web_game_browser.py
+      status: implemented
     - requirement_id: req-game-button-sizing
       capability_id: cap-web-game
       task_issue: https://github.com/Eruhitsuji/lifetxt/issues/2150

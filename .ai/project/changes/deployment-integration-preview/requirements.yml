@@ -1,0 +1,22 @@
+schema_version: 1
+requirements:
+- id: req-deployment-preview
+  kind: ADDED
+  statement: Compose explicitly selected deployment previews without applying changes.
+  acceptance_criteria:
+  - Validate declarations and redact paths, credentials and URLs.
+  - Block external access without a connection assessment.
+  owner: Eruhitsuji
+- id: req-backup-evidence
+  kind: ADDED
+  statement: Record redacted transfer evidence and verify isolated restoration.
+  acceptance_criteria:
+  - Require an owned private state directory and prevent concurrent or repeated runs.
+  - Restore only into private temporary storage and verify file hashes.
+  owner: Eruhitsuji
+- id: req-ics-preview
+  kind: ADDED
+  statement: Compose conversion and ownership checks for complete ICS snapshots.
+  acceptance_criteria:
+  - Reject incomplete snapshots and preserve missing events.
+  owner: Eruhitsuji

@@ -4177,6 +4177,10 @@ def build_parser():
         "--backup-plan", metavar="PATH",
         help="Validate backup destination declarations in a JSON configuration offline.",
     )
+    profile_cmd.add_argument(
+        "--integration-plan", metavar="PATH",
+        help="Preview explicitly selected integrations from a JSON declaration, without applying.",
+    )
     profile_cmd.add_argument("--format", choices=("text", "json"), default="text")
     profile_cmd.set_defaults(func=command_server_profile)
 
@@ -10377,6 +10381,28 @@ def command_server_profile(args):
         args.mode, args.server_config, access=args.access, proxy=args.proxy,
         backups=args.backup, services=args.enable,
     )
+    if args.integration_plan is not None:
+        from ._deployment_integration import _integration_preview
+        from .backup_plan import _reject_constant, _unique_object
+
+        try:
+            if args.mode != "dedicated-ubuntu" or code:
+                raise ValueError("Dedicated profile required.")
+            with open(args.integration_plan, encoding="utf-8") as handle:
+                declarations = json.load(
+                    handle, object_pairs_hook=_unique_object, parse_constant=_reject_constant
+                )
+            integration = _integration_preview(
+                declarations, access=args.access, proxy=args.proxy, services=args.enable
+            )
+            report["integration"] = integration
+            if integration["status"] == "blocked":
+                report["status"] = "blocked"
+                code = 1
+        except (OSError, ValueError, TypeError):
+            report["integration"] = {"status": "invalid", "apply_allowed": False}
+            report["status"] = "invalid"
+            code = 1
     if args.backup_plan is not None:
         from .backup_plan import inspect_backup_plan
 
@@ -10406,7 +10432,7 @@ def command_server_profile(args):
                     item["name"] for item in value
                 ))
             elif isinstance(value, dict):
-                lines.append(key + ": " + ", ".join(f"{k}={v}" for k, v in value.items()))
+                lines.append(key + ": " + json.dumps(value, ensure_ascii=False))
             elif isinstance(value, list):
                 lines.append(key + ": " + ", ".join(value))
             else:

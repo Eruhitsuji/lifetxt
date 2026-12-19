@@ -1,0 +1,34 @@
+schema_version: 1
+links:
+- requirement_id: req-deployment-preview
+  capability_id: cap-ubuntu-server-deployment
+  task_issue: https://github.com/Eruhitsuji/lifetxt/issues/2117
+  tests_or_evidence:
+  - tests/test_deployment_integration.py
+  status: in_review
+- requirement_id: req-backup-evidence
+  capability_id: cap-ubuntu-server-deployment
+  task_issue: https://github.com/Eruhitsuji/lifetxt/issues/2118
+  tests_or_evidence:
+  - tests/test_backup_run_state.py
+  - tests/test_backup_copy_verification.py
+  status: in_review
+- requirement_id: req-deployment-preview
+  capability_id: cap-ubuntu-server-deployment
+  task_issue: https://github.com/Eruhitsuji/lifetxt/issues/2119
+  tests_or_evidence:
+  - tests/test_deployment_integration.py
+  status: in_review
+- requirement_id: req-ics-preview
+  capability_id: cap-ubuntu-server-deployment
+  task_issue: https://github.com/Eruhitsuji/lifetxt/issues/2120
+  tests_or_evidence:
+  - tests/test_ics_feed_preview.py
+  status: in_review
+- requirement_id: req-deployment-preview
+  capability_id: cap-ubuntu-server-deployment
+  task_issue: https://github.com/Eruhitsuji/lifetxt/issues/2121
+  tests_or_evidence:
+  - tests/test_connection_profile_review.py
+  - tests/test_deployment_integration.py
+  status: in_review

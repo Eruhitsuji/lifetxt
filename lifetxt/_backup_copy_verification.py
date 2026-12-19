@@ -9,11 +9,11 @@ import os
 import tempfile
 
 from ._backup_transfer import _digest, _target_is_safe
-from .backup import verify_backup
+from .backup import BackupError, restore_backup, verify_backup
 from .backup_remote import RcloneError, _argv_prefix, _run, rclone_available
 
 
-def _check_backup_copy(path, target, *, rclone_bin="rclone", timeout=300):
+def _check_backup_copy(path, target, *, rclone_bin="rclone", timeout=300, verify_restore=False):
     """Return a redacted result for a single remote copy check.
 
     A verified result means the downloaded bytes matched the locally verified
@@ -79,6 +79,28 @@ def _check_backup_copy(path, target, *, rclone_bin="rclone", timeout=300):
                 return result("source_changed")
             if copied != before:
                 return result("mismatch")
+            if verify_restore:
+                # The destination is freshly created under the private staging
+                # directory. Never accept a caller-provided restore destination.
+                restore_dir = os.path.join(staging, "restore")
+                os.mkdir(restore_dir, mode=0o700)
+                try:
+                    restored = restore_backup(candidate, restore_dir, overwrite=False)
+                    checked = verify_backup(candidate)
+                    if not checked.ok or not checked.manifest:
+                        return result("restore_failed")
+                    manifest = checked.manifest
+                    if not restored.ok or len(restored.restored) != len(manifest["files"]):
+                        return result("restore_failed")
+                    for entry in manifest["files"]:
+                        restored_path = os.path.join(restore_dir, entry["path"])
+                        if _digest(restored_path).hex() != entry["sha256"]:
+                            return result("restore_failed")
+                except (BackupError, OSError, ValueError):
+                    return result("restore_failed")
     except (OSError, RcloneError, ValueError):
         return result("download_failed")
-    return result("verified")
+    verified = result("verified")
+    if verify_restore:
+        verified["isolated_restore_verified"] = True
+    return verified

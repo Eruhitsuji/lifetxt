@@ -1,0 +1,25 @@
+schema_version: 1
+change:
+  id: connection-profile-review
+  title: Static connection profile safety review
+  status: implemented
+  change_type: Investigation
+  assurance_level: High
+  owner: Eruhitsuji
+  accountable_owner: Eruhitsuji
+  related_issue: https://github.com/Eruhitsuji/lifetxt/issues/2113
+  related_pull_request: https://github.com/Eruhitsuji/lifetxt/pull/2114
+  base_commit: ba3ad5743ada92625e65c87abbb413d148eeb80a
+scope:
+  in_scope:
+  - Evaluate declared connection profiles and document runtime verification boundaries.
+  out_of_scope:
+  - Authentication, proxy or firewall changes, deployment and live network probes.
+  write_scope:
+  - lifetxt/_connection_profile_review.py
+  - tests/test_connection_profile_review.py
+  - docs/deployment/connection-profile-review.md
+human_approvals_required:
+- Independent implementation, security and integration review
+- Merge authority approval
+- Security and operations approval before any deployment

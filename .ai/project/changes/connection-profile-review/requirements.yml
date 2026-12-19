@@ -1,0 +1,10 @@
+schema_version: 1
+requirements:
+- id: req-connection-profile-review
+  kind: ADDED
+  statement: Review declared connection profiles without applying configuration.
+  acceptance_criteria:
+  - Detect unsafe binds, origin and proxy trust mismatches, missing authentication and VPN ordering.
+  - Never return secret values or approve public exposure.
+  - Document runtime verification and review requirements for each profile.
+  owner: Eruhitsuji

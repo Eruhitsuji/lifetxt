@@ -141,5 +141,13 @@ class BackupCopyVerificationTests(unittest.TestCase):
         self.assertEqual(result["status"], "download_failed")
 
 
+    def test_isolated_restore_verified_and_removed(self):
+        result = _check_backup_copy(
+            self.archive, "drive:private", rclone_bin=self.binary, verify_restore=True
+        )
+        self.assertTrue(result["isolated_restore_verified"])
+        self.assert_staging_removed()
+
+
 if __name__ == "__main__":
     unittest.main()

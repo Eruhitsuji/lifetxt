@@ -1,0 +1,32 @@
+schema_version: 1
+requirements:
+- id: req-deployment-integrated-preview
+  kind: ADDED
+  statement: Compose explicitly selected deployment previews without applying changes.
+  acceptance_criteria:
+  - Verify the explicit opt-in and safety boundaries with focused tests.
+  owner: Eruhitsuji
+- id: req-backup-isolated-evidence
+  kind: ADDED
+  statement: Record redacted transfer evidence and verify isolated restoration.
+  acceptance_criteria:
+  - Verify the explicit opt-in and safety boundaries with focused tests.
+  owner: Eruhitsuji
+- id: req-email-preview-integration
+  kind: ADDED
+  statement: Preview the email watcher without sending mail or installing units.
+  acceptance_criteria:
+  - Verify the explicit opt-in and safety boundaries with focused tests.
+  owner: Eruhitsuji
+- id: req-ics-merge-preview
+  kind: ADDED
+  statement: Reject incomplete snapshots and preserve missing ICS events.
+  acceptance_criteria:
+  - Verify the explicit opt-in and safety boundaries with focused tests.
+  owner: Eruhitsuji
+- id: req-connection-preview-integration
+  kind: ADDED
+  statement: Assess declared connection settings without authorizing deployment.
+  acceptance_criteria:
+  - Verify the explicit opt-in and safety boundaries with focused tests.
+  owner: Eruhitsuji

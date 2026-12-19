@@ -1,0 +1,27 @@
+schema_version: 1
+change:
+  id: deployment-integration-preview
+  title: Deployment integration previews and isolated verification
+  status: implemented
+  change_type: Feature
+  assurance_level: High
+  owner: Eruhitsuji
+  accountable_owner: Eruhitsuji
+  related_issue: https://github.com/Eruhitsuji/lifetxt/issues/2117
+  related_pull_request: https://github.com/Eruhitsuji/lifetxt/pull/2122
+  scope:
+    in_scope:
+    - Compose explicit read-only deployment previews.
+    - Add internal backup evidence and isolated restore verification.
+    - Compose complete ICS snapshot conversion and ownership merge.
+    out_of_scope:
+    - Live deployment, service activation, email delivery and network configuration.
+    write_scope:
+    - lifetxt
+    - tests
+    - docs/deployment/integration-preview.md
+    - .ai/project/changes/deployment-integration-preview
+  human_approvals_required:
+  - Independent implementation, security and integration review
+  - Human merge approval
+  - Security and Operations approval before production integration

@@ -1,0 +1,26 @@
+schema_version: 1
+verification:
+  planned:
+  - Independent implementation, security and integration review
+  - Required CI
+  executed:
+  - type: focused-unittest
+    command: python -m unittest tests.test_ics_feed_merge tests.test_ics_feed_items tests.test_ics_feed_plan tests.test_server_init
+    result: 76 tests passed.
+    status: passed
+    requirement_ids:
+    - req-ics-feed-merge
+  - type: syntax
+    command: python -m compileall -q lifetxt/_ics_feed_merge.py tests/test_ics_feed_merge.py
+    result: Passed.
+    status: passed
+review_ledger:
+- reviewer: Codex
+  review_type: self-review
+  result: Checked mixed and duplicate content, missing events, comment preservation and no file writes. Independent review pending.
+  completed_at: '2026-12-19'
+release_evidence:
+  migration_notes: No existing data or deployment behavior change.
+  rollback_plan: Revert the PR.
+  operations_evidence:
+  - Local fixtures only; no calendar was fetched or written.

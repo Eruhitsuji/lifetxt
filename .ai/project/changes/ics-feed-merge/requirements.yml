@@ -1,0 +1,10 @@
+schema_version: 1
+requirements:
+- id: req-ics-feed-merge
+  kind: ADDED
+  statement: Merge only events matching the selected feed identity.
+  acceptance_criteria:
+  - Reject mixed, duplicate and malformed content.
+  - Preserve comments and missing events and report missing IDs.
+  - Do not write files or cancel missing events.
+  owner: Eruhitsuji

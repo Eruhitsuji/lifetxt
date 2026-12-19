@@ -2054,6 +2054,8 @@ After switching a preset or resetting to standard, use **Undo layout change** to
 
 The header's display scope selects **All items**, an Area or a saved view. It applies to the calendar, next event, tasks, attention, habits, messages and notes, deadlines and summary. A saved view selects items by its query, sort order and limit. Search, saved searches, pinned items, focus work and Status are not narrowed. **Quick add still writes to the same file.** The choice stays in this browser; if the saved scope no longer exists, Desk shows all items and says so.
 
+The expand button in Quick capture opens the same draft in a larger dialog. Under **Settings → Screen layout → Quick add → Widget customization**, use **Visible buttons** to show or hide expand, add, new item, mood, journal and resume actions.
+
 Use **Add in dialog** in Quick capture to enter an item type, title and details. The quick input draft is retained.
 
 ### Time alerts

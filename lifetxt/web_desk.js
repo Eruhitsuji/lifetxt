@@ -478,10 +478,10 @@
   });
   Object.assign(t, lang === "ja" ? {
     deadlineDone: "完了した締切", deadlineDoneShow: "表示する", deadlineDoneHide: "表示しない", deadlineDoneMark: "完了",
-    captureDialog: "ダイアログで新規追加", quickActions: "短縮操作", resumeTask: "再開: {title}", recordMood: "気分を記録", recordJournal: "日記を書く", moodEntry: "気分",
+    captureButtonSettings: "表示するボタン", captureResume: "タスクを再開", captureExpand: "クイック入力を拡大", captureSingleLine: "クイック入力は1行で入力してください。", captureDialog: "ダイアログで新規追加", quickActions: "短縮操作", resumeTask: "再開: {title}", recordMood: "気分を記録", recordJournal: "日記を書く", moodEntry: "気分",
   } : {
     deadlineDone: "Completed deadlines", deadlineDoneShow: "Show", deadlineDoneHide: "Hide", deadlineDoneMark: "Done",
-    captureDialog: "Add in dialog", quickActions: "Quick actions", resumeTask: "Resume: {title}", recordMood: "Record mood", recordJournal: "Write journal", moodEntry: "Mood",
+    captureButtonSettings: "Visible buttons", captureResume: "Resume task", captureExpand: "Expand quick input", captureSingleLine: "Quick input accepts one line.", captureDialog: "Add in dialog", quickActions: "Quick actions", resumeTask: "Resume: {title}", recordMood: "Record mood", recordJournal: "Write journal", moodEntry: "Mood",
   });
   Object.assign(t, lang === "ja" ? {
     balanceTitle: "時間の使い方", balanceEmpty: "状態の記録がありません。", balanceUnrecorded: "未記録", balanceNoState: "（状態なし）", balanceUnit: "集計単位",
@@ -3342,15 +3342,23 @@
     input.setSelectionRange(caret, caret);
     livePreview();
   }
+  const CAPTURE_BUTTONS = ["expand", "submit", "newItem", "mood", "journal", "resume"];
+  function captureButtonEnabled(key) {
+    return layout.widgetOptions?.capture?.captureButtons?.[key] !== false;
+  }
   function renderQuickActions() {
     const box = $("capture-actions");
     if (!box) return;
+    $("capture-expand").hidden = !captureButtonEnabled("expand");
+    $("capture-form").toggleAttribute("data-hide-submit", !captureButtonEnabled("submit"));
     const actions = [];
-    const task = writable && resumableTask();
+    const task = writable && captureButtonEnabled("resume") && resumableTask();
     if (task) actions.push(workspaceButton(fmt(t.resumeTask, {title: task.title}), () => toggleStart(task)));
-    if (writable) actions.push(workspaceButton(t.recordMood, () => prefillCapture("[N] J \"" + t.moodEntry + "\" on:" + today + " mood:")),
-      workspaceButton(t.recordJournal, () => prefillCapture("[N] J  on:" + today, 6)));
-    if (writable) {
+    if (writable && captureButtonEnabled("mood"))
+      actions.push(workspaceButton(t.recordMood, () => prefillCapture("[N] J \"" + t.moodEntry + "\" on:" + today + " mood:")));
+    if (writable && captureButtonEnabled("journal"))
+      actions.push(workspaceButton(t.recordJournal, () => prefillCapture("[N] J  on:" + today, 6)));
+    if (writable && captureButtonEnabled("newItem")) {
       const add = workspaceButton(t.captureDialog, () => openPostItemDialog());
       add.setAttribute("aria-haspopup", "dialog");
       actions.push(add);
@@ -5152,7 +5160,7 @@
     binding = null;
     $("capture-preview").textContent = "";
     $("capture-preview").removeAttribute("data-error");
-    $("capture-form").querySelector("button").textContent = syntax() === "todo" ? t.preview : t.add;
+    $("capture-form").querySelector("[type=submit]").textContent = syntax() === "todo" ? t.preview : t.add;
   }
   const bitsOf = d => { const bits = []; Object.keys(d.details || {}).forEach(k => (d.details[k] || []).forEach(v => bits.push(k + ":" + v))); return bits.join(" "); };
   function livePreview() {
@@ -5174,7 +5182,12 @@
   async function capture(event) {
     event.preventDefault();
     const input = $("capture-text"), text = input.value.trim();
-    if (captureComposing || !text || !writable || busy()) return;
+    if (captureComposing || !text || !writable || busy()) return false;
+    if (/[\r\n\v\f\x1c-\x1e\u0085\u2028\u2029]/.test(input.value)) {
+      $("capture-preview").setAttribute("data-error", "");
+      $("capture-preview").textContent = t.captureSingleLine;
+      return false;
+    }
     pending = true;
     const requestGeneration = previewGeneration;
     const needsPreview = syntax() === "todo" && binding?.text !== text;
@@ -5185,7 +5198,7 @@
         if (!d.context_token || !d.source_revision) throw new Error(t.noRevision);
         binding = {text, token: d.context_token, rev: d.source_revision};
         $("capture-preview").textContent = "→ " + d.title + "  " + bitsOf(d) + "  " + t.reviewFirst;
-        $("capture-form").querySelector("button").textContent = t.confirmCapture;
+        $("capture-form").querySelector("[type=submit]").textContent = t.confirmCapture;
         return;
       }
       say(t.saving, true);
@@ -5200,6 +5213,7 @@
       if (requestGeneration === previewGeneration) { input.value = ""; resetPreview(); }
       const fresh = await load();
       say(fresh ? t.captured : t.captured + " " + t.staleView, !fresh);
+      return true;
     } catch (e) {
       if (requestGeneration === previewGeneration) {
         resetPreview();
@@ -5212,6 +5226,27 @@
       // A failed write reloads the latest data; the typed text stays.
       if (!needsPreview && !await load()) say(e.message + " " + t.staleView, true);
     } finally { pending = false; }
+  }
+  function initCaptureDialog() {
+    const dialog = $("capture-dialog"), form = $("capture-form"), preview = $("capture-preview");
+    const opener = $("capture-expand"), input = $("capture-text");
+    let home = null;
+    opener.disabled = !writable;
+    opener.title = t.captureExpand;
+    opener.onclick = () => {
+      if (!writable || pending || dialog.open) return;
+      home = document.createComment("capture form position");
+      form.before(home);
+      $("capture-dialog-body").append(form, preview);
+      dialog.showModal();
+      input.focus();
+    };
+    $("capture-dialog-close").onclick = () => { if (!pending) dialog.close(); };
+    dialog.addEventListener("cancel", event => { if (pending) event.preventDefault(); });
+    dialog.addEventListener("close", () => {
+      if (home) { home.replaceWith(form, preview); home = null; }
+      opener.focus();
+    });
   }
   async function refreshDesk(manual = false) {
     if (pending) { if (manual) busy(); return; }
@@ -5495,6 +5530,10 @@
     if (title) options.title = title;
     if (WIDGET_ACCENTS.includes(value?.accent)) options.accent = value.accent;
     if (WIDGET_INSETS.includes(value?.inset)) options.inset = value.inset;
+    if (name === "capture" && value?.captureButtons && typeof value.captureButtons === "object") {
+      const buttons = Object.fromEntries(CAPTURE_BUTTONS.filter(key => value.captureButtons[key] === false).map(key => [key, false]));
+      if (Object.keys(buttons).length) options.captureButtons = buttons;
+    }
     if (widgetType(name) === "postitem" && POST_ITEM_KINDS.includes(value?.postType) && value.postType !== "T") {
       options.postType = value.postType;
     }
@@ -6306,6 +6345,7 @@
   }
 
   function applyLayout() {
+    renderQuickActions();
     const active = document.activeElement.closest("#cols") ? document.activeElement : null;
     const block = active?.dataset.block;
     const mode = deskMode();
@@ -7791,6 +7831,20 @@
           select(name + "-inset", t.widgetInset, [["", t.automatic], ["tight", t.widgetInsetTight], ["roomy", t.widgetInsetRoomy]],
             custom.inset || "", value => customField("inset", value))
         );
+        if (name === "capture") {
+          const labels = {expand: t.captureExpand, submit: t.add, newItem: t.captureDialog,
+            mood: t.recordMood, journal: t.recordJournal, resume: t.captureResume};
+          const group = document.createElement("fieldset"), legend = document.createElement("legend");
+          legend.textContent = t.captureButtonSettings; group.append(legend);
+          for (const key of CAPTURE_BUTTONS) {
+            const input = detailInput("layout-capture-button-" + key, "checkbox", "on");
+            input.dataset.key = "capture-button-" + key;
+            input.checked = captureButtonEnabled(key);
+            input.onchange = () => customField("captureButtons", {...custom.captureButtons, [key]: input.checked});
+            const field = detailField(labels[key], input); field.classList.add("check"); group.append(field);
+          }
+          choices.append(group);
+        }
         if (widgetType(name) === "postitem") choices.append(select(name + "-postType", t.widgetPostingType,
           POST_ITEM_KINDS.map(kind => [kind, postItemKindLabel(kind)]), custom.postType || "T", value => customField("postType", value)));
         const restore = button(name + "-reset-customization", t.widgetResetOptions, t.widgetResetOptions, () =>
@@ -8426,13 +8480,17 @@
     today = config.today; configureStatus(config); acceptClock(config, started);
     writable = !health.read_only && (health.can_write ?? Boolean(health.writable_path));
     writePath = health.writable_path || "";
-    $("capture-text").disabled = !writable; $("capture-form").querySelector("button").disabled = !writable;
+    $("capture-text").disabled = !writable; $("capture-form").querySelector("[type=submit]").disabled = !writable;
+    initCaptureDialog();
     window.addEventListener("lifetxt-desktop-save-failed", () => say(
       lang === "ja" ? "端末に Desk の設定を保存できませんでした。" : "Could not save Desk preferences on this device.", true
     ));
     $("detail-close").onclick = () => $("detail-dialog").close();
     initDeskViewport();
-    $("capture-form").onsubmit = capture;
+    $("capture-form").onsubmit = async event => {
+      const saved = await capture(event);
+      if (saved && $("capture-dialog").open) $("capture-dialog").close();
+    };
     const captureInput = $("capture-text");
     captureInput.oninput = livePreview;
     captureInput.addEventListener("compositionstart", () => {
@@ -8445,7 +8503,12 @@
     });
     captureInput.onkeydown = event => {
       // WebKit can end composition just before dispatching the confirming Enter.
-      if (event.key === "Enter" && !event.isComposing && event.keyCode === 229) event.preventDefault();
+      if (event.key !== "Enter") return;
+      if (!event.isComposing && event.keyCode === 229) { event.preventDefault(); return; }
+      if (!event.isComposing && !event.shiftKey) {
+        event.preventDefault();
+        $("capture-form").requestSubmit();
+      }
     };
     $("capture-syntax").onchange = livePreview;
     initTheme();

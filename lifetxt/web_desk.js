@@ -458,6 +458,9 @@
     deadlineWindow: "Today through {n} days ahead", noHorizonDeadlines: "No deadlines in this period.",
     noSelectedDeadlines: "No deadlines on this day.", deadlineFocus: "Show only {date}", deadlineShowAll: "Show all days", deadlineBreakdown: "{date} · {n} due · {projects}", scheduledTo: "Scheduled {title} for {when}", dueMovedTo: "Set {title} due {date}", dropToSchedule: "Drop a task here to schedule it", dueChip: "Due", dueChipFor: "Due date for {title}", taskMenuFor: "Actions for {title}", menuComplete: "Complete", menuTomorrow: "Move to tomorrow", menuOpen: "Open",
   });
+  Object.assign(t, lang === "ja" ? {gameProgress: "ゲームの成長", gameQuests: "ゲームのクエスト", gameLink: "ゲームページ"}
+    : {gameProgress: "Game progress", gameQuests: "Game quests", gameLink: "Game page"});
+  Object.assign(t.blockNames, {gameprogress: t.gameProgress, gamequests: t.gameQuests});
   Object.assign(t.blockNames, {focuswork: t.focusWork, bookmarks: t.bookmarks, commands: t.commands});
   Object.assign(t, lang === "ja" ? {
     matrixTitle: "優先度マトリクス", matrixEmpty: "この分類のタスクはありません。",
@@ -4958,8 +4961,23 @@
     return loadPanel(name, [() => readList(recordWidgetPaths[group])], list =>
       renderRecordWidget(name, recordWidgetRows(name, list.items || [])), failure);
   }
+  function loadGamePanel(name, readList) {
+    const config = LifeGame.read(), link = () => LifeGameView.link(t.gameLink, "/game?lang=" + lang);
+    if (!config.enabled) {
+      panelRequests.delete(name);
+      fill(name, [emptyMessage(LifeGameView.words[lang].enable), link()], "");
+      return Promise.resolve(true);
+    }
+    const path = scopedList("/api/items?type=T,H");
+    return loadPanel(name, [() => readList ? readList("/api/items?type=T,H") : readPath(path)], list => {
+      const model = LifeGame.project(list.items || [], config, today);
+      fill(name, [name === "gameprogress" ? LifeGameView.progress(model, config, lang)
+        : LifeGameView.quests(model, lang), link()], "");
+    }, () => fill(name, [], t.loadFailed));
+  }
   function loadInfoPanel(name, readCommandCenter = api, readList, readAgenda) {
     if (!widgetVisible(name)) return;
+    if (name === "gameprogress" || name === "gamequests") return loadGamePanel(name, readList);
     if (Object.hasOwn(RECORD_WIDGETS, name)) return loadRecordWidget(name, readList, readAgenda);
     if (name === "deadlines") return loadDeadlineWidgets(readCommandCenter).then(results => !results.includes(false));
     const onFirstFailure = () => fill(name, [], t.loadFailed);
@@ -5011,6 +5029,13 @@
     const readList = path => readOnce(listReads, path, path => readPath(scopedList(path)));
     $("desk-date").value = selectedDate();
     $("open-top").href = "/?lang=" + lang;
+    $("open-game").href = "/game?lang=" + lang;
+    $("open-game").textContent = t.gameLink;
+    window.addEventListener("storage", event => {
+      if (event.key === LifeGame.key || event.key === null) {
+        loadInfoPanel("gameprogress"); loadInfoPanel("gamequests");
+      }
+    });
     updatePlannerLink();
     const results = await Promise.all([
       loadSearch(), ...SAVED_SEARCH_SLOTS.map(loadSavedSearch), loadAttention(readApi),
@@ -5173,7 +5198,7 @@
     recentjournals: ["最近の日誌", "Recent journals", "journals"],
   };
   const RECORD_WIDGET_NAMES = Object.keys(RECORD_WIDGETS);
-  const INFORMATION = [...RECORD_WIDGET_NAMES, "habits", "messages", "deadlines", "summary", "inbox", "review", "statistics", "mood", "matrix", "balance", "focushistory", "lifecalendar", "relations", "activity"];
+  const INFORMATION = [...RECORD_WIDGET_NAMES, "gameprogress", "gamequests", "habits", "messages", "deadlines", "summary", "inbox", "review", "statistics", "mood", "matrix", "balance", "focushistory", "lifecalendar", "relations", "activity"];
   const SAVED_SEARCH_SLOTS = ["search1", "search2", "search3"];
   const DATE_CARD_TYPES = ["period", "datecountdown"];
   const WIDGETS = [...DATE_CARD_TYPES, "commands", "search", "attention", "scratch", "postitem", "focuswork", "bookmarks", "timer", ...SAVED_SEARCH_SLOTS];

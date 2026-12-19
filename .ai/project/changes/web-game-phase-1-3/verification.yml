@@ -1,0 +1,33 @@
+schema_version: 1
+verification:
+  executed:
+    - type: unit
+      command: python -m unittest tests.test_web_game tests.test_web_desk tests.test_web_layout_url
+      requirement_ids: [req-web-game-phase-1-3]
+      result: 39 tests passed
+      commit: working-tree
+      executed_at: '2026-12-19'
+      status: passed
+    - type: browser
+      command: LIFETXT_BROWSER_BIN=/tmp/chromium python -m unittest tests.test_web_game_browser
+      requirement_ids: [req-web-game-phase-1-3]
+      result: 1 test passed with headless Chromium
+      commit: working-tree
+      executed_at: '2026-12-19'
+      status: passed
+    - type: lint
+      command: ruff check lifetxt tests scripts
+      requirement_ids: [req-web-game-phase-1-3]
+      result: All checks passed
+      commit: working-tree
+      executed_at: '2026-12-19'
+      status: passed
+    - type: smoke
+      command: python -m lifetxt check examples/minimal_life.txt
+      requirement_ids: [req-web-game-phase-1-3]
+      result: OK, 10 items
+      commit: working-tree
+      executed_at: '2026-12-19'
+      status: passed
+  gaps:
+    - Independent review and CI remain pending.

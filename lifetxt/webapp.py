@@ -91,7 +91,7 @@ from .web_read_service import sort_items as _service_sort_items
 from .web_read_service import sort_key_for_item as _service_sort_key_for_item
 from .web_transport import expected_origin, origin_parts
 from .web_assets import HTML_PAGE
-from .web_assets import DESK_HTML_PAGE, PLANNER_HTML_PAGE, STATE_HTML_PAGE
+from .web_assets import DESK_HTML_PAGE, GAME_HTML_PAGE, PLANNER_HTML_PAGE, STATE_HTML_PAGE
 from .web_assets import WEB_SESSION_UI
 from .web_routes_analytics import register_analytics_routes
 from .web_routes_git import register_git_routes
@@ -462,6 +462,16 @@ def create_app(paths=None, writable_path=None, config=None, read_only=False):
         return HTMLResponse(
             content=_with_web_session_ui(page),
             headers={"Cache-Control": "no-store"},
+        )
+
+    @app.get("/game", response_class=HTMLResponse)
+    def game_page(request: Request):
+        web = config_section(app.state.config, "web")
+        requested = request.query_params.get("lang", "").lower()
+        language = "ja" if (requested or _configured_web_language(web)) == "ja" else "en"
+        page = GAME_HTML_PAGE.replace('<html lang="en">', f'<html lang="{language}">', 1)
+        return HTMLResponse(
+            content=_with_web_session_ui(page), headers={"Cache-Control": "no-store"}
         )
 
     @app.get("/desk.webmanifest")

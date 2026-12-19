@@ -2,6 +2,18 @@ schema_version: 1
 
 traceability:
   chains:
+    - requirement_id: req-web-game-phase-1-3
+      capability_id: cap-web-game
+      task_issue: https://github.com/Eruhitsuji/lifetxt/issues/2144
+    pull_request: https://github.com/Eruhitsuji/lifetxt/pull/2146
+      changed_files_or_scope:
+        - lifetxt/web_game*
+        - lifetxt/web_desk.js
+        - lifetxt/webapp.py
+      tests_or_evidence:
+        - tests/test_web_game.py
+        - tests/test_web_game_browser.py
+      status: in_review
     - requirement_id: req-release-v1-0-5-4
       capability_id: cap-stable-release-governance
       task_issue: https://github.com/Eruhitsuji/lifetxt/issues/2142

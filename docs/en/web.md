@@ -2057,3 +2057,16 @@ The header's display scope selects **All items**, an Area or a saved view. It ap
 ### Time alerts
 
 **Alerts** in the header turns on notices before an event starts (at the start, or 5, 10, 15 or 30 minutes before), at the end of a Pomodoro focus or break period, and for message reminders (`notify_at` and related keys). Everything is off at first. Besides the on-screen notice you can add a sound and browser notifications, which need your permission. Event notices cover today's timed events and reminders in the current display scope. Alerts work only while Desk is open, and a browser may delay them in a hidden tab. Where the notification API is unavailable, such as a multi-user collaboration server, Desk says that reminders cannot be used. The share view shows only the kind of notice.
+
+
+## Game and focus management (`/game`)
+
+Open `/game?lang=en`, enable game features in Settings, and save. Choose unassigned records, a named person, or all visible records. Settings are stored per browser. Take care with the selected scope on shared devices.
+
+Completed tasks with an ID and `done:` earn 15 XP by default. Habits earn 10 XP per recorded day and half for a minimum completion. Rest days earn no XP. Scheduling an event earns no XP. Duplicate IDs, missing dates and future-dated completions are excluded. Undoing completion recalculates XP. Changing points also recalculates past totals. The default level interval is 100 XP.
+
+Quests show tasks due today or earlier and habits without a completion or rest record today. Item links open the standard Web UI. Achievements and XP history are derived from current records.
+
+Open **Pomodoro and focus** to use the existing Desk focus preset. Set focus, short and long break lengths, then start, pause, resume or stop the timer. Completed focus sessions use the existing Desk recording behavior.
+
+In **Desk → Settings → Screen layout**, add Game progress and Game quests. The existing Focus work widget remains available. Disabling game features leaves normal Desk and focus controls available.

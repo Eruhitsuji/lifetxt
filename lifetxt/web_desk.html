@@ -16,7 +16,7 @@
 <button type="button" class="go" id="desk-privacy" aria-pressed="false" data-i18n="privacy">Share view</button>
 <select class="go" id="desk-profiles" hidden></select>
 <select class="go" id="desk-expand"></select>
-<button type="button" class="go" id="fullscreen-toggle" aria-pressed="false" hidden></button><a class="go" id="open-top" href="/" data-i18n="top">Top</a><a class="go" id="open-planner" href="/planner" data-i18n="planner">Planner</a>
+<button type="button" class="go" id="fullscreen-toggle" aria-pressed="false" hidden></button><a class="go" id="open-top" href="/" data-i18n="top">Top</a><a class="go" id="open-game" href="/game">Game</a><a class="go" id="open-planner" href="/planner" data-i18n="planner">Planner</a>
 </div></header>
 <div id="cols" class="cols">
 <div id="col-0" class="col">
@@ -107,6 +107,14 @@
       <div id="desk-subtasks"></div>
     </fieldset>
   </div>
+</section>
+<section id="gameprogress-zone" class="zone widget-zone" aria-labelledby="gameprogress-heading" hidden>
+  <div class="zh"><h2 id="gameprogress-heading" data-i18n="gameProgress">Game progress</h2></div>
+  <div class="zb widget-body" id="gameprogress"></div>
+</section>
+<section id="gamequests-zone" class="zone widget-zone" aria-labelledby="gamequests-heading" hidden>
+  <div class="zh"><h2 id="gamequests-heading" data-i18n="gameQuests">Game quests</h2></div>
+  <div class="zb widget-body" id="gamequests"></div>
 </section>
 <section id="timer-zone" class="zone widget-zone elapsed-widget" aria-labelledby="desk-elapsed-heading" hidden>
   <div class="zh"><h2 id="desk-elapsed-heading" data-i18n="elapsedWidget">Timer and stopwatch</h2></div>

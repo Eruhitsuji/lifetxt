@@ -5,12 +5,13 @@ traceability:
     - requirement_id: req-web-desk-capture-dialog
       capability_id: cap-web-desk
       task_issue: https://github.com/Eruhitsuji/lifetxt/issues/2157
+      pull_request: https://github.com/Eruhitsuji/lifetxt/pull/2158
       changed_files_or_scope:
         - lifetxt/web_desk.js
         - docs/ja/web.md; docs/en/web.md
       tests_or_evidence:
         - tests/test_web_desk_cockpit_browser.py
-        - tests/test_web_desk.py
+        - tests/test_web_desk_capture_dialog.py
       status: implemented
     - requirement_id: req-web-desk-flexible-alerts
       capability_id: cap-web-desk

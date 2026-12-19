@@ -90,6 +90,7 @@ main > section, #content > section { padding: clamp(1rem, 2.4vw, 1.6rem); }
 section > h2 { margin-bottom: .85rem; }
 section > h2 + p { margin: 0 0 .9rem; }
 #settings { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr)); gap: .9rem 1rem; align-items: end; }
+#settings > button, #advanced-settings fieldset > button { justify-self: start; }
 #settings > label:first-child { display: flex; align-items: center; gap: .55rem; min-height: 2.5rem; }
 #settings-note { margin-top: 1rem; }
 #status:empty, #advanced-status:empty { display: none; }

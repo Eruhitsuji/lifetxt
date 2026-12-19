@@ -22632,6 +22632,19 @@ traceability:
         - tests/test_server_init_email_notify.py
       status: in_review
 
+    - requirement_id: req-email-watcher-service-access
+      capability_id: cap-ubuntu-server-deployment
+      epic: https://github.com/Eruhitsuji/lifetxt/issues/2087
+      task_issue: https://github.com/Eruhitsuji/lifetxt/issues/2136
+      pull_request: https://github.com/Eruhitsuji/lifetxt/pull/2141
+      changed_files_or_scope:
+        - lifetxt/server_init.py
+        - tests/test_server_init_email_notify.py
+        - docs/deployment/ubuntu-server.md
+      tests_or_evidence:
+        - tests/test_server_init_email_notify.py
+      status: in_review
+
   gap_policy:
     missing_link_action: create_follow_up_issue_or_approved_exception
 

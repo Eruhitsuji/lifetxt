@@ -1,0 +1,9 @@
+schema_version: 1
+links:
+- requirement_id: req-ics-snapshot-integrity
+  capability_id: cap-ubuntu-server-deployment
+  task_issue: https://github.com/Eruhitsuji/lifetxt/issues/2138
+  pull_request: https://github.com/Eruhitsuji/lifetxt/pull/2139
+  tests_or_evidence:
+  - tests/test_sync_ics_integrity.py
+  status: in_review

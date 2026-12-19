@@ -17,6 +17,16 @@
     return node;
   }
   function link(text, href) { const a = el("a", text); a.href = href; return a; }
+  function itemLink(text, id, lang, onItem) {
+    if (!id) return el("span", text);
+    const a = link(text, "/?id=" + encodeURIComponent(id) + "&lang=" + lang);
+    a.className = "game-item-link";
+    if (onItem) a.addEventListener("click", event => {
+      if (event.defaultPrevented || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+      if (onItem(id)) event.preventDefault();
+    });
+    return a;
+  }
   const icons = {
     progress: "M4 17l5-5 4 3 7-10M15 5h5v5",
     quests: "M5 5h14v15H5zM8 10l2 2 5-5M8 16h8",
@@ -56,14 +66,13 @@
     const hero = el("div"); hero.className = "game-hero"; hero.append(ring, info); box.append(hero);
     return box;
   }
-  function quests(model, lang, limit = Infinity) {
+  function quests(model, lang, limit = Infinity, onItem) {
     const t = words[lang] || words.en, box = card("quests");
     if (!model.quests.length) { box.append(el("p", t.empty)); return box; }
     const list = el("ul"); list.className = "game-list";
     for (const q of model.quests.slice(0, limit)) {
       const row = el("li"), body = el("div"); row.className = "game-row";
-      body.append(el("small", t[q.kind]), q.item.id ? link(q.item.title, "/?id=" + encodeURIComponent(q.item.id) + "&lang=" + lang)
-        : el("span", q.item.title));
+      body.append(el("small", t[q.kind]), itemLink(q.item.title, q.item.id, lang, onItem));
       row.append(badge("quests"), body); list.append(row);
     }
     box.append(list); return box;
@@ -73,9 +82,11 @@
     for (const a of model.achievements) list.append(el("li", t[a.id] + " · " + (a.earned ? t.earned : t.locked)));
     return list;
   }
-  function history(model, lang) {
+  function history(model, lang, onItem) {
     const t = words[lang] || words.en, list = el("ul");
-    for (const e of model.events) list.append(el("li", e.date + " · " + e.title + " · +" + e.xp + " XP"));
+    for (const e of model.events) {
+      const row = el("li"); row.append(el("span", e.date + " · "), itemLink(e.title, e.id, lang, onItem), el("span", " · +" + e.xp + " XP")); list.append(row);
+    }
     return model.events.length ? list : el("p", t.noHistory);
   }
   const extra = {
@@ -88,19 +99,22 @@
       basis: "Included tasks", claim: "Claim", claimed: "Claimed", locked: "Locked",
       project: "Project", tag: "Tag", week: "This week", avatar: "Avatar"}
   };
-  function skills(model, config, lang) {
+  function skills(model, config, lang, onItem) {
     const t = extra[lang] || extra.en, box = card("skills");
     if (!model.skills.length) { box.append(el("p", t.none)); return box; }
     for (const s of model.skills) {
       const row = el("details"), title = el("summary", s.name + " · " + words[lang].level + " " + s.level + " · " + s.xp + " XP");
       row.className = "game-detail"; row.append(title, meter(s.xp % config.level, config.level, words[lang].xp));
       const list = el("ul"); list.className = "game-evidence";
-      for (const m of s.matches) list.append(el("li", m.date + " · " + m.id + " · +" + m.xp + " XP · " + t[m.reason] + ": " + m.value));
+      for (const m of s.matches) {
+        const entry = el("li"); entry.append(el("span", m.date + " · "), itemLink(m.id, m.id, lang, onItem),
+          el("span", " · +" + m.xp + " XP · " + t[m.reason] + ": " + m.value)); list.append(entry);
+      }
       row.append(list); box.append(row);
     }
     return box;
   }
-  function goals(model, lang) {
+  function goals(model, lang, onItem) {
     const t = extra[lang] || extra.en, box = card("goals");
     if (!model.goals.length) { box.append(el("p", t.none)); return box; }
     for (const g of model.goals) {
@@ -108,9 +122,12 @@
       const percent = g.total ? Math.floor(100 * g.done / g.total) : null;
       row.append(el("summary", g.title + " · " + (percent === null ? "—" : percent + "%") + " · " + g.done + "/" + g.total));
       if (g.total) row.append(meter(g.done, g.total, g.title));
-      row.append(el("p", t.basis));
+      const goal = el("p"); goal.append(itemLink(g.title, g.id, lang, onItem)); row.append(goal, el("p", t.basis));
       const list = el("ul"); list.className = "game-evidence";
-      for (const task of g.tasks) list.append(el("li", (task.done ? "✓ " : "○ ") + task.title + " (" + task.id + ")"));
+      for (const task of g.tasks) {
+        const entry = el("li"); entry.append(el("span", task.done ? "✓ " : "○ "), itemLink(task.title, task.id, lang, onItem),
+          el("small", " (" + task.id + ")")); list.append(entry);
+      }
       row.append(list);
       if (g.missing.length) row.append(el("p", t.missing + ": " + g.missing.join(", ")));
       box.append(row);
@@ -156,5 +173,5 @@
     }
     return box;
   }
-  root.LifeGameView = {words, extra, el, link, progress, quests, achievements, history, skills, goals, weekly, avatar, rewards};
+  root.LifeGameView = {words, extra, el, link, itemLink, progress, quests, achievements, history, skills, goals, weekly, avatar, rewards};
 })(globalThis);

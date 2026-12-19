@@ -82,3 +82,43 @@ legend { font-weight: 650; padding: 0 .35rem; }
 @media (max-width: 42rem) { #content { grid-template-columns: minmax(0, 1fr); } }
 @media (prefers-reduced-motion: reduce) { .game-celebrate { animation: none; } }
 [hidden] { display: none !important; }
+
+/* Keep forms and cards readable at both desktop and phone widths. */
+main > section, #content > section { padding: clamp(1rem, 2.4vw, 1.6rem); }
+#content { gap: clamp(.9rem, 2vw, 1.5rem); }
+#content > section { height: auto; }
+section > h2 { margin-bottom: .85rem; }
+section > h2 + p { margin: 0 0 .9rem; }
+#settings { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr)); gap: .9rem 1rem; align-items: end; }
+#settings > label:first-child { display: flex; align-items: center; gap: .55rem; min-height: 2.5rem; }
+#settings-note { margin-top: 1rem; }
+#status:empty, #advanced-status:empty { display: none; }
+#advanced-settings { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
+#advanced-settings fieldset { display: grid; align-content: start; gap: .75rem; padding: 1rem; margin: 0; }
+#advanced-settings fieldset:first-child { grid-column: 1 / -1; }
+#advanced-settings > button { justify-self: start; }
+#skill-editor { display: grid; gap: .7rem; }
+#skill-editor > div { gap: .7rem; }
+#goal-editor, #reward-editor { margin: 0; padding-inline-start: 1.2rem; }
+#goal-editor li, #reward-editor li { padding-block: .25rem; }
+#goal-editor button, #reward-editor button { margin-inline-start: .45rem; }
+.game-nav-link { display: inline-flex; align-items: center; gap: .45rem; text-decoration: none; }
+.game-nav-link::after { content: "↗"; font-size: .85em; }
+.game-nav-link:hover { text-decoration: underline; }
+dialog {
+  color: var(--ink); background: var(--panel); border: 1px solid var(--line);
+  border-radius: 1rem; padding: clamp(1rem, 3vw, 1.7rem); width: min(36rem, calc(100% - 1.5rem));
+  max-height: min(85dvh, 48rem); overflow: auto; box-shadow: 0 1rem 3rem rgb(0 0 0 / .2);
+}
+dialog::backdrop { background: rgb(15 22 40 / .48); }
+.game-dialog-head { display: flex; justify-content: space-between; align-items: start; gap: 1rem; }
+#game-item-title { overflow-wrap: anywhere; }
+#game-item-body dl { display: grid; gap: .5rem; margin: .75rem 0 1rem; }
+#game-item-body dl > div { display: grid; grid-template-columns: minmax(4rem, 1fr) minmax(0, 3fr); gap: .75rem; padding: .5rem 0; border-bottom: 1px solid var(--line); }
+#game-item-body dt { color: var(--muted); font-weight: 600; }
+#game-item-body dd { margin: 0; overflow-wrap: anywhere; white-space: pre-wrap; }
+#game-item-actions { display: flex; flex-wrap: wrap; gap: .6rem; }
+@media (max-width: 42rem) {
+  #advanced-settings { grid-template-columns: minmax(0, 1fr); }
+  nav { gap: .5rem; }
+}

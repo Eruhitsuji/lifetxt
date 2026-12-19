@@ -431,6 +431,8 @@
         "Quick Capture": "クイックキャプチャ",
         "Planner": "プランナー",
         "Desk": "デスク",
+        "Game": "ゲーム",
+        "Review quests, goals and game progress.": "クエスト・目標・ゲームの成長を確認する。",
         "Always-on screen with clock, calendar and tasks.": "時計・カレンダー・タスクを常時表示する画面",
         "Procedures": "手順書",
         "Capture one thought to your authoritative life.txt.": "1つのメモを正規の life.txt に記録します。",

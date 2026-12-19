@@ -20,7 +20,7 @@ REVISION_BRIDGE_MARKER = "lifetxt-revision-contract-v1"
 # Keep the exact assembled page checksum gate in sync with reviewed asset changes.
 # Calculated using _CSS_RESOURCE_NAMES / _JS_RESOURCE_NAMES assembly order,
 # before brand injection (CSS 06/07 precede 05).
-LEGACY_PRISTINE_GIT_BLOB_SHA = "b7d5659c5dd80d619009fb93b7a06653c341fc33"
+LEGACY_PRISTINE_GIT_BLOB_SHA = "38f8bb0f1827e2e7c79bb6cb21ef33ecf0051efb"
 WEBAPP_SOURCE = os.path.join(
     os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "lifetxt", "webapp.py"
 )
@@ -77,15 +77,16 @@ class WebAssetExtractionTests(unittest.TestCase):
         )
         self.assertEqual(len(groups), 5)
         destinations = re.findall(r'(?:data-view|href)="([^"]+)"', more)
-        self.assertEqual(len(destinations), 20)
-        self.assertEqual(len(set(destinations)), 20)
-        self.assertEqual(more.count('class="nav-feature-description"'), 20)
+        self.assertEqual(len(destinations), 21)
+        self.assertEqual(len(set(destinations)), 21)
+        self.assertEqual(more.count('class="nav-feature-description"'), 21)
         for destination in (
             'data-view="agenda"',
             'data-view="calendar"',
             'href="/planner"',
         ):
             self.assertIn(destination, groups[0])
+        self.assertIn('href="/game"', groups[2])
         self.assertIn('href="/"', web_assets.PLANNER_HTML_PAGE)
         self.assertIn('class="capture-back" href="/"', web_assets.HTML_PAGE)
 

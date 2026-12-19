@@ -2082,3 +2082,7 @@ Weekly quests show XP and completed tasks from Monday through today. Both target
 Advanced settings and claims are stored in the browser separately for each scope. With standard Web collaboration login enabled, they are also separated by principal and workspace. Clearing browser storage removes them. Records and permissions remain unchanged. Add Weekly quests, Growth by area and Goal progress through the Desk screen layout settings.
 
 Choose **Desk → Settings → Screen layout → Preset → Game** for progress, weekly quests, areas, goals, tasks, focus, habits and calendar. You can also open `/desk?lang=en&preset=game`. Enable game features in `/game` first to see the projections.
+
+Open item details in place from game quests, goal tasks and area records. Desk uses its existing detail dialog and offers editing when permitted. The Game page shows a read-only detail dialog with a link to the full interface. Links also support opening in a new tab.
+
+Open Game from Top → Features → Review your activity. The Game page links back to Top. The Desk toolbar omits the Game link; game widgets retain their link to settings.

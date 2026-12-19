@@ -9,6 +9,7 @@ capabilities:
     source_requirements:
       - req-web-game-phase-1-3
       - req-web-game-phase-4-5
+      - req-game-desk-interactions
     implementation_locations:
       - lifetxt/web_game_model.js
       - lifetxt/web_game_view.js
@@ -26,9 +27,11 @@ capabilities:
     related_issues:
       - https://github.com/Eruhitsuji/lifetxt/issues/2144
       - https://github.com/Eruhitsuji/lifetxt/issues/2145
+      - https://github.com/Eruhitsuji/lifetxt/issues/2148
     related_pull_requests:
       - https://github.com/Eruhitsuji/lifetxt/pull/2146
       - https://github.com/Eruhitsuji/lifetxt/pull/2147
+      - https://github.com/Eruhitsuji/lifetxt/pull/2149
     reuse_policy: Reuse existing record completion, permission boundaries and Desk focus controls.
   - id: cap-lifetxt-agent-skills
     name: Official lifetxt Agent Skills

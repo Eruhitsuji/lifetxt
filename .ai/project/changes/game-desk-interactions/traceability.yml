@@ -1,0 +1,11 @@
+schema_version: 1
+links:
+  - requirement_id: req-game-desk-interactions
+    capability_id: cap-web-game
+    task_issue: https://github.com/Eruhitsuji/lifetxt/issues/2148
+    tests_or_evidence:
+      - tests/test_web_game_browser.py
+      - tests/test_web_game.py
+    status: implemented
+gaps:
+  - Independent review and CI remain pending.

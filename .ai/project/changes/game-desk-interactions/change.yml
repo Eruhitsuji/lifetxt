@@ -1,0 +1,31 @@
+schema_version: 1
+change:
+  id: game-desk-interactions
+  title: Improve game item interactions and spacing
+  status: implemented
+  change_type: Feature
+  assurance_level: Standard
+  owner: Eruhitsuji
+  accountable_owner: Eruhitsuji
+  related_issue: https://github.com/Eruhitsuji/lifetxt/issues/2148
+  related_pull_request: []
+  base_commit: 5de2057
+  target_release: null
+scope:
+  in_scope:
+    - In-place item details, contextual links and responsive spacing on Game and Desk.
+  out_of_scope:
+    - New write APIs, permission changes and record migrations.
+  write_scope:
+    - lifetxt/web_game*
+    - lifetxt/web_desk.js
+    - tests/test_web_game*
+    - docs/en/web.md
+    - docs/ja/web.md
+    - .ai/project/CAPABILITIES.yml
+    - .ai/project/TRACEABILITY.yml
+    - .ai/project/changes/game-desk-interactions/**
+  forbidden_scope:
+    - .ai/managed/**
+human_approvals_required:
+  - Independent review and protected branch merge approval.

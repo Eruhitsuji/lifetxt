@@ -1,0 +1,26 @@
+schema_version: 1
+verification:
+  executed:
+    - type: browser
+      command: LIFETXT_BROWSER_BIN=/tmp/chromium python -m unittest tests.test_web_game_browser
+      requirement_ids: [req-game-desk-interactions]
+      result: Headless Chromium passed for Game and Desk dialogs and mobile width
+      commit: working-tree
+      executed_at: '2026-12-19'
+      status: passed
+    - type: unit
+      command: python -m unittest tests.test_web_game tests.test_web_game_phase45
+      requirement_ids: [req-game-desk-interactions]
+      result: Passed
+      commit: working-tree
+      executed_at: '2026-12-19'
+      status: passed
+    - type: lint
+      command: ruff check lifetxt tests scripts
+      requirement_ids: [req-game-desk-interactions]
+      result: Passed
+      commit: working-tree
+      executed_at: '2026-12-19'
+      status: passed
+  gaps:
+    - Independent review and CI remain pending.

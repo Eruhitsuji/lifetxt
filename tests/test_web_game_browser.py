@@ -89,12 +89,24 @@ class GameBrowserTests(unittest.TestCase):
                         page.locator("#avatar-select").select_option("star")
                         page.locator("#advanced-save").click()
                         expect(page.locator("#goals")).to_contain_text("Today task")
+                        page.locator("#goals summary").first.click()
+                        page.locator("#goals .game-item-link").first.click()
+                        expect(page.locator("#game-item-title")).to_have_text("Today task")
+                        page.locator("#game-item-close").click()
                         expect(page.locator("#weekly")).to_contain_text("25 / 20")
                         expect(page.locator("#avatar-display svg")).to_be_visible()
                         page.locator("#rewards button").click()
                         expect(page.locator("#rewards")).to_contain_text("取得済み")
                         page.locator("#quests a").first.click()
-                        expect(page).to_have_url(re.compile(r"id=t2(?:&|$)"))
+                        expect(page.locator("#game-item-dialog")).to_be_visible()
+                        expect(page.locator("#game-item-title")).to_have_text("Today task")
+                        expect(page.locator("#game-item-body")).to_contain_text(day)
+                        expect(page.locator("#game-item-actions a")).to_have_attribute(
+                            "href", "/?id=t2&lang=ja"
+                        )
+                        page.locator("#game-item-close").click()
+                        expect(page.locator("#game-item-dialog")).to_be_hidden()
+                        expect(page).to_have_url(re.compile(r"/game\?lang=ja"))
                         desk_script = (
                             Path(__file__).resolve().parents[1] / "lifetxt/web_desk.js"
                         ).read_text(encoding="utf-8")
@@ -127,6 +139,11 @@ class GameBrowserTests(unittest.TestCase):
                         expect(page.locator("#gameweekly")).to_contain_text("25 / 20")
                         expect(page.locator("#gamegoals")).to_contain_text("Today task")
                         expect(page.locator("#gameskills")).to_contain_text("Reading")
+                        page.locator("#gamequests .game-item-link").first.click()
+                        expect(page.locator("#detail-dialog")).to_be_visible()
+                        expect(page.locator("#detail-heading")).to_have_text("Today task")
+                        page.locator("#detail-close").click()
+                        expect(page.locator("#detail-dialog")).to_be_hidden()
                         page.goto(base + "/desk?lang=ja&preset=game")
                         expect(page.locator("#gameprogress .game-ring")).to_be_visible()
                         expect(page.locator("#gameweekly .game-metric").first).to_be_visible()
@@ -137,6 +154,13 @@ class GameBrowserTests(unittest.TestCase):
                         page.goto(base + "/game?lang=en")
                         expect(page.locator("#progress .game-ring")).to_be_visible()
                         expect(page.locator("#weekly")).to_contain_text("25 / 20")
+                        self.assertTrue(page.evaluate(
+                            "document.documentElement.scrollWidth <= window.innerWidth"
+                        ))
+                        page.locator("#quests .game-item-link").first.press("Enter")
+                        expect(page.locator("#game-item-dialog")).to_be_visible()
+                        page.keyboard.press("Escape")
+                        expect(page.locator("#game-item-dialog")).to_be_hidden()
                         expect(page.get_by_role("link", name="Game Desk preset")).to_have_attribute(
                             "href", "/desk?lang=en&preset=game"
                         )

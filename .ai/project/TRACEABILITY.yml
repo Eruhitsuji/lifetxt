@@ -2,6 +2,15 @@ schema_version: 1
 
 traceability:
   chains:
+    - requirement_id: req-game-desk-interactions
+      capability_id: cap-web-game
+      task_issue: https://github.com/Eruhitsuji/lifetxt/issues/2148
+      changed_files_or_scope:
+        - lifetxt/web_game*
+        - lifetxt/web_desk.js
+      tests_or_evidence:
+        - tests/test_web_game_browser.py
+      status: implemented
     - requirement_id: req-web-game-phase-4-5
       capability_id: cap-web-game
       task_issue: https://github.com/Eruhitsuji/lifetxt/issues/2145

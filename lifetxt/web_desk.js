@@ -4967,7 +4967,10 @@
       gameReady = true;
       return ok ? loadGamePanel(name, readList) : false;
     });
-    const config = LifeGame.read(), link = () => LifeGameView.link(t.gameLink, "/game?lang=" + lang);
+    const config = LifeGame.read(), link = () => {
+      const a = LifeGameView.link(t.gameLink + " ↗", "/game?lang=" + lang);
+      a.className = "go game-widget-link"; return a;
+    };
     if (!config.enabled) {
       panelRequests.delete(name);
       fill(name, [emptyMessage(LifeGameView.words[lang].enable), link()], "");
@@ -4976,10 +4979,15 @@
     const endpoint = name === "gamegoals" ? "/api/items?type=T,H,N" : "/api/items?type=T,H";
     const path = scopedList(endpoint);
     return loadPanel(name, [() => readList ? readList(endpoint) : readPath(path)], list => {
-      const model = LifeGame.project(list.items || [], config, today, LifeGame.readAdvanced(config));
+      const items = list.items || [], model = LifeGame.project(items, config, today, LifeGame.readAdvanced(config));
+      const onItem = id => {
+        const matches = items.filter(item => String(item.id) === id && LifeGame.inScope(item, config));
+        if (matches.length !== 1) return false;
+        showDetail(matches[0], "", matches[0]); return true;
+      };
       const views = {gameprogress: () => LifeGameView.progress(model, config, lang),
-        gamequests: () => LifeGameView.quests(model, lang), gameweekly: () => LifeGameView.weekly(model, lang),
-        gameskills: () => LifeGameView.skills(model, config, lang), gamegoals: () => LifeGameView.goals(model, lang)};
+        gamequests: () => LifeGameView.quests(model, lang, Infinity, onItem), gameweekly: () => LifeGameView.weekly(model, lang),
+        gameskills: () => LifeGameView.skills(model, config, lang, onItem), gamegoals: () => LifeGameView.goals(model, lang, onItem)};
       fill(name, [views[name](), link()], "");
     }, () => fill(name, [], t.loadFailed));
   }

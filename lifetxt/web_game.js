@@ -42,6 +42,40 @@
     $("person").disabled = config.scope !== "person";
   }
   $("scope").onchange = () => { $("person").disabled = $("scope").value !== "person"; };
+  const dialog = $("game-item-dialog");
+  $("game-item-close").textContent = ja ? "閉じる" : "Close";
+  $("game-item-close").onclick = () => dialog.close();
+  function openItem(id) {
+    if (typeof dialog.showModal !== "function") return false;
+    const config = LifeGame.read();
+    const matches = records.filter(item => String(item.id) === id && LifeGame.inScope(item, config));
+    if (matches.length !== 1) return false;
+    const item = matches[0], body = $("game-item-body"), actions = $("game-item-actions");
+    $("game-item-title").textContent = item.title || id;
+    body.replaceChildren(); actions.replaceChildren();
+    const list = document.createElement("dl");
+    const fields = [[ja ? "種類" : "Type", item.type], [ja ? "状態" : "Status", item.status],
+      ...Object.entries(item.details || {}).map(([key, value]) => [key, Array.isArray(value) ? value.join(", ") : String(value)])];
+    for (const [key, value] of fields) {
+      if (!value) continue;
+      const row = document.createElement("div"), term = document.createElement("dt"), detail = document.createElement("dd");
+      term.textContent = key;
+      if (key === "url" && /^https?:\/\//i.test(value)) {
+        try {
+          const url = new URL(value);
+          if (["http:", "https:"].includes(url.protocol)) {
+            const a = LifeGameView.link(value, url.href); a.target = "_blank"; a.rel = "noopener noreferrer"; detail.append(a);
+          } else detail.textContent = value;
+        } catch (_) { detail.textContent = value; }
+      } else detail.textContent = value;
+      row.append(term, detail); list.append(row);
+    }
+    body.append(list);
+    const editor = LifeGameView.link(ja ? "通常の画面で開く" : "Open in full interface", "/?id=" + encodeURIComponent(id) + "&lang=" + lang);
+    editor.className = "game-nav-link"; actions.append(editor);
+    dialog.showModal(); return true;
+  }
+  for (const a of document.querySelectorAll("#navigation a, #focus-link a")) a.classList.add("game-nav-link");
   const extra = ja ? {
     advanced: "詳細設定", note: "集計対象ごとにこのブラウザーに保存します。記録自体は変更しません。",
     skills: "分野別の成長", skillNote: "プロジェクトまたはタグの完全一致を上から評価します。各記録は最初の一致分野にのみ加点されます。複数値はカンマ区切りです。",
@@ -181,7 +215,7 @@
     const token = ++generation, config = LifeGame.read();
     lastModel = null;
     $("content").hidden = !config.enabled;
-    if (!config.enabled) { records = []; lastModel = null; return; }
+    if (!config.enabled) { records = []; lastModel = null; if (dialog.open) dialog.close(); return; }
     if (draftScope !== LifeGame.advancedKey(config)) { records = []; advancedForm(config); }
     try {
       const responses = await Promise.all(["/api/items?type=T,H,N", "/api/config"]
@@ -193,16 +227,16 @@
       const model = LifeGame.project(records, config, workspace.today, LifeGame.readAdvanced(config));
       lastModel = model;
       $("weekly").replaceChildren(LifeGameView.weekly(model, lang));
-      $("skills").replaceChildren(LifeGameView.skills(model, config, lang));
-      $("goals").replaceChildren(LifeGameView.goals(model, lang));
+      $("skills").replaceChildren(LifeGameView.skills(model, config, lang, openItem));
+      $("goals").replaceChildren(LifeGameView.goals(model, lang, openItem));
       $("rewards").replaceChildren(LifeGameView.rewards(model, lang, claim));
       const avatar = LifeGameView.avatar(model.avatar, lang);
       if (celebrate) avatar.classList.add("game-celebrate");
       $("avatar-display").replaceChildren(avatar);
       $("progress").replaceChildren(LifeGameView.progress(model, config, lang));
-      $("quests").replaceChildren(LifeGameView.quests(model, lang));
+      $("quests").replaceChildren(LifeGameView.quests(model, lang, Infinity, openItem));
       $("achievements").replaceChildren(LifeGameView.achievements(model, lang));
-      $("history").replaceChildren(LifeGameView.history(model, lang));
+      $("history").replaceChildren(LifeGameView.history(model, lang, openItem));
     } catch (_) {
       if (token !== generation) return;
       for (const id of ["progress", "quests", "achievements", "history", "weekly", "skills", "goals", "rewards"]) $(id).textContent = labels.loadFailed;

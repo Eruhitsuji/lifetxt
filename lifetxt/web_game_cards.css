@@ -89,3 +89,7 @@
 @media (prefers-reduced-motion: reduce) {
   .game-card *, .game-card *::before, .game-card *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
 }
+.game-item-link { text-decoration: underline; text-decoration-color: color-mix(in srgb, currentColor 45%, transparent); text-underline-offset: .2em; }
+.game-item-link:hover { text-decoration-color: currentColor; }
+.game-evidence li + li { margin-top: .4rem; }
+.game-detail summary { padding-block: .2rem; }

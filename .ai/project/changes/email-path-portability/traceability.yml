@@ -1,0 +1,9 @@
+schema_version: 1
+links:
+- requirement_id: req-email-path-portability
+  capability_id: cap-ubuntu-server-deployment
+  task_issue: https://github.com/Eruhitsuji/lifetxt/issues/2137
+  pull_request: https://github.com/Eruhitsuji/lifetxt/pull/2140
+  tests_or_evidence:
+  - tests/test_server_init_email_notify.py
+  status: in_review

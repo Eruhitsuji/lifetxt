@@ -7814,7 +7814,7 @@
         const sizing = document.createElement("div");
         sizing.className = "layout-widget-sizing";
         const custom = layout.widgetOptions?.[name] || {};
-        const customField = (key, value) => edit(name + "-" + key, next => {
+        const customField = (key, value, focus = name + "-" + key) => edit(focus, next => {
           const updated = readWidgetOptions({...custom, [key]: value}, name);
           if (updated) (next.widgetOptions ??= {})[name] = updated;
           else if (next.widgetOptions) delete next.widgetOptions[name];
@@ -7840,7 +7840,7 @@
             const input = detailInput("layout-capture-button-" + key, "checkbox", "on");
             input.dataset.key = "capture-button-" + key;
             input.checked = captureButtonEnabled(key);
-            input.onchange = () => customField("captureButtons", {...custom.captureButtons, [key]: input.checked});
+            input.onchange = () => customField("captureButtons", {...custom.captureButtons, [key]: input.checked}, "capture-button-" + key);
             const field = detailField(labels[key], input); field.classList.add("check"); group.append(field);
           }
           choices.append(group);

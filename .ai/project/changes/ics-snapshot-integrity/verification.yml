@@ -1,0 +1,22 @@
+schema_version: 1
+verification:
+  planned:
+  - Required CI and independent implementation, security and integration review
+  executed:
+  - type: focused-unittest
+    command: python -m unittest tests.test_sync_ics_integrity tests.test_lifetxt.LifeTxtIcsSyncCliTests tests.test_ics_feed_items tests.test_ics_feed_preview
+    result: 19 tests passed.
+    status: passed
+  - type: lint
+    command: ruff check lifetxt/cli.py lifetxt/ics.py tests/test_sync_ics_integrity.py
+    result: Passed.
+    status: passed
+  review_ledger:
+  - reviewer: Codex
+    review_type: self-review
+    result: Checked snapshot validation and output preservation.
+  release_evidence:
+    migration_notes: Empty calendars are rejected when soft deletion is requested.
+    rollback_plan: Revert the PR.
+  operations_evidence:
+  - Synthetic fixtures only.

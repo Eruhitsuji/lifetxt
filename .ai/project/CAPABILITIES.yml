@@ -5658,6 +5658,9 @@ capabilities:
     status: active
     owner: Eruhitsuji
     source_requirements:
+      - req-desktop-tray-close-choices
+      - req-desktop-kiosk-window
+      - req-desktop-window-pinning
       - req-desktop-app-server-url
       - req-desktop-app-window-preferences
       - req-desktop-linux-tray-host-availability

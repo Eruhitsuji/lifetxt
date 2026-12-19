@@ -32,7 +32,13 @@ pub fn set_always_on_top(
     preferences: &Preferences,
     enabled: bool,
 ) -> Result<(), String> {
-    for label in ["main", "remote", "desktop-settings"] {
+    for label in [
+        "main",
+        "remote",
+        "desktop-settings",
+        "desktop-quick-capture",
+        "desktop-kiosk",
+    ] {
         if let Some(window) = app.get_webview_window(label) {
             window
                 .set_always_on_top(enabled)

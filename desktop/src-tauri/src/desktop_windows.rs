@@ -180,12 +180,14 @@ pub fn open_view(app: &AppHandle, server: Url, view: DisplayWindow) -> tauri::Re
     }
     let url = view_url(&server, view);
     let allowed = url.clone();
+    let pinned = app.state::<Preferences>().always_on_top();
     let mut builder = WebviewWindowBuilder::new(app, label, WebviewUrl::External(url))
         .title(title)
+        .always_on_top(pinned)
         .on_navigation(move |destination| server_url::same_server(&allowed, destination));
     builder = match view {
         DisplayWindow::Capture => builder.inner_size(720.0, 650.0),
-        DisplayWindow::Kiosk => builder.maximized(true).always_on_top(true),
+        DisplayWindow::Kiosk => builder.maximized(true),
     };
     builder.build()?;
     Ok(())

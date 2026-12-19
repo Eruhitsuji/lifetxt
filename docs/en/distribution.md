@@ -604,8 +604,9 @@ Closing the main window asks whether to keep running in the tray, quit
 completely, or cancel. The tray choice requires the enabled setting and an
 available system tray. **Quit lifetxt** asks for confirmation.
 **Quick add** opens a separate Capture window. **Kiosk display** opens the
-current connection's Web Kiosk in a maximized, always-on-top window. Close
-that window to leave Kiosk.
+current connection's Web Kiosk in a maximized window. Close
+that window to leave Kiosk. **Always on Top** controls window pinning and
+defaults to off.
 
 **Desktop → Settings** manages tray behavior, launch at login, desktop
 notifications, and saved server connections. **Updates → Check for updates**

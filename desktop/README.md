@@ -155,8 +155,9 @@ system tray is available. The tray **Quit lifetxt** action also asks for
 confirmation. A missing tray can cause the application to exit after confirmation.
 
 Use **Quick add** from the tray or Desktop menu for a separate Capture window.
-**Kiosk display** opens a maximized, always-on-top Web Kiosk window for the
-current connection. Close that window to leave Kiosk. The display uses the
+**Kiosk display** opens a maximized Web Kiosk window for the
+current connection. Close that window to leave Kiosk.
+**Always on Top** controls window pinning and defaults to off. The display uses the
 existing Web Kiosk refresh and filtering behavior.
 
 **Reset window settings** restores Home, normal window layering, ordinary

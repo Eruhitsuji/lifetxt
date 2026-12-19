@@ -2,6 +2,42 @@ schema_version: 1
 
 traceability:
   chains:
+    - requirement_id: req-desktop-tray-close-choices
+      capability_id: cap-desktop-app-companion-shell
+      task_issue: https://github.com/Eruhitsuji/lifetxt/issues/2167
+      pull_request: https://github.com/Eruhitsuji/lifetxt/pull/2170
+      changed_files_or_scope:
+        - desktop/src-tauri/src/desktop_windows.rs; desktop_menu.rs; main.rs
+        - desktop/src-tauri/build.rs; desktop/src-tauri/dist/close-confirm.*
+        - desktop/README.md; docs/en/distribution.md; docs/ja/distribution.md
+      tests_or_evidence:
+        - Rust tray_choice_requires_enabled_available_window_close and display_urls_keep_the_selected_server_and_prefix tests.
+      status: implemented
+
+    - requirement_id: req-desktop-kiosk-window
+      capability_id: cap-desktop-app-companion-shell
+      task_issue: https://github.com/Eruhitsuji/lifetxt/issues/2168
+      pull_request: https://github.com/Eruhitsuji/lifetxt/pull/2170
+      changed_files_or_scope:
+        - desktop/src-tauri/src/desktop_windows.rs; desktop_menu.rs; main.rs
+        - desktop/src-tauri/build.rs; desktop/src-tauri/dist/close-confirm.*
+        - desktop/README.md; docs/en/distribution.md; docs/ja/distribution.md
+      tests_or_evidence:
+        - Rust tray_choice_requires_enabled_available_window_close and display_urls_keep_the_selected_server_and_prefix tests.
+      status: implemented
+
+    - requirement_id: req-desktop-window-pinning
+      capability_id: cap-desktop-app-companion-shell
+      task_issue: https://github.com/Eruhitsuji/lifetxt/issues/2169
+      pull_request: https://github.com/Eruhitsuji/lifetxt/pull/2170
+      changed_files_or_scope:
+        - desktop/src-tauri/src/desktop_windows.rs; desktop_menu.rs; main.rs
+        - desktop/src-tauri/build.rs; desktop/src-tauri/dist/close-confirm.*
+        - desktop/README.md; docs/en/distribution.md; docs/ja/distribution.md
+      tests_or_evidence:
+        - Rust tray_choice_requires_enabled_available_window_close and display_urls_keep_the_selected_server_and_prefix tests.
+      status: implemented
+
     - requirement_id: req-web-desk-capture-dialog
       capability_id: cap-web-desk
       task_issue: https://github.com/Eruhitsuji/lifetxt/issues/2157

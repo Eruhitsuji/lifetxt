@@ -1,0 +1,10 @@
+schema_version: 1
+requirements:
+- id: req-email-watcher-server-init
+  kind: ADDED
+  statement: Provide an explicitly selected, protected email watcher service.
+  acceptance_criteria:
+  - Preserve disabled defaults and reject conflicting units.
+  - Keep credentials out of generated units and verify SMTP TLS.
+  - Coordinate updates and support explicit safe disable.
+  owner: Eruhitsuji

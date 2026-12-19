@@ -1,0 +1,11 @@
+schema_version: 1
+links:
+  - requirement_id: req-web-game-phase-1-3
+    capability_id: cap-web-game
+    task_issue: https://github.com/Eruhitsuji/lifetxt/issues/2144
+    tests_or_evidence:
+      - tests/test_web_game.py
+      - tests/test_web_game_browser.py
+    status: implemented
+gaps:
+  - Independent review and CI remain pending.

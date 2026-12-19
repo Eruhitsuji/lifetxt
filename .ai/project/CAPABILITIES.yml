@@ -1,6 +1,30 @@
 schema_version: 1
 
 capabilities:
+  - id: cap-web-game
+    name: Optional game progress and quests
+    summary: Browser-local opt-in projection of task and habit completion into XP, levels and achievements, with Game and Desk views and a link to existing focus controls.
+    status: implemented
+    owner: Eruhitsuji
+    source_requirements:
+      - req-web-game-phase-1-3
+    implementation_locations:
+      - lifetxt/web_game_model.js
+      - lifetxt/web_game_view.js
+      - lifetxt/web_game.js
+      - lifetxt/web_game.html
+      - lifetxt/web_game.css
+      - lifetxt/web_desk.js
+    public_interfaces:
+      - GET /game
+      - Desk gameprogress and gamequests widgets
+    tests_or_evidence:
+      - tests/test_web_game.py
+      - tests/test_web_game_browser.py
+    related_issues:
+      - https://github.com/Eruhitsuji/lifetxt/issues/2144
+    related_pull_requests: []
+    reuse_policy: Reuse existing record completion, permission boundaries and Desk focus controls.
   - id: cap-lifetxt-agent-skills
     name: Official lifetxt Agent Skills
     summary: Six portable workflows for format, semantics, querying, mutation, review, and privacy.

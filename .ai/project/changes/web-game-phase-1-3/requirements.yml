@@ -1,0 +1,16 @@
+schema_version: 1
+requirements:
+  - id: req-web-game-phase-1-3
+    kind: ADDED
+    statement: Offer an optional game view of existing task and habit records and access to focus controls.
+    acceptance_criteria:
+      - Disabled by default, configurable per browser, with no writes to life.txt.
+      - Derive XP and achievements from uniquely identified dated completions, excluding rest and future dates.
+      - Recompute after edits and undo without duplicate awards.
+      - Provide Game and Desk views with Japanese and English labels and links to existing item and focus controls.
+      - Preserve access scope, read-only behavior and existing Desk layouts.
+    constraints:
+      - No backfill for records without a completion date or unique ID.
+      - No ranking or automatic XP for scheduled events.
+    owner: Eruhitsuji
+open_questions: []

@@ -158,6 +158,8 @@ def _assemble_desk_html() -> str:
         _read_resource("web_layout_url.js")
         + _read_resource("web_presence.js")
         + _read_resource("web_desk_clock.js")
+        + _read_resource("web_game_model.js")
+        + _read_resource("web_game_view.js")
         + _read_resource("web_assets_js_items_export.js")
         + _read_resource("web_desk.js")
     )
@@ -168,6 +170,21 @@ def _assemble_desk_html() -> str:
 
 
 DESK_HTML_PAGE = _assemble_desk_html()
+
+
+def _assemble_game_html() -> str:
+    template = with_web_favicon(_read_resource("web_game.html"))
+    template = template.replace("__GAME_CSS__", _read_resource("web_game.css"))
+    script = "\n".join(
+        _read_resource(name)
+        for name in ("web_game_model.js", "web_game_view.js", "web_game.js")
+    )
+    return template.replace(
+        "<script>__GAME_JS__</script>", "<script>" + script + "</script>"
+    )
+
+
+GAME_HTML_PAGE = _assemble_game_html()
 
 
 def _assemble_state_html() -> str:

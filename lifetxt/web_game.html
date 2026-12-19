@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>life.txt Game</title>
+<style>__GAME_CSS__</style>
+</head>
+<body>
+<main>
+<header><h1 id="title">Game</h1><nav id="navigation" aria-label="Navigation"></nav></header>
+<section>
+<h2 id="settings-title">Settings</h2>
+<form id="settings">
+<label><input id="enabled" type="checkbox"> <span id="enable-label"></span></label>
+<label><span id="scope-label"></span><select id="scope"><option value="unassigned"></option><option value="person"></option><option value="all"></option></select></label>
+<label><span id="person-label"></span><input id="person" maxlength="100"></label>
+<label><span id="task-label"></span><input id="task" type="number" min="1" max="1000" required></label>
+<label><span id="habit-label"></span><input id="habit" type="number" min="1" max="1000" required></label>
+<label><span id="level-label"></span><input id="level" type="number" min="1" max="10000" required></label>
+<button id="save" type="submit">Save</button>
+</form>
+<p id="settings-note"></p><p id="status" role="status"></p>
+</section>
+<div id="content" hidden>
+<section><h2 id="progress-title"></h2><div id="progress"></div></section>
+<section><h2 id="quests-title"></h2><p id="quest-note"></p><div id="quests"></div></section>
+<section><h2 id="achievements-title"></h2><div id="achievements"></div></section>
+<section><h2 id="history-title"></h2><div id="history"></div></section>
+<section><h2 id="focus-title"></h2><p id="focus-note"></p><div id="focus-link"></div></section>
+<button id="refresh" type="button">Refresh</button>
+</div>
+</main>
+<script>__GAME_JS__</script>
+</body></html>

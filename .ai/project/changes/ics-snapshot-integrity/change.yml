@@ -1,0 +1,26 @@
+schema_version: 1
+change:
+  id: ics-snapshot-integrity
+  title: Reject incomplete ICS snapshots before sync
+  status: implemented
+  change_type: Bug
+  assurance_level: High
+  owner: Eruhitsuji
+  accountable_owner: Eruhitsuji
+  related_issue: https://github.com/Eruhitsuji/lifetxt/issues/2138
+  related_pull_request: https://github.com/Eruhitsuji/lifetxt/pull/2139
+  scope:
+    in_scope:
+    - Validate calendar structure before caching or merging.
+    - Report interrupted fetches without exposing source URLs.
+    out_of_scope:
+    - Live feed access and production data changes.
+    write_scope:
+    - lifetxt/cli.py
+    - lifetxt/ics.py
+    - tests/test_sync_ics_integrity.py
+    - .ai/project/TRACEABILITY.yml
+    - .ai/project/changes/ics-snapshot-integrity
+  human_approvals_required:
+  - Independent implementation, security and integration review
+  - Human merge approval

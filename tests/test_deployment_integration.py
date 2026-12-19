@@ -58,3 +58,24 @@ class DeploymentIntegrationTests(unittest.TestCase):
             self.assertNotEqual(result.returncode, 0)
             self.assertNotIn("secret", result.stdout + result.stderr)
             self.assertEqual(json.loads(result.stdout)["integration"]["status"], "invalid")
+
+    def test_cli_dedicated_preview_is_read_only(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            server = root / "server.json"
+            server.write_text(json.dumps({
+                "install_root": str(root / "install"), "data_root": str(root / "data"),
+                "python": str(root / "venv" / "bin" / "python"),
+                "service_user": "lifetxt", "service_group": "lifetxt",
+                "systemd": {"unit_dir": str(root / "units")},
+            }), encoding="utf-8")
+            plan = root / "plan.json"
+            plan.write_text('{"connection":{"config":{},"facts":{}}}', encoding="utf-8")
+            result = subprocess.run(
+                [sys.executable, "-m", "lifetxt", "server-profile", "--mode", "dedicated-ubuntu",
+                 "--server-config", str(server), "--integration-plan", str(plan), "--format", "json"],
+                capture_output=True, text=True, check=False,
+            )
+            self.assertEqual(result.returncode, 0, result.stderr + result.stdout)
+            self.assertFalse(json.loads(result.stdout)["integration"]["apply_allowed"])
+            self.assertEqual(set(root.iterdir()), {server, plan})

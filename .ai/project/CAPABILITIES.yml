@@ -62,6 +62,7 @@ capabilities:
     status: implemented
     owner: Eruhitsuji
     source_requirements:
+      - req-web-desk-capture-dialog
       - req-web-desk-flexible-alerts
       - req-web-desk-presence-and-refresh
       - req-web-desk-v1

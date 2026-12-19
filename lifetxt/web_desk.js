@@ -478,10 +478,10 @@
   });
   Object.assign(t, lang === "ja" ? {
     deadlineDone: "完了した締切", deadlineDoneShow: "表示する", deadlineDoneHide: "表示しない", deadlineDoneMark: "完了",
-    quickActions: "短縮操作", resumeTask: "再開: {title}", recordMood: "気分を記録", recordJournal: "日記を書く", moodEntry: "気分",
+    captureDialog: "ダイアログで新規追加", quickActions: "短縮操作", resumeTask: "再開: {title}", recordMood: "気分を記録", recordJournal: "日記を書く", moodEntry: "気分",
   } : {
     deadlineDone: "Completed deadlines", deadlineDoneShow: "Show", deadlineDoneHide: "Hide", deadlineDoneMark: "Done",
-    quickActions: "Quick actions", resumeTask: "Resume: {title}", recordMood: "Record mood", recordJournal: "Write journal", moodEntry: "Mood",
+    captureDialog: "Add in dialog", quickActions: "Quick actions", resumeTask: "Resume: {title}", recordMood: "Record mood", recordJournal: "Write journal", moodEntry: "Mood",
   });
   Object.assign(t, lang === "ja" ? {
     balanceTitle: "時間の使い方", balanceEmpty: "状態の記録がありません。", balanceUnrecorded: "未記録", balanceNoState: "（状態なし）", balanceUnit: "集計単位",
@@ -3350,6 +3350,11 @@
     if (task) actions.push(workspaceButton(fmt(t.resumeTask, {title: task.title}), () => toggleStart(task)));
     if (writable) actions.push(workspaceButton(t.recordMood, () => prefillCapture("[N] J \"" + t.moodEntry + "\" on:" + today + " mood:")),
       workspaceButton(t.recordJournal, () => prefillCapture("[N] J  on:" + today, 6)));
+    if (writable) {
+      const add = workspaceButton(t.captureDialog, () => openPostItemDialog());
+      add.setAttribute("aria-haspopup", "dialog");
+      actions.push(add);
+    }
     box.replaceChildren(...actions);
     box.hidden = !actions.length;
   }
@@ -8448,6 +8453,7 @@
     initDeskMore();
     initWidgets();
     initPostItemButton(document.querySelector("[data-post-item]"));
+    renderQuickActions();
     initRecordWidgets();
     initAlerts();
     await initScope();

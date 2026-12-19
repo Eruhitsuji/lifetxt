@@ -1,0 +1,10 @@
+schema_version: 1
+requirements:
+- id: req-ics-feed-items
+  kind: ADDED
+  statement: Generate stable feed-scoped IDs and convert supported calendar times.
+  acceptance_criteria:
+  - Preserve the original UID and source while separating IDs across feeds.
+  - Convert supported UTC and IANA timezone values and reject ambiguous or unsupported input.
+  - Leave existing single-feed behavior unchanged.
+  owner: Eruhitsuji

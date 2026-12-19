@@ -43,6 +43,8 @@ DEFAULT_CONFIG = {
     "lock_path": None,
     "web": {"enabled": True, "bind": "127.0.0.1", "port": 8765},
     "calendar_sync": {"enabled": False},
+    "email_notify": {"enabled": False, "disable_existing": False,
+                     "environment_file": None, "interval": 30, "smtp_port": None},
     "systemd": {
         "enabled": True,
         "unit_dir": None,
@@ -114,6 +116,7 @@ def load_config(path):
     for key in (
         "web",
         "calendar_sync",
+        "email_notify",
         "systemd",
         "service_control",
         "reverse_proxy",
@@ -123,6 +126,8 @@ def load_config(path):
         "backup_schedule",
         "maintenance_schedule",
     ):
+        if key == "email_notify" and not isinstance(config.get(key), dict):
+            raise ServerInitError("Invalid email_notify configuration.", step="load_config")
         merged = dict(DEFAULT_CONFIG[key])
         merged.update(config.get(key) or {})
         config[key] = merged
@@ -246,10 +251,87 @@ def _validate_config(config, source_path):
                 "life_txt_path." % source_path,
                 step="load_config",
             )
+    _validate_email_notify_config(config, source_path)
     _validate_reporting_config(config, source_path)
     _validate_git_commit_worker_config(config, source_path)
     _validate_backup_schedule_config(config, source_path)
     _validate_maintenance_schedule_config(config, source_path)
+
+
+def _email_notify_plan(config):
+    from ._email_watcher_plan import _email_watcher_plan
+
+    settings = config["email_notify"]
+    return _email_watcher_plan(
+        enabled=True, data_root=config["data_root"],
+        executable=_lifetxt_executable(config), input_path=_life_txt_path(config),
+        application_config=_application_config_path(config),
+        environment_file=settings.get("environment_file"),
+        service_user=config.get("service_user"), service_group=config.get("service_group"),
+        interval=settings.get("interval", 30), smtp_port=settings.get("smtp_port"),
+    )
+
+
+def _validate_email_notify_config(config, source_path):
+    settings = config.get("email_notify")
+    if not isinstance(settings, dict) or set(settings) - {
+        "enabled", "disable_existing", "environment_file", "interval", "smtp_port"
+    }:
+        raise ServerInitError("Invalid email_notify configuration.", step="load_config")
+    enabled, disable = settings.get("enabled"), settings.get("disable_existing")
+    if not isinstance(enabled, bool) or not isinstance(disable, bool) or (enabled and disable):
+        raise ServerInitError("Invalid email_notify activation settings.", step="load_config")
+    if not (enabled or disable):
+        return
+    systemd = config["systemd"]
+    if not systemd.get("enabled") or not systemd.get("install_units") or not systemd.get("unit_dir"):
+        raise ServerInitError(
+            "email_notify requires systemd and an explicit unit_dir.", step="load_config"
+        )
+    try:
+        _email_notify_plan(config)
+        env_path = settings["environment_file"]
+        if os.path.commonpath([os.path.abspath(config["data_root"]), env_path]) == os.path.abspath(config["data_root"]):
+            raise ValueError("Environment file must be outside the service data directory.")
+        from ._email_watcher_plan import _safe_path
+
+        _safe_path(systemd["unit_dir"], "unit_dir")
+    except (TypeError, ValueError):
+        raise ServerInitError("Invalid email_notify paths or service account.", step="load_config") from None
+
+
+def _email_unit_path(config):
+    return os.path.join(config["systemd"]["unit_dir"], "lifetxt-email-notify.service")
+
+
+def _check_email_unit_path(path):
+    # Never follow links or open special files when inspecting a managed unit.
+    import stat
+
+    if os.path.realpath(path) != os.path.abspath(path):
+        raise ServerInitError("Email watcher unit path contains a symlink.", step="preflight")
+    if os.path.lexists(path):
+        info = os.lstat(path)
+        owner = os.geteuid() if hasattr(os, "geteuid") else os.getuid()
+        if not stat.S_ISREG(info.st_mode) or info.st_mode & 0o022 or info.st_uid not in (0, owner):
+            raise ServerInitError("Email watcher unit has unsafe ownership or mode.", step="preflight")
+
+
+def _check_email_environment(path):
+    import stat
+
+    try:
+        info = os.lstat(path)
+        owner = os.geteuid() if hasattr(os, "geteuid") else os.getuid()
+        if (os.path.realpath(path) != os.path.abspath(path)
+                or not stat.S_ISREG(info.st_mode) or info.st_mode & 0o077
+                or info.st_uid not in (0, owner)):
+            raise OSError
+    except OSError:
+        raise ServerInitError(
+            "Email environment file must be a private, owned regular file without symlinks.",
+            step="preflight",
+        ) from None
 
 
 _REPORT_SCHEDULES = ("after-period",)
@@ -798,6 +880,8 @@ def _managed_service_units(config):
     units = []
     if systemd.get("enabled") and web.get("enabled"):
         units.append("lifetxt.service")
+    if systemd.get("enabled") and (config.get("email_notify") or {}).get("enabled"):
+        units.append("lifetxt-email-notify.service")
     if systemd.get("enabled") and calendar.get("enabled"):
         units.extend(["lifetxt-sync-ics.timer", "lifetxt-sync-ics.service"])
     if systemd.get("enabled") and worker.get("enabled"):
@@ -1521,6 +1605,25 @@ def build_plan(config):
             }
         )
 
+    _validate_email_notify_config(config, "<in-memory config>")
+    email = config.get("email_notify") or {}
+    disable_email_unit = None
+    if email.get("enabled") or email.get("disable_existing"):
+        unit_path = _email_unit_path(config)
+        _check_email_unit_path(unit_path)
+        unit_content = _email_notify_plan(config)["steps"][1]["content"]
+        if email.get("enabled"):
+            steps.append({
+                "kind": "file", "path": unit_path, "mode": "0644", "content": unit_content,
+            })
+        elif os.path.exists(unit_path):
+            with open(unit_path, encoding="utf-8") as handle:
+                if handle.read() != unit_content:
+                    raise ServerInitError(
+                        "Refusing to disable an unrecognized email watcher unit.", step="preflight"
+                    )
+            disable_email_unit = (unit_path, unit_content)
+
     install_config = _server_update_config(config)
     steps.append(
         {
@@ -1570,6 +1673,14 @@ def build_plan(config):
             steps.append(
                 {"kind": "command", "name": "systemd:enable:%s" % unit, "argv": argv}
             )
+    if disable_email_unit:
+        for action in ("stop", "disable"):
+            steps.append({
+                "kind": "command", "name": "systemd:email-notify:" + action,
+                "argv": list(config["systemd"].get("service_command") or ["systemctl"])
+                        + [action, "lifetxt-email-notify.service"],
+                "verify_unit": disable_email_unit,
+            })
     for index, entry in enumerate(config.get("validation_commands") or []):
         name, argv, cwd, timeout = server_update._command_entry(entry, index)
         steps.append(
@@ -1713,6 +1824,16 @@ def apply_plan(plan, command_timeout=30):
         elif step["kind"] == "file" and step.get("action") == "create":
             _apply_file(step)
         elif step["kind"] == "command":
+            if step.get("verify_unit"):
+                path, expected = step["verify_unit"]
+                _check_email_unit_path(path)
+                try:
+                    with open(path, encoding="utf-8") as handle:
+                        matches = handle.read() == expected
+                except OSError:
+                    matches = False
+                if not matches:
+                    raise ServerInitError("Email watcher unit changed.", step="preflight")
             result = server_update._run(
                 step["argv"],
                 step="command:%s" % step.get("name", "command"),
@@ -1741,6 +1862,8 @@ def apply_plan(plan, command_timeout=30):
 
 
 def run_server_init(config, yes=False):
+    if yes and (config.get("email_notify") or {}).get("enabled"):
+        _check_email_environment(config["email_notify"]["environment_file"])
     polkit_compatibility = _remote_backup_polkit_preflight(config)
     plan = annotate_plan(build_plan(config))
     if polkit_compatibility is not None:

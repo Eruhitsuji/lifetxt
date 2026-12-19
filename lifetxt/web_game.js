@@ -4,7 +4,7 @@
   const lang = document.documentElement.lang === "ja" ? "ja" : "en";
   const ja = lang === "ja", t = LifeGameView.words[lang];
   const labels = ja ? {
-    title: "ゲーム", settings: "設定", enable: "ゲーム機能を有効にする", scope: "集計対象",
+    title: "クエスト", settings: "設定", enable: "クエスト機能を有効にする", scope: "集計対象",
     unassigned: "担当者のない項目", person: "指定した担当者・所有者", all: "閲覧可能な全項目",
     personLabel: "担当者名", task: "タスク XP", habit: "習慣 XP", level: "レベルごとの XP",
     save: "保存", progress: "成長", achievements: "実績", refresh: "更新", desk: "Desk を開く",
@@ -14,7 +14,7 @@
     focusLink: "集中画面を開く", saved: "保存しました。", failed: "設定を保存できませんでした。担当者名とブラウザーの保存設定を確認してください。",
     loadFailed: "記録を読み込めませんでした。更新してください。"
   } : {
-    title: "Game", settings: "Settings", enable: "Enable game features", scope: "Scope",
+    title: "Quests", settings: "Settings", enable: "Enable quest features", scope: "Scope",
     unassigned: "Unassigned records", person: "Selected person", all: "All visible records", personLabel: "Person name",
     task: "Task XP", habit: "Habit XP", level: "XP per level", save: "Save", progress: "Progress",
     achievements: "Achievements", refresh: "Refresh", desk: "Open Desk",
@@ -24,6 +24,7 @@
     focusLink: "Open focus screen", saved: "Saved.", failed: "Could not save settings. Check the person name and browser storage.",
     loadFailed: "Could not load records. Please refresh."
   };
+  document.title = "life.txt " + labels.title;
   for (const [id, value] of Object.entries({title: labels.title, "settings-title": labels.settings,
     "enable-label": labels.enable, "scope-label": labels.scope, "person-label": labels.personLabel,
     "task-label": labels.task, "habit-label": labels.habit, "level-label": labels.level, save: labels.save,
@@ -35,7 +36,7 @@
   const query = "?lang=" + lang;
   $("navigation").append(LifeGameView.link(ja ? "トップへ戻る" : "Back to top", "/" + query),
     LifeGameView.link(labels.desk, "/desk" + query),
-    LifeGameView.link(ja ? "ゲーム用 Desk プリセット" : "Game Desk preset", "/desk" + query + "&preset=game"));
+    LifeGameView.link(ja ? "クエスト用 Desk プリセット" : "Quest Desk preset", "/desk" + query + "&preset=game"));
   $("focus-link").append(LifeGameView.link(labels.focusLink, "/desk" + query + "&preset=focus#focuswork-zone"));
   function formFrom(config) {
     $("enabled").checked = config.enabled;

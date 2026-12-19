@@ -284,7 +284,9 @@
       undo: "Undo", undoOffer: "Saved: {title}", undone: "Change undone.",
       undoStale: "Not undone: the data was updated afterwards.",
       alerts: "Alerts", alertsTitle: "Time alerts", alertEvents: "Before an event starts",
-      alertLead: "How early", alertAtStart: "At start", alertMinutes: "{n} minutes before",
+      alertChannels: "Delivery by type", alertQuiet: "Quiet hours", alertQuietStart: "Start", alertQuietEnd: "End",
+      alertInvalid: "Enter up to 8 minute values from 0 to 1440, separated by commas.", alertInvalidTime: "Choose two different valid times.",
+      alertLead: "Minutes before (comma-separated, 0 = start)", alertAtStart: "At start", alertMinutes: "{n} minutes before",
       alertPomodoro: "When a focus or break period ends", alertReminders: "Message reminders (notify_at)",
       alertSound: "Play a sound", alertSystem: "Show browser notifications", alertTest: "Test alert",
       alertDenied: "The browser did not allow notifications.",
@@ -303,7 +305,9 @@
       undo: "元に戻す", undoOffer: "保存しました: {title}", undone: "元に戻しました。",
       undoStale: "他の更新があったため戻しませんでした。",
       alerts: "通知", alertsTitle: "時間の通知", alertEvents: "予定の開始前",
-      alertLead: "通知する時間", alertAtStart: "開始時刻", alertMinutes: "{n}分前",
+      alertChannels: "種類別の通知方法", alertQuiet: "おやすみ時間帯", alertQuietStart: "開始", alertQuietEnd: "終了",
+      alertInvalid: "0〜1440 の分数を最大8個、カンマ区切りで入力してください。", alertInvalidTime: "異なる有効な時刻を指定してください。",
+      alertLead: "事前通知の分数（カンマ区切り、0 は開始時）", alertAtStart: "開始時刻", alertMinutes: "{n}分前",
       alertPomodoro: "集中・休憩の終了", alertReminders: "メッセージのリマインダー（notify_at）",
       alertSound: "音を鳴らす", alertSystem: "ブラウザ通知を表示", alertTest: "通知を試す",
       alertDenied: "ブラウザで通知が許可されませんでした。",
@@ -391,6 +395,7 @@
     ? {share: "画面構成をURLに反映", linked: "画面構成をアドレスバーのURLに反映しました。", scoped: "このリンクの画面構成を編集中です。"}
     : {share: "Put layout in URL", linked: "The address bar now includes this layout.", scoped: "You are editing the layout for this link."};
   const fmt = (s, v) => s.replace(/\{(\w+)\}/g, (_, k) => v[k]);
+  let alertEvents = [];
   let eventItems = [], mode = "day", pickedDay = "",  weekEvents = [], today = "", clock = null, writable = false, pending = false, generation = 0, revision = null, items = [], nowIso = "", events = [];
   const recordRevisions = new WeakMap();
   let loaded = false, shownCalendar = "", failedCalendar = "", nextFailed = false, latestLoad = null;
@@ -458,8 +463,8 @@
     deadlineWindow: "Today through {n} days ahead", noHorizonDeadlines: "No deadlines in this period.",
     noSelectedDeadlines: "No deadlines on this day.", deadlineFocus: "Show only {date}", deadlineShowAll: "Show all days", deadlineBreakdown: "{date} · {n} due · {projects}", scheduledTo: "Scheduled {title} for {when}", dueMovedTo: "Set {title} due {date}", dropToSchedule: "Drop a task here to schedule it", dueChip: "Due", dueChipFor: "Due date for {title}", taskMenuFor: "Actions for {title}", menuComplete: "Complete", menuTomorrow: "Move to tomorrow", menuOpen: "Open",
   });
-  Object.assign(t, lang === "ja" ? {gameProgress: "ゲームの成長", gameQuests: "ゲームのクエスト", gameLink: "ゲームページ", gameweekly: "週間クエスト", gameskills: "分野別の成長", gamegoals: "目標の進捗"}
-    : {gameProgress: "Game progress", gameQuests: "Game quests", gameLink: "Game page", gameweekly: "Weekly quests", gameskills: "Growth by area", gamegoals: "Goal progress"});
+  Object.assign(t, lang === "ja" ? {gameProgress: "クエストの成長", gameQuests: "クエスト", gameLink: "クエストページ", gameweekly: "週間クエスト", gameskills: "分野別の成長", gamegoals: "目標の進捗"}
+    : {gameProgress: "Quest progress", gameQuests: "Quests", gameLink: "Quest page", gameweekly: "Weekly quests", gameskills: "Growth by area", gamegoals: "Goal progress"});
   Object.assign(t.blockNames, {gameprogress: t.gameProgress, gamequests: t.gameQuests, gameweekly: t.gameweekly, gameskills: t.gameskills, gamegoals: t.gamegoals});
   Object.assign(t.blockNames, {focuswork: t.focusWork, bookmarks: t.bookmarks, commands: t.commands});
   Object.assign(t, lang === "ja" ? {
@@ -503,10 +508,10 @@
     focushistory: t.focusHistoryTitle, lifecalendar: t.lifeCalendarTitle, relations: t.relationsTitle, activity: t.activityTitle});
   t.presetNames.focus = t.focusPreset;
   Object.assign(t.presetNames, lang === "ja" ? {
-    game: "ゲーム", daily: "日常", "life-dashboard": "生活ダッシュボード", balance: "生活バランス",
+    game: "クエスト", daily: "日常", "life-dashboard": "生活ダッシュボード", balance: "生活バランス",
     analytics: "活動分析", ambient: "常時表示",
   } : {
-    game: "Game", daily: "Daily", "life-dashboard": "Life dashboard", balance: "Balance", analytics: "Analytics", ambient: "Ambient",
+    game: "Quests", daily: "Daily", "life-dashboard": "Life dashboard", balance: "Balance", analytics: "Analytics", ambient: "Ambient",
   });
 
   Object.assign(t, lang === "ja" ? {
@@ -1295,11 +1300,13 @@
     if (shownCalendar !== key) renderTimeline();
     const agenda = (from, to) => () => readAgenda(scoped("/api/agenda?from=" + from + "&to=" + to));
     const paths = [agenda(range.from, range.to), scopedList("/api/items?type=E,T")];
-    if (today < range.from || today > range.to) paths.push(agenda(today, today));
+    if (today < range.from || today > range.to) paths.push(agenda(today, addDays(today, 1)));
+    else if (range.to === today) paths.push(agenda(today, addDays(today, 1)));
     return loadPanel("calendar", paths, (calendar, elist, agendaToday = calendar) => {
       eventItems = elist.items || [];
       const offset = clock?.offset ?? -new Date().getTimezoneOffset();
       events = dayMatches(agendaToday.records || [], today, offset, false, workspaceDayFormatter);
+      alertEvents = [...events, ...dayMatches(agendaToday.records || [], addDays(today, 1), offset, false, workspaceDayFormatter)];
       const records = calendar.records || [];
       displayedDay = dayMatches(records, day, offset, false, workspaceDayFormatter);
       displayedActivity = wanted === "day" ? dayMatches(records, day, offset, true, workspaceDayFormatter) : [];
@@ -1905,7 +1912,7 @@
     dateTargetRequests.clear();
     delete copySourceArgs.habits;
     delete copySourceArgs.summary;
-    items = []; events = []; loaded = false; shownCalendar = ""; failedCalendar = ""; nextFailed = false; attentionData = null;
+    items = []; events = []; alertEvents = []; loaded = false; shownCalendar = ""; failedCalendar = ""; nextFailed = false; attentionData = null;
     delete $("attention-feedback").dataset.lastUpdated;
     for (const name of new Set(["tasks", "attention", ...INFORMATION, ...deadlineWidgets()])) note(name, t.loading);
     for (const name of RECORD_WIDGET_NAMES) $("count-" + name).hidden = true;
@@ -1988,25 +1995,50 @@
   }
 
   // ---- Time alerts: off until chosen in this browser ----
-  const alertSettingsKey = "desk-alerts", alertSeenKey = "desk-alerted", alertLeads = [0, 5, 10, 15, 30];
-  let alerts = {events: false, lead: 10, pomodoro: false, reminders: false, sound: false, system: false};
+  const alertSettingsKey = "desk-alerts", alertSeenKey = "desk-alerted";
+  const alertKinds = ["event", "pomodoro", "reminder"];
+  let alerts = {events: false, leads: [10], pomodoro: false, reminders: false, sound: false, system: false,
+    channels: {}, quiet: {enabled: false, start: "22:00", end: "07:00"}};
   let alertList = [], alerted = new Set(), audio = null;
   let reminderAt = 0, reminderBusy = false, reminderFailed = false;
+  function parseAlertLeads(value) {
+    const parts = Array.isArray(value) ? value : String(value).split(/[,、]/).map(v => v.trim());
+    if (!parts.length || parts.length > 8 || parts.some(v => (typeof v !== "number" && !/^\d+$/.test(v)) || !Number.isInteger(Number(v)) || Number(v) < 0 || Number(v) > 1440)) return null;
+    return [...new Set(parts.map(Number))].sort((a, b) => b - a);
+  }
+  function validAlertTime(value) { return typeof value === "string" && /^([01]\d|2[0-3]):[0-5]\d$/.test(value); }
+  function inAlertQuiet(now) {
+    const {enabled, start, end} = alerts.quiet;
+    if (!enabled || start === end) return false;
+    const time = hhmm(now);
+    return start < end ? time >= start && time < end : time >= start || time < end;
+  }
   function readAlerts(value) {
     const next = {...alerts};
     for (const key of ["events", "pomodoro", "reminders", "sound", "system"]) next[key] = value?.[key] === true;
-    if (alertLeads.includes(value?.lead)) next.lead = value.lead;
+    next.leads = parseAlertLeads(value?.leads) || parseAlertLeads([value?.lead ?? 10]) || [10];
+    next.channels = Object.fromEntries(alertKinds.map(kind => [kind, {
+      sound: typeof value?.channels?.[kind]?.sound === "boolean" ? value.channels[kind].sound : next.sound,
+      system: typeof value?.channels?.[kind]?.system === "boolean" ? value.channels[kind].system : next.system
+    }]));
+    next.quiet = {enabled: value?.quiet?.enabled === true && validAlertTime(value?.quiet?.start) &&
+      validAlertTime(value?.quiet?.end) && value.quiet.start !== value.quiet.end,
+      start: validAlertTime(value?.quiet?.start) ? value.quiet.start : "22:00",
+      end: validAlertTime(value?.quiet?.end) ? value.quiet.end : "07:00"};
     return next;
   }
+  function alertChannel(kind, channel) {
+    return kind === "test" ? alertKinds.some(k => alerts.channels[k]?.[channel]) : alerts.channels[kind]?.[channel] === true;
+  }
   function prepareSound(force = false) {
-    if (!force && !alerts.sound) return;
+    if (!force && !alertKinds.some(k => alertChannel(k, "sound"))) return;
     try {
       audio = audio || new AudioContext();
       if (audio.state === "suspended") audio.resume().catch(() => {});
     } catch (_) {}
   }
   function playSound(force = false) {
-    if ((!force && !alerts.sound) || !audio) return;
+    if (!audio) return;
     try {
       const tone = audio.createOscillator(), gain = audio.createGain();
       tone.frequency.value = 880; gain.gain.value = .12;
@@ -2040,8 +2072,9 @@
     const entry = {kind, title};
     alertList = [...alertList, entry].slice(-4);
     renderAlerts();
-    playSound();
-    if (alerts.system && window.Notification?.permission === "granted") {
+    const quiet = kind !== "test" && inAlertQuiet(wallNow());
+    if (!quiet && alertChannel(kind, "sound")) playSound();
+    if (!quiet && alertChannel(kind, "system") && window.Notification?.permission === "granted") {
       try { new Notification("life.txt " + t.title, {body: alertText(entry), tag: key}); } catch (_) {}
     }
   }
@@ -2066,12 +2099,15 @@
     checkPomodoro();
     if (alerts.reminders) checkReminders();
     if (!alerts.events || !loaded) return;
-    const now = wallNow(), day = isoDay(now);
-    for (const event of events) {
-      if (!event.time || event.day !== day || !["E", "R"].includes(event.kind)) continue;
+    const now = wallNow();
+    for (const event of alertEvents) {
+      if (!event.time || !["E", "R"].includes(event.kind)) continue;
       const minutes = (Date.parse(event.start + "Z") - now.getTime()) / 60000;
-      if (minutes <= alerts.lead && minutes > -1) {
-        raiseAlert("event:" + event.start + ":" + event.title, "event", event.time + " " + event.title);
+      for (const lead of alerts.leads) {
+        if (minutes <= lead && minutes > lead - 1) {
+          const identity = event.record.id || event.title;
+          raiseAlert("event:" + identity + ":" + event.start + ":" + lead, "event", event.time + " " + event.title);
+        }
       }
     }
   }
@@ -2107,14 +2143,52 @@
       field.classList.add("check");
       return field;
     };
-    const lead = document.createElement("select");
-    lead.id = "desk-alert-lead";
-    lead.append(...alertLeads.map(n => new Option(n ? fmt(t.alertMinutes, {n}) : t.alertAtStart, String(n))));
-    lead.value = String(alerts.lead);
-    lead.onchange = () => { alerts.lead = Number(lead.value); save(); checkAlerts(); };
-    $("desk-alert-content").replaceChildren(toggle("events", t.alertEvents), detailField(t.alertLead, lead),
-      toggle("pomodoro", t.alertPomodoro), toggle("reminders", t.alertReminders),
-      toggle("sound", t.alertSound), toggle("system", t.alertSystem), status,
+    const leads = detailInput("desk-alert-leads", "text", alerts.leads.join(", "));
+    leads.onchange = () => {
+      const parsed = parseAlertLeads(leads.value);
+      if (!parsed) { leads.value = alerts.leads.join(", "); status.textContent = t.alertInvalid; return; }
+      alerts.leads = parsed; leads.value = parsed.join(", "); save(); checkAlerts();
+      status.textContent = t.alertNote;
+    };
+    const channels = document.createElement("fieldset"), legend = document.createElement("legend");
+    legend.textContent = t.alertChannels; channels.append(legend);
+    for (const kind of alertKinds) {
+      const row = document.createElement("div"), name = document.createElement("strong");
+      name.textContent = t.alertKinds[kind]; row.append(name);
+      for (const channel of ["sound", "system"]) {
+        const input = detailInput("desk-alert-" + kind + "-" + channel, "checkbox", "on");
+        input.checked = alertChannel(kind, channel);
+        input.onchange = async () => {
+          if (channel === "system" && input.checked) {
+            let permission = "denied";
+            try { permission = await Notification.requestPermission(); } catch (_) {}
+            if (permission !== "granted") { input.checked = false; status.textContent = t.alertDenied; }
+          }
+          alerts.channels[kind][channel] = input.checked;
+          save(); prepareSound();
+        };
+        const field = detailField(channel === "sound" ? t.alertSound : t.alertSystem, input);
+        field.classList.add("check"); row.append(field);
+      }
+      channels.append(row);
+    }
+    const quiet = document.createElement("fieldset"), quietLegend = document.createElement("legend");
+    quietLegend.textContent = t.alertQuiet; quiet.append(quietLegend);
+    const enabled = detailInput("desk-alert-quiet", "checkbox", "on"); enabled.checked = alerts.quiet.enabled;
+    const start = detailInput("desk-alert-quiet-start", "time", alerts.quiet.start);
+    const end = detailInput("desk-alert-quiet-end", "time", alerts.quiet.end);
+    const updateQuiet = () => {
+      const valid = validAlertTime(start.value) && validAlertTime(end.value) && start.value !== end.value;
+      if (!valid && enabled.checked) { status.textContent = t.alertInvalidTime; enabled.checked = false; }
+      alerts.quiet = {enabled: enabled.checked, start: valid ? start.value : alerts.quiet.start,
+        end: valid ? end.value : alerts.quiet.end};
+      start.disabled = end.disabled = !enabled.checked; save();
+    };
+    enabled.onchange = start.onchange = end.onchange = updateQuiet;
+    start.disabled = end.disabled = !enabled.checked;
+    quiet.append(detailField(t.alertQuiet, enabled), detailField(t.alertQuietStart, start), detailField(t.alertQuietEnd, end));
+    $("desk-alert-content").replaceChildren(toggle("events", t.alertEvents), detailField(t.alertLead, leads),
+      toggle("pomodoro", t.alertPomodoro), toggle("reminders", t.alertReminders), channels, quiet, status,
       workspaceButton(t.alertTest, () => {
         prepareSound();
         $("layout-dialog").close();

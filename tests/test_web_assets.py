@@ -16,11 +16,11 @@ from lifetxt import web_assets, webapp
 
 
 REVISION_BRIDGE_MARKER = "lifetxt-revision-contract-v1"
-# #2052 adds visibility controls for Graph relationship labels.
+# #2155 updates the Quest navigation label.
 # Keep the exact assembled page checksum gate in sync with reviewed asset changes.
 # Calculated using _CSS_RESOURCE_NAMES / _JS_RESOURCE_NAMES assembly order,
 # before brand injection (CSS 06/07 precede 05).
-LEGACY_PRISTINE_GIT_BLOB_SHA = "38f8bb0f1827e2e7c79bb6cb21ef33ecf0051efb"
+LEGACY_PRISTINE_GIT_BLOB_SHA = "6eef29a12e845638dd1583d898a46deca15e9e4e"
 WEBAPP_SOURCE = os.path.join(
     os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "lifetxt", "webapp.py"
 )

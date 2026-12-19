@@ -76,6 +76,7 @@ class GameBrowserTests(unittest.TestCase):
                         page.locator('#nav-more a[href="/game"]').click()
                         expect(page).to_have_url(re.compile(r"/game(?:\?|$)"))
                         page.goto(base + "/game?lang=ja")
+                        expect(page.locator("#title")).to_have_text("クエスト")
                         expect(page.get_by_role("link", name="トップへ戻る")).to_have_attribute("href", "/?lang=ja")
                         expect(page.locator("#content")).to_be_hidden()
                         page.locator("#enabled").check()
@@ -182,7 +183,7 @@ class GameBrowserTests(unittest.TestCase):
                         expect(page.locator("#game-item-dialog")).to_be_visible()
                         page.keyboard.press("Escape")
                         expect(page.locator("#game-item-dialog")).to_be_hidden()
-                        expect(page.get_by_role("link", name="Game Desk preset")).to_have_attribute(
+                        expect(page.get_by_role("link", name="Quest Desk preset")).to_have_attribute(
                             "href", "/desk?lang=en&preset=game"
                         )
                         page.set_viewport_size({"width": 1280, "height": 800})

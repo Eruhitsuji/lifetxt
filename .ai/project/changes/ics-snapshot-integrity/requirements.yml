@@ -1,0 +1,10 @@
+schema_version: 1
+requirements:
+- id: req-ics-snapshot-integrity
+  kind: MODIFIED
+  statement: Reject malformed or incomplete sync snapshots before writing.
+  acceptance_criteria:
+  - Preserve output and cache on invalid or empty responses.
+  - Reject empty or ambiguous event identities before soft deletion.
+  - Report interrupted transfers as sanitized fetch errors.
+  owner: Eruhitsuji

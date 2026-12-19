@@ -1029,3 +1029,52 @@ editing the generated wrapper/sudoers file.
   authenticated API access beyond the plain Web UI.
 - [`ai-integration.md`](../en/ai-integration.md) — MCP client setup,
   including the SSH-based server-hosted path from section 9 above.
+
+## Optional email notification watcher
+
+The watcher is disabled by default. To plan it, add the following to the
+server-init configuration. Use the actual service unit directory and a
+non-root service account. The Python executable must be in a virtual
+environment accessible to that account and outside protected home directories.
+
+```json
+{
+  "systemd": {
+    "enabled": true,
+    "install_units": true,
+    "unit_dir": "/etc/systemd/system",
+    "daemon_reload": true,
+    "enable": true,
+    "start": true
+  },
+  "email_notify": {
+    "enabled": true,
+    "environment_file": "/etc/lifetxt/notify.env",
+    "interval": 30,
+    "smtp_port": 587
+  }
+}
+```
+
+The environment file must be a private regular file outside the data root,
+owned by root or the administrator running the installer. Set mode 0600.
+It supplies `LIFETXT_NOTIFY_TO`, `LIFETXT_SMTP_HOST`,
+`LIFETXT_SMTP_USER` and `LIFETXT_SMTP_PASS`. Keep values out of the
+server-init JSON, command history and issue reports. SMTP uses STARTTLS with certificate verification.
+The interval is in seconds. Review the server-init dry run before applying
+with `--yes` in an approved environment. Enable/start follow the existing
+systemd settings. A unit alone does not verify delivery.
+
+To explicitly stop and disable a previously generated watcher, set
+`enabled` to false and `disable_existing` to true, retaining the same
+environment file, paths, account and interval. The installer refuses an
+unrecognized or changed unit. The unit file and seen-state directory remain
+for administrator review. Omitting the watcher or setting `enabled` to
+false alone leaves an existing service untouched.
+
+The service keeps notification state in
+`/var/lib/lifetxt-email-notify/seen.json`. SMTP failure leaves state
+unsaved for retry. A crash or state-write failure after delivery can cause
+a duplicate. Monitor service status and confirm recipients before starting.
+Use a separate approved test recipient for delivery verification. The
+installer does not send a test message.

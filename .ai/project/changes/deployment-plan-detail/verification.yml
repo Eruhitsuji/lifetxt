@@ -1,0 +1,22 @@
+schema_version: 1
+verification:
+  planned:
+  - Required CI and human review
+  executed:
+  - type: focused-unittest
+    command: python -m unittest tests.test_deployment_profile tests.test_deployment_integration
+    result: 15 tests passed.
+    status: passed
+  - type: lint
+    command: ruff check lifetxt/deployment_profile.py tests/test_deployment_profile.py
+    result: Passed.
+    status: passed
+  review_ledger:
+  - reviewer: Codex
+    review_type: self-review
+    result: Checked redaction, conflict handling and read-only boundaries.
+  release_evidence:
+    migration_notes: No automatic migration or deployment behavior changes.
+    rollback_plan: Revert the PR.
+  operations_evidence:
+  - No production services accessed.

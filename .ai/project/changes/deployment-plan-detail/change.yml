@@ -1,0 +1,24 @@
+schema_version: 1
+change:
+  id: deployment-plan-detail
+  title: Deployment artifact summary and migration guidance
+  status: implemented
+  change_type: Feature
+  assurance_level: Standard
+  owner: Eruhitsuji
+  accountable_owner: Eruhitsuji
+  related_issue: https://github.com/Eruhitsuji/lifetxt/issues/2130
+  related_pull_request: https://github.com/Eruhitsuji/lifetxt/pull/2131
+  scope:
+    in_scope:
+    - Summarize artifact actions and manual migration steps.
+    out_of_scope:
+    - Applying configuration or migrating data.
+    write_scope:
+    - lifetxt/deployment_profile.py
+    - tests/test_deployment_profile.py
+    - docs/deployment/profile-selection-design.md
+    - .ai/project/TRACEABILITY.yml
+    - .ai/project/changes/deployment-plan-detail
+  human_approvals_required:
+  - Human merge approval

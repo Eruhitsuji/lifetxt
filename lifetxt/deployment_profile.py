@@ -101,6 +101,7 @@ def _classify_artifacts(plan):
 
     safe = []
     counts = Counter({"create": 0, "no-op": 0, "conflict": 0})
+    by_kind = {kind: Counter() for kind in ("file", "directory")}
     for step in plan["steps"]:
         if step["kind"] not in ("file", "directory"):
             continue
@@ -110,11 +111,14 @@ def _classify_artifacts(plan):
             and not (os.path.isfile(path) or os.path.isdir(path))
         ):
             counts["conflict"] += 1
+            by_kind[step["kind"]]["conflict"] += 1
         else:
             safe.append(step)
     annotated = annotate_plan({"steps": safe})
-    counts.update(step["action"] for step in annotated["steps"])
-    return dict(counts)
+    for step in annotated["steps"]:
+        counts[step["action"]] += 1
+        by_kind[step["kind"]][step["action"]] += 1
+    return dict(counts), {kind: dict(actions) for kind, actions in by_kind.items()}
 
 
 def plan_profile(
@@ -191,7 +195,7 @@ def plan_profile(
     try:
         config = load_config(server_config)
         plan = build_plan(config)
-        artifacts = _classify_artifacts(plan)
+        artifacts, artifact_changes = _classify_artifacts(plan)
     except (ServerInitError, OSError, ValueError, TypeError, KeyError, AttributeError):
         # Configuration errors may contain paths, credentials or private URLs.
         report.update(status="invalid", message="Cannot read or validate server configuration.")
@@ -199,6 +203,14 @@ def plan_profile(
     report.update(
         entrypoint="lifetxt server-init",
         artifacts=artifacts,
+        artifact_changes=artifact_changes,
+        migration_plan=[
+            "Back up the local workspace and verify an isolated restore.",
+            "Review dedicated configuration, permissions and artifact conflicts.",
+            "Obtain approval before stopping the local service or switching access.",
+            "Verify health and data after cutover. Restore the previous service if needed.",
+        ],
+        migration_automatic=False,
         planned_commands=sum(step["kind"] == "command" for step in plan["steps"]),
         planned_health_checks=sum(step["kind"] == "health" for step in plan["steps"]),
         access="Loopback application binding; configure authenticated TLS separately.",

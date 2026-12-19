@@ -84,6 +84,24 @@ class DeploymentProfileTests(unittest.TestCase):
             self.assertNotIn("private content", json.dumps(report))
             self.assertEqual(target.read_text(), "private content")
 
+    def test_artifact_summary_and_migration_are_private_and_read_only(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            config = self.config(tmp)
+            target = Path(tmp) / "data" / "life.txt"
+            target.parent.mkdir()
+            target.write_text("private data", encoding="utf-8")
+            with mock.patch("lifetxt.server_init.apply_plan", side_effect=AssertionError("apply")), mock.patch(
+                "subprocess.run", side_effect=AssertionError("process")
+            ):
+                report, code = plan_profile("dedicated-ubuntu", config)
+            self.assertEqual(code, 1)
+            self.assertEqual(report["artifact_changes"]["file"]["conflict"], 1)
+            self.assertFalse(report["migration_automatic"])
+            self.assertEqual(len(report["migration_plan"]), 4)
+            self.assertNotIn(tmp, json.dumps(report))
+            self.assertNotIn("private data", json.dumps(report))
+            self.assertEqual(target.read_text(), "private data")
+
     def test_invalid_config_and_symlink_are_safe(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "private-secret.json"

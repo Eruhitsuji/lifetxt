@@ -19,6 +19,7 @@ struct MenuState {
     quit: MenuItem<tauri::Wry>,
     show: MenuItem<tauri::Wry>,
     notifications: MenuItem<tauri::Wry>,
+    capture: MenuItem<tauri::Wry>,
     quick: MenuItem<tauri::Wry>,
     kiosk: MenuItem<tauri::Wry>,
     #[cfg(windows)]
@@ -89,6 +90,9 @@ pub fn relabel(app: &AppHandle, language: Language) {
     let _ = state
         .kiosk
         .set_text(language.label("Kiosk display", "キオスク表示"));
+    let _ = state
+        .capture
+        .set_text(language.label("Open Capture", "入力画面を開く"));
     #[cfg(windows)]
     let _ = state
         .notification_list
@@ -256,6 +260,7 @@ pub fn install(app: &AppHandle, preferences: &Preferences) -> tauri::Result<()> 
         MenuItem::with_id(app, "desktop-settings", "Settings…", true, None::<&str>)?;
     let quit = MenuItem::with_id(app, "desktop-quit", "Quit lifetxt", true, None::<&str>)?;
     let show = MenuItem::with_id(app, "desktop-show", "Show lifetxt", true, None::<&str>)?;
+    let capture = MenuItem::with_id(app, "desktop-capture", "Open Capture", true, None::<&str>)?;
     let quick = MenuItem::with_id(app, "desktop-quick", "Quick add", true, None::<&str>)?;
     let kiosk = MenuItem::with_id(app, "desktop-kiosk", "Kiosk display", true, None::<&str>)?;
     let notifications = MenuItem::with_id(
@@ -275,6 +280,7 @@ pub fn install(app: &AppHandle, preferences: &Preferences) -> tauri::Result<()> 
     )?;
     desktop.append_items(&[
         &PredefinedMenuItem::separator(app)?,
+        &capture,
         &quick,
         &kiosk,
         &settings_item,
@@ -285,7 +291,7 @@ pub fn install(app: &AppHandle, preferences: &Preferences) -> tauri::Result<()> 
     app.set_menu(menu)?;
 
     if let Some(icon) = app.default_window_icon().filter(|_| tray_supported()) {
-        let tray_menu = Menu::with_items(app, &[&show, &quick, &kiosk])?;
+        let tray_menu = Menu::with_items(app, &[&show, &capture, &quick, &kiosk])?;
         #[cfg(windows)]
         tray_menu.append(&notification_list)?;
         tray_menu.append_items(&[&settings_item, &notifications, &quit])?;
@@ -322,6 +328,7 @@ pub fn install(app: &AppHandle, preferences: &Preferences) -> tauri::Result<()> 
         quit,
         show,
         notifications,
+        capture,
         quick,
         kiosk,
         #[cfg(windows)]
@@ -340,6 +347,10 @@ pub fn install(app: &AppHandle, preferences: &Preferences) -> tauri::Result<()> 
                     eprintln!("Could not open settings: {error}");
                 }
             });
+            return;
+        }
+        if event.id() == "desktop-capture" {
+            crate::show_capture(app);
             return;
         }
         if event.id() == "desktop-quick" || event.id() == "desktop-kiosk" {

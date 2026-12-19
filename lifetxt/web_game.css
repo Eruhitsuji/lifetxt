@@ -11,3 +11,11 @@ button, a { cursor: pointer; }
 progress { width: min(100%, 24rem); }
 #history { max-height: 24rem; overflow: auto; }
 [hidden] { display: none !important; }
+fieldset { width: 100%; min-width: 0; border: 1px solid GrayText; border-radius: .5rem; }
+#advanced-settings { align-items: stretch; }
+#skill-editor > div { display: flex; flex-wrap: wrap; align-items: end; gap: .5rem; padding: .5rem 0; border-bottom: 1px solid GrayText; }
+#goal-editor li, #reward-editor li { margin: .4rem 0; }
+#avatar-display svg { display: block; }
+.game-celebrate { animation: game-celebrate .45s ease-out; }
+@keyframes game-celebrate { 50% { transform: scale(1.15); } }
+@media (prefers-reduced-motion: reduce) { .game-celebrate { animation: none; } }

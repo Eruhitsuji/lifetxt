@@ -8,6 +8,7 @@ capabilities:
     owner: Eruhitsuji
     source_requirements:
       - req-web-game-phase-1-3
+      - req-web-game-phase-4-5
     implementation_locations:
       - lifetxt/web_game_model.js
       - lifetxt/web_game_view.js
@@ -17,12 +18,14 @@ capabilities:
       - lifetxt/web_desk.js
     public_interfaces:
       - GET /game
-      - Desk gameprogress and gamequests widgets
+      - Desk gameprogress, gamequests, gameweekly, gameskills and gamegoals widgets
     tests_or_evidence:
       - tests/test_web_game.py
+      - tests/test_web_game_phase45.py
       - tests/test_web_game_browser.py
     related_issues:
       - https://github.com/Eruhitsuji/lifetxt/issues/2144
+      - https://github.com/Eruhitsuji/lifetxt/issues/2145
     related_pull_requests:
       - https://github.com/Eruhitsuji/lifetxt/pull/2146
     reuse_policy: Reuse existing record completion, permission boundaries and Desk focus controls.

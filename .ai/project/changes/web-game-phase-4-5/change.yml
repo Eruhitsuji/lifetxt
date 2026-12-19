@@ -1,0 +1,35 @@
+schema_version: 1
+change:
+  id: web-game-phase-4-5
+  title: Optional areas, goals and personal rewards
+  status: implemented
+  change_type: Feature
+  assurance_level: Standard
+  owner: Eruhitsuji
+  accountable_owner: Eruhitsuji
+  related_issue: https://github.com/Eruhitsuji/lifetxt/issues/2145
+  related_pull_request: []
+  base_commit: a72504be12ceab3e46073430b3715f835e6c9268
+  target_release: null
+scope:
+  in_scope:
+    - Ordered area rules, goal progress, weekly quests and optional personal rewards and avatars.
+    - Browser-local settings separated by scope and authenticated principal.
+  out_of_scope:
+    - Team quests, public rankings, XP penalties and record migrations.
+    - Changes to authorization or record mutation APIs.
+  write_scope:
+    - lifetxt/web_game*
+    - lifetxt/web_desk.html
+    - lifetxt/web_desk.js
+    - tests/test_web_game*
+    - docs/en/web.md
+    - docs/ja/web.md
+    - .ai/project/CAPABILITIES.yml
+    - .ai/project/TRACEABILITY.yml
+    - .ai/project/changes/web-game-phase-4-5/**
+  forbidden_scope:
+    - .ai/managed/**
+    - Existing user records and live deployments
+human_approvals_required:
+  - Independent review and protected branch merge approval by maintainer.

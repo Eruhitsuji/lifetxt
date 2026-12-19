@@ -2070,3 +2070,13 @@ Quests show tasks due today or earlier and habits without a completion or rest r
 Open **Pomodoro and focus** to use the existing Desk focus preset. Set focus, short and long break lengths, then start, pause, resume or stop the timer. Completed focus sessions use the existing Desk recording behavior.
 
 In **Desk → Settings → Screen layout**, add Game progress and Game quests. The existing Focus work widget remains available. Disabling game features leaves normal Desk and focus controls available.
+
+### Areas, goals, weekly quests and rewards
+
+In **Game → Advanced settings**, enter area names and `project:` or `tag:` values separated by commas. Rules match exactly in order. Each completion awards XP to the first matching area only. Expand an area to see its contributing records and matching values.
+
+Add existing tasks or notes as goals. The goal itself counts if it is a task. Progress follows children through `parent:`, prerequisites through `depends_on:`, and incoming `blocks:` links. Cancelled tasks are excluded and each task counts once. Expand a goal to inspect its numerator and denominator and any unresolved or cyclic references. Percentages use resolved tasks only.
+
+Weekly quests show XP and completed tasks from Monday through today. Both targets are configurable. Add a reward name and total XP threshold, then claim it manually once unlocked. Claiming does not spend XP. An optional avatar animates briefly on claim and respects reduced-motion preferences.
+
+Advanced settings and claims are stored in the browser separately for each scope. With standard Web collaboration login enabled, they are also separated by principal and workspace. Clearing browser storage removes them. Records and permissions remain unchanged. Add Weekly quests, Growth by area and Goal progress through the Desk screen layout settings.

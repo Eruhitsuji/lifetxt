@@ -77,6 +77,22 @@ class GameBrowserTests(unittest.TestCase):
                         page.locator("#save").click()
                         expect(page.locator("#progress")).to_contain_text("25 XP")
                         expect(page.locator("#quests")).to_contain_text("Today task")
+                        page.locator("#add-skill").click()
+                        page.locator('[data-field="name"]').fill("Reading")
+                        page.locator('[data-field="tags"]').fill("study")
+                        page.locator("#goal-select").select_option("t2")
+                        page.locator("#add-goal").click()
+                        page.locator("#weekly-xp").fill("20")
+                        page.locator("#reward-name").fill("Tea")
+                        page.locator("#reward-threshold").fill("20")
+                        page.locator("#add-reward").click()
+                        page.locator("#avatar-select").select_option("star")
+                        page.locator("#advanced-save").click()
+                        expect(page.locator("#goals")).to_contain_text("Today task")
+                        expect(page.locator("#weekly")).to_contain_text("25 / 20")
+                        expect(page.locator("#avatar-display svg")).to_be_visible()
+                        page.locator("#rewards button").click()
+                        expect(page.locator("#rewards")).to_contain_text("取得済み")
                         page.locator("#quests a").first.click()
                         expect(page).to_have_url(re.compile(r"id=t2(?:&|$)"))
                         desk_script = (
@@ -97,7 +113,7 @@ class GameBrowserTests(unittest.TestCase):
                             "hidden": [
                                 b
                                 for b in blocks
-                                if b not in ("gameprogress", "gamequests")
+                                if b not in ("gameprogress", "gamequests", "gameweekly", "gamegoals", "gameskills")
                             ],
                             "ratio": "balanced",
                             "font": "m",
@@ -108,6 +124,9 @@ class GameBrowserTests(unittest.TestCase):
                             + urlencode({"lang": "ja", "layout": json.dumps(layout)})
                         )
                         expect(page.locator("#gameprogress")).to_contain_text("25 XP")
+                        expect(page.locator("#gameweekly")).to_contain_text("25 / 20")
+                        expect(page.locator("#gamegoals")).to_contain_text("Today task")
+                        expect(page.locator("#gameskills")).to_contain_text("Reading")
                         page.goto(base + "/desk?lang=ja&preset=focus")
                         expect(page.locator("#desk-pomo-primary")).to_be_visible()
                         page.locator("#desk-pomo-primary").click()

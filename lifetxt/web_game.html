@@ -24,6 +24,29 @@
 <div id="content" hidden>
 <section><h2 id="progress-title"></h2><div id="progress"></div></section>
 <section><h2 id="quests-title"></h2><p id="quest-note"></p><div id="quests"></div></section>
+<section><h2 id="weekly-title"></h2><div id="weekly"></div></section>
+<section><h2 id="skills-title"></h2><div id="skills"></div></section>
+<section><h2 id="goals-title"></h2><div id="goals"></div></section>
+<section><h2 id="rewards-title"></h2><div id="avatar-display"></div><div id="rewards"></div></section>
+<section>
+<h2 id="advanced-title"></h2><p id="advanced-note"></p>
+<form id="advanced-settings">
+<fieldset><legend id="skills-legend"></legend><p id="skills-note"></p><div id="skill-editor"></div>
+<button type="button" id="add-skill"></button></fieldset>
+<fieldset><legend id="goals-legend"></legend><p id="goals-note"></p>
+<label><span id="goal-label"></span><select id="goal-select"></select></label>
+<button type="button" id="add-goal"></button><ul id="goal-editor"></ul></fieldset>
+<fieldset><legend id="weekly-legend"></legend>
+<label><span id="weekly-xp-label"></span><input id="weekly-xp" type="number" min="1" max="1000000" required></label>
+<label><span id="weekly-tasks-label"></span><input id="weekly-tasks" type="number" min="1" max="10000" required></label></fieldset>
+<fieldset><legend id="rewards-legend"></legend><p id="rewards-note"></p><ul id="reward-editor"></ul>
+<label><span id="reward-name-label"></span><input id="reward-name" maxlength="100"></label>
+<label><span id="reward-threshold-label"></span><input id="reward-threshold" type="number" min="1" max="1000000" value="100"></label>
+<button type="button" id="add-reward"></button>
+<label><span id="avatar-label"></span><select id="avatar-select"></select></label></fieldset>
+<button type="submit" id="advanced-save"></button>
+</form><p id="advanced-status" role="status"></p>
+</section>
 <section><h2 id="achievements-title"></h2><div id="achievements"></div></section>
 <section><h2 id="history-title"></h2><div id="history"></div></section>
 <section><h2 id="focus-title"></h2><p id="focus-note"></p><div id="focus-link"></div></section>

@@ -5,6 +5,7 @@ traceability:
     - requirement_id: req-web-game-phase-4-5
       capability_id: cap-web-game
       task_issue: https://github.com/Eruhitsuji/lifetxt/issues/2145
+      pull_request: https://github.com/Eruhitsuji/lifetxt/pull/2147
       changed_files_or_scope:
         - lifetxt/web_game*
         - lifetxt/web_desk.js
@@ -16,7 +17,7 @@ traceability:
     - requirement_id: req-web-game-phase-1-3
       capability_id: cap-web-game
       task_issue: https://github.com/Eruhitsuji/lifetxt/issues/2144
-    pull_request: https://github.com/Eruhitsuji/lifetxt/pull/2146
+      pull_request: https://github.com/Eruhitsuji/lifetxt/pull/2146
       changed_files_or_scope:
         - lifetxt/web_game*
         - lifetxt/web_desk.js

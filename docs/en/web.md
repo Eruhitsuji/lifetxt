@@ -2080,3 +2080,5 @@ Add existing tasks or notes as goals. The goal itself counts if it is a task. Pr
 Weekly quests show XP and completed tasks from Monday through today. Both targets are configurable. Add a reward name and total XP threshold, then claim it manually once unlocked. Claiming does not spend XP. An optional avatar animates briefly on claim and respects reduced-motion preferences.
 
 Advanced settings and claims are stored in the browser separately for each scope. With standard Web collaboration login enabled, they are also separated by principal and workspace. Clearing browser storage removes them. Records and permissions remain unchanged. Add Weekly quests, Growth by area and Goal progress through the Desk screen layout settings.
+
+Choose **Desk → Settings → Screen layout → Preset → Game** for progress, weekly quests, areas, goals, tasks, focus, habits and calendar. You can also open `/desk?lang=en&preset=game`. Enable game features in `/game` first to see the projections.

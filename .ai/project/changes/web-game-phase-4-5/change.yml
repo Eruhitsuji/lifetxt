@@ -8,7 +8,8 @@ change:
   owner: Eruhitsuji
   accountable_owner: Eruhitsuji
   related_issue: https://github.com/Eruhitsuji/lifetxt/issues/2145
-  related_pull_request: []
+  related_pull_request:
+    - https://github.com/Eruhitsuji/lifetxt/pull/2147
   base_commit: a72504be12ceab3e46073430b3715f835e6c9268
   target_release: null
 scope:
@@ -20,6 +21,8 @@ scope:
     - Changes to authorization or record mutation APIs.
   write_scope:
     - lifetxt/web_game*
+    - lifetxt/web_assets.py
+    - pyproject.toml
     - lifetxt/web_desk.html
     - lifetxt/web_desk.js
     - tests/test_web_game*

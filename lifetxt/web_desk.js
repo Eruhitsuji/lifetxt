@@ -503,10 +503,10 @@
     focushistory: t.focusHistoryTitle, lifecalendar: t.lifeCalendarTitle, relations: t.relationsTitle, activity: t.activityTitle});
   t.presetNames.focus = t.focusPreset;
   Object.assign(t.presetNames, lang === "ja" ? {
-    daily: "日常", "life-dashboard": "生活ダッシュボード", balance: "生活バランス",
+    game: "ゲーム", daily: "日常", "life-dashboard": "生活ダッシュボード", balance: "生活バランス",
     analytics: "活動分析", ambient: "常時表示",
   } : {
-    daily: "Daily", "life-dashboard": "Life dashboard", balance: "Balance", analytics: "Analytics", ambient: "Ambient",
+    game: "Game", daily: "Daily", "life-dashboard": "Life dashboard", balance: "Balance", analytics: "Analytics", ambient: "Ambient",
   });
 
   Object.assign(t, lang === "ja" ? {
@@ -5257,6 +5257,8 @@
     triage: workPreset([["attention", "tasks"], ["search", "capture", "deadlines"]]),
     notes: workPreset([["search", "scratch"], ["messages", "calendar"]]),
     focus: workPreset([["focuswork", "bookmarks"], ["tasks", "calendar", "scratch"]]),
+    game: workPreset([["gameprogress", "gameweekly", "gameskills"], ["gamequests", "gamegoals", "tasks"],
+      ["focuswork", "habits", "calendar"]]),
     daily: {...workPreset([["clock", "next", "calendar"], ["capture", "tasks", "habits", "summary"], ["deadlines", "scratch"]]),
       summaryView: "rings", deadlineHorizon: 14},
     "life-dashboard": {...workPreset([["clock", "next", "calendar"], ["capture", "summary", "tasks"], ["habits", "deadlines", "mood"]]),

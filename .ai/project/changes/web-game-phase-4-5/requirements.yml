@@ -9,6 +9,7 @@ requirements:
       - Show Monday-based weekly targets and optional manually claimed rewards without spending XP.
       - Separate browser settings by scope and authenticated principal, preserve permissions and support Japanese and English.
       - Recompute from current records and respect reduced-motion settings.
+      - Provide responsive shared game cards and a selectable Game Desk preset.
     constraints:
       - No team quests, public rankings, penalties, record writes or migrations.
     owner: Eruhitsuji

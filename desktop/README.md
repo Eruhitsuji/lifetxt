@@ -149,6 +149,16 @@ is unavailable when you close the window, the app exits. If the panel
 disappears while the window is hidden, the app shows the window again.
 Use **Show lifetxt** to restore the window or **Quit lifetxt** to exit and
 stop the local server.
+When closing the main window, choose **Keep in tray**, **Quit completely**,
+or **Cancel**. Keep in tray is offered when the setting is enabled and the
+system tray is available. The tray **Quit lifetxt** action also asks for
+confirmation. A missing tray can cause the application to exit after confirmation.
+
+Use **Quick add** from the tray or Desktop menu for a separate Capture window.
+**Kiosk display** opens a maximized, always-on-top Web Kiosk window for the
+current connection. Close that window to leave Kiosk. The display uses the
+existing Web Kiosk refresh and filtering behavior.
+
 **Reset window settings** restores Home, normal window layering, ordinary
 close behavior, and the default window size and position. Login launch is
 independent of the reset.

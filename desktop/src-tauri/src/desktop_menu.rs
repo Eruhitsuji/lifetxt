@@ -19,6 +19,8 @@ struct MenuState {
     quit: MenuItem<tauri::Wry>,
     show: MenuItem<tauri::Wry>,
     notifications: MenuItem<tauri::Wry>,
+    quick: MenuItem<tauri::Wry>,
+    kiosk: MenuItem<tauri::Wry>,
     #[cfg(windows)]
     notification_list: MenuItem<tauri::Wry>,
     top: CheckMenuItem<tauri::Wry>,
@@ -75,6 +77,12 @@ pub fn relabel(app: &AppHandle, language: Language) {
     let _ = state
         .notifications
         .set_text(language.label("Notification settings…", "通知設定…"));
+    let _ = state
+        .quick
+        .set_text(language.label("Quick add", "クイック追加"));
+    let _ = state
+        .kiosk
+        .set_text(language.label("Kiosk display", "キオスク表示"));
     #[cfg(windows)]
     let _ = state
         .notification_list
@@ -163,7 +171,11 @@ pub fn set_notification_badge(app: &AppHandle, has_new: bool) {
     };
     let image = if has_new {
         let (width, height) = (icon.width(), icon.height());
-        tauri::image::Image::new_owned(notification_badge(icon.rgba(), width, height), width, height)
+        tauri::image::Image::new_owned(
+            notification_badge(icon.rgba(), width, height),
+            width,
+            height,
+        )
     } else {
         icon.clone()
     };
@@ -238,6 +250,8 @@ pub fn install(app: &AppHandle, preferences: &Preferences) -> tauri::Result<()> 
         MenuItem::with_id(app, "desktop-settings", "Settings…", true, None::<&str>)?;
     let quit = MenuItem::with_id(app, "desktop-quit", "Quit lifetxt", true, None::<&str>)?;
     let show = MenuItem::with_id(app, "desktop-show", "Show lifetxt", true, None::<&str>)?;
+    let quick = MenuItem::with_id(app, "desktop-quick", "Quick add", true, None::<&str>)?;
+    let kiosk = MenuItem::with_id(app, "desktop-kiosk", "Kiosk display", true, None::<&str>)?;
     let notifications = MenuItem::with_id(
         app,
         "desktop-notifications",
@@ -255,6 +269,8 @@ pub fn install(app: &AppHandle, preferences: &Preferences) -> tauri::Result<()> 
     )?;
     desktop.append_items(&[
         &PredefinedMenuItem::separator(app)?,
+        &quick,
+        &kiosk,
         &settings_item,
         &notifications,
         &quit,
@@ -263,7 +279,7 @@ pub fn install(app: &AppHandle, preferences: &Preferences) -> tauri::Result<()> 
     app.set_menu(menu)?;
 
     if let Some(icon) = app.default_window_icon().filter(|_| tray_supported()) {
-        let tray_menu = Menu::with_items(app, &[&show])?;
+        let tray_menu = Menu::with_items(app, &[&show, &quick, &kiosk])?;
         #[cfg(windows)]
         tray_menu.append(&notification_list)?;
         tray_menu.append_items(&[&settings_item, &notifications, &quit])?;
@@ -300,6 +316,8 @@ pub fn install(app: &AppHandle, preferences: &Preferences) -> tauri::Result<()> 
         quit,
         show,
         notifications,
+        quick,
+        kiosk,
         #[cfg(windows)]
         notification_list,
         top,
@@ -318,6 +336,15 @@ pub fn install(app: &AppHandle, preferences: &Preferences) -> tauri::Result<()> 
             });
             return;
         }
+        if event.id() == "desktop-quick" || event.id() == "desktop-kiosk" {
+            let view = if event.id() == "desktop-quick" {
+                crate::desktop_windows::DisplayWindow::Capture
+            } else {
+                crate::desktop_windows::DisplayWindow::Kiosk
+            };
+            crate::open_display_window(app, view);
+            return;
+        }
         if event.id() == "desktop-show" {
             show_main(app);
             return;
@@ -328,8 +355,7 @@ pub fn install(app: &AppHandle, preferences: &Preferences) -> tauri::Result<()> 
             return;
         }
         if event.id() == "desktop-quit" {
-            crate::stop_desktop(app);
-            app.exit(0);
+            crate::desktop_windows::request_quit(app);
             return;
         }
 

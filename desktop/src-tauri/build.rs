@@ -7,6 +7,7 @@ fn main() {
             "load_desktop_desk_design",
             "save_desktop_desk_design",
             "desktop_settings_action",
+            "desktop_window_action",
         ]),
     ))
     .expect("could not build desktop app manifest");

@@ -17,6 +17,7 @@ mod alerts;
 mod connections;
 mod desk_design;
 mod desktop_menu;
+mod desktop_windows;
 mod language;
 mod preferences;
 mod server_url;
@@ -41,7 +42,7 @@ use sha2::{Digest, Sha256};
 use tauri::webview::PageLoadEvent;
 use tauri::{AppHandle, Manager, RunEvent, Url, WindowEvent};
 
-use preferences::{DesktopOptions, Preferences};
+use preferences::Preferences;
 
 struct CompanionProcess {
     child: Child,
@@ -383,7 +384,10 @@ pub fn show_notifications(app: &AppHandle) {
         .clone();
     if let Some(server) = active {
         if let Some(window) = app.get_webview_window("remote") {
-            if window.navigate(connections::notification_url(&server)).is_ok() {
+            if window
+                .navigate(connections::notification_url(&server))
+                .is_ok()
+            {
                 desktop_menu::show_main(app);
                 #[cfg(windows)]
                 desktop_menu::set_notification_badge(app, false);
@@ -418,6 +422,43 @@ pub fn show_local_notifications(app: &AppHandle) {
     });
 }
 
+pub fn open_display_window(app: &AppHandle, view: desktop_windows::DisplayWindow) {
+    let app = app.clone();
+    std::thread::spawn(move || {
+        // The local companion may still be starting when the tray is first used.
+        let deadline = Instant::now() + Duration::from_secs(16);
+        loop {
+            if app
+                .state::<alerts::DesktopAlerts>()
+                .stopped
+                .load(Ordering::Acquire)
+            {
+                return;
+            }
+            let remote = app
+                .state::<connections::ActiveRemote>()
+                .0
+                .lock()
+                .unwrap()
+                .clone();
+            let origin =
+                remote.or_else(|| app.state::<CompanionOrigin>().url.lock().unwrap().clone());
+            if let Some(origin) = origin {
+                if let Err(error) = desktop_windows::open_view(&app, origin, view) {
+                    eprintln!("Could not open desktop display: {error}");
+                }
+                return;
+            }
+            if Instant::now() >= deadline {
+                eprintln!("The local companion is not ready for display");
+                desktop_menu::show_main(&app);
+                return;
+            }
+            std::thread::sleep(Duration::from_millis(200));
+        }
+    });
+}
+
 fn stop_desktop(app: &AppHandle) {
     app.state::<alerts::DesktopAlerts>()
         .stopped
@@ -440,11 +481,13 @@ fn main() {
             desk_design::load_desktop_desk_design,
             desk_design::save_desktop_desk_design,
             settings::desktop_settings_action,
+            desktop_windows::desktop_window_action,
         ])
         .manage(Mutex::new(ServerProcess::default()))
         .manage(CompanionOrigin::default())
         .manage(connections::ActiveRemote::default())
         .manage(desk_design::DeskDesign::default())
+        .manage(desktop_windows::CloseRequest::default())
         .setup(|app| {
             let config_dir = app.path().app_config_dir().ok();
             let preferences =
@@ -456,6 +499,7 @@ fn main() {
             #[cfg(target_os = "linux")]
             app.manage(tray_host::TrayHost::default());
             settings::grant(app.handle())?;
+            desktop_windows::grant(app.handle())?;
             desktop_menu::install(app.handle(), &preferences)?;
             let handle = app.handle();
             let profiles: connections::Profiles = preferences.read_json("profiles.json");
@@ -484,25 +528,24 @@ fn main() {
             Ok(())
         })
         .on_window_event(|window, event| {
-            if !matches!(window.label(), "main" | "remote" | "launch-error") {
-                return;
-            }
             if let WindowEvent::CloseRequested { api, .. } = event {
                 let app = window.app_handle();
-                let preferences = app.state::<Preferences>();
-                if let Some(webview) = app.get_webview_window(window.label()) {
-                    window_state::save(&webview, &preferences);
-                }
-                let options: DesktopOptions = preferences.read_json("options.json");
-                if options.keep_in_tray
-                    && window.label() != "launch-error"
-                    && desktop_menu::hide_to_tray(window)
-                {
-                    api.prevent_close();
-                } else {
-                    api.prevent_close();
-                    stop_desktop(app);
-                    app.exit(0);
+                match window.label() {
+                    "desktop-close-confirm" => desktop_windows::cancel_request(app),
+                    "main" | "remote" => {
+                        api.prevent_close();
+                        let preferences = app.state::<Preferences>();
+                        if let Some(webview) = app.get_webview_window(window.label()) {
+                            window_state::save(&webview, &preferences);
+                        }
+                        desktop_windows::request_window_close(app, window.label());
+                    }
+                    "launch-error" => {
+                        api.prevent_close();
+                        stop_desktop(app);
+                        app.exit(0);
+                    }
+                    _ => {}
                 }
             }
         })

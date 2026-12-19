@@ -1,0 +1,8 @@
+:root { color-scheme: light dark; font: 15px system-ui, sans-serif; }
+body { margin: 0; }
+main { padding: 18px 22px; }
+h1 { font-size: 1.25rem; margin: 0 0 .5rem; }
+p { margin: .5rem 0; }
+.actions { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: 1rem; }
+button { padding: .5rem .75rem; cursor: pointer; }
+#error { color: #c44; }

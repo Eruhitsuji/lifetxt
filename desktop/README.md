@@ -145,8 +145,11 @@ job also stops descendants of the bundled local process.
 **Desktop → Settings** also controls window placement, **Keep running in
 the tray when the window closes**, and **Launch at login**. On Linux, tray
 mode requires a desktop panel with StatusNotifierHost support. If the panel
-is unavailable when you close the window, the app exits. If the panel
-disappears while the window is hidden, the app shows the window again.
+is unavailable when you close the window, the tray choice is unavailable.
+If the panel disappears while the window is hidden, the app shows the window
+again. On Windows the app checks the notification icon's rectangle. Look in
+the taskbar's hidden icons if it is not visible. Use **Check system tray** in
+Settings to refresh availability after the desktop panel starts.
 Use **Show lifetxt** to restore the window or **Quit lifetxt** to exit and
 stop the local server.
 When closing the main window, choose **Keep in tray**, **Quit completely**,

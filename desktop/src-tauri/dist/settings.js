@@ -88,10 +88,14 @@ function renderWindow(data) {
   byId("startup-page").value = data.startup_page;
   byId("always-on-top").checked = data.always_on_top;
   byId("keep-in-tray").checked = data.options.keep_in_tray;
-  byId("keep-in-tray").disabled = !data.tray_available;
-  byId("tray-unavailable").hidden = data.tray_available;
+  renderTrayAvailability(data);
   byId("login-launch").checked = data.login_launch === true;
   byId("login-launch").disabled = data.login_launch === null;
+}
+
+function renderTrayAvailability(data) {
+  byId("keep-in-tray").disabled = !data.tray_available;
+  byId("tray-unavailable").hidden = data.tray_available;
 }
 
 function renderAlerts(data) {
@@ -161,6 +165,10 @@ byId("window-form").addEventListener("submit", event => {
     keep_in_tray: byId("keep-in-tray").disabled ? null : byId("keep-in-tray").checked,
   }, renderWindow);
 });
+onClick("check-tray", "window-status", () => ({type: "read"}), renderTrayAvailability,
+  data => data.tray_available
+    ? (japanese ? "通知領域を利用できます。" : "The system tray is available.")
+    : (japanese ? "通知領域を利用できません。" : "The system tray is unavailable."));
 onClick("reset-window", "window-status", () => ({type: "reset_window"}), renderWindow, "Window settings reset.");
 byId("login-launch").addEventListener("change", event => {
   const checkbox = event.currentTarget;

@@ -1,0 +1,14 @@
+schema_version: 1
+verification:
+  executed:
+  - type: unit
+    command: python -m unittest tests.test_web_desk_design_collection tests.test_web_desk_pending
+      tests.test_web_assets tests.test_web_i18n
+    requirement_ids:
+    - req-desk-design-collection
+    result: 72 tests passed
+    commit: working-tree
+    executed_at: '2026-12-20'
+    status: passed
+  gaps:
+  - Browser verification pending.

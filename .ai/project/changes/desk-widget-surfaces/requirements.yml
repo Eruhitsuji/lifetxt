@@ -1,0 +1,13 @@
+schema_version: 1
+requirements:
+- id: req-desk-widget-surfaces
+  kind: MODIFIED
+  statement: Widget surfaces and corners
+  acceptance_criteria:
+  - Choose widget surface and corner shape in the layout editor and retain them in
+    JSON.
+  - Reject invalid decoration values and preserve existing defaults.
+  constraints:
+  - Preserve existing browser-local settings and privacy boundaries.
+  owner: Eruhitsuji
+open_questions: []

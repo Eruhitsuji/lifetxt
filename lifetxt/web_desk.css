@@ -1893,3 +1893,39 @@ body[data-desk-mode="desktop"] #cols:not([data-flow])
 
 #capture-zone .capture[data-hide-submit] > [type=submit] { display: none; }
 .capture-input-wrap:has(.capture-expand[hidden]) textarea { padding-inline-end: 14px; }
+
+/* Clock presentation overrides also apply to the settings preview. */
+.clock-main[data-arrangement="row"] { flex-direction: row; flex-wrap: wrap; }
+.clock-main[data-arrangement="stack"],
+.clock-main[data-arrangement="reverse"] { flex-direction: column; }
+.clock-main[data-arrangement="reverse"] .clock-side { order: -1; }
+.clock-main[data-alignment="start"] { align-items: flex-start; justify-content: flex-start; text-align: start; }
+.clock-main[data-alignment="center"] { align-items: center; justify-content: center; text-align: center; }
+.clock-main[data-alignment="end"] { align-items: flex-end; justify-content: flex-end; text-align: end; }
+.clock-main[data-spacing="tight"] { gap: 4px; padding-block: 6px; }
+.clock-main[data-spacing="normal"] { gap: 12px; padding-block: 12px; }
+.clock-main[data-spacing="wide"] { gap: 24px; padding-block: 20px; }
+.clock-main[data-face-font="system"] .clock-time { font-family: system-ui, sans-serif; }
+.clock-main[data-face-font="mono"] .clock-time { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; }
+.clock-main[data-face-font="serif"] .clock-time { font-family: Georgia, "Noto Serif JP", serif; }
+.clock-main[data-face-weight="normal"] .clock-time { font-weight: 400; }
+.clock-main[data-face-weight="medium"] .clock-time { font-weight: 500; }
+.clock-main[data-face-weight="bold"] .clock-time { font-weight: 700; }
+.clock-main[data-tone="accent"] .clock-time { color: var(--accent); }
+.clock-main[data-tone="green"] .clock-time { color: light-dark(#17633d, #79dca4); }
+.clock-main[data-tone="amber"] .clock-time { color: light-dark(#855000, #ffc36b); }
+.clock-main:not([data-tone="auto"]) .dial .hand { stroke: currentColor; }
+.clock-main:not([data-tone="auto"]) .dial .second { stroke: var(--accent); }
+#clock-content .clock-preview-main { padding: 8px; min-width: 0; flex-wrap: wrap; }
+#clock-content .clock-preview-main .clock-side { flex-basis: auto; }
+#clock-content .clock-preview-main .clock-preview { font-size: calc(1.6rem * var(--clock-scale, 1)); }
+
+/* Per-widget surfaces are shared by the dashboard and layout preview. */
+:is(.zone, .layout-display-widget)[data-widget-surface="flat"] { background: var(--bg); box-shadow: none; }
+:is(.zone, .layout-display-widget)[data-widget-surface="raised"] {
+  background: var(--raise); box-shadow: 0 3px 10px rgb(0 0 0 / 16%);
+}
+:is(.zone, .layout-display-widget)[data-widget-surface="outline"] { background: transparent; box-shadow: none; border-color: var(--muted); }
+:is(.zone, .layout-display-widget)[data-widget-radius="square"] { border-radius: 0; }
+:is(.zone, .layout-display-widget)[data-widget-radius="soft"] { border-radius: 8px; }
+:is(.zone, .layout-display-widget)[data-widget-radius="round"] { border-radius: 22px; }

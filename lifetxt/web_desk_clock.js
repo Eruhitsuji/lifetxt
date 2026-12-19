@@ -5,6 +5,12 @@ const DeskClock = (() => {
   const copy = {
     en: {button: "Clock", title: "Clock display", close: "Close", note: "Settings are saved in this browser. Times use the workspace clock.",
       style: "Style", styles: {digital: "Digital", large: "Large digital", analog: "Analog"}, size: "Size", sizes: {s: "Small", m: "Medium", l: "Large", xl: "Extra large"},
+      arrangement: "Time and date layout", arrangements: {auto: "Automatic", row: "Side by side", stack: "Date below", reverse: "Date above"},
+      alignment: "Alignment", alignments: {auto: "Automatic", start: "Start", center: "Center", end: "End"},
+      spacing: "Spacing", spacings: {auto: "Automatic", tight: "Tight", normal: "Normal", wide: "Wide"},
+      faceFont: "Clock font", faceFonts: {auto: "Default", system: "System sans", mono: "Monospace", serif: "Serif"},
+      faceWeight: "Clock weight", faceWeights: {auto: "Default", normal: "Normal", medium: "Medium", bold: "Bold"},
+      tone: "Clock color", tones: {auto: "Default", accent: "Accent", green: "Green", amber: "Amber"},
       hour: "Hour format", hours: {"24": "24-hour", "12": "12-hour"}, seconds: "Show seconds", date: "Date format",
       timeGroup: "Time display", preview: "Preview", timeMode: "Time format", timeModes: {standard: "Standard", custom: "Custom"},
       timeFormat: "Custom time format", timeHelp: "Example: HH:mm:ss or A h:mm. Put plain text in [brackets].",
@@ -22,6 +28,12 @@ const DeskClock = (() => {
       target: "Target", left: "{span} left", passed: "{span} ago", spanDays: "{d} d {h} h {m} min", spanHours: "{h} h {m} min", spanMin: "{m} min", reset: "Reset clock"},
     ja: {button: "時計", title: "時計の表示", close: "閉じる", note: "設定はこのブラウザに保存されます。時刻はワークスペースの時計が基準です。",
       style: "見た目", styles: {digital: "デジタル", large: "デジタル（特大）", analog: "アナログ"}, size: "大きさ", sizes: {s: "小", m: "中", l: "大", xl: "特大"},
+      arrangement: "時刻と日付の配置", arrangements: {auto: "自動", row: "横並び", stack: "日付を下に表示", reverse: "日付を上に表示"},
+      alignment: "揃え", alignments: {auto: "自動", start: "先頭", center: "中央", end: "末尾"},
+      spacing: "余白", spacings: {auto: "自動", tight: "狭い", normal: "標準", wide: "広い"},
+      faceFont: "時計の書体", faceFonts: {auto: "標準", system: "システムのゴシック", mono: "等幅", serif: "明朝・セリフ"},
+      faceWeight: "時計の文字の太さ", faceWeights: {auto: "標準", normal: "細め", medium: "中", bold: "太字"},
+      tone: "時計の色", tones: {auto: "標準", accent: "アクセント", green: "緑", amber: "琥珀色"},
       hour: "時刻の形式", hours: {"24": "24時間", "12": "12時間"}, seconds: "秒を表示する", date: "日付の形式",
       timeGroup: "時刻の表示", preview: "プレビュー", timeMode: "表示書式", timeModes: {standard: "標準", custom: "自由書式"},
       timeFormat: "時刻の自由書式", timeHelp: "例: HH:mm:ss または A h:mm。そのまま表示する文字は [ ] で囲みます。",
@@ -43,10 +55,14 @@ const DeskClock = (() => {
   const DATES = ["standard", "long", "iso", "none", "custom"], BARS = ["day", "week", "month", "quarter", "year"], MAX_ZONES = 6, MAX_COUNTDOWNS = 6;
   const TIME_OPTIONS = {
     timeMode: ["standard", "custom"], hourPadding: ["auto", "show", "hide"], secondStyle: ["small", "inline"],
+    arrangement: ["auto", "row", "stack", "reverse"], alignment: ["auto", "start", "center", "end"],
+    spacing: ["auto", "tight", "normal", "wide"], faceFont: ["auto", "system", "mono", "serif"],
+    faceWeight: ["auto", "normal", "medium", "bold"], tone: ["auto", "accent", "green", "amber"],
     periodPosition: ["after", "before", "hidden"], marks: ["hours", "minutes", "none"], numbers: ["none", "quarters", "all"]
   };
   const DEFAULTS = () => ({style: "digital", size: "m", hour: "24", seconds: true, date: "standard", format: "YYYY-MM-DD ddd",
     timeMode: "standard", timeFormat: "HH:mm:ss", hourPadding: "auto", secondStyle: "small",
+    arrangement: "auto", alignment: "auto", spacing: "auto", faceFont: "auto", faceWeight: "auto", tone: "auto",
     periodPosition: "after", marks: "hours", numbers: "none",
     weekday: true, week: true, dayOfYear: true, zones: [], progress: [], countdowns: [], countdownSeconds: false, nextEvent: false});
   const fmt = (s, v) => s.replace(/\{(\w+)\}/g, (_, k) => v[k]);
@@ -120,7 +136,7 @@ const DeskClock = (() => {
   function create({lang, field, nextEvent, onChange}) {
     const t = copy[lang], locale = lang === "ja" ? "ja-JP" : "en-US";
     const $ = id => document.getElementById(id);
-    let settings = DEFAULTS(), last = null, hands = null, preview = null, previewHands = null;
+    let settings = DEFAULTS(), last = null, hands = null, preview = null, previewHands = null, previewSide = null;
     try { settings = read(JSON.parse(localStorage.getItem("desk-clock"))); } catch (_) {}
     const zoneFormats = new Map(), localFormats = new Map();
     const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text !== undefined) n.textContent = text; return n; };
@@ -233,9 +249,17 @@ const DeskClock = (() => {
     }
 
     // Rebuild only what the settings decide; tick() then fills in the values.
+    function presentation(main) {
+      if (!main) return;
+      for (const key of ["arrangement", "alignment", "spacing", "faceFont", "faceWeight", "tone"]) {
+        main.dataset[key] = settings[key];
+      }
+    }
+
     function build() {
       const zone = $("clock-zone"), face = $("clock");
       zone.dataset.style = settings.style;
+      presentation(zone.querySelector(".clock-main"));
       zone.style.setProperty("--clock-scale", SCALE[settings.size]);
       hands = buildFace(face);
       if (preview) previewHands = buildFace(preview);
@@ -267,10 +291,15 @@ const DeskClock = (() => {
       renderFace($("clock"), hands, d, parts);
       if (preview?.closest("dialog")?.open && !$("clock-content").hidden) renderFace(preview, previewHands, d, parts);
       set($("clock-date"), dateText(d, offset));
+      if (previewSide) {
+        set(previewSide.children[0], dateText(d, offset));
+      }
       const week = [];
       if (settings.week) week.push(fmt(t.weekText, {n: isoWeek(d).week}));
       if (settings.dayOfYear) week.push(fmt(t.dayText, {n: dayOfYear(d)}));
-      set($("clock-week"), week.length ? [d.getUTCFullYear(), ...week].join(" · ") : "");
+      const weekText = week.length ? [d.getUTCFullYear(), ...week].join(" · ") : "";
+      set($("clock-week"), weekText);
+      if (previewSide) set(previewSide.children[1], weekText);
       for (const row of $("clock-zones").children) {
         const name = row.dataset.zone;
         if (!zoneFormats.has(name)) zoneFormats.set(name, new Intl.DateTimeFormat("en-US", {timeZone: name, hourCycle: "h23", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit"}));
@@ -300,6 +329,7 @@ const DeskClock = (() => {
       countdowns.hidden = !settings.countdowns.some(entry => entry.target);
       for (const row of countdowns.children) row.hidden = !row.textContent;
       let next = "";
+      const h = d.getUTCHours(), m = d.getUTCMinutes();
       if (settings.nextEvent) {
         const found = nextEvent(pad(h) + ":" + pad(m));
         if (!found) next = found === null ? "" : t.noNext; // null: not loaded yet
@@ -345,7 +375,13 @@ const DeskClock = (() => {
       const error = el("p", "clock-error"); error.setAttribute("role", "alert");
       const grid = (...nodes) => { const g = el("div", "detail-fields"); g.append(...nodes); return g; };
 
-      const appearance = grid(select("style", t.style, STYLES, t.styles), select("size", t.size, SIZES, t.sizes));
+      const appearance = grid(select("style", t.style, STYLES, t.styles), select("size", t.size, SIZES, t.sizes),
+        select("arrangement", t.arrangement, TIME_OPTIONS.arrangement, t.arrangements),
+        select("alignment", t.alignment, TIME_OPTIONS.alignment, t.alignments),
+        select("spacing", t.spacing, TIME_OPTIONS.spacing, t.spacings),
+        select("faceFont", t.faceFont, TIME_OPTIONS.faceFont, t.faceFonts),
+        select("faceWeight", t.faceWeight, TIME_OPTIONS.faceWeight, t.faceWeights),
+        select("tone", t.tone, TIME_OPTIONS.tone, t.tones));
       const option = (key, label, names) => select(key, label, TIME_OPTIONS[key], names);
       const timeNodes = [];
       if (settings.style === "analog") {
@@ -429,14 +465,26 @@ const DeskClock = (() => {
       reset.onclick = () => change(DEFAULTS(), "reset");
       const actions = el("div", "layout-actions"); actions.append(reset);
 
+      const previewMain = el("div", "clock-main clock-preview-main");
+      presentation(previewMain);
       preview = el("div", "clock-preview clock-time");
-      preview.style.setProperty("--clock-scale", SCALE[settings.size] * (settings.style === "large" ? 1.3 : 1));
+      previewSide = el("div", "clock-side");
+      previewSide.append(el("div", "clock-date"), el("div", "muted"));
+      previewMain.append(preview, previewSide);
+      previewMain.style.setProperty("--clock-scale", SCALE[settings.size] * (settings.style === "large" ? 1.3 : 1));
       preview.setAttribute("role", "timer");
       previewHands = buildFace(preview);
-      if (last) renderFace(preview, previewHands, last.d, faceParts(last.d, last.offset));
+      if (last) {
+        renderFace(preview, previewHands, last.d, faceParts(last.d, last.offset));
+        set(previewSide.children[0], dateText(last.d, last.offset));
+        const details = [];
+        if (settings.week) details.push(fmt(t.weekText, {n: isoWeek(last.d).week}));
+        if (settings.dayOfYear) details.push(fmt(t.dayText, {n: dayOfYear(last.d)}));
+        set(previewSide.children[1], details.length ? [last.d.getUTCFullYear(), ...details].join(" · ") : "");
+      }
       box.replaceChildren(
         el("p", "muted", t.note), error,
-        group(t.preview, preview), appearance, group(t.timeGroup, ...timeNodes),
+        group(t.preview, previewMain), appearance, group(t.timeGroup, ...timeNodes),
         group(t.dateGroup, ...dateNodes),
         group(t.zones, ...zoneHour, ...zoneRows, field(t.zone, zoneInput), list, add),
         group(t.progress, ...bars),

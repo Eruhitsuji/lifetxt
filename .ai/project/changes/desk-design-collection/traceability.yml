@@ -1,0 +1,11 @@
+schema_version: 1
+links:
+- requirement_id: req-desk-design-collection
+  capability_id: cap-web-desk
+  task_issue: https://github.com/Eruhitsuji/lifetxt/issues/2160
+  pull_request: null
+  tests_or_evidence:
+  - tests/test_web_desk_design_collection.py
+  status: implemented
+gaps:
+- Independent review and CI pending.

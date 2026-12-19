@@ -93,12 +93,12 @@
   Object.assign(t, lang === "ja" ? {
     deskSettings: "設定", clockSettings: "時計", appearance: "外観", automatic: "自動", dark: "ダーク", light: "ライト",
     leftPercent: "左の列の幅 (%)", rightPercent: "右 {n}%",
-    editWidget: "{title}の設定", removeWidget: "{title}を非表示", clockInProfile: "時計の設定も名前付きレイアウトに保存します。",
+    editWidget: "{title}の設定", removeWidget: "{title}を非表示", clockInProfile: "時計・テーマ・表示モードも名前付きレイアウトに保存します。",
     settingsLocal: "共有URLには配置・サイズのみを含めます。時計・外観・通知の設定はこのブラウザーに保存します。"
   } : {
     deskSettings: "Settings", clockSettings: "Clock", appearance: "Appearance", automatic: "Auto", dark: "Dark", light: "Light",
     leftPercent: "Left column width (%)", rightPercent: "Right {n}%",
-    editWidget: "Edit {title}", removeWidget: "Hide {title}", clockInProfile: "Named layouts also save clock settings.",
+    editWidget: "Edit {title}", removeWidget: "Hide {title}", clockInProfile: "Named layouts also save clock, theme and display mode settings.",
     settingsLocal: "Layout URLs carry placement and sizing. Clock, appearance, and alert settings stay in this browser."
   });
   Object.assign(t, lang === "ja" ? {
@@ -337,11 +337,25 @@
     desktopDefault: "Desktop startup layout", mobileDefault: "Mobile startup layout", layoutLast: "Last layout"
   });
   Object.assign(t, lang === "ja" ? {
+    packTitle: "デザインの一括管理", packExport: "選択したデザインを書き出す", packImport: "デザイン集を読み込む",
+    packAll: "すべて選択", packNone: "すべて解除", packConflict: "同名のデザイン", packRename: "別名で保存",
+    packReplace: "上書き", packSkip: "スキップ", packSave: "選択したデザインを保存",
+    packSaved: "デザイン集を保存しました。保存済みレイアウトから呼び出せます。",
+    packInvalid: "有効なデザイン集を読み込めませんでした。", packFull: "保存できませんでした。20件の上限とブラウザの保存設定を確認してください。",
+    packEmpty: "保存済みレイアウトがありません。先にレイアウトを保存してください。",
+    packHelp: "画面構成・時計・外観をまとめて移動できます。個人用のタイムゾーンやカウントダウンは含みません。",
     densityGraph: "小型グラフ", exportDesign: "デザインJSONを書き出す",
     designApplyFailed: "デザイン設定を保存できませんでした。",
     miniEvents: "{date} · 予定 {n}件", miniActivity: "{date} · 実績 {n}件", miniDeadlines: "{date} · 締切 {n}件", miniNoDeadlines: "期間内の締切なし",
     miniHabits: "直近7日 · 今日 {done}/{total}件", miniProgress: "今日の期限タスク {done}/{total}件"
   } : {
+    packTitle: "Manage design collection", packExport: "Export selected designs", packImport: "Read design collection",
+    packAll: "Select all", packNone: "Clear selection", packConflict: "Matching names", packRename: "Keep both",
+    packReplace: "Replace", packSkip: "Skip", packSave: "Save selected designs",
+    packSaved: "Designs saved. Choose them from saved layouts.",
+    packInvalid: "Could not read the design collection.", packFull: "Could not save. Check the 20-layout limit and browser storage.",
+    packEmpty: "Save a layout first.",
+    packHelp: "Transfer layouts, clock appearance and theme together. Private time zones and countdowns are excluded.",
     densityGraph: "Small chart", exportDesign: "Export design JSON",
     designApplyFailed: "Could not save the design settings.",
     miniEvents: "{date} · {n} events", miniActivity: "{date} · {n} activity records", miniDeadlines: "{date} · {n} due", miniNoDeadlines: "No deadlines in range",
@@ -532,11 +546,15 @@
   t.blockNames.postitem = t.postItemWidget;
   Object.assign(t, lang === "ja" ? {
     widgetCustomization: "個別設定", widgetDisplayName: "表示名", widgetAccent: "アクセント色",
+    widgetSurface: "背景", widgetSurfaces: ["フラット", "浮き上がり", "枠線"],
+    widgetRadius: "角丸", widgetRadii: ["直角", "小さめ", "大きめ"],
     widgetInset: "左右の余白", widgetInsetTight: "狭い", widgetInsetRoomy: "広い",
     widgetPostingType: "投稿フォームの初期種類", widgetResetOptions: "個別設定を初期化",
     widgetAccentNames: ["青", "緑", "黄", "赤", "紫"],
   } : {
     widgetCustomization: "Customization", widgetDisplayName: "Display name", widgetAccent: "Accent color",
+    widgetSurface: "Surface", widgetSurfaces: ["Flat", "Raised", "Outline"],
+    widgetRadius: "Corners", widgetRadii: ["Square", "Soft", "Round"],
     widgetInset: "Horizontal padding", widgetInsetTight: "Narrow", widgetInsetRoomy: "Wide",
     widgetPostingType: "Initial posting type", widgetResetOptions: "Reset customization",
     widgetAccentNames: ["Blue", "Green", "Amber", "Red", "Purple"],
@@ -1697,7 +1715,18 @@
   }
   function loadNamedLayout(name, focus) {
     const entry = namedLayouts.find(candidate => candidate.name === name);
-    if (entry) replaceEditorLayout(entry.layout, focus, name);
+    if (entry) replaceEditorLayout(entry.layout, focus, name, entry);
+  }
+  function applyProfileAppearance(entry) {
+    if (THEMES.includes(entry?.theme)) {
+      applyTheme(entry.theme);
+      try { storeDeskPreference("desk-theme", entry.theme); } catch (_) {}
+    }
+    if (deskDisplayModes.includes(entry?.display)) {
+      displayPreference = entry.display;
+      saveLocalJson("desk-display-mode", displayPreference);
+      expandedToFit.clear();
+    }
   }
   function initWorkspace() {
     pinnedRefs = savedRefs("desk-pinned-items");
@@ -5348,6 +5377,7 @@
   const AUTO_HEIGHTS = {clock: 124, status: 92, next: 56, capture: 88, calendar: 420, tasks: 400,
     commands: 200, search: 400, focuswork: 240, timer: 400, statistics: 400, postitem: 100, period: 144, datecountdown: 144};
   const WIDGET_ACCENTS = ["blue", "green", "amber", "red", "purple"];
+  const WIDGET_SURFACES = ["flat", "raised", "outline"], WIDGET_RADII = ["square", "soft", "round"];
   const WIDGET_INSETS = ["tight", "roomy"];
   const WIDGET_TITLE_LIMIT = 48;
   const POST_ITEM_KINDS = ["T", "E", "D", "R", "H", "N", "S", "M", "J"];
@@ -5530,6 +5560,8 @@
     if (title) options.title = title;
     if (WIDGET_ACCENTS.includes(value?.accent)) options.accent = value.accent;
     if (WIDGET_INSETS.includes(value?.inset)) options.inset = value.inset;
+    if (WIDGET_SURFACES.includes(value?.surface)) options.surface = value.surface;
+    if (WIDGET_RADII.includes(value?.radius)) options.radius = value.radius;
     if (name === "capture" && value?.captureButtons && typeof value.captureButtons === "object") {
       const buttons = Object.fromEntries(CAPTURE_BUTTONS.filter(key => value.captureButtons[key] === false).map(key => [key, false]));
       if (Object.keys(buttons).length) options.captureButtons = buttons;
@@ -6300,7 +6332,11 @@
     setWidths(initialWidths);
     return {setWidths, disconnect() { observer.disconnect(); cancelAnimationFrame(frame); }};
   }
-  function applyWidgetDecoration(element, {accent, inset} = {}) {
+  function applyWidgetDecoration(element, {accent, inset, surface, radius} = {}) {
+    for (const [key, value] of [["widgetSurface", surface], ["widgetRadius", radius]]) {
+      if (value) element.dataset[key] = value;
+      else delete element.dataset[key];
+    }
     if (accent) element.dataset.widgetAccent = accent;
     else element.removeAttribute("data-widget-accent");
     if (inset) element.dataset.widgetInset = inset;
@@ -6519,13 +6555,50 @@
   }
   let namedLayouts = [], selectedLayout = "";
   const namedLayoutKey = "desk-named-layouts";
+  function profileAppearance(entry) {
+    return {...(THEMES.includes(entry?.theme) ? {theme: entry.theme} : {}),
+      ...(deskDisplayModes.includes(entry?.display) ? {display: entry.display} : {})};
+  }
+  function readDesignCollection(data) {
+    if (data?.kind !== "desk-design-collection" || data.v !== 1 ||
+        !Array.isArray(data.profiles) || !data.profiles.length || data.profiles.length > 20) return null;
+    const profiles = [], names = new Set();
+    for (const entry of data.profiles) {
+      if (typeof entry?.name !== "string" || !entry.name.trim() || entry.name.length > 48 ||
+          names.has(entry.name) || !entry.layout || typeof entry.layout !== "object") return null;
+      const layout = designLayout(entry.layout);
+      if (!layout) return null;
+      names.add(entry.name);
+      profiles.push({name: entry.name, layout, ...profileAppearance(entry)});
+    }
+    return profiles;
+  }
+  function mergeDesignCollection(existing, incoming, policy) {
+    if (!["rename", "replace", "skip"].includes(policy)) return null;
+    const result = [...existing];
+    for (const entry of incoming) {
+      let name = entry.name, index = result.findIndex(profile => profile.name === name);
+      if (index >= 0 && policy === "skip") continue;
+      if (index >= 0 && policy === "rename") {
+        let suffix = 2;
+        do { name = entry.name.slice(0, 40) + " (" + suffix++ + ")"; }
+        while (result.some(profile => profile.name === name));
+        index = -1;
+      }
+      const profile = {...entry, name};
+      if (index >= 0) result[index] = profile;
+      else result.push(profile);
+      if (result.length > 20) return null;
+    }
+    return result;
+  }
   function storedLayouts() {
     const saved = localJson(namedLayoutKey, []);
     if (!Array.isArray(saved)) return [];
     return saved.slice(0, 20).flatMap(entry => {
       const settings = readLayout(entry?.layout);
       return settings && typeof entry.name === "string" && entry.name.trim() && entry.name.length <= 48
-        ? [{name: entry.name, layout: settings}] : [];
+        ? [{name: entry.name, layout: settings, ...profileAppearance(entry)}] : [];
     });
   }
   const DESIGN_MODES = ["desktop", "mobile"];
@@ -6542,11 +6615,11 @@
     const defaults = localJson("desk-startup-layouts", {});
     const startup = Object.fromEntries(DESIGN_MODES.map(mode => {
       const profile = namedLayouts.find(entry => entry.name === defaults?.[mode]);
-      return [mode, profile ? {name: profile.name, layout: designLayout(profile.layout)} : null];
+      return [mode, profile ? {name: profile.name, layout: designLayout(profile.layout), ...profileAppearance(profile)} : null];
     }));
     const startupNames = new Set(Object.values(startup).filter(Boolean).map(entry => entry.name));
     const profiles = namedLayouts.filter(entry => !startupNames.has(entry.name))
-      .map(entry => ({name: entry.name, layout: designLayout(entry.layout)}));
+      .map(entry => ({name: entry.name, layout: designLayout(entry.layout), ...profileAppearance(entry)}));
     return {v: 2, kind: "desk-design", layout: designLayout({...layout, clock: clockView.getSettings()}),
       theme, display: displayPreference, startup, profiles,
       editor: {view: visualLayout ? "preview" : "list",
@@ -6591,7 +6664,7 @@
       if (typeof entry?.name !== "string" || !entry.name.trim() || entry.name.length > 48 ||
           !entry.layout || typeof entry.layout !== "object") return null;
       const settings = designLayout(entry.layout);
-      return settings ? {name: entry.name, layout: settings} : null;
+      return settings ? {name: entry.name, layout: settings, ...profileAppearance(entry)} : null;
     };
     const rawProfiles = Object.hasOwn(data, "profiles") ? data.profiles : [];
     if (!Array.isArray(rawProfiles) || rawProfiles.length > 20) return null;
@@ -6670,13 +6743,15 @@
     }} : settings;
     const mergeProfile = entry => {
       const settings = preserveClock(entry.layout, entry.privateClock);
+      const appearance = profileAppearance(entry);
       let name = entry.name, suffix = 1;
       let existing = profiles.find(candidate => candidate.name === name);
-      while (existing && JSON.stringify(existing.layout) !== JSON.stringify(settings)) {
+      while (existing && (JSON.stringify(existing.layout) !== JSON.stringify(settings) ||
+          JSON.stringify(profileAppearance(existing)) !== JSON.stringify(appearance))) {
         name = entry.name.slice(0, 42) + " (" + ++suffix + ")";
         existing = profiles.find(candidate => candidate.name === name);
       }
-      if (!existing) profiles.push({name, layout: settings});
+      if (!existing) profiles.push({name, layout: settings, ...appearance});
       return name;
     };
     for (const mode of DESIGN_MODES) {
@@ -7235,8 +7310,10 @@
     return name;
   }
   let editorUndo = null;
-  function replaceEditorLayout(next, key, profile = "") {
-    const undo = {layout: copyLayout({...layout, clock: clockView.getSettings()}), profile: selectedLayout, widget: selectedWidget};
+  function replaceEditorLayout(next, key, profile = "", appearance = null) {
+    const undo = {layout: copyLayout({...layout, clock: clockView.getSettings()}), profile: selectedLayout, widget: selectedWidget,
+      appearance: {theme, display: displayPreference}};
+    if (appearance) applyProfileAppearance(appearance);
     selectedLayout = profile;
     viewportDrafts.clear();
     changeLayout(copyLayout(next), key, undo);
@@ -7336,6 +7413,7 @@
       const undo = button("layout-undo", t.layoutUndo, t.layoutUndo, () => {
         selectedLayout = namedLayouts.some(entry => entry.name === previous.profile) ? previous.profile : "";
         selectedWidget = previous.widget;
+        if (previous.appearance) applyProfileAppearance(previous.appearance);
         viewportDrafts.clear();
         changeLayout(previous.layout, "preset");
       });
@@ -7829,7 +7907,11 @@
           select(name + "-accent", t.widgetAccent, [["", t.fontDefault], ...WIDGET_ACCENTS.map((value, i) =>
             [value, t.widgetAccentNames[i]])], custom.accent || "", value => customField("accent", value)),
           select(name + "-inset", t.widgetInset, [["", t.automatic], ["tight", t.widgetInsetTight], ["roomy", t.widgetInsetRoomy]],
-            custom.inset || "", value => customField("inset", value))
+            custom.inset || "", value => customField("inset", value)),
+          select(name + "-surface", t.widgetSurface, [["", t.automatic], ...WIDGET_SURFACES.map((value, i) =>
+            [value, t.widgetSurfaces[i]])], custom.surface || "", value => customField("surface", value)),
+          select(name + "-radius", t.widgetRadius, [["", t.automatic], ...WIDGET_RADII.map((value, i) =>
+            [value, t.widgetRadii[i]])], custom.radius || "", value => customField("radius", value))
         );
         if (name === "capture") {
           const labels = {expand: t.captureExpand, submit: t.add, newItem: t.captureDialog,
@@ -8121,7 +8203,7 @@
         if (!label) { feedback.hidden = false; feedback.textContent = t.layoutNameRequired; name.focus(); return; }
         const index = namedLayouts.findIndex(entry => entry.name === label);
         if (index < 0 && namedLayouts.length >= 20) { feedback.hidden = false; feedback.textContent = t.layoutStoreFull; return; }
-        const next = [...namedLayouts], entry = {name: label, layout: copyLayout({...layout, clock: clockView.getSettings()})};
+        const next = [...namedLayouts], entry = {name: label, layout: copyLayout({...layout, clock: clockView.getSettings()}), theme, display: displayPreference};
         if (index < 0) next.push(entry);
         else next[index] = entry;
         saveProfiles(next, label, "saved", t.layoutSaved);
@@ -8205,6 +8287,78 @@
       const body = JSON.stringify(backup, null, 2) + "\n";
       WebItemsExport.download(new Blob([body], {type: "application/json"}), "lifetxt-desk-backup.json");
     }));
+    const collection = document.createElement("details");
+    collection.className = "layout-secondary";
+    const summary = document.createElement("summary");
+    summary.textContent = t.packTitle;
+    const help = document.createElement("p");
+    help.className = "muted"; help.textContent = t.packHelp;
+    const packStatus = document.createElement("p");
+    packStatus.className = "muted"; packStatus.setAttribute("role", "status");
+    const packChoices = (entries, key) => {
+      const list = document.createElement("div"), checks = [];
+      entries.forEach((entry, index) => {
+        const input = detailInput(key + "-" + index, "checkbox", "on");
+        input.checked = true;
+        const row = detailField(entry.name + " · " + fmt(t.layoutImportReady, {
+          cols: entry.layout.cols.length, widgets: entry.layout.cols.flat().length - entry.layout.hidden.length
+        }), input);
+        row.classList.add("check"); list.append(row); checks.push(input);
+      });
+      const all = button(key + "-all", t.packAll, t.packAll, () => checks.forEach(input => { input.checked = true; }));
+      const none = button(key + "-none", t.packNone, t.packNone, () => checks.forEach(input => { input.checked = false; }));
+      return {list, all, none, selected: () => entries.filter((_, index) => checks[index].checked)};
+    };
+    const outgoing = packChoices(namedLayouts, "pack-out");
+    const exportPack = button("pack-export", t.packExport, t.packExport, () => {
+      const profiles = outgoing.selected().map(entry => ({name: entry.name,
+        layout: designLayout(entry.layout), ...profileAppearance(entry)}));
+      if (!profiles.length) return;
+      const body = JSON.stringify({v: 1, kind: "desk-design-collection", profiles}, null, 2) + "\n";
+      WebItemsExport.download(new Blob([body], {type: "application/json"}), "lifetxt-desk-design-collection.json");
+    }, !namedLayouts.length);
+    const packFile = detailInput("pack-file", "file", "");
+    packFile.accept = ".json,application/json";
+    const incomingBox = document.createElement("div");
+    let incoming = null;
+    const policy = document.createElement("select");
+    policy.dataset.key = "pack-policy";
+    for (const [value, label] of [["rename", t.packRename], ["replace", t.packReplace], ["skip", t.packSkip]]) {
+      const option = document.createElement("option"); option.value = value; option.textContent = label; policy.append(option);
+    }
+    const savePack = button("pack-save", t.packSave, t.packSave, () => {
+      if (!incoming) return;
+      const selected = incoming.selected();
+      if (!selected.length) return;
+      const merged = mergeDesignCollection(namedLayouts, selected, policy.value);
+      if (!merged || !saveLocalJson(namedLayoutKey, merged)) { packStatus.textContent = t.packFull; return; }
+      namedLayouts = merged;
+      renderHeaderTools();
+      renderLayoutDialog();
+      const feedback = $("layout-feedback");
+      feedback.hidden = false; feedback.textContent = t.packSaved;
+    }, true);
+    packFile.onchange = async () => {
+      const file = packFile.files[0];
+      incoming = null; savePack.disabled = true; incomingBox.replaceChildren(); packStatus.textContent = "";
+      if (!file) return;
+      let profiles = null;
+      try {
+        if (file.size <= 2 * 1024 * 1024) profiles = readDesignCollection(JSON.parse(await file.text()));
+      } catch (_) {}
+      if (!packFile.isConnected || packFile.files[0] !== file) return;
+      if (!profiles) { packStatus.textContent = t.packInvalid; return; }
+      incoming = packChoices(profiles, "pack-in");
+      incomingBox.append(incoming.all, incoming.none, incoming.list);
+      savePack.disabled = false;
+    };
+    collection.append(summary, help);
+    if (!namedLayouts.length) {
+      const empty = document.createElement("p"); empty.textContent = t.packEmpty; collection.append(empty);
+    }
+    collection.append(outgoing.all, outgoing.none, outgoing.list, exportPack,
+      detailField(t.packImport, packFile), incomingBox, detailField(t.packConflict, policy), savePack, packStatus);
+    portability.append(collection);
     const defaults = localJson("desk-startup-layouts", {});
     for (const [mode, label] of [["desktop", t.desktopDefault], ["mobile", t.mobileDefault]]) {
       portability.append(select("startup-" + mode, label,
@@ -8265,6 +8419,7 @@
     const presetLayout = Object.hasOwn(PRESETS, wanted || "") ? copyLayout(PRESETS[wanted]) : null;
     layoutInUrl = Boolean(linked || presetLayout);
     layout = linked || presetLayout || (deviceLayout && copyLayout(deviceLayout.layout)) || readLayout(saved) || layout;
+    if (!linked && !presetLayout && deviceLayout) applyProfileAppearance(deviceLayout);
     if (layout.clock) clockView.applySettings(layout.clock);
     selectedLayout = namedLayouts.find(entry => JSON.stringify(entry.layout) === JSON.stringify(layout))?.name || "";
     initColumnSplitter();

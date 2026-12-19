@@ -1,0 +1,12 @@
+schema_version: 1
+requirements:
+- id: req-desk-design-collection
+  kind: MODIFIED
+  statement: Portable Desk design collections
+  acceptance_criteria:
+  - Export and import selected named layouts with theme and display preferences.
+  - Handle duplicate names and capacity without changing the active layout.
+  constraints:
+  - Preserve existing browser-local settings and privacy boundaries.
+  owner: Eruhitsuji
+open_questions: []

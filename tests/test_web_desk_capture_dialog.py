@@ -84,6 +84,7 @@ assert.equal(focused, 2);
 
     def test_button_preferences_round_trip_and_ignore_unknown_values(self):
         constants = SCRIPT[SCRIPT.index("  const CAPTURE_BUTTONS ="):].splitlines()[0]
+        constants += "\n" + SCRIPT[SCRIPT.index("  const WIDGET_SURFACES ="):].splitlines()[0]
         start = SCRIPT.index("  function readWidgetOptions(")
         end = SCRIPT.index("  function readLayout(", start)
         code = constants + "\n" + SCRIPT[start:end] + r"""

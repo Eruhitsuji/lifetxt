@@ -58,7 +58,7 @@ capabilities:
 
   - id: cap-web-desk
     name: Desk always-on work screen
-    summary: Scroll-free /desk page with workspace clock, today's calendar timeline and tasks, item detail dialogs, complete/start/stop and quick add through existing revision-guarded APIs, current Status display and change, a full screen toggle and a per-browser screen layout with resizable blocks, optional information blocks, clock display settings, opt-in time alerts, one-tap habit records, a display scope and revision-guarded undo.
+    summary: Scroll-free /desk page with workspace clock, today's calendar timeline and tasks, item detail dialogs, complete/start/stop and quick add through existing revision-guarded APIs, current Status display and change, a full screen toggle and a per-browser screen layout with resizable blocks, optional information blocks, clock display settings, portable design collections, per-widget surfaces, opt-in time alerts, one-tap habit records, a display scope and revision-guarded undo.
     status: implemented
     owner: Eruhitsuji
     source_requirements:

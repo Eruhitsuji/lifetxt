@@ -1,0 +1,31 @@
+schema_version: 1
+change:
+  id: desk-clock-presentation
+  title: Clock arrangement and typography
+  status: implemented
+  change_type: Feature
+  assurance_level: Standard
+  owner: Eruhitsuji
+  accountable_owner: Eruhitsuji
+  related_issue: https://github.com/Eruhitsuji/lifetxt/issues/2159
+  related_pull_request:
+  - https://github.com/Eruhitsuji/lifetxt/pull/2162
+  base_commit: 4d30993bcd2f25525bc0863bc15164ade17c8417
+  target_release: null
+scope:
+  in_scope:
+  - Clock arrangement and typography
+  out_of_scope:
+  - Server APIs, record migrations and permissions.
+  write_scope:
+  - lifetxt/web_desk*
+  - tests/test_web_desk_design_collection.py
+  - docs/en/web.md
+  - docs/ja/web.md
+  - .ai/project/CAPABILITIES.yml
+  - .ai/project/TRACEABILITY.yml
+  - .ai/project/changes/desk-clock-presentation/**
+  forbidden_scope:
+  - .ai/managed/**
+human_approvals_required:
+- Independent review and protected branch merge approval.

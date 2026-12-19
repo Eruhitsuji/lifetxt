@@ -1,0 +1,12 @@
+schema_version: 1
+requirements:
+- id: req-desk-clock-presentation
+  kind: MODIFIED
+  statement: Clock arrangement and typography
+  acceptance_criteria:
+  - Clock layout, alignment, spacing, font, weight and color are independently configurable.
+  - Preview and saved layouts retain valid settings and reject invalid values.
+  constraints:
+  - Preserve existing browser-local settings and privacy boundaries.
+  owner: Eruhitsuji
+open_questions: []

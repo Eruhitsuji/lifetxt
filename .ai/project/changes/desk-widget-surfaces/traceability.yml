@@ -1,0 +1,11 @@
+schema_version: 1
+links:
+- requirement_id: req-desk-widget-surfaces
+  capability_id: cap-web-desk
+  task_issue: https://github.com/Eruhitsuji/lifetxt/issues/2161
+  pull_request: https://github.com/Eruhitsuji/lifetxt/pull/2162
+  tests_or_evidence:
+  - tests/test_web_desk_design_collection.py
+  status: implemented
+gaps:
+- Independent review and CI pending.

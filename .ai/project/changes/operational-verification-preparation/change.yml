@@ -1,0 +1,23 @@
+schema_version: 1
+change:
+  id: operational-verification-preparation
+  title: Operational verification preparation
+  status: implemented
+  change_type: Documentation
+  assurance_level: Standard
+  owner: Eruhitsuji
+  accountable_owner: Eruhitsuji
+  related_issue: https://github.com/Eruhitsuji/lifetxt/issues/2133
+  related_pull_request: https://github.com/Eruhitsuji/lifetxt/pull/2135
+  scope:
+    in_scope:
+    - Document verification prerequisites and offline checks.
+    out_of_scope:
+    - Live service access and production changes.
+    write_scope:
+    - docs/deployment/operational-verification.md
+    - .ai/project/TRACEABILITY.yml
+    - .ai/project/changes/operational-verification-preparation
+  human_approvals_required:
+  - Human merge approval
+  - Separate authorization for live operations

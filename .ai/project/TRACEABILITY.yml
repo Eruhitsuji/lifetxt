@@ -22600,6 +22600,16 @@ traceability:
         - docs/deployment/connection-profile-review.md
       status: in_review
 
+    - requirement_id: req-operational-verification-preparation
+      capability_id: cap-ubuntu-server-deployment
+      task_issue: https://github.com/Eruhitsuji/lifetxt/issues/2133
+      pull_request: https://github.com/Eruhitsuji/lifetxt/pull/2135
+      changed_files_or_scope:
+        - docs/deployment/operational-verification.md
+      tests_or_evidence:
+        - docs/deployment/operational-verification.md
+      status: in_review
+
   gap_policy:
     missing_link_action: create_follow_up_issue_or_approved_exception
 

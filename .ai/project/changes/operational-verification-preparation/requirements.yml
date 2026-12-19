@@ -1,0 +1,8 @@
+schema_version: 1
+requirements:
+- id: req-operational-verification-preparation
+  kind: ADDED
+  statement: Document isolated verification for backup, ICS and connections.
+  acceptance_criteria:
+  - Distinguish offline evidence from live acceptance and record approval boundaries.
+  owner: Eruhitsuji

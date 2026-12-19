@@ -1,0 +1,12 @@
+schema_version: 1
+links:
+- requirement_id: req-connection-profile-review
+  capability_id: cap-ubuntu-server-deployment
+  task_issue: https://github.com/Eruhitsuji/lifetxt/issues/2113
+  pull_request: https://github.com/Eruhitsuji/lifetxt/pull/2114
+  tests_or_evidence:
+  - tests/test_connection_profile_review.py
+  - docs/deployment/connection-profile-review.md
+  status: in_review
+gaps:
+- Real TLS, VPN, proxy and authorization verification remain outstanding.

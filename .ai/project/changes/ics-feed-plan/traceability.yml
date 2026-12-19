@@ -1,0 +1,12 @@
+schema_version: 1
+links:
+- requirement_id: req-ics-feed-plan
+  capability_id: cap-ubuntu-server-deployment
+  task_issue: https://github.com/Eruhitsuji/lifetxt/issues/2107
+  pull_request: https://github.com/Eruhitsuji/lifetxt/pull/2109
+  tests_or_evidence:
+  - tests/test_ics_feed_plan.py
+  - tests/test_server_init.py
+  status: in_review
+gaps:
+- Feed adapter, runtime integration and operational verification remain separate.

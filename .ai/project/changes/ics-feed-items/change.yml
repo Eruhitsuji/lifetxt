@@ -1,0 +1,24 @@
+schema_version: 1
+change:
+  id: ics-feed-items
+  title: Namespaced ICS feed item conversion
+  status: implemented
+  change_type: Feature
+  assurance_level: High
+  owner: Eruhitsuji
+  accountable_owner: Eruhitsuji
+  related_issue: https://github.com/Eruhitsuji/lifetxt/issues/2108
+  related_pull_request: https://github.com/Eruhitsuji/lifetxt/pull/2110
+  base_commit: 807672bd8bda55d288e2d42cb038167790062f90
+scope:
+  in_scope:
+  - Convert supplied ICS text to feed-scoped items with explicit timezone handling.
+  out_of_scope:
+  - Network fetch, file writes, source merging, deletion and deployment.
+  write_scope:
+  - lifetxt/_ics_feed_items.py
+  - tests/test_ics_feed_items.py
+  - docs/deployment/option-follow-up-design.md
+human_approvals_required:
+- Independent implementation, security and integration review
+- Merge authority approval

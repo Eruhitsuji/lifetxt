@@ -1,0 +1,12 @@
+schema_version: 1
+links:
+- requirement_id: req-ics-feed-items
+  capability_id: cap-ubuntu-server-deployment
+  task_issue: https://github.com/Eruhitsuji/lifetxt/issues/2108
+  pull_request: https://github.com/Eruhitsuji/lifetxt/pull/2110
+  tests_or_evidence:
+  - tests/test_ics_feed_items.py
+  - tests/test_ics_feed_plan.py
+  status: in_review
+gaps:
+- Runtime integration and authoritative file merging remain separate.

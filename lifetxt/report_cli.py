@@ -69,6 +69,24 @@ EMAIL_CONFIG_KEYS = frozenset(
     )
 )
 EMAIL_LAYOUTS = ("default", "structured")
+_REPO_URL = "https://github.com/Eruhitsuji/lifetxt"
+STRUCTURED_EMAIL_GUIDE = (
+    "---\n"
+    "About this report (for readers or AI assistants unfamiliar with lifetxt)\n"
+    "- lifetxt is a plain-text life/task record format; this report is derived "
+    "from the user's life.txt and is read-only context.\n"
+    '- Record lines look like: [status] KIND "title" key:value ... '
+    "(status: [ ] open, [/] in progress, [x] done; KIND: T task, E event, "
+    "H habit, N note, J journal).\n"
+    "- Format specification: "
+    + _REPO_URL
+    + "/blob/main/docs/en/life_txt_format_spec.md\n"
+    "- Report sections explained: " + _REPO_URL + "/blob/main/docs/en/reports.md\n"
+    "- AI assistant prompt profile: "
+    + _REPO_URL
+    + "/blob/main/prompts/lifetxt-assistant.md\n"
+    "- Do not invent record fields or IDs; ask the user when information is missing.\n"
+)
 # A fixed, arbitrary anchor date used only to exercise `output` placeholder
 # substitution during `report validate`/`report inspect`'s output-template
 # check. Any date works equally well for that check (it only rejects unknown
@@ -782,6 +800,9 @@ def _command_send(args, config_data, config_path=None, workspace_name=None):
     )
 
     from .mail_delivery import send_smtp_text
+
+    if structured:
+        text = text.rstrip("\n") + "\n\n" + STRUCTURED_EMAIL_GUIDE
 
     subject_template = email_config.get("subject")
     if not subject_template:

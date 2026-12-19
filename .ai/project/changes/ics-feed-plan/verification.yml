@@ -1,0 +1,26 @@
+schema_version: 1
+verification:
+  planned:
+  - Independent implementation, security and integration review
+  - Required CI
+  executed:
+  - type: focused-unittest
+    command: python -m unittest tests.test_ics_feed_plan tests.test_server_init
+    result: 63 tests passed.
+    status: passed
+    requirement_ids:
+    - req-ics-feed-plan
+  - type: syntax
+    command: python -m compileall -q lifetxt/_ics_feed_plan.py tests/test_ics_feed_plan.py
+    result: Passed.
+    status: passed
+review_ledger:
+- reviewer: Codex
+  review_type: self-review
+  result: Checked input validation, isolation, collision handling and absence of external operations. Independent review pending.
+  completed_at: '2026-12-19'
+release_evidence:
+  migration_notes: No runtime or deployment change.
+  rollback_plan: Revert the PR.
+  operations_evidence:
+  - No feed was fetched and no unit was installed.

@@ -1,39 +1,37 @@
 schema_version: 1
 links:
-- requirement_id: req-deployment-preview
+- requirement_id: req-deployment-integrated-preview
   capability_id: cap-ubuntu-server-deployment
   task_issue: https://github.com/Eruhitsuji/lifetxt/issues/2117
   pull_request: https://github.com/Eruhitsuji/lifetxt/pull/2122
   tests_or_evidence:
   - tests/test_deployment_integration.py
   status: in_review
-- requirement_id: req-backup-evidence
+- requirement_id: req-backup-isolated-evidence
   capability_id: cap-ubuntu-server-deployment
   task_issue: https://github.com/Eruhitsuji/lifetxt/issues/2118
   pull_request: https://github.com/Eruhitsuji/lifetxt/pull/2122
   tests_or_evidence:
   - tests/test_backup_run_state.py
-  - tests/test_backup_copy_verification.py
   status: in_review
-- requirement_id: req-deployment-preview
+- requirement_id: req-email-preview-integration
   capability_id: cap-ubuntu-server-deployment
   task_issue: https://github.com/Eruhitsuji/lifetxt/issues/2119
   pull_request: https://github.com/Eruhitsuji/lifetxt/pull/2122
   tests_or_evidence:
   - tests/test_deployment_integration.py
   status: in_review
-- requirement_id: req-ics-preview
+- requirement_id: req-ics-merge-preview
   capability_id: cap-ubuntu-server-deployment
   task_issue: https://github.com/Eruhitsuji/lifetxt/issues/2120
   pull_request: https://github.com/Eruhitsuji/lifetxt/pull/2122
   tests_or_evidence:
   - tests/test_ics_feed_preview.py
   status: in_review
-- requirement_id: req-deployment-preview
+- requirement_id: req-connection-preview-integration
   capability_id: cap-ubuntu-server-deployment
   task_issue: https://github.com/Eruhitsuji/lifetxt/issues/2121
   pull_request: https://github.com/Eruhitsuji/lifetxt/pull/2122
   tests_or_evidence:
   - tests/test_connection_profile_review.py
-  - tests/test_deployment_integration.py
   status: in_review

@@ -1,22 +1,32 @@
 schema_version: 1
 requirements:
-- id: req-deployment-preview
+- id: req-deployment-integrated-preview
   kind: ADDED
   statement: Compose explicitly selected deployment previews without applying changes.
   acceptance_criteria:
-  - Validate declarations and redact paths, credentials and URLs.
-  - Block external access without a connection assessment.
+  - Verify the explicit opt-in and safety boundaries with focused tests.
   owner: Eruhitsuji
-- id: req-backup-evidence
+- id: req-backup-isolated-evidence
   kind: ADDED
   statement: Record redacted transfer evidence and verify isolated restoration.
   acceptance_criteria:
-  - Require an owned private state directory and prevent concurrent or repeated runs.
-  - Restore only into private temporary storage and verify file hashes.
+  - Verify the explicit opt-in and safety boundaries with focused tests.
   owner: Eruhitsuji
-- id: req-ics-preview
+- id: req-email-preview-integration
   kind: ADDED
-  statement: Compose conversion and ownership checks for complete ICS snapshots.
+  statement: Preview the email watcher without sending mail or installing units.
   acceptance_criteria:
-  - Reject incomplete snapshots and preserve missing events.
+  - Verify the explicit opt-in and safety boundaries with focused tests.
+  owner: Eruhitsuji
+- id: req-ics-merge-preview
+  kind: ADDED
+  statement: Reject incomplete snapshots and preserve missing ICS events.
+  acceptance_criteria:
+  - Verify the explicit opt-in and safety boundaries with focused tests.
+  owner: Eruhitsuji
+- id: req-connection-preview-integration
+  kind: ADDED
+  statement: Assess declared connection settings without authorizing deployment.
+  acceptance_criteria:
+  - Verify the explicit opt-in and safety boundaries with focused tests.
   owner: Eruhitsuji

@@ -154,7 +154,7 @@ pub fn tray_available(app: &AppHandle) -> bool {
     true
 }
 
-pub fn hide_to_tray(window: &tauri::Window) -> bool {
+pub fn hide_to_tray(window: &tauri::WebviewWindow) -> bool {
     if !tray_available(window.app_handle()) {
         return false;
     }

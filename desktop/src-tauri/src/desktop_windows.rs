@@ -111,7 +111,7 @@ pub fn desktop_window_action(
             let CloseIntent::Window(label) = intent else {
                 return Err("No window to hide".into());
             };
-            let target = app.get_window(&label).ok_or("Window unavailable")?;
+            let target = app.get_webview_window(&label).ok_or("Window unavailable")?;
             if !desktop_menu::hide_to_tray(&target) {
                 return Err("Could not hide the window to the tray".into());
             }

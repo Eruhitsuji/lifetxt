@@ -81,6 +81,11 @@ class GameBrowserTests(unittest.TestCase):
                         page.locator("#enabled").check()
                         page.locator("#save").click()
                         expect(page.locator("#progress")).to_contain_text("25 XP")
+                        for selector in ("#add-skill", "#add-goal", "#add-reward"):
+                            self.assertTrue(page.locator(selector).evaluate(
+                                "button => button.getBoundingClientRect().width < "
+                                "button.closest('fieldset').getBoundingClientRect().width * 0.8"
+                            ))
                         expect(page.locator("#quests")).to_contain_text("Today task")
                         page.locator("#add-skill").click()
                         page.locator('[data-field="name"]').fill("Reading")

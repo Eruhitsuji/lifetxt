@@ -25,6 +25,7 @@ class ServerInitEmailTests(unittest.TestCase):
         path.write_text(json.dumps(data), encoding="utf-8")
         return server_init.load_config(path)
 
+    @unittest.skipUnless(os.name == "posix", "Ubuntu filesystem integration")
     def test_opt_in_plan_and_update_units(self):
         with tempfile.TemporaryDirectory() as root:
             config = self.config(root, smtp_port=587)
@@ -40,6 +41,7 @@ class ServerInitEmailTests(unittest.TestCase):
             self.assertTrue(any(s.get("name") == "systemd:enable:lifetxt-email-notify.service"
                                 for s in plan["steps"]))
 
+    @unittest.skipUnless(os.name == "posix", "Ubuntu filesystem integration")
     def test_apply_requires_private_environment_before_any_commands(self):
         with tempfile.TemporaryDirectory() as root:
             config = self.config(root)
@@ -55,6 +57,7 @@ class ServerInitEmailTests(unittest.TestCase):
             env.chmod(0o600)
             server_init._check_email_environment(env)
 
+    @unittest.skipUnless(os.name == "posix", "Ubuntu filesystem integration")
     def test_conflicts_and_explicit_disable(self):
         with tempfile.TemporaryDirectory() as root:
             config = self.config(root)
@@ -75,6 +78,7 @@ class ServerInitEmailTests(unittest.TestCase):
                     server_init.apply_plan({"steps": commands})
                 run.assert_not_called()
 
+    @unittest.skipUnless(os.name == "posix", "Ubuntu filesystem integration")
     def test_invalid_and_symlink_rejected(self):
         with tempfile.TemporaryDirectory() as root:
             for settings in ({"interval": True}, {"smtp_port": 0}, {"enabled": "yes"},
@@ -87,6 +91,22 @@ class ServerInitEmailTests(unittest.TestCase):
             (directory / "lifetxt-email-notify.service").symlink_to(Path(root) / "missing")
             with self.assertRaises(server_init.ServerInitError):
                 server_init.build_plan(config)
+
+    def test_target_paths_are_posix_on_every_host(self):
+        config = {
+            "data_root": "/srv/lifetxt", "python": "/opt/lifetxt/bin/python",
+            "service_user": "lifetxt", "service_group": "lifetxt",
+            "systemd": {"enabled": True, "install_units": True, "unit_dir": "/etc/systemd/system"},
+            "email_notify": {"enabled": True, "disable_existing": False,
+                             "environment_file": "/etc/lifetxt/notify.env", "interval": 30},
+        }
+        with mock.patch("os.path.abspath", side_effect=AssertionError("host path resolution")):
+            server_init._validate_email_notify_config(config, "<test>")
+            config["email_notify"]["environment_file"] = "/srv/lifetxt/notify.env"
+            with self.assertRaises(server_init.ServerInitError):
+                server_init._validate_email_notify_config(config, "<test>")
+            config["email_notify"]["environment_file"] = "/srv/lifetxt-other/notify.env"
+            server_init._validate_email_notify_config(config, "<test>")
 
     def test_verified_smtp_uses_a_validating_context(self):
         import ssl

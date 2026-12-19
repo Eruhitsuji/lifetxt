@@ -1,0 +1,18 @@
+schema_version: 1
+verification:
+  planned:
+  - Required CI and human review
+  executed:
+  - type: focused-unittest
+    command: python -m unittest tests.test_backup_transfer tests.test_backup_copy_verification tests.test_backup_run_state tests.test_ics_feed_plan tests.test_ics_feed_items tests.test_ics_feed_merge tests.test_ics_feed_preview tests.test_connection_profile_review
+    result: 50 tests passed.
+    status: passed
+  review_ledger:
+  - reviewer: Codex
+    review_type: self-review
+    result: Checked isolation and approval boundaries.
+  release_evidence:
+    migration_notes: Documentation only.
+    rollback_plan: Revert the PR.
+  operations_evidence:
+  - Offline fixtures only. Live acceptance remains pending.

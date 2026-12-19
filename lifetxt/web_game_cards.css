@@ -93,3 +93,5 @@
 .game-item-link:hover { text-decoration-color: currentColor; }
 .game-evidence li + li { margin-top: .4rem; }
 .game-detail summary { padding-block: .2rem; }
+
+.game-widget-link { margin-top: .65rem; }

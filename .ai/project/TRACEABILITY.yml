@@ -5,6 +5,7 @@ traceability:
     - requirement_id: req-game-desk-interactions
       capability_id: cap-web-game
       task_issue: https://github.com/Eruhitsuji/lifetxt/issues/2148
+      pull_request: https://github.com/Eruhitsuji/lifetxt/pull/2149
       changed_files_or_scope:
         - lifetxt/web_game*
         - lifetxt/web_desk.js

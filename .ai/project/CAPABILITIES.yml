@@ -31,6 +31,7 @@ capabilities:
     related_pull_requests:
       - https://github.com/Eruhitsuji/lifetxt/pull/2146
       - https://github.com/Eruhitsuji/lifetxt/pull/2147
+      - https://github.com/Eruhitsuji/lifetxt/pull/2149
     reuse_policy: Reuse existing record completion, permission boundaries and Desk focus controls.
   - id: cap-lifetxt-agent-skills
     name: Official lifetxt Agent Skills

@@ -104,8 +104,7 @@ section > h2 + p { margin: 0 0 .9rem; }
 #goal-editor button, #reward-editor button { margin-inline-start: .45rem; }
 .game-nav-link { display: inline-flex; align-items: center; gap: .45rem; text-decoration: none; }
 .game-nav-link::after { content: "↗"; font-size: .85em; }
-.game-item-link { text-decoration: underline; text-decoration-color: color-mix(in srgb, currentColor 45%, transparent); text-underline-offset: .2em; }
-.game-item-link:hover, .game-nav-link:hover { text-decoration: underline; }
+.game-nav-link:hover { text-decoration: underline; }
 dialog {
   color: var(--ink); background: var(--panel); border: 1px solid var(--line);
   border-radius: 1rem; padding: clamp(1rem, 3vw, 1.7rem); width: min(36rem, calc(100% - 1.5rem));

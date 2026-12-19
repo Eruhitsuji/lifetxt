@@ -2085,4 +2085,4 @@ Choose **Desk → Settings → Screen layout → Preset → Game** for progress,
 
 Open item details in place from game quests, goal tasks and area records. Desk uses its existing detail dialog and offers editing when permitted. The Game page shows a read-only detail dialog with a link to the full interface. Links also support opening in a new tab.
 
-Open Game from Top → Features → Plan your time. The Game page links back to Top. The Desk toolbar omits the Game link; game widgets retain their link to settings.
+Open Game from Top → Features → Review your activity. The Game page links back to Top. The Desk toolbar omits the Game link; game widgets retain their link to settings.

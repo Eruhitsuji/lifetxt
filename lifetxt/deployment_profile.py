@@ -35,9 +35,9 @@ OPTION_CATALOG = {
         "nas": ("manual", "Configure a reliable mount or transfer and verify recovery."),
     },
     "services": {
-        "email-notify": ("manual", "The notify watcher exists; a managed server-init watcher is not generated."),
+        "email-notify": ("manual", "An opt-in watcher preview is available; server-init installation remains separate."),
         "email-report": ("dedicated-config", "Configure reporting jobs and protected SMTP environment files."),
-        "ics-sync": ("dedicated-config", "Server-init supports one ICS feed; multiple feeds require separate implementation."),
+        "ics-sync": ("dedicated-config", "Server-init supports one ICS feed; multiple feeds have an opt-in preview."),
     },
 }
 
@@ -73,9 +73,9 @@ def _selection_report(mode, access, proxy, backups, services):
     if len(selected["backup"]) > 1:
         warnings.append("Server-init supports one remote target; multi-target transfer is not generated.")
     if "email-notify" in selected["services"]:
-        warnings.append("A managed email notification watcher requires separate implementation.")
+        warnings.append("The email watcher preview does not install a managed service.")
     if "ics-sync" in selected["services"]:
-        warnings.append("Only a single ICS feed is supported by server-init.")
+        warnings.append("Only a single ICS feed is supported by server-init; use the preview for multiple feeds.")
     if mode == "beginner-local" and (access not in ("loopback", "ssh-tunnel") or proxy != "none"):
         return catalog, "External web access or a proxy requires a dedicated deployment plan.", warnings
     if mode == "beginner-local" and (backups or services or access == "ssh-tunnel"):

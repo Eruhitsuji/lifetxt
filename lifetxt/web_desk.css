@@ -1912,8 +1912,8 @@ body[data-desk-mode="desktop"] #cols:not([data-flow])
 .clock-main[data-face-weight="medium"] .clock-time { font-weight: 500; }
 .clock-main[data-face-weight="bold"] .clock-time { font-weight: 700; }
 .clock-main[data-tone="accent"] .clock-time { color: var(--accent); }
-.clock-main[data-tone="green"] .clock-time { color: light-dark(#17633d, #79dca4); }
-.clock-main[data-tone="amber"] .clock-time { color: light-dark(#855000, #ffc36b); }
+.clock-main[data-tone="green"] .clock-time { color: var(--ok); }
+.clock-main[data-tone="amber"] .clock-time { color: var(--warn); }
 .clock-main:not([data-tone="auto"]) .dial .hand { stroke: currentColor; }
 .clock-main:not([data-tone="auto"]) .dial .second { stroke: var(--accent); }
 #clock-content .clock-preview-main { padding: 8px; min-width: 0; flex-wrap: wrap; }

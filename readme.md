@@ -3,8 +3,8 @@
 [Official website](https://eruhitsuji.github.io/lifetxt/) · [日本語サイト](https://eruhitsuji.github.io/lifetxt/ja/) · [English site](https://eruhitsuji.github.io/lifetxt/en/)
 
 `life.txt` is a plain-text format for managing tasks, events, deadlines, reminders, habits, status / presence records, messages, notes, and journal / diary entries in a single human-readable file.
-Please refer to [docs/en/life_txt_format_spec.md](./docs/en/life_txt_format_spec.md)
-or [docs/ja/life_txt_format_spec.md](./docs/ja/life_txt_format_spec.md) for the
+Please refer to [docs/en/life_txt_format_spec.md](https://github.com/Eruhitsuji/lifetxt/blob/main/docs/en/life_txt_format_spec.md)
+or [docs/ja/life_txt_format_spec.md](https://github.com/Eruhitsuji/lifetxt/blob/main/docs/ja/life_txt_format_spec.md) for the
 current grammar of `life.txt`.
 
 lifetxt is a text-native, user-owned foundation for recording and using
@@ -12,19 +12,19 @@ important information about a person's past, present, and future, across
 tools, interfaces, and AI providers. It is built around one durable record
 rather than one productivity category, so the interface you use today --
 editor, CLI, TUI, Web, or AI -- can change without taking your data with
-it. See [docs/en/philosophy.md](./docs/en/philosophy.md) (or
-[docs/ja/philosophy.md](./docs/ja/philosophy.md)) for the full philosophy
+it. See [docs/en/philosophy.md](https://github.com/Eruhitsuji/lifetxt/blob/main/docs/en/philosophy.md) (or
+[docs/ja/philosophy.md](https://github.com/Eruhitsuji/lifetxt/blob/main/docs/ja/philosophy.md)) for the full philosophy
 and long-term vision.
 
 ## For AI Assistants
 
 When asked to convert, explain, or review lifetxt text, first read the official
-[Assistant Prompt Profile](./prompts/lifetxt-assistant.md). Consult the
-authoritative Format 1.0 specification ([English](./docs/en/life_txt_format_spec.md)
-/ [Japanese](./docs/ja/life_txt_format_spec.md)) as needed; the profile guides
+[Assistant Prompt Profile](https://github.com/Eruhitsuji/lifetxt/blob/main/prompts/lifetxt-assistant.md). Consult the
+authoritative Format 1.0 specification ([English](https://github.com/Eruhitsuji/lifetxt/blob/main/docs/en/life_txt_format_spec.md)
+/ [Japanese](https://github.com/Eruhitsuji/lifetxt/blob/main/docs/ja/life_txt_format_spec.md)) as needed; the profile guides
 semantic choices and does not replace the specification. Use the
-[AI Reference Patterns index](./docs/en/ai-patterns.md)
-([日本語](./docs/ja/ai-patterns.md)) for a specific example as needed.
+[AI Reference Patterns index](https://github.com/Eruhitsuji/lifetxt/blob/main/docs/en/ai-patterns.md)
+([日本語](https://github.com/Eruhitsuji/lifetxt/blob/main/docs/ja/ai-patterns.md)) for a specific example as needed.
 
 Return draft life.txt lines with explanations, questions, and uncertainty
 outside the record block. Follow the profile's rules for relative dates and
@@ -42,25 +42,25 @@ repository URL (AI discovery and compliance are not guaranteed):
 https://github.com/Eruhitsuji/lifetxt
 ```
 
-See [Without MCP](./docs/en/ai-integration.md#9-without-mcp)
-([日本語](./docs/ja/ai-integration.md#9-without-mcp)) for the manual workflow,
+See [Without MCP](https://github.com/Eruhitsuji/lifetxt/blob/main/docs/en/ai-integration.md#9-without-mcp)
+([日本語](https://github.com/Eruhitsuji/lifetxt/blob/main/docs/ja/ai-integration.md#9-without-mcp)) for the manual workflow,
 including directly supplying the profile if needed, validation, and human review.
 
 ## Documentation
 
-[Browse all documentation](./docs/README.md) · [English index](./docs/en/readme.md) · [日本語索引](./docs/ja/readme.md)
+[Browse all documentation](https://github.com/Eruhitsuji/lifetxt/blob/main/docs/README.md) · [English index](https://github.com/Eruhitsuji/lifetxt/blob/main/docs/en/readme.md) · [日本語索引](https://github.com/Eruhitsuji/lifetxt/blob/main/docs/ja/readme.md)
 
 | I want to | English | 日本語 |
 | --- | --- | --- |
-| Write my first file | [Getting started](./docs/en/getting-started.md) | [入門ガイド](./docs/ja/getting-started.md) |
-| Find an installer or package | [Distribution](./docs/en/distribution.md) | [配布・インストール](./docs/ja/distribution.md) |
-| Look up a command | [CLI reference](./docs/en/cli.md) | [CLI リファレンス](./docs/ja/cli.md) |
-| Run the browser interface | [Web UI guide](./docs/en/web.md) | [Web UI ガイド](./docs/ja/web.md) |
-| Keep a local Web server running on Ubuntu | [Local server quickstart](./docs/en/distribution.md#local-server-quickstart-on-ubuntu) | [ローカルサーバー入門](./docs/ja/distribution.md#ubuntu-でローカルサーバーを始める) |
-| Capture records with shorthand | [Quick capture](./docs/en/quick-capture.md) | [クイック入力](./docs/ja/quick-capture.md) |
-| Draft records with AI or connect via MCP | [AI integration](./docs/en/ai-integration.md) | [AI・MCP 連携](./docs/ja/ai-integration.md) |
-| Use lifetxt from an agent with reusable skills | [Agent Skills](./lifetxt-skills/README.md) | [Agent Skills の使い方](./docs/ja/ai-integration.md#agent-skills) |
-| Check the file syntax | [Format 1.0 specification](./docs/en/life_txt_format_spec.md) | [Format 1.0 仕様](./docs/ja/life_txt_format_spec.md) |
+| Write my first file | [Getting started](https://github.com/Eruhitsuji/lifetxt/blob/main/docs/en/getting-started.md) | [入門ガイド](https://github.com/Eruhitsuji/lifetxt/blob/main/docs/ja/getting-started.md) |
+| Find an installer or package | [Distribution](https://github.com/Eruhitsuji/lifetxt/blob/main/docs/en/distribution.md) | [配布・インストール](https://github.com/Eruhitsuji/lifetxt/blob/main/docs/ja/distribution.md) |
+| Look up a command | [CLI reference](https://github.com/Eruhitsuji/lifetxt/blob/main/docs/en/cli.md) | [CLI リファレンス](https://github.com/Eruhitsuji/lifetxt/blob/main/docs/ja/cli.md) |
+| Run the browser interface | [Web UI guide](https://github.com/Eruhitsuji/lifetxt/blob/main/docs/en/web.md) | [Web UI ガイド](https://github.com/Eruhitsuji/lifetxt/blob/main/docs/ja/web.md) |
+| Keep a local Web server running on Ubuntu | [Local server quickstart](https://github.com/Eruhitsuji/lifetxt/blob/main/docs/en/distribution.md#local-server-quickstart-on-ubuntu) | [ローカルサーバー入門](https://github.com/Eruhitsuji/lifetxt/blob/main/docs/ja/distribution.md#ubuntu-でローカルサーバーを始める) |
+| Capture records with shorthand | [Quick capture](https://github.com/Eruhitsuji/lifetxt/blob/main/docs/en/quick-capture.md) | [クイック入力](https://github.com/Eruhitsuji/lifetxt/blob/main/docs/ja/quick-capture.md) |
+| Draft records with AI or connect via MCP | [AI integration](https://github.com/Eruhitsuji/lifetxt/blob/main/docs/en/ai-integration.md) | [AI・MCP 連携](https://github.com/Eruhitsuji/lifetxt/blob/main/docs/ja/ai-integration.md) |
+| Use lifetxt from an agent with reusable skills | [Agent Skills](https://github.com/Eruhitsuji/lifetxt/blob/main/lifetxt-skills/README.md) | [Agent Skills の使い方](https://github.com/Eruhitsuji/lifetxt/blob/main/docs/ja/ai-integration.md#agent-skills) |
+| Check the file syntax | [Format 1.0 specification](https://github.com/Eruhitsuji/lifetxt/blob/main/docs/en/life_txt_format_spec.md) | [Format 1.0 仕様](https://github.com/Eruhitsuji/lifetxt/blob/main/docs/ja/life_txt_format_spec.md) |
 
 ## Getting Started
 
@@ -80,8 +80,8 @@ python -m lifetxt check life.txt
 
 Use `python -m lifetxt help beginner` for guided CLI steps and
 `python -m lifetxt doctor` to check your environment. To open your file in a
-browser, follow the [Web installation and startup steps](./docs/en/web.md#install).
-The [beginner guide](./docs/en/getting-started.md) covers how to write tasks,
+browser, follow the [Web installation and startup steps](https://github.com/Eruhitsuji/lifetxt/blob/main/docs/en/web.md#install).
+The [beginner guide](https://github.com/Eruhitsuji/lifetxt/blob/main/docs/en/getting-started.md) covers how to write tasks,
 events and notes directly in `life.txt`.
 
 ## Minimal life.txt
@@ -97,26 +97,26 @@ events and notes directly in `life.txt`.
 [N] N Research_Memo project:research
 ```
 
-More sample files are available in [examples/](./examples/):
+More sample files are available in [examples/](https://github.com/Eruhitsuji/lifetxt/blob/main/examples/):
 
-- [minimal_life.txt](./examples/minimal_life.txt): a compact starter file
-- [getting_started_life.txt](./examples/getting_started_life.txt): the
+- [minimal_life.txt](https://github.com/Eruhitsuji/lifetxt/blob/main/examples/minimal_life.txt): a compact starter file
+- [getting_started_life.txt](https://github.com/Eruhitsuji/lifetxt/blob/main/examples/getting_started_life.txt): the
   Beginner / Minimal Profile example from
-  [docs/en/getting-started.md](./docs/en/getting-started.md)
-- [tasks_life.txt](./examples/tasks_life.txt): tasks, deadlines, and notes
-- [events_life.txt](./examples/events_life.txt): calendar-style event records
-- [habits_reminders_life.txt](./examples/habits_reminders_life.txt): habits and reminders
-- [status_presence.txt](./examples/status_presence.txt): personal presence records
-- [team_status_life.txt](./examples/team_status_life.txt): multi-person status records
-- [messages_life.txt](./examples/messages_life.txt): message and notification records
-- [diary_life.txt](./examples/diary_life.txt): journal / diary entries with multiline body text
-- [markdown_life.txt](./examples/markdown_life.txt): safe Markdown title/body/note rendering examples
-- [linked_life.txt](./examples/linked_life.txt): id-based links with `parent`, `ref`, `depends_on`, `blocks`, and `related`
-- [recurrence_time_life.txt](./examples/recurrence_time_life.txt): timezones, fractional seconds, simple recurrence, body, and dependency examples
-- [hierarchy_life.txt](./examples/hierarchy_life.txt): indented nested records that infer `parent:` links
-- [agenda_life.txt](./examples/agenda_life.txt): data for the `agenda` command
-- [json_roundtrip_life.txt](./examples/json_roundtrip_life.txt): repeated keys and quoted values
-- [calendar_import.ics](./examples/calendar_import.ics): sample iCalendar input for `import-ics`
+  [docs/en/getting-started.md](https://github.com/Eruhitsuji/lifetxt/blob/main/docs/en/getting-started.md)
+- [tasks_life.txt](https://github.com/Eruhitsuji/lifetxt/blob/main/examples/tasks_life.txt): tasks, deadlines, and notes
+- [events_life.txt](https://github.com/Eruhitsuji/lifetxt/blob/main/examples/events_life.txt): calendar-style event records
+- [habits_reminders_life.txt](https://github.com/Eruhitsuji/lifetxt/blob/main/examples/habits_reminders_life.txt): habits and reminders
+- [status_presence.txt](https://github.com/Eruhitsuji/lifetxt/blob/main/examples/status_presence.txt): personal presence records
+- [team_status_life.txt](https://github.com/Eruhitsuji/lifetxt/blob/main/examples/team_status_life.txt): multi-person status records
+- [messages_life.txt](https://github.com/Eruhitsuji/lifetxt/blob/main/examples/messages_life.txt): message and notification records
+- [diary_life.txt](https://github.com/Eruhitsuji/lifetxt/blob/main/examples/diary_life.txt): journal / diary entries with multiline body text
+- [markdown_life.txt](https://github.com/Eruhitsuji/lifetxt/blob/main/examples/markdown_life.txt): safe Markdown title/body/note rendering examples
+- [linked_life.txt](https://github.com/Eruhitsuji/lifetxt/blob/main/examples/linked_life.txt): id-based links with `parent`, `ref`, `depends_on`, `blocks`, and `related`
+- [recurrence_time_life.txt](https://github.com/Eruhitsuji/lifetxt/blob/main/examples/recurrence_time_life.txt): timezones, fractional seconds, simple recurrence, body, and dependency examples
+- [hierarchy_life.txt](https://github.com/Eruhitsuji/lifetxt/blob/main/examples/hierarchy_life.txt): indented nested records that infer `parent:` links
+- [agenda_life.txt](https://github.com/Eruhitsuji/lifetxt/blob/main/examples/agenda_life.txt): data for the `agenda` command
+- [json_roundtrip_life.txt](https://github.com/Eruhitsuji/lifetxt/blob/main/examples/json_roundtrip_life.txt): repeated keys and quoted values
+- [calendar_import.ics](https://github.com/Eruhitsuji/lifetxt/blob/main/examples/calendar_import.ics): sample iCalendar input for `import-ics`
 
 ## Tools
 
@@ -176,7 +176,7 @@ python -m lifetxt complete life.txt task_water_plants
 ```
 
 Once a release is published to PyPI (see
-[Distribution Channels](docs/en/distribution.md) for the release automation
+[Distribution Channels](https://github.com/Eruhitsuji/lifetxt/blob/main/docs/en/distribution.md) for the release automation
 and current status), the primary end-user install is:
 
 ```sh
@@ -186,7 +186,7 @@ lifetxt check examples/minimal_life.txt
 
 Until then, install as a command from a source checkout or a built
 wheel/sdist (see
-[Stable Release Artifact Verification](docs/en/stable-release-artifact-verification.md)
+[Stable Release Artifact Verification](https://github.com/Eruhitsuji/lifetxt/blob/main/docs/en/stable-release-artifact-verification.md)
 for building a wheel/sdist yourself):
 
 ```sh
@@ -231,7 +231,7 @@ and pass both files to commands such as `agenda` or `check`. Use
 the generated output while updating UID-backed records in place.
 
 The optional FastAPI REST API and browser GUI use the Web extra. See the
-[Web UI guide](./docs/en/web.md#install) for installation and startup.
+[Web UI guide](https://github.com/Eruhitsuji/lifetxt/blob/main/docs/en/web.md#install) for installation and startup.
 
 For MCP-compatible AI clients, use the dependency-free stdio server:
 
@@ -248,7 +248,7 @@ tools modify only `--write-file`.
 
 The Web UI puts **Today**, **Items**, and **Dashboard** in the top bar, with
 **Calendar**, **Agenda**, **Focus**, **Review**, and other screens under
-**Features**. See the [Web UI guide](./docs/en/web.md) for each screen,
+**Features**. See the [Web UI guide](https://github.com/Eruhitsuji/lifetxt/blob/main/docs/en/web.md) for each screen,
 including Desk, Planner, Display, and Kiosk, and for the server's read-only
 and writable configuration.
 
@@ -399,8 +399,8 @@ less-indented ancestor that has an `id:`.
 ```
 
 Basic VS Code syntax highlighting and snippets are available in
-[editors/vscode/lifetxt](./editors/vscode/lifetxt). See
-[docs/en/editor.md](./docs/en/editor.md) for editor setup and the planned
+[editors/vscode/lifetxt](https://github.com/Eruhitsuji/lifetxt/blob/main/editors/vscode/lifetxt). See
+[docs/en/editor.md](https://github.com/Eruhitsuji/lifetxt/blob/main/docs/en/editor.md) for editor setup and the planned
 language-server direction.
 
 ## JSON Shape

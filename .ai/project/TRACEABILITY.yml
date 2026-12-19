@@ -2,6 +2,17 @@ schema_version: 1
 
 traceability:
   chains:
+    - requirement_id: req-desktop-remote-startup-page
+      capability_id: cap-desktop-app-companion-shell
+      task_issue: https://github.com/Eruhitsuji/lifetxt/issues/2165
+      pull_request: https://github.com/Eruhitsuji/lifetxt/pull/2166
+      changed_files_or_scope:
+        - desktop/src-tauri/src/connections.rs; main.rs; settings.rs
+        - desktop/src-tauri/dist/settings.html; desktop/README.md; docs/en/distribution.md; docs/ja/distribution.md
+      tests_or_evidence:
+        - Rust startup_page_applies_to_saved_servers test.
+      status: implemented
+
     - requirement_id: req-web-desk-capture-dialog
       capability_id: cap-web-desk
       task_issue: https://github.com/Eruhitsuji/lifetxt/issues/2157

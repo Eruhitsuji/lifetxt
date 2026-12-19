@@ -1,0 +1,17 @@
+schema_version: 1
+verification:
+  checks:
+  - type: baseline
+    result: Base main 67fedc5920aef413ad961f8af7f2750eb6842499 passed push CI (run 50447176462).
+    status: passed
+  - type: integration
+    result: PR CI, clean artifact verification, exact-source main CI and 14-target preflight remain to be confirmed.
+    status: not_run
+  reviews:
+  - reviewer: Independent audit and Merge Authority
+    result: pending
+  - reviewer: Release Authority
+    result: pending
+release_evidence:
+  publication: not_run
+  recovery: Revert unpublished preparation or follow immutable retry and correction rules after publication.

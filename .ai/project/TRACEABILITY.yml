@@ -2,6 +2,14 @@ schema_version: 1
 
 traceability:
   chains:
+    - requirement_id: req-release-v1-0-5-4
+      capability_id: cap-stable-release-governance
+      task_issue: https://github.com/Eruhitsuji/lifetxt/issues/2142
+      pull_request: https://github.com/Eruhitsuji/lifetxt/pull/2143
+      tests_or_evidence:
+        - Core import, tag parity, Mini version mapping and release policy gates.
+        - Exact-source main CI, 14-target preflight and distribution receipts tracked in issue 2142.
+      status: in_review
     - requirement_id: req-ics-snapshot-integrity
       capability_id: cap-ubuntu-server-deployment
       task_issue: https://github.com/Eruhitsuji/lifetxt/issues/2138

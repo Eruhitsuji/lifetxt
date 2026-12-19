@@ -2,6 +2,19 @@ schema_version: 1
 
 traceability:
   chains:
+    - requirement_id: req-desktop-tray-capture
+      capability_id: cap-desktop-app-companion-shell
+      task_issue: https://github.com/Eruhitsuji/lifetxt/issues/2163
+      pull_request: https://github.com/Eruhitsuji/lifetxt/pull/2164
+      changed_files_or_scope:
+        - desktop/src-tauri/src/main.rs
+        - desktop/src-tauri/src/desktop_menu.rs
+        - desktop/src-tauri/src/connections.rs
+        - desktop/README.md; docs/en/distribution.md; docs/ja/distribution.md
+      tests_or_evidence:
+        - Rust tests for capture URL construction and pending startup navigation.
+      status: implemented
+
     - requirement_id: req-web-desk-capture-dialog
       capability_id: cap-web-desk
       task_issue: https://github.com/Eruhitsuji/lifetxt/issues/2157

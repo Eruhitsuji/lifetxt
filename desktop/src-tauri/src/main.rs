@@ -383,7 +383,10 @@ pub fn show_notifications(app: &AppHandle) {
         .clone();
     if let Some(server) = active {
         if let Some(window) = app.get_webview_window("remote") {
-            if window.navigate(connections::notification_url(&server)).is_ok() {
+            if window
+                .navigate(connections::notification_url(&server))
+                .is_ok()
+            {
                 desktop_menu::show_main(app);
                 #[cfg(windows)]
                 desktop_menu::set_notification_badge(app, false);
@@ -463,7 +466,7 @@ fn main() {
                 Ok(Some(url)) => connections::open_remote(handle, url, &preferences)?,
                 Ok(None) => {
                     if let Some(url) = profiles.startup_url() {
-                        connections::open_remote(handle, url, &preferences)?;
+                        connections::open_remote_page(handle, url, &preferences)?;
                     } else {
                         open_local(handle)?;
                     }

@@ -597,7 +597,7 @@ No prior Python, pip, uv, Rust, or lifetxt CLI install required.
 
 In the native **Desktop** menu, **Always on Top** pins the window right
 away, and **Startup Page (Next Launch)** chooses Home, Desk, Planner, or
-Capture for future local launches. Both preferences are saved on this
+Capture for local and saved remote connections. Both preferences are saved on this
 device. A launch with `--server-url` opens the supplied URL.
 
 **Desktop → Settings** manages tray behavior, launch at login, desktop

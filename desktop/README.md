@@ -139,7 +139,7 @@ job also stops descendants of the bundled local process.
   restores this preference on the next launch, including when you connect
   to an existing server.
 - **Startup Page (Next Launch)** selects **Home**, **Desk**, **Planner**,
-  or **Capture** for the next local launch. Home is the default. When you
+  or **Capture** for local and saved remote connections. Home is the default. When you
   pass `--server-url`, the supplied URL determines the initial page.
 
 **Desktop → Settings** also controls window placement, **Keep running in

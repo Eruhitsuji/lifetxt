@@ -607,7 +607,7 @@ installer を download -> lifetxt Desktop を install -> 起動 -> app が表示
 
 ネイティブの **Desktop** メニューから、**Always on Top** でウィンドウを
 常に手前に表示できます。**Startup Page (Next Launch)** では、次回の
-ローカル起動時に開く画面を Home・Desk・Planner・Capture から選べます。
+ローカルと保存済みリモート接続で開く画面を Home・Desk・Planner・Capture から選べます。
 設定は端末ごとに保存され、`--server-url` で起動した場合は指定した URL を開きます。
 
 **Desktop → Settings** から、常駐・ログイン時の起動・デスクトップ通知・接続先を

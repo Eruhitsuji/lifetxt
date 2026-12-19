@@ -153,6 +153,7 @@ def _assemble_desk_html() -> str:
         + _read_resource("web_tokens_auto.css")
         + _read_resource("web_presence.css")
         + _read_resource("web_desk.css")
+        + _read_resource("web_game_cards.css")
     )
     script = (
         _read_resource("web_layout_url.js")
@@ -174,7 +175,9 @@ DESK_HTML_PAGE = _assemble_desk_html()
 
 def _assemble_game_html() -> str:
     template = with_web_favicon(_read_resource("web_game.html"))
-    template = template.replace("__GAME_CSS__", _read_resource("web_game.css"))
+    template = template.replace(
+        "__GAME_CSS__", _read_resource("web_game.css") + _read_resource("web_game_cards.css")
+    )
     script = "\n".join(
         _read_resource(name)
         for name in ("web_game_model.js", "web_game_view.js", "web_game.js")

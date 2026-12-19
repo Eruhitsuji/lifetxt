@@ -71,6 +71,7 @@ lifetxt = [
   "web_desk_clock.js",
   "web_game.html",
   "web_game.css",
+  "web_game_cards.css",
   "web_game.js",
   "web_game_model.js",
   "web_game_view.js",

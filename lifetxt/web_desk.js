@@ -458,9 +458,9 @@
     deadlineWindow: "Today through {n} days ahead", noHorizonDeadlines: "No deadlines in this period.",
     noSelectedDeadlines: "No deadlines on this day.", deadlineFocus: "Show only {date}", deadlineShowAll: "Show all days", deadlineBreakdown: "{date} · {n} due · {projects}", scheduledTo: "Scheduled {title} for {when}", dueMovedTo: "Set {title} due {date}", dropToSchedule: "Drop a task here to schedule it", dueChip: "Due", dueChipFor: "Due date for {title}", taskMenuFor: "Actions for {title}", menuComplete: "Complete", menuTomorrow: "Move to tomorrow", menuOpen: "Open",
   });
-  Object.assign(t, lang === "ja" ? {gameProgress: "ゲームの成長", gameQuests: "ゲームのクエスト", gameLink: "ゲームページ"}
-    : {gameProgress: "Game progress", gameQuests: "Game quests", gameLink: "Game page"});
-  Object.assign(t.blockNames, {gameprogress: t.gameProgress, gamequests: t.gameQuests});
+  Object.assign(t, lang === "ja" ? {gameProgress: "ゲームの成長", gameQuests: "ゲームのクエスト", gameLink: "ゲームページ", gameweekly: "週間クエスト", gameskills: "分野別の成長", gamegoals: "目標の進捗"}
+    : {gameProgress: "Game progress", gameQuests: "Game quests", gameLink: "Game page", gameweekly: "Weekly quests", gameskills: "Growth by area", gamegoals: "Goal progress"});
+  Object.assign(t.blockNames, {gameprogress: t.gameProgress, gamequests: t.gameQuests, gameweekly: t.gameweekly, gameskills: t.gameskills, gamegoals: t.gamegoals});
   Object.assign(t.blockNames, {focuswork: t.focusWork, bookmarks: t.bookmarks, commands: t.commands});
   Object.assign(t, lang === "ja" ? {
     matrixTitle: "優先度マトリクス", matrixEmpty: "この分類のタスクはありません。",
@@ -503,10 +503,10 @@
     focushistory: t.focusHistoryTitle, lifecalendar: t.lifeCalendarTitle, relations: t.relationsTitle, activity: t.activityTitle});
   t.presetNames.focus = t.focusPreset;
   Object.assign(t.presetNames, lang === "ja" ? {
-    daily: "日常", "life-dashboard": "生活ダッシュボード", balance: "生活バランス",
+    game: "ゲーム", daily: "日常", "life-dashboard": "生活ダッシュボード", balance: "生活バランス",
     analytics: "活動分析", ambient: "常時表示",
   } : {
-    daily: "Daily", "life-dashboard": "Life dashboard", balance: "Balance", analytics: "Analytics", ambient: "Ambient",
+    game: "Game", daily: "Daily", "life-dashboard": "Life dashboard", balance: "Balance", analytics: "Analytics", ambient: "Ambient",
   });
 
   Object.assign(t, lang === "ja" ? {
@@ -4961,23 +4961,31 @@
     return loadPanel(name, [() => readList(recordWidgetPaths[group])], list =>
       renderRecordWidget(name, recordWidgetRows(name, list.items || [])), failure);
   }
+  let gameReady = false;
   function loadGamePanel(name, readList) {
+    if (!gameReady) return LifeGame.ready().then(ok => {
+      gameReady = true;
+      return ok ? loadGamePanel(name, readList) : false;
+    });
     const config = LifeGame.read(), link = () => LifeGameView.link(t.gameLink, "/game?lang=" + lang);
     if (!config.enabled) {
       panelRequests.delete(name);
       fill(name, [emptyMessage(LifeGameView.words[lang].enable), link()], "");
       return Promise.resolve(true);
     }
-    const path = scopedList("/api/items?type=T,H");
-    return loadPanel(name, [() => readList ? readList("/api/items?type=T,H") : readPath(path)], list => {
-      const model = LifeGame.project(list.items || [], config, today);
-      fill(name, [name === "gameprogress" ? LifeGameView.progress(model, config, lang)
-        : LifeGameView.quests(model, lang), link()], "");
+    const endpoint = name === "gamegoals" ? "/api/items?type=T,H,N" : "/api/items?type=T,H";
+    const path = scopedList(endpoint);
+    return loadPanel(name, [() => readList ? readList(endpoint) : readPath(path)], list => {
+      const model = LifeGame.project(list.items || [], config, today, LifeGame.readAdvanced(config));
+      const views = {gameprogress: () => LifeGameView.progress(model, config, lang),
+        gamequests: () => LifeGameView.quests(model, lang), gameweekly: () => LifeGameView.weekly(model, lang),
+        gameskills: () => LifeGameView.skills(model, config, lang), gamegoals: () => LifeGameView.goals(model, lang)};
+      fill(name, [views[name](), link()], "");
     }, () => fill(name, [], t.loadFailed));
   }
   function loadInfoPanel(name, readCommandCenter = api, readList, readAgenda) {
     if (!widgetVisible(name)) return;
-    if (name === "gameprogress" || name === "gamequests") return loadGamePanel(name, readList);
+    if (["gameprogress", "gamequests", "gameweekly", "gameskills", "gamegoals"].includes(name)) return loadGamePanel(name, readList);
     if (Object.hasOwn(RECORD_WIDGETS, name)) return loadRecordWidget(name, readList, readAgenda);
     if (name === "deadlines") return loadDeadlineWidgets(readCommandCenter).then(results => !results.includes(false));
     const onFirstFailure = () => fill(name, [], t.loadFailed);
@@ -5032,8 +5040,8 @@
     $("open-game").href = "/game?lang=" + lang;
     $("open-game").textContent = t.gameLink;
     window.addEventListener("storage", event => {
-      if (event.key === LifeGame.key || event.key === null) {
-        loadInfoPanel("gameprogress"); loadInfoPanel("gamequests");
+      if (event.key === null || event.key.startsWith(LifeGame.key) || event.key.startsWith(LifeGame.advancedPrefix)) {
+        for (const name of ["gameprogress", "gamequests", "gameweekly", "gameskills", "gamegoals"]) loadInfoPanel(name);
       }
     });
     updatePlannerLink();
@@ -5198,7 +5206,7 @@
     recentjournals: ["最近の日誌", "Recent journals", "journals"],
   };
   const RECORD_WIDGET_NAMES = Object.keys(RECORD_WIDGETS);
-  const INFORMATION = [...RECORD_WIDGET_NAMES, "gameprogress", "gamequests", "habits", "messages", "deadlines", "summary", "inbox", "review", "statistics", "mood", "matrix", "balance", "focushistory", "lifecalendar", "relations", "activity"];
+  const INFORMATION = [...RECORD_WIDGET_NAMES, "gameprogress", "gamequests", "gameweekly", "gameskills", "gamegoals", "habits", "messages", "deadlines", "summary", "inbox", "review", "statistics", "mood", "matrix", "balance", "focushistory", "lifecalendar", "relations", "activity"];
   const SAVED_SEARCH_SLOTS = ["search1", "search2", "search3"];
   const DATE_CARD_TYPES = ["period", "datecountdown"];
   const WIDGETS = [...DATE_CARD_TYPES, "commands", "search", "attention", "scratch", "postitem", "focuswork", "bookmarks", "timer", ...SAVED_SEARCH_SLOTS];
@@ -5249,6 +5257,10 @@
     triage: workPreset([["attention", "tasks"], ["search", "capture", "deadlines"]]),
     notes: workPreset([["search", "scratch"], ["messages", "calendar"]]),
     focus: workPreset([["focuswork", "bookmarks"], ["tasks", "calendar", "scratch"]]),
+    game: {...workPreset([["gameprogress", "gameweekly", "gameskills"], ["gamequests", "gamegoals", "tasks"],
+      ["focuswork", "habits", "calendar"]]),
+      widgetOptions: {gameprogress: {accent: "blue"}, gameweekly: {accent: "green"},
+        gameskills: {accent: "purple"}, gamequests: {accent: "blue"}, gamegoals: {accent: "amber"}}},
     daily: {...workPreset([["clock", "next", "calendar"], ["capture", "tasks", "habits", "summary"], ["deadlines", "scratch"]]),
       summaryView: "rings", deadlineHorizon: 14},
     "life-dashboard": {...workPreset([["clock", "next", "calendar"], ["capture", "summary", "tasks"], ["habits", "deadlines", "mood"]]),

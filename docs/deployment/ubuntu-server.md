@@ -1072,6 +1072,31 @@ unrecognized or changed unit. The unit file and seen-state directory remain
 for administrator review. Omitting the watcher or setting `enabled` to
 false alone leaves an existing service untouched.
 
+When running `server-init` as root, newly created data files and directories
+can be root-owned. A mode such as 0640 then prevents the non-root service
+account from reading the application config or input. Before first start,
+set `systemd.start` to false and run the approved initialization. Review the
+paths and provision ownership for the dedicated service account. For example,
+for a **new, dedicated** data root using the default paths:
+
+```sh
+sudo chown lifetxt:lifetxt /srv/lifetxt /srv/lifetxt/life.txt /srv/lifetxt/.lifetxt.json
+sudo -u lifetxt -g lifetxt test -x /srv/lifetxt
+sudo -u lifetxt -g lifetxt test -r /srv/lifetxt/life.txt
+sudo -u lifetxt -g lifetxt test -r /srv/lifetxt/.lifetxt.json
+```
+
+Adjust the paths and account to the actual deployment. Review ownership of
+other writable deployment directories separately. Preserve the private
+environment file permissions. For existing or shared data, have the
+administrator review each ownership change before applying it. After
+provisioning, review the plan and enable `systemd.start` for the approved
+start. The installer checks access as the configured account before starting
+the watcher and stops if a check fails. It does not change ownership
+automatically. If a check fails, inspect the partially applied plan and fix
+permissions before retrying. The check covers filesystem access on the host,
+and systemd sandbox restrictions still need to be reviewed.
+
 The service keeps notification state in
 `/var/lib/lifetxt-email-notify/seen.json`. SMTP failure leaves state
 unsaved for retry. A crash or state-write failure after delivery can cause

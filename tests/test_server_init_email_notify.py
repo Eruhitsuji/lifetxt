@@ -108,6 +108,42 @@ class ServerInitEmailTests(unittest.TestCase):
             config["email_notify"]["environment_file"] = "/srv/lifetxt-other/notify.env"
             server_init._validate_email_notify_config(config, "<test>")
 
+    @unittest.skipUnless(os.name == "posix", "Ubuntu filesystem integration")
+    def test_start_checks_service_account_access_before_systemd(self):
+        with tempfile.TemporaryDirectory() as root:
+            config = self.config(root)
+            config["systemd"]["start"] = True
+            plan = server_init.build_plan(config)
+            access = next(s for s in plan["steps"] if s["kind"] == "email_access")
+            self.assertIn(["-r", server_init._application_config_path(config)], access["checks"])
+            self.assertLess(plan["steps"].index(access), next(
+                i for i, s in enumerate(plan["steps"])
+                if s.get("name", "").startswith("systemd:enable:")))
+            with mock.patch("lifetxt.server_update._run") as run:
+                run.return_value.returncode = 1
+                with self.assertRaisesRegex(server_init.ServerInitError, "cannot access"):
+                    server_init.apply_plan({"steps": [access, {
+                        "kind": "command", "name": "start", "argv": ["systemctl", "start"]
+                    }]})
+                self.assertEqual(run.call_count, 1)
+                self.assertEqual(run.call_args.args[0][:6],
+                                 ["/usr/sbin/runuser", "-u", "lifetxt", "-g", "lifetxt", "--"])
+                run.return_value.returncode = 0
+                run.reset_mock()
+                server_init._check_email_service_access(access)
+                self.assertEqual(run.call_count, len(access["checks"]))
+            config["systemd"]["start"] = False
+            self.assertFalse(any(s["kind"] == "email_access" for s in
+                                 server_init.build_plan(config)["steps"]))
+
+    def test_access_check_unavailable_fails_closed(self):
+        with mock.patch("lifetxt.server_update._run",
+                        side_effect=server_init.server_update.ServerUpdateError("missing", step="test")):
+            with self.assertRaisesRegex(server_init.ServerInitError, "Cannot verify"):
+                server_init._check_email_service_access({
+                    "user": "lifetxt", "group": "lifetxt", "checks": [["-r", "/srv/config"]]
+                })
+
     def test_verified_smtp_uses_a_validating_context(self):
         import ssl
 

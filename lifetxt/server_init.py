@@ -1653,6 +1653,19 @@ def build_plan(config):
     )
     if install_config.get("health_url") and should_check_health:
         steps.append({"kind": "health", "url": install_config["health_url"]})
+    if email.get("enabled") and config["systemd"].get("start"):
+        steps.append({
+            "kind": "email_access",
+            "user": config["service_user"],
+            "group": config["service_group"],
+            "checks": [
+                ["-x", config["data_root"]],
+                ["-r", _life_txt_path(config)],
+                ["-r", _application_config_path(config)],
+                ["-x", posixpath.join(posixpath.dirname(config["python"]), "lifetxt")
+                 if config.get("python") else "/usr/local/bin/lifetxt"],
+            ],
+        })
     if config["systemd"].get("enabled") and config["systemd"].get("daemon_reload"):
         steps.append(
             {
@@ -1816,6 +1829,27 @@ def _apply_file(step):
         os.chmod(path, mode)
 
 
+def _check_email_service_access(step):
+    """Check access as the actual systemd account before starting the watcher."""
+    for permission, path in step["checks"]:
+        argv = ["/usr/sbin/runuser", "-u", step["user"], "-g", step["group"],
+                "--", "/usr/bin/test", permission, path]
+        try:
+            result = server_update._run(argv, step="email_access")
+        except server_update.ServerUpdateError:
+            raise ServerInitError(
+                "Cannot verify email watcher access as the service account; "
+                "check runuser and the configured account/group.", step="preflight"
+            ) from None
+        if result.returncode != 0:
+            raise ServerInitError(
+                "Email watcher service account cannot access %s (%s). "
+                "Prepare ownership and permissions before starting; "
+                "see the Ubuntu Server runbook." % (path, permission),
+                step="preflight",
+            )
+
+
 def apply_plan(plan, command_timeout=30):
     if plan.get("conflicts"):
         raise ServerInitError(
@@ -1829,6 +1863,8 @@ def apply_plan(plan, command_timeout=30):
             _apply_directory(step)
         elif step["kind"] == "file" and step.get("action") == "create":
             _apply_file(step)
+        elif step["kind"] == "email_access":
+            _check_email_service_access(step)
         elif step["kind"] == "command":
             if step.get("verify_unit"):
                 path, expected = step["verify_unit"]

@@ -86,6 +86,13 @@ class GameBrowserTests(unittest.TestCase):
                                 "button => button.getBoundingClientRect().width < "
                                 "button.closest('fieldset').getBoundingClientRect().width * 0.8"
                             ))
+                        self.assertTrue(page.locator("#advanced-save").evaluate("""button => {
+                          const style = getComputedStyle(button);
+                          const expected = ['lineHeight', 'paddingTop', 'paddingBottom',
+                            'borderTopWidth', 'borderBottomWidth']
+                            .reduce((sum, key) => sum + parseFloat(style[key]), 0);
+                          return button.getBoundingClientRect().height <= expected + 2;
+                        }"""))
                         expect(page.locator("#quests")).to_contain_text("Today task")
                         page.locator("#add-skill").click()
                         page.locator('[data-field="name"]').fill("Reading")

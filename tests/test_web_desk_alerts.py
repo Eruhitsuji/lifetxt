@@ -41,6 +41,35 @@ assert.deepEqual(readAlerts({leads: [-1]}).leads, [10]);
         self.assertEqual(result.returncode, 0, result.stderr)
 
 
+    def test_event_lead_windows(self):
+        start = SCRIPT.index("  function checkAlerts()")
+        end = SCRIPT.index("  function renderAlertSettings()", start)
+        code = SCRIPT[start:end] + r"""
+const assert = require("node:assert/strict");
+let now = new Date("2026-12-19T23:30:30Z");
+const wallNow = () => now, checkPomodoro = () => {}, checkReminders = () => {};
+const alerts = {events: true, reminders: false, leads: [30, 5, 0]};
+const loaded = true, calls = [];
+const alertEvents = [{time: "00:00", start: "2026-12-20T00:00:00", kind: "E",
+  title: "Meeting", record: {id: "meeting"}}];
+const raiseAlert = (key, kind, title) => calls.push({key, kind, title});
+checkAlerts();
+assert.equal(calls.length, 1);
+assert.ok(calls[0].key.endsWith(":30"));
+now = new Date("2026-12-19T23:55:00Z");
+checkAlerts();
+assert.ok(calls[1].key.endsWith(":5"));
+now = new Date("2026-12-20T00:00:00Z");
+checkAlerts();
+assert.ok(calls[2].key.endsWith(":0"));
+now = new Date("2026-12-20T00:01:00Z");
+checkAlerts();
+assert.equal(calls.length, 3);
+"""
+        result = subprocess.run(["node", "-"], input=code, text=True, capture_output=True, timeout=15)
+        self.assertEqual(result.returncode, 0, result.stderr)
+
+
 class DeskAlertBrowserTests(unittest.TestCase):
     def test_settings_persist_and_validate(self):
         try:

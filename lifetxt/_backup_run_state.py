@@ -4,12 +4,11 @@ Evidence is not used to skip transfers after a restart. An interrupted run is
 reported as such and must be reconciled before retrying.
 """
 
-import json
 import os
 import stat
 
 from ._backup_transfer import _digest, _TransferSession
-from .atomic import atomic_write_bytes
+from .atomic import atomic_write_json
 
 
 def _private_directory(directory):
@@ -43,7 +42,7 @@ def _run_backup_with_evidence(path, config, state_dir, *, environ=None, upload=N
         if os.path.lexists(state_path) or os.path.islink(state_path):
             raise ValueError("Existing backup evidence requires review before retry.")
         initial = {"version": 1, "archive_sha256": fingerprint, "status": "started"}
-        atomic_write_bytes(state_path, (json.dumps(initial) + "\n").encode())
+        atomic_write_json(state_path, initial)
         result = session.run()
         try:
             unchanged = _digest(path).hex() == fingerprint
@@ -53,7 +52,7 @@ def _run_backup_with_evidence(path, config, state_dir, *, environ=None, upload=N
             result = {"local_verification": "source_changed", "all_uploaded": False,
                       "destinations": {}}
         evidence = dict(initial, status="finished", result=result)
-        atomic_write_bytes(state_path, (json.dumps(evidence, sort_keys=True) + "\n").encode())
+        atomic_write_json(state_path, evidence)
         return evidence
     finally:
         os.unlink(lock_path)

@@ -1,0 +1,9 @@
+schema_version: 1
+links:
+- requirement_id: req-deployment-plan-detail
+  capability_id: cap-ubuntu-server-deployment
+  task_issue: https://github.com/Eruhitsuji/lifetxt/issues/2130
+  pull_request: https://github.com/Eruhitsuji/lifetxt/pull/2131
+  tests_or_evidence:
+  - tests/test_deployment_profile.py
+  status: in_review

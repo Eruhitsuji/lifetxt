@@ -1,0 +1,26 @@
+schema_version: 1
+verification:
+  checks:
+  - type: baseline
+    result: Main a9dbba3e06e42120a745c5ced21e8fd0ba6f2d1f passed push CI.
+    status: passed
+  - type: local_tests
+    result: 55 focused Core, tag, Mini/Desktop, traceability, change-package and release policy tests passed.
+    status: passed
+  - type: policy_and_docs
+    result: Tag parity, strict release policy, CLI safety release gate, release document validation and git diff --check passed.
+    status: passed
+  - type: packaging
+    result: Wheel and sdist built. A clean virtual environment installed the wheel and reported lifetxt 1.0.5.6.
+    status: passed
+  - type: integration
+    result: PR CI, exact-source main CI and 14-target preflight are pending.
+    status: not_run
+  reviews:
+  - reviewer: Independent audit and Merge Authority
+    result: pending
+  - reviewer: Release Authority
+    result: pending
+release_evidence:
+  publication: not_run
+  recovery: Revert unpublished preparation or follow immutable retry and correction rules after publication.

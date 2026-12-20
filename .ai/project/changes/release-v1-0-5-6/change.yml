@@ -8,7 +8,7 @@ change:
   owner: Eruhitsuji
   accountable_owner: Eruhitsuji
   related_issue: https://github.com/Eruhitsuji/lifetxt/issues/2184
-  related_pull_request: https://github.com/Eruhitsuji/lifetxt/pull/PENDING_PR
+  related_pull_request: https://github.com/Eruhitsuji/lifetxt/pull/2185
   base_commit: a9dbba3e06e42120a745c5ced21e8fd0ba6f2d1f
   target_release: v1.0.5.6
 scope:

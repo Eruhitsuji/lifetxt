@@ -5,7 +5,7 @@ traceability:
     - requirement_id: req-release-v1-0-5-6
       capability_id: cap-stable-release-governance
       task_issue: https://github.com/Eruhitsuji/lifetxt/issues/2184
-      pull_request: https://github.com/Eruhitsuji/lifetxt/pull/PENDING_PR
+      pull_request: https://github.com/Eruhitsuji/lifetxt/pull/2185
       tests_or_evidence:
         - Core import, tag parity, Mini version mapping and release policy gates.
         - Exact-source main CI, 14-target preflight and distribution receipts tracked in issue 2184.

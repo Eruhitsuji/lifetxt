@@ -1929,3 +1929,33 @@ body[data-desk-mode="desktop"] #cols:not([data-flow])
 :is(.zone, .layout-display-widget)[data-widget-radius="square"] { border-radius: 0; }
 :is(.zone, .layout-display-widget)[data-widget-radius="soft"] { border-radius: 8px; }
 :is(.zone, .layout-display-widget)[data-widget-radius="round"] { border-radius: 22px; }
+
+/* Optional clock colors apply to both the display and its settings preview. */
+.clock-main .clock-part-hour { color: var(--clock-hour-color, inherit); }
+.clock-main .clock-part-minute { color: var(--clock-minute-color, inherit); }
+.clock-main .clock-part-second { color: var(--clock-second-color, inherit); }
+.clock-main .clock-part-separator { color: var(--clock-separator-color, inherit); }
+.clock-main .clock-part-period { color: var(--clock-period-color, inherit); }
+.clock-main:not([data-tone="auto"]) { --clock-dial-ink: currentColor; }
+.clock-main .dial .hour { stroke: var(--clock-hour-color, var(--clock-dial-ink, var(--ink))); }
+.clock-main .dial .minute { stroke: var(--clock-minute-color, var(--clock-dial-ink, var(--ink))); }
+.clock-main .dial .second { stroke: var(--clock-second-color, var(--accent)); }
+.clock-color-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.clock-color-row > span { min-width: 5em; }
+.clock-color-row input[type="color"] { width: 40px; height: 32px; padding: 2px; }
+.clock-side, .clock-date { min-width: 0; }
+.clock-date { overflow-wrap: normal; }
+.clock-main .clock-time small.clock-part-second,
+.clock-main .clock-time small.clock-part-period { color: var(--muted); }
+.clock-main[data-color-second] .clock-time small.clock-part-second {
+  color: var(--clock-second-color);
+  opacity: 1;
+}
+.clock-main[data-color-period] .clock-time small.clock-part-period {
+  color: var(--clock-period-color);
+  opacity: 1;
+}
+
+.clock-main[data-color-hour] .dial .hour { stroke: var(--clock-hour-color); }
+.clock-main[data-color-minute] .dial .minute { stroke: var(--clock-minute-color); }
+.clock-main[data-color-second] .dial .second { stroke: var(--clock-second-color); }

@@ -376,9 +376,13 @@ def verify_self_signatures(work, target):
             p for p in (release / "bundle").rglob("*")
             if p.is_file() and p.suffix.lower() in (".exe", ".msi")
         )
-        proof.require(app.is_file() and bool(installers), "missing signed Windows files")
+        runtime = runtime_path(work, target)
+        proof.require(
+            app.is_file() and runtime.is_file() and bool(installers),
+            "missing signed Windows files",
+        )
         script = Path(__file__).resolve().with_name("desktop_self_signing.ps1")
-        for path in [app, runtime_path(work, target), *installers]:
+        for path in [app, runtime, *installers]:
             subprocess.run(
                 [
                     "pwsh", "-NoProfile", "-NonInteractive", "-File", str(script),

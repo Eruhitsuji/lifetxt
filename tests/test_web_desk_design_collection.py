@@ -35,7 +35,7 @@ assert.equal(DeskClock.read({...settings, tone: "url(evil)", spacing: "unknown"}
 assert.equal(DeskClock.read({...settings, spacing: "unknown"}).spacing, "auto");
 assert.deepEqual(DeskClock.read(JSON.parse(JSON.stringify(settings))), settings);
 class Node {
-  constructor() { this.children = []; this.dataset = {}; this.style = {setProperty() {}}; this.textContent = ""; }
+  constructor() { this.children = []; this.dataset = {}; this.style = {setProperty() {}}; this.classList = {add() {}}; this.textContent = ""; }
   replaceChildren(...children) { this.children = children; }
   querySelector() { return this.main ||= new Node(); }
   setAttribute() {} removeAttribute() {} toggleAttribute() {}

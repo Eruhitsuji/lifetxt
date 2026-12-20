@@ -10,6 +10,7 @@ const DeskClock = (() => {
       spacing: "Spacing", spacings: {auto: "Automatic", tight: "Tight", normal: "Normal", wide: "Wide"},
       faceFont: "Clock font", faceFonts: {auto: "Default", system: "System sans", mono: "Monospace", serif: "Serif"},
       faceWeight: "Clock weight", faceWeights: {auto: "Default", normal: "Normal", medium: "Medium", bold: "Bold"},
+      colors: "Individual colors", colorNames: {hour: "Hours", minute: "Minutes", second: "Seconds", separator: "Separators", period: "AM/PM"}, colorDefault: "Use default color", dateBreak: "Date line breaks", breaks: {auto: "Wrap when needed", always: "Always break", never: "Keep on one line"}, breakHelp: "Use | for a suggested line break in the custom date format. Use [|] for a literal pipe.",
       tone: "Clock color", tones: {auto: "Default", accent: "Accent", green: "Green", amber: "Amber"},
       hour: "Hour format", hours: {"24": "24-hour", "12": "12-hour"}, seconds: "Show seconds", date: "Date format",
       timeGroup: "Time display", preview: "Preview", timeMode: "Time format", timeModes: {standard: "Standard", custom: "Custom"},
@@ -33,6 +34,7 @@ const DeskClock = (() => {
       spacing: "余白", spacings: {auto: "自動", tight: "狭い", normal: "標準", wide: "広い"},
       faceFont: "時計の書体", faceFonts: {auto: "標準", system: "システムのゴシック", mono: "等幅", serif: "明朝・セリフ"},
       faceWeight: "時計の文字の太さ", faceWeights: {auto: "標準", normal: "細め", medium: "中", bold: "太字"},
+      colors: "部分別の色", colorNames: {hour: "時", minute: "分", second: "秒", separator: "区切り", period: "午前・午後"}, colorDefault: "標準の色を使う", dateBreak: "日付の改行", breaks: {auto: "必要に応じて改行", always: "常に改行", never: "改行しない"}, breakHelp: "自由書式で | を改行候補に指定します。文字としての | は [|] と記入します。",
       tone: "時計の色", tones: {auto: "標準", accent: "アクセント", green: "緑", amber: "琥珀色"},
       hour: "時刻の形式", hours: {"24": "24時間", "12": "12時間"}, seconds: "秒を表示する", date: "日付の形式",
       timeGroup: "時刻の表示", preview: "プレビュー", timeMode: "表示書式", timeModes: {standard: "標準", custom: "自由書式"},
@@ -60,15 +62,16 @@ const DeskClock = (() => {
     faceWeight: ["auto", "normal", "medium", "bold"], tone: ["auto", "accent", "green", "amber"],
     periodPosition: ["after", "before", "hidden"], marks: ["hours", "minutes", "none"], numbers: ["none", "quarters", "all"]
   };
+  const COLOR_KEYS = ["hour", "minute", "second", "separator", "period"];
   const DEFAULTS = () => ({style: "digital", size: "m", hour: "24", seconds: true, date: "standard", format: "YYYY-MM-DD ddd",
     timeMode: "standard", timeFormat: "HH:mm:ss", hourPadding: "auto", secondStyle: "small",
     arrangement: "auto", alignment: "auto", spacing: "auto", faceFont: "auto", faceWeight: "auto", tone: "auto",
-    periodPosition: "after", marks: "hours", numbers: "none",
+    dateBreak: "auto", colors: {}, periodPosition: "after", marks: "hours", numbers: "none",
     weekday: true, week: true, dayOfYear: true, zones: [], progress: [], countdowns: [], countdownSeconds: false, nextEvent: false});
   const fmt = (s, v) => s.replace(/\{(\w+)\}/g, (_, k) => v[k]);
   const pad = n => String(n).padStart(2, "0");
 
-  function parseFormat(format) {
+  function parseFormat(format, dateBreaks = false) {
     if (typeof format !== "string" || !format || format.length > 128 || /[\x00-\x1f\x7f]/.test(format)) return null;
     const parts = [];
     for (let i = 0; i < format.length;) {
@@ -84,7 +87,9 @@ const DeskClock = (() => {
         i += token.length;
       } else {
         if (format[i] === "]") return null;
-        parts.push({literal: format[i++]});
+        if (dateBreaks && format[i] === "|") parts.push({break: true});
+        else parts.push({literal: format[i]});
+        i++;
       }
     }
     return parts;
@@ -106,7 +111,12 @@ const DeskClock = (() => {
     pick("style", x => STYLES.includes(x)); pick("size", x => SIZES.includes(x)); pick("hour", x => x === "24" || x === "12");
     for (const [key, options] of Object.entries(TIME_OPTIONS)) pick(key, x => options.includes(x));
     pick("timeFormat", validTimeFormat);
-    pick("date", x => DATES.includes(x)); pick("format", x => Boolean(parseFormat(x)));
+    pick("date", x => DATES.includes(x)); pick("format", x => Boolean(parseFormat(x, true)));
+    pick("dateBreak", x => ["auto", "always", "never"].includes(x));
+    for (const key of COLOR_KEYS) {
+      const color = v.colors?.[key];
+      if (typeof color === "string" && /^#[0-9a-fA-F]{6}$/.test(color)) out.colors[key] = color.toLowerCase();
+    }
     for (const key of ["seconds", "weekday", "week", "dayOfYear", "nextEvent", "countdownSeconds"]) pick(key, x => typeof x === "boolean");
     if (Array.isArray(v.zones)) out.zones = [...new Set(v.zones.filter(validZone))].slice(0, MAX_ZONES);
     if (Array.isArray(v.progress)) out.progress = BARS.filter(b => v.progress.includes(b));
@@ -138,7 +148,7 @@ const DeskClock = (() => {
     const $ = id => document.getElementById(id);
     let settings = DEFAULTS(), last = null, hands = null, preview = null, previewHands = null, previewSide = null;
     try { settings = read(JSON.parse(localStorage.getItem("desk-clock"))); } catch (_) {}
-    const zoneFormats = new Map(), localFormats = new Map();
+    const zoneFormats = new Map(), localFormats = new Map(), dateSignatures = new WeakMap();
     const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text !== undefined) n.textContent = text; return n; };
     const set = (node, text) => { if (node.textContent !== text) node.textContent = text; node.hidden = !text; };
     const intl = (d, options) => {
@@ -152,7 +162,7 @@ const DeskClock = (() => {
     };
     const period = h => settings.hour !== "12" ? "" : h < 12 ? (lang === "ja" ? "午前" : "AM") : (lang === "ja" ? "午後" : "PM");
 
-    function custom(format, d, offset) {
+    function formatParts(format, d, offset, dateBreaks = false) {
       const h = d.getUTCHours(), month = d.getUTCMonth() + 1, w = isoWeek(d);
       const sign = offset < 0 ? "-" : "+", oh = pad(Math.floor(Math.abs(offset) / 60)), om = pad(Math.abs(offset) % 60);
       const values = {
@@ -162,12 +172,13 @@ const DeskClock = (() => {
         A: h < 12 ? "AM" : "PM", a: h < 12 ? "am" : "pm", GGGG: String(w.year), WW: pad(w.week), W: String(w.week),
         Z: sign + oh + ":" + om, ZZ: sign + oh + om, z: "UTC" + sign + oh + ":" + om
       };
-      return parseFormat(format).map(p => p.token ? values[p.token] : p.literal).join("");
+      return parseFormat(format, dateBreaks).map(p => ({...p, value: p.token ? values[p.token] : p.literal || ""}));
     }
     function dateText(d, offset) {
       const weekday = settings.weekday ? {weekday: "short"} : {};
       if (settings.date === "none") return "";
-      if (settings.date === "custom") return custom(settings.format, d, offset);
+      if (settings.date === "custom") return formatParts(settings.format, d, offset, true)
+        .map(p => p.break ? (settings.dateBreak === "always" ? "\n" : "") : p.value).join("");
       if (settings.date === "iso") return d.toISOString().slice(0, 10) + (settings.weekday ? " " + intl(d, {weekday: "short"}) : "");
       return intl(d, {...(settings.date === "long" ? {year: "numeric"} : {}), month: "long", day: "numeric", ...weekday});
     }
@@ -212,14 +223,24 @@ const DeskClock = (() => {
     }
 
     function faceParts(d, offset, compact = false) {
-      if (settings.style !== "analog" && settings.timeMode === "custom") return {time: custom(settings.timeFormat, d, offset)};
-      const h = d.getUTCHours(), marker = settings.periodPosition === "hidden" ? "" : period(h);
-      const time = hourText(h) + ":" + pad(d.getUTCMinutes());
-      const seconds = settings.seconds && settings.style !== "analog" ? pad(d.getUTCSeconds()) : "";
-      if (settings.secondStyle === "inline" && seconds) {
-        return {time: time + ":" + seconds, marker};
+      if (settings.style !== "analog" && settings.timeMode === "custom") {
+        const segments = formatParts(settings.timeFormat, d, offset).map(p => ({
+          value: p.value,
+          kind: ["H", "HH", "h", "hh"].includes(p.token) ? "hour"
+            : ["m", "mm"].includes(p.token) ? "minute"
+            : ["s", "ss"].includes(p.token) ? "second"
+            : ["A", "a"].includes(p.token) ? "period"
+            : p.literal && /^[\s:.,/-]+$/.test(p.literal) ? "separator" : ""
+        }));
+        return {time: segments.map(p => p.value).join(""), segments};
       }
-      return {time, marker, seconds: compact ? "" : seconds};
+      const h = d.getUTCHours(), marker = settings.periodPosition === "hidden" ? "" : period(h);
+      const hour = hourText(h), minute = pad(d.getUTCMinutes());
+      const time = hour + ":" + minute;
+      const seconds = settings.seconds && settings.style !== "analog" && !compact ? pad(d.getUTCSeconds()) : "";
+      return {time: settings.secondStyle === "inline" && seconds ? time + ":" + seconds : time,
+        seconds: settings.secondStyle === "inline" ? "" : seconds, marker, hour, minute,
+        inline: settings.secondStyle === "inline" ? seconds : ""};
     }
 
     function faceText({time, seconds, marker}) {
@@ -237,15 +258,52 @@ const DeskClock = (() => {
         face.setAttribute("aria-label", faceText(parts));
         return;
       }
-      const {time, seconds, marker} = parts;
-      const nodes = [time];
-      if (seconds) nodes.push(el("small", "sec-part", seconds));
-      if (marker) {
-        const label = el("small", "period", marker);
+      const part = (kind, value, small = false) => el(small ? "small" : "span", "clock-part-" + kind, value);
+      if (parts.segments) {
+        face.replaceChildren(...parts.segments.map(p => p.kind ? part(p.kind, p.value) : p.value));
+        return;
+      }
+      const nodes = [part("hour", parts.hour), part("separator", ":"), part("minute", parts.minute)];
+      if (parts.inline) nodes.push(part("separator", ":"), part("second", parts.inline));
+      if (parts.seconds) {
+        const seconds = part("second", parts.seconds, true);
+        seconds.classList.add("sec-part");
+        nodes.push(seconds);
+      }
+      if (parts.marker) {
+        const label = part("period", parts.marker, true);
+        label.classList.add("period");
         if (settings.periodPosition === "before") nodes.unshift(label);
         else nodes.push(label);
       }
       face.replaceChildren(...nodes);
+    }
+
+    function renderDate(node, d, offset) {
+      if (settings.date !== "custom") {
+        if (dateSignatures.has(node)) {
+          dateSignatures.delete(node);
+          node.replaceChildren();
+        }
+        set(node, dateText(d, offset));
+        return;
+      }
+      const parts = formatParts(settings.format, d, offset, true);
+      const signature = JSON.stringify([settings.format, settings.dateBreak, parts]);
+      if (dateSignatures.get(node) === signature) return;
+      dateSignatures.set(node, signature);
+      const nodes = [];
+      let buffer = "";
+      for (const p of parts) {
+        if (!p.break) { buffer += p.value; continue; }
+        if (buffer) nodes.push(buffer);
+        buffer = "";
+        if (settings.dateBreak === "always") nodes.push(el("br"));
+        else if (settings.dateBreak === "auto") nodes.push(el("wbr"));
+      }
+      if (buffer) nodes.push(buffer);
+      node.replaceChildren(...nodes);
+      node.hidden = !node.textContent && !nodes.some(n => n.nodeName === "BR");
     }
 
     // Rebuild only what the settings decide; tick() then fills in the values.
@@ -253,6 +311,11 @@ const DeskClock = (() => {
       if (!main) return;
       for (const key of ["arrangement", "alignment", "spacing", "faceFont", "faceWeight", "tone"]) {
         main.dataset[key] = settings[key];
+      }
+      for (const key of COLOR_KEYS) {
+        if (settings.colors[key]) main.style.setProperty("--clock-" + key + "-color", settings.colors[key]);
+        else main.style.removeProperty?.("--clock-" + key + "-color");
+        if (main.toggleAttribute) main.toggleAttribute("data-color-" + key, Boolean(settings.colors[key]));
       }
     }
 
@@ -290,9 +353,9 @@ const DeskClock = (() => {
       const parts = faceParts(d, offset);
       renderFace($("clock"), hands, d, parts);
       if (preview?.closest("dialog")?.open && !$("clock-content").hidden) renderFace(preview, previewHands, d, parts);
-      set($("clock-date"), dateText(d, offset));
+      renderDate($("clock-date"), d, offset);
       if (previewSide) {
-        set(previewSide.children[0], dateText(d, offset));
+        renderDate(previewSide.children[0], d, offset);
       }
       const week = [];
       if (settings.week) week.push(fmt(t.weekText, {n: isoWeek(d).week}));
@@ -383,6 +446,30 @@ const DeskClock = (() => {
         select("faceWeight", t.faceWeight, TIME_OPTIONS.faceWeight, t.faceWeights),
         select("tone", t.tone, TIME_OPTIONS.tone, t.tones));
       const option = (key, label, names) => select(key, label, TIME_OPTIONS[key], names);
+      const colorRows = COLOR_KEYS.map(key => {
+        const row = el("div", "clock-color-row");
+        const color = keyed(el("input"), "color-" + key);
+        color.type = "color"; color.value = settings.colors[key] || "#64748b";
+        color.disabled = !settings.colors[key];
+        color.setAttribute("aria-label", t.colorNames[key]);
+        const reset = keyed(el("input"), "color-default-" + key);
+        reset.type = "checkbox"; reset.checked = !settings.colors[key];
+        const update = value => {
+          const colors = {...settings.colors};
+          if (value) colors[key] = value; else delete colors[key];
+          change({colors}, "color-default-" + key);
+        };
+        reset.onchange = () => update(reset.checked ? "" : color.value);
+        color.onchange = () => {
+          const colors = {...settings.colors, [key]: color.value};
+          change({colors});
+        };
+        const label = el("label", "clock-check");
+        reset.setAttribute("aria-label", t.colorNames[key] + " · " + t.colorDefault);
+        label.append(reset, t.colorDefault);
+        row.append(el("span", "", t.colorNames[key]), color, label);
+        return row;
+      });
       const timeNodes = [];
       if (settings.style === "analog") {
         timeNodes.push(grid(option("marks", t.marks, t.markStyles), option("numbers", t.numbers, t.numberStyles)),
@@ -410,9 +497,9 @@ const DeskClock = (() => {
       const dateNodes = [grid(select("date", t.date, DATES, t.dates))];
       if (settings.date === "custom") {
         const input = text("format", t.format, "text", value => {
-          if (parseFormat(value)) change({format: value}, "format"); else error.textContent = t.badFormat;
+          if (parseFormat(value, true)) change({format: value}, "format"); else error.textContent = t.badFormat;
         });
-        dateNodes.push(input, el("p", "muted", t.formatHelp));
+        dateNodes.push(input, el("p", "muted", t.formatHelp), option("dateBreak", t.dateBreak, t.breaks), el("p", "muted", t.breakHelp));
       }
       dateNodes.push(toggle("weekday", t.weekday), toggle("week", t.week), toggle("dayOfYear", t.dayOfYear));
 
@@ -476,7 +563,7 @@ const DeskClock = (() => {
       previewHands = buildFace(preview);
       if (last) {
         renderFace(preview, previewHands, last.d, faceParts(last.d, last.offset));
-        set(previewSide.children[0], dateText(last.d, last.offset));
+        renderDate(previewSide.children[0], last.d, last.offset);
         const details = [];
         if (settings.week) details.push(fmt(t.weekText, {n: isoWeek(last.d).week}));
         if (settings.dayOfYear) details.push(fmt(t.dayText, {n: dayOfYear(last.d)}));
@@ -484,7 +571,7 @@ const DeskClock = (() => {
       }
       box.replaceChildren(
         el("p", "muted", t.note), error,
-        group(t.preview, previewMain), appearance, group(t.timeGroup, ...timeNodes),
+        group(t.preview, previewMain), appearance, group(t.colors, ...colorRows), group(t.timeGroup, ...timeNodes),
         group(t.dateGroup, ...dateNodes),
         group(t.zones, ...zoneHour, ...zoneRows, field(t.zone, zoneInput), list, add),
         group(t.progress, ...bars),

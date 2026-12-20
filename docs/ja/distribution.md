@@ -732,8 +732,9 @@ clean な runner 上の CI には影響しないと考えられる理由につ�
 
 ### desktop installer の既知の制限
 
-- code signing / notarization は未実装です。section 3 自体が記録している
-  standalone binary についての制限と同じです。
+- Desktop の release preflight は自己署名を使用します。信頼された署名と
+  macOS 公証は未対応です。[自己署名ガイド](desktop-signing.md)を参照してください。
+  standalone binary には section 3 の制限が残ります。
 - macOS/Linux の desktop installer build は CI 上に組み込まれていますが、
   この project 自身の（Windows のみの）開発 sandbox では検証していません。
 - 署名付きの自動更新と、上書きインストールの実機検証は改善計画（#2005）で追跡します。

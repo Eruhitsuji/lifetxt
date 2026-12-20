@@ -22455,6 +22455,21 @@ traceability:
         - Rust profile and URL validation tests.
       status: in_review
 
+    - requirement_id: req-desktop-self-signing
+      capability_id: cap-desktop-app-companion-shell
+      task_issue: https://github.com/Eruhitsuji/lifetxt/issues/2178
+      pull_request: https://github.com/Eruhitsuji/lifetxt/pull/2179
+      changed_files_or_scope:
+        - .github/workflows/release-preflight-desktop.yml
+        - .github/workflows/release-preflight.yml
+        - scripts/release_preflight_desktop.py
+        - scripts/desktop_self_signing.ps1
+        - docs/en/desktop-signing.md and docs/ja/desktop-signing.md
+      tests_or_evidence:
+        - tests/test_desktop_self_signing.py
+        - .github/workflows/desktop-security-tests.yml native signing smoke
+      status: in_review
+
     - requirement_id: req-desktop-update-discovery
       capability_id: cap-desktop-app-companion-shell
       epic: https://github.com/Eruhitsuji/lifetxt/issues/2005

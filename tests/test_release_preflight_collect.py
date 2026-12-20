@@ -430,7 +430,16 @@ class PreflightCollectTests(unittest.TestCase):
         for family in actions.FAMILIES:
             self.assertIn("prepare", jobs[family]["needs"])
             self.assertEqual(jobs[family]["permissions"], {"contents": "read"})
-            self.assertNotIn("secrets", jobs[family])
+            if family != "desktop":
+                self.assertNotIn("secrets", jobs[family])
+        signing_secrets = {
+            "desktop_signing_pfx": "${{ secrets.DESKTOP_SIGNING_PFX }}",
+            "desktop_signing_password": "${{ secrets.DESKTOP_SIGNING_PASSWORD }}",
+        }
+        self.assertEqual(jobs["desktop"]["secrets"], signing_secrets)
+        for value in signing_secrets.values():
+            self.assertEqual(raw.count(value), 1)
+            raw = raw.replace(value, "")
         self.assertIn("standalone", jobs["desktop"]["needs"])
         for forbidden in (
             ": write",

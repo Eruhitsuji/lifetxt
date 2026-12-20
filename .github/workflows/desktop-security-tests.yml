@@ -4,6 +4,11 @@ on:
   pull_request:
     paths:
       - 'desktop/src-tauri/**'
+      - 'scripts/desktop_self_signing.ps1'
+      - 'scripts/release_preflight_desktop.py'
+      - 'tests/test_desktop_self_signing.py'
+      - '.github/workflows/release-preflight-desktop.yml'
+      - '.github/workflows/release-preflight.yml'
       - '.github/workflows/desktop-security-tests.yml'
   workflow_dispatch:
 
@@ -33,3 +38,81 @@ jobs:
       - name: Run Rust tests
         working-directory: desktop/src-tauri
         run: cargo test --locked
+
+  signing-smoke:
+    name: Self-signing smoke (${{ matrix.os }})
+    timeout-minutes: 3
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest]
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - name: Test signing configuration
+        run: python -m unittest tests.test_desktop_self_signing
+      - name: Exercise Windows Authenticode on disposable runner
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $password = [guid]::NewGuid().ToString()
+          $secure = ConvertTo-SecureString $password -AsPlainText -Force
+          $cert = New-SelfSignedCertificate -Type CodeSigningCert -Subject "CN=lifetxt CI test" -KeyExportPolicy Exportable -CertStoreLocation Cert:\CurrentUser\My
+          $pfx = Join-Path $env:RUNNER_TEMP "signing-test.pfx"
+          $exe = Join-Path $env:RUNNER_TEMP "signing-test.exe"
+          try {
+            Export-PfxCertificate -Cert $cert -FilePath $pfx -Password $secure | Out-Null
+            Remove-Item "Cert:\CurrentUser\My\$($cert.Thumbprint)" -DeleteKey
+            $env:DESKTOP_SIGNING_PFX = [Convert]::ToBase64String([IO.File]::ReadAllBytes($pfx))
+            $env:DESKTOP_SIGNING_PASSWORD = $password
+            $env:DESKTOP_SIGNING_THUMBPRINT = $cert.Thumbprint
+            Write-Host "Initializing test certificate"
+            ./scripts/desktop_self_signing.ps1 -Mode Initialize
+            Remove-Item Env:DESKTOP_SIGNING_PFX, Env:DESKTOP_SIGNING_PASSWORD
+            $source = Join-Path $env:RUNNER_TEMP "signing-test.cs"
+            [IO.File]::WriteAllText($source, "public class Test { public static void Main() {} }")
+            & "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /target:exe "/out:$exe" $source
+            if ($LASTEXITCODE -ne 0) { throw "Test executable compilation failed." }
+            Write-Host "Signing test executable"
+            $signer = Get-Item "Cert:\CurrentUser\My\$($cert.Thumbprint)"
+            Set-AuthenticodeSignature -FilePath $exe -Certificate $signer -HashAlgorithm SHA256 | Out-Null
+            Write-Host "Verifying test signature"
+            ./scripts/desktop_self_signing.ps1 -Mode Verify -Paths $exe
+            Write-Host "Signature verified"
+            $bytes = [IO.File]::ReadAllBytes($exe)
+            $bytes[0x40] = $bytes[0x40] -bxor 1
+            [IO.File]::WriteAllBytes($exe, $bytes)
+            $rejected = $false
+            try { ./scripts/desktop_self_signing.ps1 -Mode Verify -Paths $exe }
+            catch { $rejected = $true }
+            if (-not $rejected) { throw "Tampered executable was accepted." }
+          } finally {
+            ./scripts/desktop_self_signing.ps1 -Mode Cleanup
+            Remove-Item $pfx, $exe -Force -ErrorAction SilentlyContinue
+          }
+      - name: Exercise macOS ad hoc verification
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          export SIGNING_TEST_ROOT="$RUNNER_TEMP/lifetxt-signing"
+          python - <<'PYTEST'
+          import os, plistlib, shutil
+          from pathlib import Path
+          app = Path(os.environ["SIGNING_TEST_ROOT"]) / "desktop/src-tauri/target/release/bundle/macos/Test.app"
+          binary = app / "Contents/MacOS/Test"
+          binary.parent.mkdir(parents=True)
+          shutil.copy("/usr/bin/true", binary)
+          (app / "Contents/Info.plist").write_bytes(plistlib.dumps({
+              "CFBundleIdentifier": "com.lifetxt.signing-test",
+              "CFBundleExecutable": "Test",
+              "CFBundlePackageType": "APPL",
+          }))
+          PYTEST
+          codesign --force --sign - "$SIGNING_TEST_ROOT/desktop/src-tauri/target/release/bundle/macos/Test.app"
+          python -c 'import os,sys; from pathlib import Path; sys.path.insert(0,"scripts"); from release_preflight_desktop import verify_self_signatures; verify_self_signatures(Path(os.environ["SIGNING_TEST_ROOT"]), "desktop-macos-arm64")'

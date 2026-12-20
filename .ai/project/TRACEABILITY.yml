@@ -22458,6 +22458,7 @@ traceability:
     - requirement_id: req-desktop-self-signing
       capability_id: cap-desktop-app-companion-shell
       task_issue: https://github.com/Eruhitsuji/lifetxt/issues/2178
+      pull_request: https://github.com/Eruhitsuji/lifetxt/pull/2179
       changed_files_or_scope:
         - .github/workflows/release-preflight-desktop.yml
         - .github/workflows/release-preflight.yml

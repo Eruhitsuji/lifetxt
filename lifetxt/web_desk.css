@@ -1959,3 +1959,17 @@ body[data-desk-mode="desktop"] #cols:not([data-flow])
 .clock-main[data-color-hour] .dial .hour { stroke: var(--clock-hour-color); }
 .clock-main[data-color-minute] .dial .minute { stroke: var(--clock-minute-color); }
 .clock-main[data-color-second] .dial .second { stroke: var(--clock-second-color); }
+
+/* High-contrast / forced-colors: keep controls, focus and state visible when
+   the OS replaces author colors (#2177). */
+@media (forced-colors: active) {
+  .go, .mday, .status-card, .next-row, .capture :is(input, textarea, select) { border: 1px solid ButtonText; }
+  .go:disabled { opacity: 1; color: GrayText; border-color: GrayText; }
+  .go-primary, .mday[aria-pressed="true"], .mday[aria-current] { outline: 2px solid Highlight; outline-offset: -2px; }
+  button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible,
+  textarea:focus-visible, .zb:focus-visible, .zone :is(summary, .clickable):focus-visible {
+    outline: 3px solid Highlight; outline-offset: 2px;
+  }
+  .clock-bars .bar { border: 1px solid CanvasText; }
+  .clock-bars b { background: Highlight; forced-color-adjust: none; }
+}

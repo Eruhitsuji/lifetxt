@@ -46,6 +46,15 @@ class DeskPageTests(unittest.TestCase):
         self.assertIn('id="activity-zone"', r.text)
         self.assertIn("renderActivity", r.text)
 
+    def test_stylesheet_supports_forced_colors(self):
+        from pathlib import Path
+
+        css = (Path(__file__).resolve().parents[1] / "lifetxt" / "web_desk.css").read_text(
+            encoding="utf-8"
+        )
+        self.assertIn("@media (forced-colors: active)", css)
+        self.assertIn("Highlight", css)
+
     def test_week_toggle_present(self):
         r = self.client.get("/desk")
         self.assertIn('id="mode-week"', r.text)

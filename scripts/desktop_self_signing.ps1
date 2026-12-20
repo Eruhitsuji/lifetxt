@@ -33,18 +33,7 @@ if ($Mode -eq "Initialize") {
             throw "PFX must contain a currently valid code signing certificate."
         }
         if ($cert.Subject -ne $cert.Issuer) { throw "Expected a self-signed certificate." }
-        # Use certutil's force option to avoid the interactive root trust prompt.
-        # This store exists only on the disposable GitHub-hosted runner.
-        $publicCert = Join-Path $env:RUNNER_TEMP ("lifetxt-" + [guid]::NewGuid() + ".cer")
-        try {
-            [IO.File]::WriteAllBytes($publicCert, $cert.RawData)
-            Write-Host "Adding temporary runner trust"
-            & certutil.exe -f -user -addstore Root $publicCert | Out-Null
-            if ($LASTEXITCODE -ne 0) { throw "Could not trust test certificate on runner." }
-            Write-Host "Temporary runner trust configured"
-        } finally {
-            if (Test-Path $publicCert) { Remove-Item -Force $publicCert }
-        }
+
     } finally {
         if (Test-Path $pfx) { Remove-Item -Force $pfx }
     }
@@ -52,19 +41,68 @@ if ($Mode -eq "Initialize") {
     if ($env:DESKTOP_SIGNING_THUMBPRINT -notmatch '^[0-9A-Fa-f]{40}$' -or -not $Paths) {
         throw "Expected signing thumbprint and files."
     }
+    if (-not ("LifetxtTrust" -as [type])) {
+        Add-Type -TypeDefinition @'
+using System;
+using System.Runtime.InteropServices;
+public static class LifetxtTrust {
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+    struct FileInfo {
+        public uint size;
+        [MarshalAs(UnmanagedType.LPWStr)] public string path;
+        public IntPtr file;
+        public IntPtr subject;
+    }
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+    struct TrustData {
+        public uint size;
+        public IntPtr policy, sip;
+        public uint ui, revocation, choice;
+        public IntPtr file;
+        public uint state;
+        public IntPtr stateData, url;
+        public uint flags, context;
+        public IntPtr signatureSettings;
+    }
+    [DllImport("wintrust.dll", ExactSpelling = true, CharSet = CharSet.Unicode)]
+    static extern int WinVerifyTrust(IntPtr hwnd, ref Guid action, ref TrustData data);
+    public static int Verify(string path) {
+        var file = new FileInfo { size = (uint)Marshal.SizeOf(typeof(FileInfo)), path = path };
+        IntPtr ptr = Marshal.AllocHGlobal(Marshal.SizeOf(typeof(FileInfo)));
+        try {
+            Marshal.StructureToPtr(file, ptr, false);
+            var data = new TrustData {
+                size = (uint)Marshal.SizeOf(typeof(TrustData)),
+                ui = 2, revocation = 0, choice = 1, file = ptr,
+                flags = 0x1000 | 0x10
+            };
+            var action = new Guid("00AAC56B-CD44-11d0-8CC2-00C04FC295EE");
+            return WinVerifyTrust(IntPtr.Zero, ref action, ref data);
+        } finally {
+            Marshal.DestroyStructure(ptr, typeof(FileInfo));
+            Marshal.FreeHGlobal(ptr);
+        }
+    }
+}
+'@
+    }
     foreach ($path in $Paths) {
+        $result = [LifetxtTrust]::Verify($path)
+        # An untrusted root is expected for this self-signed certificate.
+        # All other trust failures, including bad file digests, are rejected.
+        if ($result -ne 0 -and $result -ne -2146762487) {
+            throw "Authenticode verification failed for $path (WinVerifyTrust $result)."
+        }
         $signature = Get-AuthenticodeSignature -LiteralPath $path
-        if ($signature.Status -ne "Valid" -or
+        if (-not $signature.SignerCertificate -or
             $signature.SignerCertificate.Thumbprint -ne $env:DESKTOP_SIGNING_THUMBPRINT) {
-            throw "Authenticode verification failed for $path ($($signature.Status))."
+            throw "Authenticode signer mismatch for $path."
         }
     }
 } else {
     if ($env:DESKTOP_SIGNING_THUMBPRINT -match '^[0-9A-Fa-f]{40}$') {
         $thumb = $env:DESKTOP_SIGNING_THUMBPRINT
-        $rootPath = "Cert:\CurrentUser\Root\$thumb"
         $myPath = "Cert:\CurrentUser\My\$thumb"
-        if (Test-Path $rootPath) { Remove-Item $rootPath -Force }
         if (Test-Path $myPath) { Remove-Item $myPath -DeleteKey -Force }
     }
 }

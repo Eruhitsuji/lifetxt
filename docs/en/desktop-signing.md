@@ -27,8 +27,8 @@ Export-PfxCertificate -Cert $cert -FilePath $pfx -Password $password | Out-Null
 Keep an encrypted backup in secure storage and delete the temporary PFX.
 Never commit private keys or passwords. Rotate the certificate on expiry or
 compromise and communicate the new public fingerprint. Preflight stops if
-secrets are missing or verification fails. The disposable runner temporarily
-trusts the certificate for verification and removes it at the end.
+secrets are missing or verification fails. The disposable runner checks the Authenticode file digest and signer
+without adding a trusted root, and removes its imported private key at the end.
 
 ## User verification
 

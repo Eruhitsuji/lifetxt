@@ -85,6 +85,13 @@ jobs:
             Write-Host "Verifying test signature"
             ./scripts/desktop_self_signing.ps1 -Mode Verify -Paths $exe
             Write-Host "Signature verified"
+            $bytes = [IO.File]::ReadAllBytes($exe)
+            $bytes[0x40] = $bytes[0x40] -bxor 1
+            [IO.File]::WriteAllBytes($exe, $bytes)
+            $rejected = $false
+            try { ./scripts/desktop_self_signing.ps1 -Mode Verify -Paths $exe }
+            catch { $rejected = $true }
+            if (-not $rejected) { throw "Tampered executable was accepted." }
           } finally {
             ./scripts/desktop_self_signing.ps1 -Mode Cleanup
             Remove-Item $pfx, $exe -Force -ErrorAction SilentlyContinue

@@ -10,7 +10,7 @@ const DeskClock = (() => {
       spacing: "Spacing", spacings: {auto: "Automatic", tight: "Tight", normal: "Normal", wide: "Wide"},
       faceFont: "Clock font", faceFonts: {auto: "Default", system: "System sans", mono: "Monospace", serif: "Serif"},
       faceWeight: "Clock weight", faceWeights: {auto: "Default", normal: "Normal", medium: "Medium", bold: "Bold"},
-      colors: "Individual colors", colorNames: {hour: "Hours", minute: "Minutes", second: "Seconds", separator: "Separators", period: "AM/PM"}, colorDefault: "Use default color", dateBreak: "Date line breaks", breaks: {auto: "Wrap when needed", always: "Always break", never: "Keep on one line"}, breakHelp: "Use | for a suggested line break in the custom date format. Use [|] for a literal pipe.",
+      colors: "Individual colors", colorNames: {hour: "Hours", minute: "Minutes", second: "Seconds", separator: "Separators", period: "AM/PM"}, colorDefault: "Use default color", dateBreak: "Date line breaks", breaks: {auto: "Wrap when needed", always: "Always break", never: "Keep on one line"}, breakHelp: "Use | for a space or line break, for example YYYY-MM-DD|ddd. Use [|] for a literal pipe.",
       tone: "Clock color", tones: {auto: "Default", accent: "Accent", green: "Green", amber: "Amber"},
       hour: "Hour format", hours: {"24": "24-hour", "12": "12-hour"}, seconds: "Show seconds", date: "Date format",
       timeGroup: "Time display", preview: "Preview", timeMode: "Time format", timeModes: {standard: "Standard", custom: "Custom"},
@@ -34,7 +34,7 @@ const DeskClock = (() => {
       spacing: "余白", spacings: {auto: "自動", tight: "狭い", normal: "標準", wide: "広い"},
       faceFont: "時計の書体", faceFonts: {auto: "標準", system: "システムのゴシック", mono: "等幅", serif: "明朝・セリフ"},
       faceWeight: "時計の文字の太さ", faceWeights: {auto: "標準", normal: "細め", medium: "中", bold: "太字"},
-      colors: "部分別の色", colorNames: {hour: "時", minute: "分", second: "秒", separator: "区切り", period: "午前・午後"}, colorDefault: "標準の色を使う", dateBreak: "日付の改行", breaks: {auto: "必要に応じて改行", always: "常に改行", never: "改行しない"}, breakHelp: "自由書式で | を改行候補に指定します。文字としての | は [|] と記入します。",
+      colors: "部分別の色", colorNames: {hour: "時", minute: "分", second: "秒", separator: "区切り", period: "午前・午後"}, colorDefault: "標準の色を使う", dateBreak: "日付の改行", breaks: {auto: "必要に応じて改行", always: "常に改行", never: "改行しない"}, breakHelp: "YYYY-MM-DD|ddd のように | で空白または改行を指定します。文字としての | は [|] と記入します。",
       tone: "時計の色", tones: {auto: "標準", accent: "アクセント", green: "緑", amber: "琥珀色"},
       hour: "時刻の形式", hours: {"24": "24時間", "12": "12時間"}, seconds: "秒を表示する", date: "日付の形式",
       timeGroup: "時刻の表示", preview: "プレビュー", timeMode: "表示書式", timeModes: {standard: "標準", custom: "自由書式"},
@@ -178,7 +178,7 @@ const DeskClock = (() => {
       const weekday = settings.weekday ? {weekday: "short"} : {};
       if (settings.date === "none") return "";
       if (settings.date === "custom") return formatParts(settings.format, d, offset, true)
-        .map(p => p.break ? (settings.dateBreak === "always" ? "\n" : "") : p.value).join("");
+        .map(p => p.break ? (settings.dateBreak === "always" ? "\n" : " ") : p.value).join("");
       if (settings.date === "iso") return d.toISOString().slice(0, 10) + (settings.weekday ? " " + intl(d, {weekday: "short"}) : "");
       return intl(d, {...(settings.date === "long" ? {year: "numeric"} : {}), month: "long", day: "numeric", ...weekday});
     }
@@ -296,10 +296,18 @@ const DeskClock = (() => {
       let buffer = "";
       for (const p of parts) {
         if (!p.break) { buffer += p.value; continue; }
-        if (buffer) nodes.push(buffer);
-        buffer = "";
-        if (settings.dateBreak === "always") nodes.push(el("br"));
-        else if (settings.dateBreak === "auto") nodes.push(el("wbr"));
+        if (settings.dateBreak === "always") {
+          if (buffer) nodes.push(buffer);
+          buffer = "";
+          nodes.push(el("br"));
+        } else {
+          buffer += " ";
+          if (settings.dateBreak === "auto") {
+            nodes.push(buffer);
+            buffer = "";
+            nodes.push(el("wbr"));
+          }
+        }
       }
       if (buffer) nodes.push(buffer);
       node.replaceChildren(...nodes);

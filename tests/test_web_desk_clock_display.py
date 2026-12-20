@@ -47,7 +47,8 @@ assert.equal(nodes.get("clock-date").children[1].tagName, "wbr");
 assert.equal(nodes.get("clock").children[0].className, "clock-part-hour");
 view.applySettings({...settings, dateBreak: "never", colors: {}});
 view.render(d, d.getTime(), 0);
-assert.equal(nodes.get("clock-date").children.length, 2);
+assert.equal(nodes.get("clock-date").children.length, 1);
+assert.match(nodes.get("clock-date").textContent, /2026-12-20 Sun \|/);
 assert.equal(nodes.get("clock-zone").main.style["--clock-hour-color"], undefined);
 """
         result = subprocess.run(

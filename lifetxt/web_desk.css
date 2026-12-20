@@ -1955,3 +1955,7 @@ body[data-desk-mode="desktop"] #cols:not([data-flow])
   color: var(--clock-period-color);
   opacity: 1;
 }
+
+.clock-main[data-color-hour] .dial .hour { stroke: var(--clock-hour-color); }
+.clock-main[data-color-minute] .dial .minute { stroke: var(--clock-minute-color); }
+.clock-main[data-color-second] .dial .second { stroke: var(--clock-second-color); }

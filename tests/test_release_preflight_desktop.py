@@ -95,6 +95,42 @@ class DesktopPreflightTests(unittest.TestCase):
             self.candidate, report, self.payload, self.artifact, self.target
         )
 
+    def test_windows_signatures_verify_distributed_files_after_tauri_restore(self):
+        target = "desktop-windows-x86_64"
+        release = self.work / "desktop/src-tauri/target/release"
+        app = release / "lifetxt_desktop.exe"
+        app.parent.mkdir(parents=True, exist_ok=True)
+        app.write_bytes(b"unsigned restored intermediate")
+        runtime = desktop.runtime_path(self.work, target)
+        runtime.write_bytes(b"signed core")
+        bundle = release / "bundle"
+        installer = bundle / "setup.exe"
+        installer.write_bytes(b"signed installer")
+        with patch.object(desktop.subprocess, "run") as run:
+            desktop.verify_self_signatures(self.work, target)
+        self.assertEqual(
+            [call.args[0][-1] for call in run.call_args_list],
+            [str(runtime), str(installer)],
+        )
+
+    def test_windows_signature_verification_fails_closed(self):
+        target = "desktop-windows-x86_64"
+        release = self.work / "desktop/src-tauri/target/release"
+        release.mkdir(parents=True, exist_ok=True)
+        (release / "lifetxt_desktop.exe").write_bytes(b"intermediate")
+        with self.assertRaisesRegex(ValueError, "missing signed Windows files"):
+            desktop.verify_self_signatures(self.work, target)
+        runtime = desktop.runtime_path(self.work, target)
+        runtime.write_bytes(b"core")
+        bundle = release / "bundle"
+        bundle.mkdir(parents=True, exist_ok=True)
+        (bundle / "setup.exe").write_bytes(b"installer")
+        with patch.object(
+            desktop.subprocess, "run", side_effect=subprocess.CalledProcessError(1, "pwsh")
+        ):
+            with self.assertRaises(subprocess.CalledProcessError):
+                desktop.verify_self_signatures(self.work, target)
+
     def test_public_name_preserved_via_safe_payload_alias(self):
         self.assertEqual(
             self.installers,

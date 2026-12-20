@@ -51,20 +51,33 @@ class DesktopSigningTests(unittest.TestCase):
             ):
                 desktop.verify_self_signatures(work, "desktop-macos-arm64")
 
-    def test_windows_verifies_app_and_each_installer(self):
+    def test_windows_verifies_app_core_and_each_installer(self):
         with tempfile.TemporaryDirectory() as tmp:
             work = Path(tmp)
             release = work / "desktop/src-tauri/target/release"
             (release / "bundle/nsis").mkdir(parents=True)
             (release / "bundle/msi").mkdir(parents=True)
-            for path in (release / "lifetxt_desktop.exe",
-                         release / "bundle/nsis/setup.exe",
-                         release / "bundle/msi/setup.msi"):
+            runtime = desktop.runtime_path(work, "desktop-windows-x86_64")
+            runtime.parent.mkdir(parents=True)
+            paths = [
+                release / "lifetxt_desktop.exe",
+                runtime,
+                release / "bundle/msi/setup.msi",
+                release / "bundle/nsis/setup.exe",
+            ]
+            for path in paths:
                 path.touch()
             with patch.object(desktop.subprocess, "run") as run:
                 desktop.verify_self_signatures(work, "desktop-windows-x86_64")
-            self.assertEqual(run.call_count, 3)
+            self.assertEqual(run.call_count, len(paths))
+            self.assertEqual(
+                [call.args[0][-1] for call in run.call_args_list],
+                [str(path) for path in paths],
+            )
             self.assertTrue(all(call.kwargs["check"] for call in run.call_args_list))
+            runtime.unlink()
+            with self.assertRaisesRegex(ValueError, "missing signed Windows files"):
+                desktop.verify_self_signatures(work, "desktop-windows-x86_64")
 
 
 if __name__ == "__main__":

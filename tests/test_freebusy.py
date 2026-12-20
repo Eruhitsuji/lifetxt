@@ -155,7 +155,7 @@ class TimedAndAllDayTests(unittest.TestCase):
             include_all_day=True,
         )
         self.assertEqual(1, len(result["busy"]))
-        self.assertEqual([], result["free"])
+        self.assertEqual("2026-08-22T23:59:59", result["busy"][0]["end"])
 
 
 class ZeroDurationInstantTests(unittest.TestCase):

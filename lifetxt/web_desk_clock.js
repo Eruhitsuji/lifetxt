@@ -56,7 +56,7 @@ const DeskClock = (() => {
   const STYLES = ["digital", "large", "analog"], SIZES = ["s", "m", "l", "xl"], SCALE = {s: .75, m: 1, l: 1.3, xl: 1.65};
   const DATES = ["standard", "long", "iso", "none", "custom"], BARS = ["day", "week", "month", "quarter", "year"], MAX_ZONES = 6, MAX_COUNTDOWNS = 6;
   const TIME_OPTIONS = {
-    timeMode: ["standard", "custom"], hourPadding: ["auto", "show", "hide"], secondStyle: ["small", "inline"],
+    dateBreak: ["auto", "always", "never"], timeMode: ["standard", "custom"], hourPadding: ["auto", "show", "hide"], secondStyle: ["small", "inline"],
     arrangement: ["auto", "row", "stack", "reverse"], alignment: ["auto", "start", "center", "end"],
     spacing: ["auto", "tight", "normal", "wide"], faceFont: ["auto", "system", "mono", "serif"],
     faceWeight: ["auto", "normal", "medium", "bold"], tone: ["auto", "accent", "green", "amber"],
@@ -112,7 +112,6 @@ const DeskClock = (() => {
     for (const [key, options] of Object.entries(TIME_OPTIONS)) pick(key, x => options.includes(x));
     pick("timeFormat", validTimeFormat);
     pick("date", x => DATES.includes(x)); pick("format", x => Boolean(parseFormat(x, true)));
-    pick("dateBreak", x => ["auto", "always", "never"].includes(x));
     for (const key of COLOR_KEYS) {
       const color = v.colors?.[key];
       if (typeof color === "string" && /^#[0-9a-fA-F]{6}$/.test(color)) out.colors[key] = color.toLowerCase();
@@ -470,7 +469,7 @@ const DeskClock = (() => {
         reset.onchange = () => update(reset.checked ? "" : color.value);
         color.onchange = () => {
           const colors = {...settings.colors, [key]: color.value};
-          change({colors});
+          change({colors}, "color-" + key);
         };
         const label = el("label", "clock-check");
         reset.setAttribute("aria-label", t.colorNames[key] + " · " + t.colorDefault);

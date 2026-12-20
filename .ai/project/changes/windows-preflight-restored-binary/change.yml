@@ -1,0 +1,29 @@
+schema_version: 1
+change:
+  id: windows-preflight-restored-binary
+  title: Verify distributed Windows files after Tauri bundling
+  status: in_review
+  change_type: Operations
+  assurance_level: High
+  owner: Eruhitsuji
+  accountable_owner: Eruhitsuji
+  related_issue: https://github.com/Eruhitsuji/lifetxt/issues/2188
+  related_pull_request: https://github.com/Eruhitsuji/lifetxt/pull/2189
+  base_commit: eb66ee058ef7823279e78511b3517d99d223abec
+scope:
+  in_scope:
+  - Windows Desktop preflight signature verification and regression tests
+  out_of_scope:
+  - Signing policy, credentials, installer generation and publication
+  write_scope:
+  - scripts/release_preflight_desktop.py
+  - tests/test_release_preflight_desktop.py
+  - tests/test_desktop_self_signing.py
+  - .ai/project/TRACEABILITY.yml
+  - .ai/project/changes/windows-preflight-restored-binary/**
+  forbidden_scope:
+  - .ai/managed/**
+human_approvals_required:
+- Implementation and integration review
+- Merge Authority approval
+- Separate run-specific Release Authority approval

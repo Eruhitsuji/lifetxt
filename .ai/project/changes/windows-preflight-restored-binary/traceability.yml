@@ -1,0 +1,12 @@
+schema_version: 1
+links:
+- requirement_id: req-desktop-restored-binary-preflight
+  capability_id: cap-stable-release-governance
+  task_issue: https://github.com/Eruhitsuji/lifetxt/issues/2188
+  pull_request: https://github.com/Eruhitsuji/lifetxt/pull/2189
+  tests_or_evidence:
+  - tests/test_release_preflight_desktop.py
+  - tests/test_desktop_self_signing.py
+  status: in_review
+gaps:
+- Native Windows preflight requires a successful post-merge run.

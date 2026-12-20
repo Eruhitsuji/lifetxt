@@ -382,7 +382,9 @@ def verify_self_signatures(work, target):
             "missing signed Windows files",
         )
         script = Path(__file__).resolve().with_name("desktop_self_signing.ps1")
-        for path in [app, runtime, *installers]:
+        # Tauri restores the unsigned main executable after bundling.
+        # Verify the distributed installers and bundled Core instead.
+        for path in [runtime, *installers]:
             subprocess.run(
                 [
                     "pwsh", "-NoProfile", "-NonInteractive", "-File", str(script),

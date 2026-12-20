@@ -1,0 +1,19 @@
+schema_version: 1
+verification:
+  checks:
+  - type: local_tests
+    result: 25 focused Desktop preflight, PE and signing tests passed in an isolated copy.
+    status: passed
+  - type: integration
+    result: PR CI and post-merge native preflight pending.
+    status: not_run
+  reviews:
+  - reviewer: Implementation review
+    result: Pending
+  - reviewer: Integration review
+    result: Pending
+  - reviewer: Merge Authority
+    result: Pending
+release_evidence:
+  publication: not_run
+  recovery: Revert before publication if necessary.

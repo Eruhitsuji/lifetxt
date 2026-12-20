@@ -41,7 +41,7 @@ jobs:
 
   signing-smoke:
     name: Self-signing smoke (${{ matrix.os }})
-    timeout-minutes: 10
+    timeout-minutes: 3
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false

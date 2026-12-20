@@ -2096,3 +2096,8 @@ Choose **Desk → Settings → Screen layout → Preset → Quests** for progres
 Open item details in place from quests, goal tasks and area records. Desk uses its existing detail dialog and offers editing when permitted. The Quest page shows a read-only detail dialog with a link to the full interface. Links also support opening in a new tab.
 
 Open Quests from Top → Features → Review your activity. The Quest page links back to Top. The Desk toolbar omits the Quest link; quest widgets retain their link to settings.
+
+
+### Desk: Next action, Today's flow, Free time
+
+The Desk offers three optional widgets: `nextaction` (the top next action with one-tap start/complete), `todayflow` (read-only Daily Flow for today) and `freeband` (free intervals from the read-only `GET /api/freebusy`). All-day (date-only) events never reduce free time. Creating an event from a free slot now records a normal open `[ ]` status.

@@ -153,6 +153,13 @@ def _item_occurrences(item, range_start, range_end):
     for match in item_time_matches(item, range_start, range_end):
         if match["key"] not in BUSY_MATCH_KEYS:
             continue
+        if "T" not in str(match["start"]) or (
+            str(match["start"]).endswith("T00:00")
+            and str(match.get("end") or "").endswith("T23:59:59")
+        ):
+            # Date-only (all-day) matches mark a day, not occupied time
+            # (holidays, birthdays); they never make the day "busy".
+            continue
         start = _naive(parse_datetime(match["start"]))
         if start is None:
             continue

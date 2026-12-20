@@ -41,6 +41,7 @@ jobs:
 
   signing-smoke:
     name: Self-signing smoke (${{ matrix.os }})
+    timeout-minutes: 10
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
@@ -71,12 +72,19 @@ jobs:
             $env:DESKTOP_SIGNING_PFX = [Convert]::ToBase64String([IO.File]::ReadAllBytes($pfx))
             $env:DESKTOP_SIGNING_PASSWORD = $password
             $env:DESKTOP_SIGNING_THUMBPRINT = $cert.Thumbprint
+            Write-Host "Initializing test certificate"
             ./scripts/desktop_self_signing.ps1 -Mode Initialize
             Remove-Item Env:DESKTOP_SIGNING_PFX, Env:DESKTOP_SIGNING_PASSWORD
-            Copy-Item "$env:WINDIR\System32\where.exe" $exe
+            $source = Join-Path $env:RUNNER_TEMP "signing-test.cs"
+            [IO.File]::WriteAllText($source, "public class Test { public static void Main() {} }")
+            & "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /target:exe "/out:$exe" $source
+            if ($LASTEXITCODE -ne 0) { throw "Test executable compilation failed." }
+            Write-Host "Signing test executable"
             $signer = Get-Item "Cert:\CurrentUser\My\$($cert.Thumbprint)"
             Set-AuthenticodeSignature -FilePath $exe -Certificate $signer -HashAlgorithm SHA256 | Out-Null
+            Write-Host "Verifying test signature"
             ./scripts/desktop_self_signing.ps1 -Mode Verify -Paths $exe
+            Write-Host "Signature verified"
           } finally {
             ./scripts/desktop_self_signing.ps1 -Mode Cleanup
             Remove-Item $pfx, $exe -Force -ErrorAction SilentlyContinue

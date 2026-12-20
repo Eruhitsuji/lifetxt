@@ -1089,7 +1089,7 @@
   function freeSlots(events, day, earliest = 0) {
     const minute = stamp => Number(stamp.slice(11, 13)) * 60 + Number(stamp.slice(14, 16));
     const endMinute = stamp => minute(stamp) + (Number(stamp.slice(17, 19)) > 0 ? 1 : 0);
-    const ranges = events.filter(event => event.kind === "E" && !event.allDay && event.record.status !== "[-]" && calendarBusyKeys.has(event.key)).map(event => [
+    const ranges = events.filter(event => event.kind === "E" && event.key !== "on" && event.record.status !== "[-]" && calendarBusyKeys.has(event.key)).map(event => [
       event.start.slice(0, 10) < day ? 0 : minute(event.start),
       event.end.slice(0, 10) > day ? 1440 : endMinute(event.end),
     ]).sort((a, b) => a[0] - b[0]);
@@ -2823,7 +2823,8 @@
         } else if (!calendarScheduleKeys.has(match.key) && match.key !== "due") continue;
         if (match.key === "on" && matches.some(m => m.key === "at" && m.start &&
           deskWallStamp(m.start, offset, formatter).slice(0, 10) === match.start.slice(0, 10))) continue;
-        const allDay = match.key === "on" || !clockPart(match.start);
+        const allDay = match.key === "on" || !clockPart(match.start) ||
+          (clockPart(match.start) === "00:00" && match.end?.slice(11, 19) === "23:59:59");
         const start = clockPart(match.start) ? deskWallStamp(match.start, offset, formatter) : match.start.slice(0, 10) + "T00:00:00";
         const end = match.end ? (clockPart(match.end) ? deskWallStamp(match.end, offset, formatter) : addDays(match.end.slice(0, 10), 1) + "T00:00:00")
           : allDay ? addDays(start.slice(0, 10), 1) + "T00:00:00" : start;

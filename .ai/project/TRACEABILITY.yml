@@ -2,6 +2,15 @@ schema_version: 1
 
 traceability:
   chains:
+    - requirement_id: req-desktop-signed-core-preflight
+      capability_id: cap-stable-release-governance
+      task_issue: https://github.com/Eruhitsuji/lifetxt/issues/2186
+      pull_request: https://github.com/Eruhitsuji/lifetxt/pull/PENDING_PR
+      changed_files_or_scope:
+        - scripts/release_preflight_desktop.py; scripts/release_preflight_pe.py
+      tests_or_evidence:
+        - tests/test_release_preflight_pe.py; tests/test_release_preflight_desktop.py
+      status: in_review
     - requirement_id: req-release-v1-0-5-6
       capability_id: cap-stable-release-governance
       task_issue: https://github.com/Eruhitsuji/lifetxt/issues/2184

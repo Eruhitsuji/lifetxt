@@ -1,6 +1,7 @@
 """Stage Desktop Core, build native bundles, and bind non-public evidence."""
 
 import argparse
+import hashlib
 import importlib.metadata
 import json
 import os
@@ -14,6 +15,7 @@ from pathlib import Path
 
 import release_preflight_core as core
 import release_preflight_proof as proof
+import release_preflight_pe as pe
 import release_preflight_standalone as standalone
 
 TARGETS = {
@@ -263,7 +265,7 @@ def installer_format(path, target):
     return suffix
 
 
-def collect(work, payload, target):
+def collect(work, payload, target, staged_runtime=None):
     proof.require(not payload.exists(), "Desktop payload must be fresh")
     bundle = work / "desktop/src-tauri/target/release/bundle"
     found = sorted(
@@ -287,7 +289,10 @@ def collect(work, payload, target):
     alias = (
         "bundled-core.exe" if target.startswith("desktop-windows-") else "bundled-core"
     )
-    shutil.copy2(runtime_path(work, target), payload / alias)
+    if staged_runtime is None:
+        shutil.copy2(runtime_path(work, target), payload / alias)
+    else:
+        (payload / alias).write_bytes(staged_runtime)
     return rows
 
 
@@ -373,7 +378,7 @@ def verify_self_signatures(work, target):
         )
         proof.require(app.is_file() and bool(installers), "missing signed Windows files")
         script = Path(__file__).resolve().with_name("desktop_self_signing.ps1")
-        for path in [app, *installers]:
+        for path in [app, runtime_path(work, target), *installers]:
             subprocess.run(
                 [
                     "pwsh", "-NoProfile", "-NonInteractive", "-File", str(script),
@@ -420,6 +425,11 @@ def bundle(
         and proof.file_digest(runtime_path(work, target)) == row["runtime_sha256"],
         "Desktop stage changed before bundle",
     )
+    staged_runtime = None
+    if target == "desktop-windows-x86_64":
+        staged_runtime = runtime_path(work, target).read_bytes()
+        proof.require(hashlib.sha256(staged_runtime).hexdigest() == row["runtime_sha256"],
+                      "Desktop stage changed before bundle")
     # A cold native Rust/Tauri build can exceed the shared 10-minute CLI bound.
     config = signing_config(target, os.environ)
     command = ["cargo", "tauri", "build"]
@@ -431,13 +441,15 @@ def bundle(
         check=True,
         timeout=1800,
     )
-    proof.require(
-        validate_work(candidate, work, target) == row["metadata"]
-        and proof.file_digest(runtime_path(work, target)) == row["runtime_sha256"],
-        "Desktop stage changed during bundle",
-    )
+    proof.require(validate_work(candidate, work, target) == row["metadata"],
+                  "Desktop stage changed during bundle")
+    if staged_runtime is not None:
+        pe.verify_signed_copy(staged_runtime, runtime_path(work, target).read_bytes())
+    else:
+        proof.require(proof.file_digest(runtime_path(work, target)) == row["runtime_sha256"],
+                      "Desktop stage changed during bundle")
     verify_self_signatures(work, target)
-    installers = collect(work, payload, target)
+    installers = collect(work, payload, target, staged_runtime)
     runtime = (
         "bundled-core.exe" if target.startswith("desktop-windows-") else "bundled-core"
     )

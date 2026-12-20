@@ -20,7 +20,12 @@ if ($Mode -eq "Initialize") {
         if (@($cert).Count -ne 1 -or -not $cert.HasPrivateKey) {
             throw "PFX must contain exactly one signing certificate with a private key."
         }
-        $eku = @($cert.EnhancedKeyUsageList | ForEach-Object { $_.ObjectId.Value })
+        $extension = $cert.Extensions | Where-Object { $_.Oid.Value -eq "2.5.29.37" }
+        $eku = @()
+        if ($extension) {
+            $usage = [Security.Cryptography.X509Certificates.X509EnhancedKeyUsageExtension]::new($extension, $extension.Critical)
+            $eku = @($usage.EnhancedKeyUsages | ForEach-Object { $_.Value })
+        }
         if ($eku -notcontains "1.3.6.1.5.5.7.3.3" -or
             $cert.NotBefore -gt (Get-Date) -or $cert.NotAfter -le (Get-Date)) {
             throw "PFX must contain a currently valid code signing certificate."

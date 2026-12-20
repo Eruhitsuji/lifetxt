@@ -3,7 +3,7 @@ links:
 - requirement_id: req-release-v1-0-5-5
   capability_id: cap-stable-release-governance
   task_issue: https://github.com/Eruhitsuji/lifetxt/issues/2171
-  pull_request: https://github.com/Eruhitsuji/lifetxt/pull/PENDING_PR
+  pull_request: https://github.com/Eruhitsuji/lifetxt/pull/2172
   tests_or_evidence:
   - Metadata parity, clean wheel install, and traceability gate.
   - Strict release policy, CLI safety release gate and release documentation validation.

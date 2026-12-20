@@ -205,7 +205,10 @@ def occupancy(items, date, start, end, zone, limits, ref, diagnostic):
         or spans * (spans - 1) // 2 > limits["conflicts"]
     ):
         return None, diagnostics + [diagnostic("limit_exceeded", effect="block")]
-    result = compute_freebusy(normalized, wall(start, zone), wall(end, zone))
+    # Daily Flow certifies conservative occupancy, including all-day events.
+    result = compute_freebusy(
+        normalized, wall(start, zone), wall(end, zone), include_all_day=True
+    )
     for row in result["busy"] + result["instants"]:
         original = originals[(row["item"]["source"], row["item"]["line"])]
         row["item"] = ref(original)

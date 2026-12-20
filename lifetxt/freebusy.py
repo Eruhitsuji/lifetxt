@@ -136,7 +136,7 @@ def _value_diagnostics(item):
     return diags
 
 
-def _item_occurrences(item, range_start, range_end):
+def _item_occurrences(item, range_start, range_end, include_all_day=False):
     """Return (busy, instants) for one item's matches within the window.
 
     busy: list of (start, end, key) with end > start, already clipped to
@@ -153,12 +153,8 @@ def _item_occurrences(item, range_start, range_end):
     for match in item_time_matches(item, range_start, range_end):
         if match["key"] not in BUSY_MATCH_KEYS:
             continue
-        if "T" not in str(match["start"]) or (
-            str(match["start"]).endswith("T00:00")
-            and str(match.get("end") or "").endswith("T23:59:59")
-        ):
-            # Date-only (all-day) matches mark a day, not occupied time
-            # (holidays, birthdays); they never make the day "busy".
+        if match["key"] == "on" and not include_all_day:
+            # An authored date marks a day without reserving its time.
             continue
         start = _naive(parse_datetime(match["start"]))
         if start is None:
@@ -275,6 +271,8 @@ def compute_freebusy(
     range_start,
     range_end,
     day_window=None,
+    *,
+    include_all_day=False,
 ):
     """Free/busy report for ``items`` within ``[range_start, range_end)``.
 
@@ -283,6 +281,7 @@ def compute_freebusy(
     that daily window on every day the range spans (e.g. only report free
     time during working hours). Busy intervals and conflicts are always
     reported for the full range regardless of ``day_window``.
+    Set ``include_all_day`` to retain conservative occupancy for date-only items.
     """
     range_start = _naive(range_start)
     range_end = _naive(range_end)
@@ -316,7 +315,7 @@ def compute_freebusy(
                 )
             )
             continue
-        busy, instants = _item_occurrences(item, range_start, range_end)
+        busy, instants = _item_occurrences(item, range_start, range_end, include_all_day)
         ref = _ref(item)
         for start, end, key in busy:
             busy_entries.append(

@@ -1,0 +1,10 @@
+schema_version: 1
+requirements:
+- id: req-desktop-restored-binary-preflight
+  kind: MODIFIED
+  statement: Verify signed distributed Windows artifacts after Tauri restores its intermediate executable.
+  acceptance_criteria:
+  - Verify the bundled Core and every installer with the existing Authenticode verifier.
+  - Require the intermediate executable to exist without requiring its restored bytes to be signed.
+  - Reject missing files and propagate verification failures.
+  - Preserve existing Core byte and provenance checks.

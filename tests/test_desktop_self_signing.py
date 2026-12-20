@@ -51,7 +51,7 @@ class DesktopSigningTests(unittest.TestCase):
             ):
                 desktop.verify_self_signatures(work, "desktop-macos-arm64")
 
-    def test_windows_verifies_app_core_and_each_installer(self):
+    def test_windows_verifies_core_and_each_installer(self):
         with tempfile.TemporaryDirectory() as tmp:
             work = Path(tmp)
             release = work / "desktop/src-tauri/target/release"
@@ -59,8 +59,8 @@ class DesktopSigningTests(unittest.TestCase):
             (release / "bundle/msi").mkdir(parents=True)
             runtime = desktop.runtime_path(work, "desktop-windows-x86_64")
             runtime.parent.mkdir(parents=True)
+            (release / "lifetxt_desktop.exe").touch()  # Tauri restores this unsigned file.
             paths = [
-                release / "lifetxt_desktop.exe",
                 runtime,
                 release / "bundle/msi/setup.msi",
                 release / "bundle/nsis/setup.exe",

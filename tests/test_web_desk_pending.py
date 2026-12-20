@@ -336,6 +336,9 @@ assert.deepEqual(freeSlots([
 ], day, 500), [[541, 571], [720, 750]]);
 assert.deepEqual(freeSlots([
   {kind: "E", key: "from/to", record: {status: "[N]"}, allDay: true, start: day + "T00:00:00", end: day + "T23:59:59"},
+], day), [[0, 30]]);
+assert.deepEqual(freeSlots([
+  {kind: "E", key: "from/to", record: {status: "[ ]"}, allDay: false, start: day + "T00:00:00", end: day + "T23:59:59"},
 ], day), []);
 assert.deepEqual(freeSlots([], day, 1430), []);
 assert.deepEqual(freeSlots([], day, 1398), [[1410, 1440]]);

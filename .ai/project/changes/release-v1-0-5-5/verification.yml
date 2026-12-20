@@ -1,0 +1,26 @@
+schema_version: 1
+verification:
+  checks:
+  - type: baseline
+    result: Main 3b859cd7f7312c5f4fe656ce2cab13efb8897693 passed push CI (run 50558497556).
+    status: passed
+  - type: local_tests
+    result: 42 focused import, version, Mini/Desktop, policy CLI, traceability and change-package tests passed.
+    status: passed
+  - type: policy_and_docs
+    result: Strict release policy, CLI safety release gate, release docs and tag parity passed. Wheel and sdist built and installed in clean Python 3.12 environments, reporting 1.0.5.5.
+    status: passed
+  - type: packaging
+    result: Wheel and sdist clean-install CLI version 1.0.5.5 passed.
+    status: passed
+  - type: integration
+    result: PR CI, exact-source main CI and 14-target preflight are pending.
+    status: not_run
+  reviews:
+  - reviewer: Independent audit and Merge Authority
+    result: pending
+  - reviewer: Release Authority
+    result: pending
+release_evidence:
+  publication: not_run
+  recovery: Revert unpublished preparation or follow immutable retry and correction rules after publication.

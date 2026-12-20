@@ -520,6 +520,16 @@
   });
   Object.assign(t.blockNames, {mood: t.moodTrend, matrix: t.matrixTitle, balance: t.balanceTitle,
     focushistory: t.focusHistoryTitle, lifecalendar: t.lifeCalendarTitle, relations: t.relationsTitle, activity: t.activityTitle});
+  Object.assign(t, lang === "ja" ? {
+    nextActionTitle: "次の一手", nextActionEmpty: "次に着手できるタスクはありません。", startTask: "開始", nextActionStarted: "進行中",
+    todayFlowTitle: "今日の流れ", todayFlowEmpty: "今日の予定は組まれていません。", todayFlowPartial: "一部の情報が不完全です: {reasons}",
+    freeBandTitle: "空き時間", freeBandEmpty: "今日の空き時間はありません。", freeBandAllDay: "終日の予定は空き時間に影響しません。",
+  } : {
+    nextActionTitle: "Next action", nextActionEmpty: "No task is ready to start.", startTask: "Start", nextActionStarted: "In progress",
+    todayFlowTitle: "Today's flow", todayFlowEmpty: "Nothing is planned for today.", todayFlowPartial: "Some information is incomplete: {reasons}",
+    freeBandTitle: "Free time", freeBandEmpty: "No free time today.", freeBandAllDay: "All-day events do not reduce free time.",
+  });
+  Object.assign(t.blockNames, {nextaction: t.nextActionTitle, todayflow: t.todayFlowTitle, freeband: t.freeBandTitle});
   t.presetNames.focus = t.focusPreset;
   Object.assign(t.presetNames, lang === "ja" ? {
     game: "クエスト", daily: "日常", "life-dashboard": "生活ダッシュボード", balance: "生活バランス",
@@ -1079,9 +1089,9 @@
   function freeSlots(events, day, earliest = 0) {
     const minute = stamp => Number(stamp.slice(11, 13)) * 60 + Number(stamp.slice(14, 16));
     const endMinute = stamp => minute(stamp) + (Number(stamp.slice(17, 19)) > 0 ? 1 : 0);
-    const ranges = events.filter(event => event.kind === "E" && event.record.status !== "[-]" && calendarBusyKeys.has(event.key)).map(event => [
+    const ranges = events.filter(event => event.kind === "E" && event.key !== "on" && event.record.status !== "[-]" && calendarBusyKeys.has(event.key)).map(event => [
       event.start.slice(0, 10) < day ? 0 : minute(event.start),
-      event.end.slice(0, 10) > day || event.allDay ? 1440 : endMinute(event.end),
+      event.end.slice(0, 10) > day ? 1440 : endMinute(event.end),
     ]).sort((a, b) => a[0] - b[0]);
     let cursor = Math.ceil(earliest / 30) * 30;
     const slots = [];
@@ -1220,7 +1230,7 @@
       if (dialogBlocked()) return;
       dialog.close();
       mutate(async () => {
-        await api("/api/items", jsonWrite("POST", {status: "[N]", type: "E", title: title.value.trim(),
+        await api("/api/items", jsonWrite("POST", {status: "[ ]", type: "E", title: title.value.trim(),
           details: {from: [start.value], to: [end.value]}}, expected));
         return t.captured;
       });
@@ -4533,6 +4543,52 @@
     };
   }
 
+  function renderNextAction(day, list) {
+    const top = (day.next_actions || [])[0];
+    if (!top) { fill("nextaction", [], t.nextActionEmpty); return; }
+    const key = itemLocation(top);
+    const full = ((list && list.items) || []).find(i => itemLocation(i) === key);
+    const row = full ? widgetItem(full, top.project || "", top) : infoRow(top.title, top.project || "", null, top, top.due || "", null);
+    if (full && isEditable(full) && full.type === "T") {
+      if (full.status === "[/]") {
+        const note = document.createElement("span");
+        note.className = "empty";
+        note.textContent = t.nextActionStarted;
+        row.append(note);
+      } else if (["[ ]", "[>]", "[?]"].includes(full.status)) {
+        widgetAction(row, t.startTask, () => toggleStart(full));
+      }
+    }
+    fill("nextaction", [row], "");
+  }
+  function renderTodayFlow(flow) {
+    const entries = (flow.timeline || []).filter(e => e.kind !== "buffer");
+    const nodes = [];
+    const completeness = flow.completeness || {};
+    if (completeness.state && completeness.state !== "complete" && (completeness.reasons || []).length) {
+      const warn = document.createElement("p");
+      warn.className = "empty";
+      warn.textContent = fmt(t.todayFlowPartial, {reasons: completeness.reasons.join(", ")});
+      nodes.push(warn);
+    }
+    const rows = entries.map(e => {
+      const item = e.item || {};
+      const when = String(e.start || "").slice(11, 16) + (e.end ? "–" + String(e.end).slice(11, 16) : "");
+      return infoRow(item.title || e.kind, e.why || "", null, item, when, null);
+    });
+    nodes.push(resultGroup("", rows, t.todayFlowEmpty));
+    fill("todayflow", nodes, "");
+  }
+  function renderFreeBand(result) {
+    const free = (result.free || []).filter(f => f.start && f.end);
+    const rows = free.map(f => infoRow(String(f.start).slice(11, 16) + "–" + String(f.end).slice(11, 16), ""));
+    const nodes = [resultGroup("", rows, t.freeBandEmpty)];
+    const note = document.createElement("p");
+    note.className = "empty";
+    note.textContent = t.freeBandAllDay;
+    nodes.push(note);
+    fill("freeband", nodes, "");
+  }
   function renderInbox(day) {
     const inbox = day.inbox || {};
     const counts = [fmt(t.inboxPending, {n: inbox.pending_count || 0}), fmt(t.inboxDeferred, {n: inbox.deferred_count || 0})];
@@ -5126,6 +5182,15 @@
     if (name === "relations") return loadPanel(name, [scoped("/api/graph")], renderRelations, onFirstFailure);
     if (name === "lifecalendar") { renderLifeCalendar(); return Promise.resolve(true); }
     if (name === "review") return loadPanel(name, ["/api/review?" + reviewQuery()], renderReview, onFirstFailure);
+    if (name === "nextaction") {
+      return loadPanel(name, [scoped("/api/command-center?date=" + today + "&person=self"), scopedList("/api/items?type=T")], renderNextAction, onFirstFailure);
+    }
+    if (name === "todayflow") {
+      return loadPanel(name, [scoped("/api/daily-flow?date=" + today + "&day_start=09:00&day_end=18:00")], renderTodayFlow, onFirstFailure);
+    }
+    if (name === "freeband") {
+      return loadPanel(name, [scoped("/api/freebusy?date=" + today + "&day_start=09:00&day_end=18:00")], renderFreeBand, onFirstFailure);
+    }
     const date = "/api/command-center?date=" + today;
     const all = scoped(date), own = scoped(date + "&person=self");
     const [paths, render] = {
@@ -5355,7 +5420,7 @@
     recentjournals: ["最近の日誌", "Recent journals", "journals"],
   };
   const RECORD_WIDGET_NAMES = Object.keys(RECORD_WIDGETS);
-  const INFORMATION = [...RECORD_WIDGET_NAMES, "gameprogress", "gamequests", "gameweekly", "gameskills", "gamegoals", "habits", "messages", "deadlines", "summary", "inbox", "review", "statistics", "mood", "matrix", "balance", "focushistory", "lifecalendar", "relations", "activity"];
+  const INFORMATION = [...RECORD_WIDGET_NAMES, "gameprogress", "gamequests", "gameweekly", "gameskills", "gamegoals", "habits", "messages", "deadlines", "summary", "inbox", "review", "statistics", "nextaction", "todayflow", "freeband", "mood", "matrix", "balance", "focushistory", "lifecalendar", "relations", "activity"];
   const SAVED_SEARCH_SLOTS = ["search1", "search2", "search3"];
   const DATE_CARD_TYPES = ["period", "datecountdown"];
   const WIDGETS = [...DATE_CARD_TYPES, "commands", "search", "attention", "scratch", "postitem", "focuswork", "bookmarks", "timer", ...SAVED_SEARCH_SLOTS];

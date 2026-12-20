@@ -2339,6 +2339,36 @@ def create_app(paths=None, writable_path=None, config=None, read_only=False):
                 headers={"Cache-Control": "no-store"},
             ) from None
 
+    @app.get("/api/freebusy")
+    def get_freebusy_route(
+        response: Response,
+        selected_date: str = Query(..., alias="date", max_length=10),
+        day_start: str = Query("00:00", max_length=5),
+        day_end: str = Query("23:59", max_length=5),
+    ):
+        """Read-only free/busy for one day (all-day items never block time)."""
+        import datetime as _dt
+
+        from .freebusy import compute_freebusy
+
+        response.headers["Cache-Control"] = "no-store"
+        try:
+            day = _dt.date.fromisoformat(selected_date)
+            start_t = _dt.time.fromisoformat(day_start)
+            end_t = _dt.time.fromisoformat(day_end)
+        except ValueError:
+            raise HTTPException(status_code=400, detail="Invalid date or window.")
+        if end_t <= start_t:
+            raise HTTPException(status_code=400, detail="Invalid date or window.")
+        items, diagnostics = read_life_inputs(app.state.paths, app.state.config)
+        raise_for_errors(diagnostics)
+        return compute_freebusy(
+            items,
+            _dt.datetime.combine(day, _dt.time.min),
+            _dt.datetime.combine(day + _dt.timedelta(days=1), _dt.time.min),
+            day_window=(start_t, end_t),
+        )
+
     @app.get("/api/command-center")
     def get_command_center_route(
         horizon=None,

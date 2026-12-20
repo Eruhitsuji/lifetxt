@@ -2,6 +2,16 @@ schema_version: 1
 
 traceability:
   chains:
+    - requirement_id: req-web-desk-next-flow-freeband
+      capability_id: cap-web-desk
+      epic: https://github.com/Eruhitsuji/lifetxt/issues/1829
+      task_issue: https://github.com/Eruhitsuji/lifetxt/issues/2182
+      pull_request: https://github.com/Eruhitsuji/lifetxt/pull/2183
+      changed_files_or_scope:
+        - lifetxt/web_desk.js; web_desk.html; freebusy.py; webapp.py
+      tests_or_evidence:
+        - tests/test_freebusy.py; tests/test_web_freebusy.py
+      status: in_review
     - requirement_id: req-web-desk-forced-colors
       capability_id: cap-web-desk
       epic: https://github.com/Eruhitsuji/lifetxt/issues/1829

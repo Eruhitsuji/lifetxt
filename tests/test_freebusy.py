@@ -137,6 +137,27 @@ class MergeAndOverlapTests(unittest.TestCase):
         self.assertEqual([], result["conflicts"])
 
 
+class TimedAndAllDayTests(unittest.TestCase):
+    def test_explicit_midnight_span_still_blocks_time(self):
+        items, _ = parse_text(
+            "[ ] E Night from:2026-08-22T00:00 to:2026-08-22T23:59:59 id:n1\n"
+        )
+        result = compute_freebusy(
+            items, _dt("2026-08-22T00:00"), _dt("2026-08-23T00:00")
+        )
+        self.assertEqual(1, len(result["busy"]))
+        self.assertEqual("2026-08-22T23:59:59", result["busy"][0]["end"])
+
+    def test_all_day_occupancy_can_be_retained_for_conservative_planning(self):
+        items, _ = parse_text("[ ] E Holiday on:2026-08-22 id:h1\n")
+        result = compute_freebusy(
+            items, _dt("2026-08-22T00:00"), _dt("2026-08-23T00:00"),
+            include_all_day=True,
+        )
+        self.assertEqual(1, len(result["busy"]))
+        self.assertEqual("2026-08-22T23:59:59", result["busy"][0]["end"])
+
+
 class ZeroDurationInstantTests(unittest.TestCase):
     def test_at_only_reminder_is_reported_as_an_instant_not_busy(self):
         items, _ = parse_text("[ ] R Ping at:2026-08-22T09:00 id:r1\n")
@@ -244,3 +265,17 @@ class DayWindowTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class AllDayDoesNotBlockTimeTests(unittest.TestCase):
+    def test_date_only_event_leaves_the_day_free(self):
+        items, _ = parse_text(
+            "[ ] E Holiday on:2026-08-22 id:h1\n[ ] E Meet from:2026-08-22T10:00 to:2026-08-22T11:00 id:m1\n"
+        )
+        result = compute_freebusy(
+            items, _dt("2026-08-22T09:00"), _dt("2026-08-22T18:00")
+        )
+        self.assertEqual(
+            [{"start": "2026-08-22T10:00", "end": "2026-08-22T11:00"}],
+            [{"start": b["start"], "end": b["end"]} for b in result["busy"]],
+        )

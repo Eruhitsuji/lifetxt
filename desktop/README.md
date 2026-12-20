@@ -139,16 +139,34 @@ job also stops descendants of the bundled local process.
   restores this preference on the next launch, including when you connect
   to an existing server.
 - **Startup Page (Next Launch)** selects **Home**, **Desk**, **Planner**,
-  or **Capture** for the next local launch. Home is the default. When you
+  or **Capture** for local and saved remote connections. Home is the default. When you
   pass `--server-url`, the supplied URL determines the initial page.
+
+Use **Open Capture** in the tray or Desktop menu to restore the current
+connection directly to the capture screen. Save entries using the existing
+Capture interface.
 
 **Desktop → Settings** also controls window placement, **Keep running in
 the tray when the window closes**, and **Launch at login**. On Linux, tray
 mode requires a desktop panel with StatusNotifierHost support. If the panel
-is unavailable when you close the window, the app exits. If the panel
-disappears while the window is hidden, the app shows the window again.
+is unavailable when you close the window, the tray choice is unavailable.
+If the panel disappears while the window is hidden, the app shows the window
+again. On Windows the app checks the notification icon's rectangle. Look in
+the taskbar's hidden icons if it is not visible. Use **Check system tray** in
+Settings to refresh availability after the desktop panel starts.
 Use **Show lifetxt** to restore the window or **Quit lifetxt** to exit and
 stop the local server.
+When closing the main window, choose **Keep in tray**, **Quit completely**,
+or **Cancel**. Keep in tray is offered when the setting is enabled and the
+system tray is available. The tray **Quit lifetxt** action also asks for
+confirmation. A missing tray can cause the application to exit after confirmation.
+
+Use **Quick add** from the tray or Desktop menu for a separate Capture window.
+**Kiosk display** opens a maximized Web Kiosk window for the
+current connection. Close that window to leave Kiosk.
+**Always on Top** controls window pinning and defaults to off. The display uses the
+existing Web Kiosk refresh and filtering behavior.
+
 **Reset window settings** restores Home, normal window layering, ordinary
 close behavior, and the default window size and position. Login launch is
 independent of the reset.

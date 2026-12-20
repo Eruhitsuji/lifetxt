@@ -4,7 +4,7 @@ use std::sync::{
 };
 use std::time::Duration;
 
-use tauri::{AppHandle, Manager, Window};
+use tauri::{AppHandle, Manager, WebviewWindow};
 use zbus::connection::Builder;
 
 #[derive(Default)]
@@ -31,7 +31,7 @@ impl TrayHost {
         self.state.lock().unwrap().available
     }
 
-    pub fn hide(&self, window: &Window) -> bool {
+    pub fn hide(&self, window: &WebviewWindow) -> bool {
         let mut state = self.state.lock().unwrap();
         if !state.available || window.hide().is_err() {
             return false;

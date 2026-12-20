@@ -73,8 +73,7 @@ pub fn title(language: crate::language::Language) -> &'static str {
     language.label("lifetxt Desktop Settings", "lifetxt デスクトップ設定")
 }
 
-const FOCUS_NOTIFICATIONS: &str =
-    "window.dispatchEvent(new Event('lifetxt:focus-notifications'))";
+const FOCUS_NOTIFICATIONS: &str = "window.dispatchEvent(new Event('lifetxt:focus-notifications'))";
 
 pub fn show(app: &AppHandle, focus_notifications: bool) -> tauri::Result<()> {
     if let Some(window) = app.get_webview_window("desktop-settings") {
@@ -274,13 +273,15 @@ pub async fn desktop_settings_action(app: AppHandle, action: Action) -> Result<V
         }
         Action::Connect { name } => {
             let url = profile_url(&preferences, &name)?;
-            connections::open_remote(&app, url, &preferences).map_err(|err| err.to_string())?;
+            connections::open_remote_page(&app, url, &preferences)
+                .map_err(|err| err.to_string())?;
         }
         Action::UseLocal => crate::open_local(&app).map_err(|err| err.to_string())?,
         Action::Reconnect => {
             let url = app.state::<ActiveRemote>().0.lock().unwrap().clone();
             if let Some(url) = url {
-                connections::open_remote(&app, url, &preferences).map_err(|err| err.to_string())?;
+                connections::open_remote_page(&app, url, &preferences)
+                    .map_err(|err| err.to_string())?;
             } else {
                 return Err("No remote connection is active".into());
             }

@@ -597,8 +597,18 @@ No prior Python, pip, uv, Rust, or lifetxt CLI install required.
 
 In the native **Desktop** menu, **Always on Top** pins the window right
 away, and **Startup Page (Next Launch)** chooses Home, Desk, Planner, or
-Capture for future local launches. Both preferences are saved on this
+Capture for local and saved remote connections. Both preferences are saved on this
 device. A launch with `--server-url` opens the supplied URL.
+
+Use **Open Capture** in the tray or Desktop menu to navigate the main window to Capture.
+
+Closing the main window asks whether to keep running in the tray, quit
+completely, or cancel. The tray choice requires the enabled setting and an
+available system tray. **Quit lifetxt** asks for confirmation.
+**Quick add** opens a separate Capture window. **Kiosk display** opens the
+current connection's Web Kiosk in a maximized window. Close
+that window to leave Kiosk. **Always on Top** controls window pinning and
+defaults to off.
 
 **Desktop → Settings** manages tray behavior, launch at login, desktop
 notifications, and saved server connections. **Updates → Check for updates**

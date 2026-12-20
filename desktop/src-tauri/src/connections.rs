@@ -4,7 +4,10 @@ use std::sync::Mutex;
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Manager, Url, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
 
-use crate::{preferences::Preferences, server_url, window_state};
+use crate::{
+    preferences::{Preferences, StartupPage},
+    server_url, window_state,
+};
 
 #[derive(Default)]
 pub struct ActiveRemote(pub Mutex<Option<Url>>);
@@ -92,6 +95,45 @@ pub fn notification_base(server: &Url) -> Url {
     target
 }
 
+/// Apply the desktop startup page to a saved server, keeping its deployment prefix.
+pub fn startup_url(server: &Url, page: StartupPage) -> Url {
+    let base = notification_base(server);
+    let target = base
+        .join(page.path().trim_start_matches('/'))
+        .expect("valid startup page");
+    if server.path().trim_end_matches('/') == target.path().trim_end_matches('/') {
+        return server.clone();
+    }
+    let mut target = target;
+    let language: Vec<_> = server
+        .query_pairs()
+        .filter(|(key, _)| key == "lang")
+        .collect();
+    if !language.is_empty() {
+        target.query_pairs_mut().extend_pairs(language);
+    }
+    target
+}
+
+pub fn open_remote_page(app: &AppHandle, url: Url, preferences: &Preferences) -> tauri::Result<()> {
+    let target = startup_url(&url, preferences.startup_page());
+    open_remote(app, target, preferences)
+}
+
+pub fn capture_url(server: &Url) -> Url {
+    let mut target = notification_base(server);
+    let path = format!("{}capture", target.path());
+    target.set_path(&path);
+    let query: Vec<_> = server
+        .query_pairs()
+        .filter(|(key, _)| key == "lang")
+        .collect();
+    if !query.is_empty() {
+        target.query_pairs_mut().extend_pairs(query);
+    }
+    target
+}
+
 pub fn notification_url(server: &Url) -> Url {
     let mut target = notification_base(server);
     let query: Vec<_> = server
@@ -122,7 +164,9 @@ pub fn open_remote(app: &AppHandle, url: Url, preferences: &Preferences) -> taur
                 .on_navigation(move |destination| {
                     let active = navigation_app.state::<ActiveRemote>();
                     let selected = active.0.lock().unwrap();
-                    selected.as_ref().is_some_and(|server| server_url::same_server(server, destination))
+                    selected
+                        .as_ref()
+                        .is_some_and(|server| server_url::same_server(server, destination))
                 })
                 .always_on_top(preferences.always_on_top())
                 .visible(false)
@@ -152,6 +196,50 @@ mod tests {
     use super::*;
 
     #[test]
+    fn startup_page_applies_to_saved_servers() {
+        let server = Url::parse("https://office/life/?lang=ja&other=value#top").unwrap();
+        assert_eq!(startup_url(&server, StartupPage::Home), server);
+        for (page, path) in [
+            (StartupPage::Desk, "desk"),
+            (StartupPage::Planner, "planner"),
+            (StartupPage::Capture, "capture"),
+        ] {
+            assert_eq!(
+                startup_url(&server, page).as_str(),
+                format!("https://office/life/{path}?lang=ja")
+            );
+        }
+        let server = Url::parse("http://office:8080/life/planner?lang=en#section").unwrap();
+        assert_eq!(
+            startup_url(&server, StartupPage::Desk).as_str(),
+            "http://office:8080/life/desk?lang=en"
+        );
+        let desk = Url::parse("https://office/desk?preset=work#top").unwrap();
+        assert_eq!(startup_url(&desk, StartupPage::Desk), desk);
+        assert_eq!(
+            startup_url(&desk, StartupPage::Home).as_str(),
+            "https://office/"
+        );
+    }
+
+    #[test]
+    fn capture_keeps_origin_prefix_and_language_only() {
+        for (server, expected) in [
+            ("https://office/", "https://office/capture"),
+            (
+                "https://office/life/desk?lang=ja&token=secret#top",
+                "https://office/life/capture?lang=ja",
+            ),
+            (
+                "http://office:8080/life/capture?lang=en",
+                "http://office:8080/life/capture?lang=en",
+            ),
+        ] {
+            assert_eq!(capture_url(&Url::parse(server).unwrap()).as_str(), expected);
+        }
+    }
+
+    #[test]
     fn notifications_keep_the_server_and_deployment_prefix() {
         for (server, expected) in [
             ("https://office/", "https://office/?workspace=notifications"),
@@ -169,8 +257,7 @@ mod tests {
 
     #[test]
     fn notification_api_stays_under_the_configured_https_deployment() {
-        let url =
-            Url::parse("https://office:8443/life/planner?lang=ja&token=secret#top").unwrap();
+        let url = Url::parse("https://office:8443/life/planner?lang=ja&token=secret#top").unwrap();
         let base = notification_base(&url);
         assert_eq!(
             base.join("api/notifications").unwrap().as_str(),

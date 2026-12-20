@@ -13,6 +13,7 @@ if ($Mode -eq "Initialize") {
     try {
         [IO.File]::WriteAllBytes($pfx, [Convert]::FromBase64String($env:DESKTOP_SIGNING_PFX))
         $password = ConvertTo-SecureString $env:DESKTOP_SIGNING_PASSWORD -AsPlainText -Force
+        Write-Host "Importing signing certificate"
         $cert = Import-PfxCertificate -FilePath $pfx -CertStoreLocation Cert:\CurrentUser\My -Password $password
         if (@($cert).Count -eq 1) {
             "DESKTOP_SIGNING_THUMBPRINT=$($cert.Thumbprint)" >> $env:GITHUB_ENV
@@ -20,6 +21,7 @@ if ($Mode -eq "Initialize") {
         if (@($cert).Count -ne 1 -or -not $cert.HasPrivateKey) {
             throw "PFX must contain exactly one signing certificate with a private key."
         }
+        Write-Host "Validating code signing certificate"
         $extension = $cert.Extensions | Where-Object { $_.Oid.Value -eq "2.5.29.37" }
         $eku = @()
         if ($extension) {
@@ -31,12 +33,18 @@ if ($Mode -eq "Initialize") {
             throw "PFX must contain a currently valid code signing certificate."
         }
         if ($cert.Subject -ne $cert.Issuer) { throw "Expected a self-signed certificate." }
-        # Trust only on this disposable runner, to verify Authenticode signatures.
-        $root = [Security.Cryptography.X509Certificates.X509Store]::new("Root", "CurrentUser")
+        # Use certutil's force option to avoid the interactive root trust prompt.
+        # This store exists only on the disposable GitHub-hosted runner.
+        $publicCert = Join-Path $env:RUNNER_TEMP ("lifetxt-" + [guid]::NewGuid() + ".cer")
         try {
-            $root.Open("ReadWrite")
-            $root.Add([Security.Cryptography.X509Certificates.X509Certificate2]::new($cert.RawData))
-        } finally { $root.Close() }
+            [IO.File]::WriteAllBytes($publicCert, $cert.RawData)
+            Write-Host "Adding temporary runner trust"
+            & certutil.exe -f -user -addstore Root $publicCert | Out-Null
+            if ($LASTEXITCODE -ne 0) { throw "Could not trust test certificate on runner." }
+            Write-Host "Temporary runner trust configured"
+        } finally {
+            if (Test-Path $publicCert) { Remove-Item -Force $publicCert }
+        }
     } finally {
         if (Test-Path $pfx) { Remove-Item -Force $pfx }
     }

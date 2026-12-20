@@ -720,8 +720,9 @@ not claimed as tested.
 
 ### Known limitations for the desktop installer
 
-- Code signing / notarization are not implemented, matching section 3's
-  own recorded limitation for the underlying standalone binaries.
+- Desktop uses self-signing in release preflight. Publicly trusted signing
+  and macOS notarization remain unavailable. See the [self-signing guide](desktop-signing.md).
+  Standalone binaries retain the limitation described in section 3.
 - macOS/Linux desktop-installer builds are wired in CI but have not been
   verified on this project's own (Windows-only) development sandbox.
 - Signed automatic updates and installer upgrade verification are tracked

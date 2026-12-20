@@ -262,9 +262,9 @@ been confirmed by an actual CI run yet.
 
 Recorded as explicit follow-up candidates rather than gaps:
 
-- Code signing / notarization (unsigned installers trigger Windows
-  SmartScreen and macOS Gatekeeper warnings, matching #570's own recorded
-  limitation for the underlying binaries).
+- Publicly trusted signing and macOS notarization remain unavailable. See the
+  [Desktop self-signing guide](../docs/en/desktop-signing.md) for the CI
+  configuration and remaining SmartScreen/Gatekeeper warnings.
 - Automatic installation of verified updates.
 - A first-run file picker / "create or open life.txt" UI in the Tauri
   shell itself -- the served Web UI already owns that flow; this shell

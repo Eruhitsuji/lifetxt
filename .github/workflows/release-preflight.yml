@@ -85,6 +85,9 @@ jobs:
     permissions:
       contents: read
     uses: ./.github/workflows/release-preflight-desktop.yml
+    secrets:
+      desktop_signing_pfx: ${{ secrets.DESKTOP_SIGNING_PFX }}
+      desktop_signing_password: ${{ secrets.DESKTOP_SIGNING_PASSWORD }}
     with:
       candidate_json: ${{ needs.prepare.outputs.candidate_json }}
 

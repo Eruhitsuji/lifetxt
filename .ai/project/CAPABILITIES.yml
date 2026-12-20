@@ -5672,6 +5672,7 @@ capabilities:
       - req-desktop-background-alerts
       - req-desktop-remote-profiles
       - req-desktop-update-discovery
+      - req-desktop-self-signing
       - req-desktop-native-notification-delivery
       - req-desktop-app-backend-locator
       - req-desktop-app-server-spawn

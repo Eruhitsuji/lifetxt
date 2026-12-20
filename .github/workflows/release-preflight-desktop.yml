@@ -2,6 +2,11 @@ name: Desktop preflight (non-public)
 
 on:
   workflow_call:
+    secrets:
+      desktop_signing_pfx:
+        required: true
+      desktop_signing_password:
+        required: true
     inputs:
       candidate_json:
         description: "Sealed candidate from the same trusted repository/controller run"
@@ -83,6 +88,14 @@ jobs:
             --candidate candidate.json --controller controller --source source \
             --work generated-desktop --target "$TARGET" --output desktop-stage.json
 
+      - name: Initialize Windows self-signing certificate
+        if: matrix.os == 'windows-latest'
+        shell: pwsh
+        env:
+          DESKTOP_SIGNING_PFX: ${{ secrets.desktop_signing_pfx }}
+          DESKTOP_SIGNING_PASSWORD: ${{ secrets.desktop_signing_password }}
+        run: ./controller/scripts/desktop_self_signing.ps1 -Mode Initialize
+
       - name: Build and verify native installer inventory
         env:
           TARGET: ${{ matrix.target }}
@@ -125,3 +138,11 @@ jobs:
             desktop-component.json
           if-no-files-found: error
           retention-days: 30
+
+      - name: Remove temporary Windows signing material
+        if: always() && matrix.os == 'windows-latest'
+        shell: pwsh
+        run: |
+          if (Test-Path ./controller/scripts/desktop_self_signing.ps1) {
+            ./controller/scripts/desktop_self_signing.ps1 -Mode Cleanup
+          }

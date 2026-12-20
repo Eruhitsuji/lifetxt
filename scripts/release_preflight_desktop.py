@@ -2,9 +2,11 @@
 
 import argparse
 import importlib.metadata
+import json
 import os
 import platform
 import plistlib
+import re
 import shutil
 import subprocess
 import sys
@@ -340,6 +342,64 @@ def validate_payload(candidate, row, payload, target):
     return runtime, paths
 
 
+def signing_config(target, environ):
+    """Return the Tauri override for public-platform self-signing."""
+    if target == "desktop-windows-x86_64":
+        thumbprint = environ.get("DESKTOP_SIGNING_THUMBPRINT", "")
+        proof.require(
+            re.fullmatch(r"[0-9A-Fa-f]{40}", thumbprint) is not None,
+            "Windows signing certificate thumbprint is required",
+        )
+        return {
+            "bundle": {
+                "windows": {
+                    "certificateThumbprint": thumbprint,
+                    "digestAlgorithm": "sha256",
+                }
+            }
+        }
+    if target == "desktop-macos-arm64":
+        return {"bundle": {"macOS": {"signingIdentity": "-"}}}
+    return {}
+
+
+def verify_self_signatures(work, target):
+    release = work / "desktop/src-tauri/target/release"
+    if target == "desktop-windows-x86_64":
+        app = release / "lifetxt_desktop.exe"
+        installers = sorted(
+            p for p in (release / "bundle").rglob("*")
+            if p.is_file() and p.suffix.lower() in (".exe", ".msi")
+        )
+        proof.require(app.is_file() and bool(installers), "missing signed Windows files")
+        script = Path(__file__).resolve().with_name("desktop_self_signing.ps1")
+        for path in [app, *installers]:
+            subprocess.run(
+                [
+                    "pwsh", "-NoProfile", "-NonInteractive", "-File", str(script),
+                    "-Mode", "Verify", "-Paths", str(path),
+                ],
+                check=True,
+                timeout=120,
+            )
+    elif target == "desktop-macos-arm64":
+        apps = sorted((release / "bundle/macos").glob("*.app"))
+        proof.require(bool(apps), "missing signed macOS app")
+        for app in apps:
+            subprocess.run(
+                ["codesign", "--verify", "--deep", "--strict", str(app)],
+                check=True, timeout=120,
+            )
+            details = subprocess.run(
+                ["codesign", "--display", "--verbose=4", str(app)],
+                check=True, capture_output=True, text=True, timeout=120,
+            )
+            proof.require(
+                "Signature=adhoc" in details.stderr + details.stdout,
+                "macOS app must have an ad hoc signature",
+            )
+
+
 def bundle(
     candidate, stage_report, controller, source, work, payload, output, target, context
 ):
@@ -361,8 +421,12 @@ def bundle(
         "Desktop stage changed before bundle",
     )
     # A cold native Rust/Tauri build can exceed the shared 10-minute CLI bound.
+    config = signing_config(target, os.environ)
+    command = ["cargo", "tauri", "build"]
+    if config:
+        command.extend(["--config", json.dumps(config)])
     subprocess.run(
-        ["cargo", "tauri", "build"],
+        command,
         cwd=work / "desktop/src-tauri",
         check=True,
         timeout=1800,
@@ -372,6 +436,7 @@ def bundle(
         and proof.file_digest(runtime_path(work, target)) == row["runtime_sha256"],
         "Desktop stage changed during bundle",
     )
+    verify_self_signatures(work, target)
     installers = collect(work, payload, target)
     runtime = (
         "bundled-core.exe" if target.startswith("desktop-windows-") else "bundled-core"

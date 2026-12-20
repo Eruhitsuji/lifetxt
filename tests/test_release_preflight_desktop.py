@@ -312,7 +312,11 @@ class DesktopPreflightTests(unittest.TestCase):
         for step in job["steps"]:
             if step.get("uses", "").startswith("actions/checkout@"):
                 self.assertEqual(step["with"]["persist-credentials"], "false")
-        self.assertIn("public-name mapping", job["steps"][-1]["name"])
+        self.assertTrue(any("public-name mapping" in step.get("name", "")
+                            for step in job["steps"]))
+        cleanup = job["steps"][-1]
+        self.assertIn("Cleanup", cleanup["run"])
+        self.assertIn("always()", cleanup["if"])
 
 
 if __name__ == "__main__":

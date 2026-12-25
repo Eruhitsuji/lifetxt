@@ -292,6 +292,15 @@ def stage_local(config, pid, generation, path):
         binding = _binding(scope, pid, row)
         if generation != binding["generation"]:
             raise ValueError("Integration profile generation changed; review it first.")
+        if row["adapter"] == "ics":
+            from .ics import validate_ics_snapshot
+
+            try:
+                validate_ics_snapshot(raw.decode("utf-8-sig"), require_events=True)
+            except (UnicodeDecodeError, ValueError):
+                raise ValueError(
+                    "ICS profile requires unique stable event UIDs."
+                ) from None
         result = preview(row["adapter"], raw)
         items, diagnostics = parse_text(
             result.candidate_text, check_ids=False, check_references=False
@@ -320,7 +329,11 @@ def stage_local(config, pid, generation, path):
             if len(previous["proposal_ids"]) != len(items) or any(
                 i not in by_id
                 or by_id[i].get("integration_binding") != binding
-                or by_id[i].get("idempotency_key") != _bound_key(binding, digest, slot)
+                or by_id[i].get("idempotency_key")
+                not in {
+                    _bound_key(binding, digest, slot, items[slot], row["adapter"]),
+                    _bound_key(binding, digest, slot),
+                }
                 or _create_change(by_id[i])
                 != build_create_change(
                     items[slot].kind,
@@ -354,6 +367,7 @@ def stage_local(config, pid, generation, path):
             binding,
             digest,
             max_bytes=MAX_QUEUE_BYTES,
+            adapter_id=row["adapter"],
         )
         receipts[key] = {
             "generation": generation,

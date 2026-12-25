@@ -84,9 +84,15 @@ This is a trusted local CLI boundary, not encrypted storage or remote multi-user
 authorization. Protect cache, backups and displayed candidates.
 
 Same normalized snapshot in the same generation returns the same proposal IDs,
-including retry after receipt persistence failure. Distinct inputs with identical
-normalized candidates are intentionally treated as one snapshot; a changed
-snapshot or new generation is a new import, not an update or deletion.
+including retry after receipt persistence failure. ICS also uses each VEVENT
+UID for profile-local deduplication: after adding another event to a calendar,
+unchanged UIDs reuse their old proposal IDs and new UIDs stage new candidates.
+Changed details for an existing UID stop as a conflict. This import path does
+not synchronize changes or deletions; use existing sync-ics for authoritative
+calendar synchronization. ICS events need unique UIDs. Other formats use exact
+normalized snapshot replay. Distinct inputs with identical normalized
+candidates are intentionally treated as one snapshot; a changed snapshot or
+new generation is a new import, not an update or deletion.
 A digest is a fingerprint, not encryption. Limits are 64 profiles, 512 receipts
 per profile, 8 MiB metadata and 32 MiB proposal queue, with no automatic
 eviction. Missing/corrupt queues associated with committed receipts are refused.

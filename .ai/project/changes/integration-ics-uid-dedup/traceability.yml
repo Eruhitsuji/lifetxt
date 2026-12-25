@@ -1,0 +1,12 @@
+schema_version: 1
+chains:
+  - requirement_id: req-integration-ics-uid-dedup
+    capability_id: cap-external-integration-local-preview
+    epic: https://github.com/Eruhitsuji/lifetxt/issues/2190
+    task_issue: https://github.com/Eruhitsuji/lifetxt/issues/2201
+    pull_request: https://github.com/Eruhitsuji/lifetxt/pull/2202
+    tests_or_evidence:
+      - tests.test_integration_state.IcsProfileIdentityTests
+      - tests.test_ics_feed_items
+      - tests.test_sync_ics_integrity
+    status: in_review

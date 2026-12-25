@@ -184,3 +184,134 @@ class IntegrationStateTests(unittest.TestCase):
         state.accept_local(self.config, pid, gen, ids[1], review["target_revision"])
         self.assertIn("First", self.target.read_text())
         self.assertIn("Second", self.target.read_text())
+
+
+class IcsProfileIdentityTests(unittest.TestCase):
+    def setUp(self):
+        self.directory = tempfile.TemporaryDirectory()
+        self.addCleanup(self.directory.cleanup)
+        self.root = Path(self.directory.name)
+        self.target = self.root / "life.txt"
+        self.config = {"write_file": str(self.target)}
+        self.source = self.root / "calendar.ics"
+        self.profile = state.create_profile(self.config, "ics")["id"]
+        self.generation = state.set_enabled(self.config, self.profile, True)[
+            "generation"
+        ]
+
+    @staticmethod
+    def calendar(*events):
+        return "BEGIN:VCALENDAR\nVERSION:2.0\n" + "".join(events) + "END:VCALENDAR\n"
+
+    @staticmethod
+    def event(uid, title="Meeting", date="20270101T120000Z"):
+        return (
+            "BEGIN:VEVENT\nUID:"
+            + uid
+            + "\nDTSTART:"
+            + date
+            + "\nSUMMARY:"
+            + title
+            + "\nEND:VEVENT\n"
+        )
+
+    def stage(self, text, profile=None):
+        self.source.write_text(text)
+        return state.stage_local(
+            self.config, profile or self.profile, self.generation, str(self.source)
+        )
+
+    def test_changed_snapshot_keeps_existing_uid_and_stages_new_uid(self):
+        first = self.stage(self.calendar(self.event("event-1")))
+        old_id = first["proposal_ids"][0]
+        changed = self.stage(
+            self.calendar(self.event("event-1"), self.event("event-2", "Review"))
+        )
+        self.assertEqual(old_id, changed["proposal_ids"][0])
+        self.assertNotEqual(old_id, changed["proposal_ids"][1])
+        self.assertEqual(
+            2, len(state.list_proposals(self.config, self.profile)["proposals"])
+        )
+        self.assertEqual(
+            changed["proposal_ids"],
+            self.stage(
+                self.calendar(self.event("event-1"), self.event("event-2", "Review"))
+            )["proposal_ids"],
+        )
+
+    def test_changed_item_with_same_uid_fails_without_staging_any_item(self):
+        first = self.stage(self.calendar(self.event("event-1", "Before")))
+        rows = state.list_proposals(self.config, self.profile)["proposals"]
+        original = json.dumps(rows, sort_keys=True)
+        with self.assertRaisesRegex(ValueError, "conflicts"):
+            self.stage(
+                self.calendar(self.event("event-1", "After"), self.event("event-2"))
+            )
+        self.assertEqual(
+            original,
+            json.dumps(
+                state.list_proposals(self.config, self.profile)["proposals"],
+                sort_keys=True,
+            ),
+        )
+
+    def test_accepted_uid_is_not_reappended_when_snapshot_grows(self):
+        first = self.stage(self.calendar(self.event("event-1")))
+        first_id = first["proposal_ids"][0]
+        state.accept_local(self.config, self.profile, self.generation, first_id)
+        previous = self.target.read_text()
+        grown = self.stage(self.calendar(self.event("event-1"), self.event("event-2")))
+        self.assertEqual(first_id, grown["proposal_ids"][0])
+        self.assertEqual(2, len(grown["proposal_ids"]))
+        self.assertEqual(previous, self.target.read_text())
+        self.assertEqual(
+            2, len(state.list_proposals(self.config, self.profile)["proposals"])
+        )
+
+    def test_upgrade_reuses_legacy_snapshot_slot_proposals(self):
+        from lifetxt.inbox import _mutate_store
+
+        first = self.stage(self.calendar(self.event("event-1")))
+        old_id = first["proposal_ids"][0]
+        scope, target, _, queue = state._paths(self.config)
+
+        def migrate_key(proposals):
+            proposal = next(p for p in proposals if p["id"] == old_id)
+            proposal["idempotency_key"] = "integration:" + "a" * 64
+
+        _mutate_store(
+            state._queue_config(self.config, target, queue),
+            "test.legacy_key",
+            migrate_key,
+        )
+        changed = self.stage(
+            self.calendar(self.event("event-1"), self.event("event-2"))
+        )
+        self.assertEqual(old_id, changed["proposal_ids"][0])
+        self.assertNotEqual(old_id, changed["proposal_ids"][1])
+        self.assertEqual(
+            2, len(state.list_proposals(self.config, self.profile)["proposals"])
+        )
+
+    def test_missing_or_duplicate_uid_rejected(self):
+        for data in (
+            self.calendar(self.event("event-1", "One"), self.event("event-1", "Two")),
+            self.calendar(self.event("", "Missing")),
+        ):
+            with self.subTest(data=data):
+                with self.assertRaisesRegex(ValueError, "unique stable event UIDs"):
+                    self.stage(data)
+        self.assertEqual(
+            [], state.list_proposals(self.config, self.profile)["proposals"]
+        )
+
+    def test_uid_identity_is_isolated_between_profiles(self):
+        first = self.stage(self.calendar(self.event("same-uid")))
+        other = state.create_profile(self.config, "ics")["id"]
+        state.set_enabled(self.config, other, True)
+        second = self.stage(self.calendar(self.event("same-uid")), other)
+        self.assertNotEqual(first["proposal_ids"], second["proposal_ids"])
+        self.assertEqual(
+            1, len(state.list_proposals(self.config, self.profile)["proposals"])
+        )
+        self.assertEqual(1, len(state.list_proposals(self.config, other)["proposals"]))

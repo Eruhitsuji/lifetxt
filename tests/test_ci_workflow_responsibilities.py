@@ -74,10 +74,16 @@ class CiWorkflowResponsibilityTests(unittest.TestCase):
         self.assertIn("--shard-index", web)
         self.assertIn("github.event_name == 'pull_request' && '8' || '1'", web)
         self.assertIn("set -o pipefail", web)
-        self.assertIn("tee unit-tests-${{ matrix.python-version }}-${{ matrix.shard-index }}.log", web)
+        self.assertIn(
+            "tee unit-tests-${{ matrix.python-version }}-${{ matrix.shard-index }}.log",
+            web,
+        )
 
         no_web_job = self.jobs["no-web-extras"]
-        self.assertIn("'[0,1,2,3,4,5,6,7]'", no_web_job["strategy"]["matrix"]["shard-index"])
+        self.assertIn(
+            "'[0,1,2,3,4,5,6,7]'",
+            no_web_job["strategy"]["matrix"]["shard-index"],
+        )
         no_web = next(
             step
             for step in no_web_job["steps"]

@@ -18,6 +18,7 @@ ASSETS = {
     "ui.mjs": ROOT / "website/js-checker/ui.mjs",
     "checker.css": ROOT / "website/checker/checker.css",
     "parser.mjs": ROOT / "contrib/lifetxt-js-check/parser.mjs",
+    "diagnostic-map.json": ROOT / "contrib/lifetxt-js-check/diagnostic-map.json",
     "LICENSE.txt": ROOT / "LICENSE",
 }
 COPY = {

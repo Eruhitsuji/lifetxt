@@ -32,11 +32,16 @@ class JSCheckerSiteTests(unittest.TestCase):
         self.assertEqual(candidate - baseline, {
             "en/check/index.html", "ja/check/index.html", "js-checker/ui.mjs",
             "js-checker/parser.mjs", "js-checker/checker.css", "js-checker/LICENSE.txt",
+            "js-checker/diagnostic-map.json",
         })
         self.assertEqual(baseline - candidate, set())
         self.assertEqual(
             (self.site / "js-checker/parser.mjs").read_bytes(),
             (ROOT / "contrib/lifetxt-js-check/parser.mjs").read_bytes(),
+        )
+        self.assertEqual(
+            (self.site / "js-checker/diagnostic-map.json").read_bytes(),
+            (ROOT / "contrib/lifetxt-js-check/diagnostic-map.json").read_bytes(),
         )
         for name in baseline - {"index.html", "ja/index.html", "en/index.html"}:
             self.assertEqual((self.site / name).read_bytes(), (intro / name).read_bytes(), name)

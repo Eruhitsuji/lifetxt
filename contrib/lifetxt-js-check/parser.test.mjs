@@ -1,6 +1,18 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { parse, parseCheckerConfig, parseDocuments } from './parser.mjs';
+import { diagnosticContract, parse, parseCheckerConfig, parseDocuments } from './parser.mjs';
+
+test('maps shared diagnostics to Python Core codes and categories', () => {
+    assert.deepEqual(diagnosticContract({ code: 'duplicate-id' }), {
+        code: 'W213', category: 'id',
+    });
+    assert.deepEqual(diagnosticContract({ code: 'invalid-date' }), {
+        code: 'W201', category: 'time',
+    });
+    assert.deepEqual(diagnosticContract({ code: 'missing-reference' }), {
+        code: 'W215', category: 'reference',
+    });
+});
 
 test('recognizes every Format 1 status and type', () => {
     for (const status of ['[ ]', '[/]', '[x]', '[-]', '[>]', '[?]', '[N]']) {

@@ -1,6 +1,6 @@
 import {
     DIRECTORY_IGNORES, MAX_BYTES, MAX_DIAGNOSTICS, MAX_DIRECTORY_BYTES, MAX_DIRECTORY_FILES, MAX_FILES,
-    parse, parseCheckerConfig, parseDocuments, splitAttachmentValue,
+    diagnosticContract, parse, parseCheckerConfig, parseDocuments, splitAttachmentValue,
 } from './parser.mjs';
 
 const messages = {
@@ -496,6 +496,7 @@ function displayResult(result) {
 
     const lines = result.diagnostics.map(diagnostic => {
         const { severity, code, line, key, part, value, path, source, field } = diagnostic;
+        const { code: coreCode } = diagnosticContract(diagnostic);
         const location = line === undefined
             ? (lang === 'ja' ? '設定' : 'Configuration')
             : source === undefined
@@ -506,7 +507,7 @@ function displayResult(result) {
         let message = isRequirement ? copy.requires[part] : copy[code] ?? diagnostic.message;
         if (typeof message === 'function') message = message(value, diagnostic);
         if (path) message += ` ${path.map(id => JSON.stringify(id)).join(' → ')}`;
-        return `${location} · ${copy.labels[severity]} · ${code} · ${fieldLabel}${message ?? code}`;
+        return `${location} · ${copy.labels[severity]} · ${coreCode ?? code} · ${fieldLabel}${message ?? code}`;
     });
     const hidden = result.diagnosticCount - result.diagnostics.length;
     if (hidden) lines.push(lang === 'ja' ? `${hidden}${copy.omitted}` : `${hidden} ${copy.omitted}`);

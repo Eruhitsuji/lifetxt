@@ -1,3 +1,5 @@
+import diagnosticMap from './diagnostic-map.json' with { type: 'json' };
+
 /** @typedef {{severity: 'error'|'warning'|'unsupported', code: string, line: number, key?: string, part?: string, firstLine?: number, source?: string, firstSource?: string, value?: string, path?: string[], childCount?: number}} Diagnostic */
 /** @typedef {null|boolean|number|string|JsonValue[]|{[key: string]: JsonValue}} JsonValue */
 /** @typedef {{line: number, indent: number, status: string, type: string, title: string, details: [string, JsonValue[]][]}} Item */
@@ -1529,6 +1531,13 @@ export function splitAttachmentValue(value) {
 
 export function attachmentPath(value) {
     return splitAttachmentValue(value)?.path ?? null;
+}
+
+/** Return Core's stable code and category for a shared parser diagnostic. */
+export function diagnosticContract(diagnostic) {
+    return diagnosticMap[diagnostic.code] ?? {
+        code: diagnostic.code, category: 'semantic',
+    };
 }
 
 // Match the Python checker's default attachment settings.

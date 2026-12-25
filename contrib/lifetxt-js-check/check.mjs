@@ -1,7 +1,7 @@
 import { constants } from 'node:fs';
 import { open } from 'node:fs/promises';
 import { checkAttachments } from './attachments.mjs';
-import { MAX_BYTES, MAX_FILES, parse, parseCheckerConfig, parseDocuments } from './parser.mjs';
+import { MAX_BYTES, MAX_FILES, diagnosticContract, parse, parseCheckerConfig, parseDocuments } from './parser.mjs';
 
 function escapeConsole(text) {
     return text.replace(/[^\x20-\x7e]/g, char =>
@@ -82,6 +82,8 @@ async function checkFiles(paths, configPath, { checkFilesOption, verifyFiles }) 
             : parseDocuments(documents, options);
         if (checkFilesOption) await checkAttachments(result, paths[0], verifyFiles, options.attachments);
         for (const { severity, code, line, key, part, firstLine, source, firstSource, value, path, childCount } of result.diagnostics) {
+            const mapped = diagnosticContract({ code });
+            const coreCode = code === 'reference-cycle' ? 'W227' : mapped.code;
             const field = key ? ` (${escapeConsole(key)}:${part ? ` ${escapeConsole(part)}` : ''})` : '';
             let target = '';
             if (value !== undefined) {
@@ -94,7 +96,7 @@ async function checkFiles(paths, configPath, { checkFilesOption, verifyFiles }) 
             if (path) target = ` ${path.map(quoteId).join(' -> ')}`;
             if (childCount !== undefined) target += `, ${childCount} open child item(s)`;
             const location = source === undefined ? `Line ${line}` : `${quoteId(source)}: line ${line}`;
-            console.log(`${location}: ${severity} ${code}${field}${target}`);
+            console.log(`${location}: ${severity} ${coreCode ?? code}${field}${target}`);
         }
         if (result.diagnosticCount > result.diagnostics.length) {
             console.log(`${result.diagnosticCount - result.diagnostics.length} additional diagnostics omitted.`);

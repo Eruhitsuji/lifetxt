@@ -1,0 +1,19 @@
+schema_version: 1
+verification:
+  checks:
+    - command: node --test contrib/lifetxt-js-check/parser.test.mjs
+      status: passed
+      result: 41 tests passed.
+    - command: PYTHONPATH=. python contrib/lifetxt-js-check/check_core.py
+      status: passed
+      result: 10 differential and CLI tests passed.
+    - command: git diff --check
+      status: passed
+      result: No whitespace errors.
+review_ledger:
+  - reviewer: Codex implementer
+    review_type: self_review_only
+    result: informational_only
+  - reviewer: independent reviewer
+    review_type: implementation
+    result: pending

@@ -19,74 +19,10 @@ from lifetxt.parser import parse_text
 from lifetxt.custom_fields import generic_custom_field_diagnostics
 
 
-JS_CODES = {
-    "E006": "json-detail-separator",
-    "E010": "invalid-detail",
-    "E018": "unclosed-quote",
-    "E019": "orphan-body",
-    "E020": "dangling-line-join",
-    "E021": "line-join-into-body",
-    "E022": "ambiguous-body",
-    "E023": "invalid-json-detail",
-    "E024": "invalid-requires",
-    "E025": "detail-expects-text",
-    "E201": "status-missing-from",
-    "E202": "status-invalid-from",
-    "E203": "status-missing-state",
-    "E204": "status-invalid-to",
-    "E205": "message-missing-sender",
-    "E206": "message-missing-recipient",
-    "W005": "unknown-escape",
-    "W101": "note-marker-with-actionable-type",
-    "W102": "note-item-with-workflow-marker",
-    "W103": "completed-item-missing-done",
-    "W104": "done-without-completed-marker",
-    "W105": "detail-key-style",
-    "W106": "custom-detail-key",
-    "W201": "invalid-date",
-    "W202": "invalid-datetime",
-    "W203": "invalid-date-or-datetime",
-    "W204": "invalid-time-or-datetime",
-    "W205": "invalid-repeat",
-    "W206": "event-end-before-start",
-    "W207": "unknown-state",
-    "W208": "status-closed-marker",
-    "W209": "status-open-marker",
-    "W210": "notification-missing-boundary",
-    "W211": "notification-end-before-start",
-    "W212": "message-workflow-marker",
-    "W213": "duplicate-id",
-    "W214": "invalid-id",
-    "W215": "missing-reference",
-    "W216": "self-reference",
-    "W217": "reference-cycle",
-    "W218": "ambiguous-reference",
-    "W219": "expected-positive-integer",
-    "W220": "indent-no-parent",
-    "W221": "indent-parent-no-id",
-    "W222": "noncompact-duration",
-    "W223": "invalid-rrule",
-    "W224": "completed-with-open-dependency",
-    "W225": "closed-parent-with-open-children",
-    "W226": "invalid-duration",
-    "W230": "invalid-progress",
-    "W231": "progress-event-missing",
-    "W233": "progress-event-timestamp",
-    "W234": "progress-event-sequence",
-    "W235": "progress-event-revision",
-    "W236": "progress-event-operation",
-    "W237": "progress-event-before-choice",
-    "W238": "progress-event-invalid-progress",
-    "W240": "progress-history-gap",
-    "W241": "progress-history-discontinuous",
-    "W242": "progress-history-time-order",
-    "W243": "progress-history-current-mismatch",
-    "W273": "item-history-gap",
-    "W274": "item-history-time-order",
-    "W275": "item-history-creation-order",
-    "W276": "item-history-discontinuous",
-    "W277": "item-history-current-mismatch",
-}
+DIAGNOSTIC_MAP = json.loads(
+    Path(__file__).with_name("diagnostic-map.json").read_text(encoding="utf-8")
+)
+JS_CODES = {entry["code"]: symbolic for symbolic, entry in DIAGNOSTIC_MAP.items()}
 CORE_CODES = {js: core for core, js in JS_CODES.items()}
 
 
@@ -788,8 +724,10 @@ def parse_js(inputs):
             "--input-type=module",
             "-e",
             "import {readFileSync} from 'node:fs';"
-            "import {parse} from './contrib/lifetxt-js-check/parser.mjs';"
-            "console.log(JSON.stringify(JSON.parse(readFileSync(0, 'utf8')).map(text => parse(text))));",
+            "import {parse, diagnosticContract} from './contrib/lifetxt-js-check/parser.mjs';"
+            "console.log(JSON.stringify(JSON.parse(readFileSync(0, 'utf8')).map(text => {"
+            "const result = parse(text); result.diagnostics = result.diagnostics.map(d => ({...d, ..."
+            "Object.fromEntries(Object.entries(diagnosticContract(d)).map(([k,v]) => [k === 'code' ? 'coreCode' : k,v]))})); return result;})));",
         ],
         input=json.dumps(inputs),
         stdout=subprocess.PIPE,
@@ -910,8 +848,7 @@ class CoreComparisonTests(unittest.TestCase):
                 ["node", checker, *paths], capture_output=True, encoding="utf-8", check=True,
             )
             expected = [
-                (row["source"], row["line"], row["severity"],
-                 "reference-cycle" if row["code"] == "W227" else JS_CODES[row["code"]])
+                (row["source"], row["line"], row["severity"], row["code"])
                 for row in json.loads(core.stdout)
             ]
             self.assertEqual(len(expected), 5)
@@ -973,9 +910,9 @@ class CoreComparisonTests(unittest.TestCase):
                     )
                     self.assertEqual(js.stderr, "")
                     self.assertEqual(js.stdout.splitlines()[:2], [
-                        f'{json.dumps(paths[1])}: line 2: warning duplicate-id (uid:) "dup", '
+                        f'{json.dumps(paths[1])}: line 2: warning W213 (uid:) "dup", '
                         f'first seen at {json.dumps(paths[0])}: line 3',
-                        f'{json.dumps(paths[0])}: line 1: warning closed-parent-with-open-children '
+                        f'{json.dumps(paths[0])}: line 1: warning W225 '
                         '(uid:) "root", 1 open child item(s)',
                     ])
                     self.assertEqual(len(js.stdout.splitlines()), 3)
@@ -1036,6 +973,7 @@ class CoreComparisonTests(unittest.TestCase):
             lines = checked.stdout.splitlines()
             self.assertEqual(len(lines), len(expected) + 1)
             for line, (path, number, _, code, key) in zip(lines, expected):
+                code = DIAGNOSTIC_MAP[code]["code"]
                 self.assertTrue(
                     line.startswith(f"{json.dumps(str(path))}: line {number}: warning {code} ({key}:)"),
                     line,
@@ -1051,7 +989,7 @@ class CoreComparisonTests(unittest.TestCase):
                 ["node", checker, "--check-files", str(first)],
                 check=True, cwd=root, capture_output=True, encoding="utf-8",
             )
-            self.assertIn("Line 2: warning attachment-wrong-type", single.stdout)
+            self.assertIn("Line 2: warning W403", single.stdout)
             self.assertNotIn("attachment-missing", single.stdout)
 
     def test_cli_verifies_file_hashes_against_core(self):
@@ -1090,7 +1028,7 @@ class CoreComparisonTests(unittest.TestCase):
                 ["node", checker, "--verify-files", *options, *paths],
                 check=True, capture_output=True, encoding="utf-8",
             )
-            self.assertIn(f"{json.dumps(str(second))}: line 1: warning attachment-hash-changed", checked.stdout)
+            self.assertIn(f"{json.dumps(str(second))}: line 1: warning W402", checked.stdout)
             self.assertIn(sha256(b"changed").hexdigest()[:16], checked.stdout)
             self.assertEqual(len(checked.stdout.splitlines()), 2)
             metadata = subprocess.run(
@@ -1154,9 +1092,9 @@ class CoreComparisonTests(unittest.TestCase):
             )
             lines = checked.stdout.splitlines()
             self.assertEqual(len(lines), 4)
-            self.assertIn(f"Line 2: warning attachment-hash-changed (dir: SHA-256 {digest[:4]})", lines[0])
-            self.assertIn("Line 3: warning attachment-directory-limit (dir: More than 209715200 bytes)", lines[1])
-            self.assertIn("Line 4: warning attachment-directory-limit (dir: More than 2000 files)", lines[2])
+            self.assertIn(f"Line 2: warning W402 (dir: SHA-256 {digest[:4]})", lines[0])
+            self.assertIn("Line 3: warning W407 (dir: More than 209715200 bytes)", lines[1])
+            self.assertIn("Line 4: warning W407 (dir: More than 2000 files)", lines[2])
 
     def test_cli_attachment_settings_and_portability_against_core(self):
         checker = Path("contrib/lifetxt-js-check/check.mjs").resolve()
@@ -1201,12 +1139,6 @@ class CoreComparisonTests(unittest.TestCase):
                         capture_output=True, encoding="utf-8",
                     )
                     rows = json.loads(core.stdout)
-                    code_map = {
-                        "W401": "attachment-missing",
-                        "W404": "attachment-nonportable",
-                        "W405": "attachment-case-mismatch",
-                        "W407": "attachment-directory-limit",
-                    }
                     self.assertEqual(
                         [(d["line"], d["code"]) for d in rows],
                         [(2, "W407"), (3, "W407"), (4, "W404"), (5, "W404"),
@@ -1220,7 +1152,7 @@ class CoreComparisonTests(unittest.TestCase):
                     lines = js.stdout.splitlines()
                     self.assertEqual(len(lines), len(rows) + 1)
                     for actual, expected in zip(lines, rows):
-                        prefix = f"Line {expected['line']}: {expected['severity']} {code_map[expected['code']]} "
+                        prefix = f"Line {expected['line']}: {expected['severity']} {expected['code']} "
                         self.assertTrue(actual.startswith(prefix), actual)
                     self.assertIn("More than 1 bytes", lines[0])
                     self.assertIn("More than 1 files", lines[1])
@@ -1286,7 +1218,7 @@ class CoreComparisonTests(unittest.TestCase):
                     lines = js.stdout.splitlines()
                     self.assertEqual(len(lines), len(rows))
                     for actual, (source, line, severity, code) in zip(lines, expected):
-                        js_code = "attachment-hash-changed" if code == "W402" else JS_CODES[code]
+                        js_code = code
                         # Core omits the attachment source. JS still reports its file.
                         filename = json.dumps(source or str(second))
                         self.assertTrue(actual.startswith(f"{filename}: line {line}: {severity} {js_code} "), actual)
@@ -1350,6 +1282,16 @@ class CoreComparisonTests(unittest.TestCase):
                 self.assertEqual(core_diagnostics, case.core)
             with self.subTest(case=case.name, check="JS diagnostics"):
                 self.assertEqual(js_diagnostics, expected_js)
+                self.assertEqual(
+                    tuple(d["coreCode"] for d in js["diagnostics"]),
+                    tuple(DIAGNOSTIC_MAP.get(code, {"code": code})["code"]
+                          for _, code, _ in expected_js),
+                )
+                self.assertEqual(
+                    tuple(d["category"] for d in js["diagnostics"]),
+                    tuple(DIAGNOSTIC_MAP.get(code, {"category": "semantic"})["category"]
+                          for _, code, _ in expected_js),
+                )
                 self.assertEqual(
                     tuple(d["key"] for d in js["diagnostics"] if "key" in d),
                     case.diagnostic_keys,

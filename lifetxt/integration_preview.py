@@ -131,7 +131,9 @@ def _email_items(data, include_body=False):
                 or part.get_content_disposition() == "attachment"
                 or bool(part.get_filename())
             )
-            if attachment:
+            # Embedded messages can contain forwarded/private text; keep them
+            # out of the selected message's plain-text body.
+            if attachment or part.get_content_maintype() == "message":
                 return
             if part.is_multipart():
                 for child in part.iter_parts():

@@ -7207,6 +7207,7 @@ capabilities:
       - req-inbox-proposal-stale-detection
       - req-inbox-ticket-creation-event
       - req-inbox-proposal-idempotency-key
+      - req-inbox-store-serialized-mutations
       - req-personal-context-inference-provenance
     implementation_locations:
       - lifetxt/inbox.py
@@ -7232,6 +7233,7 @@ capabilities:
       - MCP tools list_proposals, stage_proposal
       - inbox-proposal-v1.schema.json (staged_target, idempotency_key fields)
     tests_or_evidence:
+      - tests/test_inbox.py InboxStoreConcurrencyTests (#2195; locked stage/edit/status, corruption refusal, wrapper compatibility, no-op and failure retry)
       - tests/test_inbox.py (23 tests: stage-time target/revision/provenance capture, accept success when unchanged, accept refusal when the target changed since staging with a distinct stale-proposal error and no write, explicit-revision override precedence, target-mismatch skip, batch-of-proposals-staged-before-any-were-applied succeeding, batch stale-first-proposal reporting without crashing, ticket-shaped proposal acceptance writing a creation event, non-ticket proposals unaffected, id-less ticket-shaped proposal treated as non-ticket)
       - tests/test_ticket_creation_event.py (7 tests: build_creation_event() shape/transaction-id/author defaults, CLI `ticket new` writing a companion creation event, event correctly referencing the new ticket id, dry-run writing nothing)
       - "tests/test_inbox.py InboxIdempotencyTests (6 tests): omitting idempotency_key preserves today's duplicate-staging behavior unchanged; repeating the same key with identical content returns the existing proposal without creating a second one; repeating the key with different content fails loudly naming the key, leaving only the original proposal; the key is persisted on the proposal record (empty string when omitted); reusing a key after the original proposal was already accepted still returns that accepted proposal rather than creating a new pending one; the MCP stage_proposal tool forwards the argument end to end via a real call_tool() invocation"
@@ -7259,7 +7261,9 @@ capabilities:
       - https://github.com/Eruhitsuji/lifetxt/issues/514
       - https://github.com/Eruhitsuji/lifetxt/issues/936
       - https://github.com/Eruhitsuji/lifetxt/issues/941
-    related_pull_requests: []
+      - https://github.com/Eruhitsuji/lifetxt/issues/2195
+    related_pull_requests:
+      - https://github.com/Eruhitsuji/lifetxt/pull/2196
     reuse_policy: prefer_reuse_or_extension_before_new_implementation
     notes: >-
       No existing capability entry covered `lifetxt/inbox.py` before this

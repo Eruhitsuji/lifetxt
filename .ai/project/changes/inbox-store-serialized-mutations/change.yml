@@ -1,0 +1,24 @@
+schema_version: 1
+change:
+  id: inbox-store-serialized-mutations
+  title: Inbox store serialized mutations and corruption refusal
+  status: in_review
+  change_type: Bug
+  assurance_level: High
+  owner: Eruhitsuji
+  accountable_owner: Eruhitsuji
+  related_issue: https://github.com/Eruhitsuji/lifetxt/issues/2195
+  related_pull_request: https://github.com/Eruhitsuji/lifetxt/pull/2196
+  base_commit: dd950131ef71a68156f15438d3f25143ba3e441a
+scope:
+  in_scope:
+    - Inbox proposal store read/validate/transform/write under existing lock
+    - Existing proposal schema and legacy wrapper compatibility
+  out_of_scope:
+    - Cross-file accept recovery, new profile or receipt schema, authorization and external integrations
+  write_scope:
+    - lifetxt/inbox.py
+    - tests/test_inbox.py
+    - .ai/project/CAPABILITIES.yml
+    - .ai/project/TRACEABILITY.yml
+    - .ai/project/changes/inbox-store-serialized-mutations/**

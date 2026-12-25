@@ -206,7 +206,7 @@ def _note(number, default_project, rng):
         ("project", _project(default_project, number)),
         ("tag", _pick(TAGS, number)),
         ("note", "Reusable_demo_note"),
-        ("body", "This is a generated demo note for CLI and Web UI checks."),
+        ("body", "This is a generated demo note for CLI and web app checks."),
     )
     return Item("[N]", "N", "Demo_Note_%03d" % number, details)
 

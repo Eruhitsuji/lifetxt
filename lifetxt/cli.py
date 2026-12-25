@@ -736,7 +736,7 @@ def build_parser():
     demo = subparsers.add_parser(
         "demo",
         help="Generate a valid demo life.txt file.",
-        description="Generate a valid demo life.txt file for testing CLI, Web UI, and API features.",
+        description="Generate a valid demo life.txt file for testing CLI, web app, and API features.",
     )
     demo.add_argument(
         "-n",
@@ -1027,9 +1027,9 @@ def build_parser():
 
     web_command = subparsers.add_parser(
         "web",
-        help="Start the local lifetxt Web UI and open it in your browser.",
+        help="Start the local lifetxt web app and open it in your browser.",
         description=(
-            "Convenience launcher for the existing Web UI: starts the same "
+            "Convenience launcher for the existing web app: starts the same "
             "server as `serve` and opens your default browser to it. Use "
             "`serve` directly for server/deployment-oriented options such "
             "as --mcp."
@@ -7040,7 +7040,7 @@ def command_web(args):
         import threading
 
         url = _web_ui_url(host, port)
-        write_text(None, "Starting lifetxt Web UI at %s ...\n" % url)
+        write_text(None, "Starting lifetxt web app at %s ...\n" % url)
         threading.Thread(
             target=_open_browser_when_ready,
             args=(url, host, port),

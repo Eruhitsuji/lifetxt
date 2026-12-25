@@ -16,8 +16,15 @@ def partition_test_ids(test_ids: Iterable[str], shard_count: int) -> list[list[s
     shards = [[] for _ in range(shard_count)]
     for test_id in test_ids:
         class_id = test_id.rpartition(".")[0] or test_id
-        digest = hashlib.sha256(class_id.encode("utf-8")).digest()
-        shard = int.from_bytes(digest[:8], "big") % shard_count
+        if shard_count > 1 and "browser" in class_id.casefold():
+            shard = 0
+        else:
+            digest = hashlib.sha256(class_id.encode("utf-8")).digest()
+            shard = (
+                0
+                if shard_count == 1
+                else 1 + int.from_bytes(digest[:8], "big") % (shard_count - 1)
+            )
         shards[shard].append(test_id)
     return shards
 

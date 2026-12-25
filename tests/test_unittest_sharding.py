@@ -22,6 +22,15 @@ class PartitionTestIdsTests(unittest.TestCase):
         self.assertEqual(1, sum(bool(shard) for shard in shards))
         self.assertCountEqual(test_ids, next(shard for shard in shards if shard))
 
+    def test_browser_classes_share_the_dedicated_first_shard(self):
+        test_ids = [
+            "tests.test_web_state_ui.StateBrowserTests.test_native",
+            "tests.test_web_desk_browser.DeskBrowserTests.test_layout",
+        ]
+        shards = partition_test_ids(test_ids, 8)
+        self.assertEqual(1, sum(bool(shard) for shard in shards))
+        self.assertEqual(test_ids, shards[0])
+
     def test_single_shard_keeps_the_entire_suite(self):
         test_ids = ["tests.a.Test.test_one", "tests.b.Test.test_two"]
         self.assertEqual([test_ids], partition_test_ids(test_ids, 1))

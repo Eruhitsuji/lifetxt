@@ -8,6 +8,22 @@ background workers or stores credentials. Preview creates no records or proposal
 files; explicit staging is described below. The existing `import`, `convert`, `sync-ics`, and Inbox commands are
 unchanged.
 
+## Minimum common integration scope
+
+The minimum implementation uses one shared local flow: a fixed adapter previews
+an explicitly selected file, a disabled-by-default workspace profile gates
+explicit staging, the user reviews an isolated Inbox candidate, and accept or
+reject completes the decision with a replayable receipt. EML, ICS, JSON, and
+CSV use this same profile and proposal path. Preview and stage do not modify
+`life.txt`; only accept reaches the existing revision-checked writer.
+
+Apple Health XML is inventory-only (record counts and date ranges); health
+values and aggregates cannot be persisted in candidate, profile, or receipt
+state. Importing actual Apple Health data, connecting a mailbox or Gmail/Graph,
+remote APIs, schedules, and bidirectional synchronization are outside this
+minimum. They need separate authentication, authorization, and health-data
+storage/deletion/backup contracts.
+
 ```sh
 lifetxt integration list
 lifetxt integration preview calendar.ics --adapter ics

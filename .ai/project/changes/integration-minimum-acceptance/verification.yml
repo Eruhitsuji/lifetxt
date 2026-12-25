@@ -1,0 +1,20 @@
+schema_version: 1
+verification:
+  - command: python -m unittest tests.test_integration_state tests.test_inbox_recovery tests.test_inbox tests.test_integration_preview tests.test_ics_feed_items tests.test_sync_ics_integrity tests.test_schema_extensions_v2 tests.test_public_schema_contract tests.test_traceability_gate
+    result: passed
+    notes: 115 tests, zero failures.
+  - command: python scripts/validate_release_docs.py --output /tmp/lifetxt-release-docs-validation.txt
+    result: passed
+    notes: Validator reported ok=true and errors=0.
+  - command: git diff --check
+    result: passed
+  - command: ruff format/check
+    result: not_run
+    notes: Ruff is not installed in the current execution environment; CI will run the repository lint and format checks.
+  - command: Required GitHub CI and independent review
+    result: not_run
+    notes: Pending on PR head and independent human review.
+review_ledger:
+  - reviewer: Eruhitsuji
+    review_type: independent_implementation_integration_privacy
+    result: pending

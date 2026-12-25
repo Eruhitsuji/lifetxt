@@ -315,3 +315,101 @@ class IcsProfileIdentityTests(unittest.TestCase):
             1, len(state.list_proposals(self.config, self.profile)["proposals"])
         )
         self.assertEqual(1, len(state.list_proposals(self.config, other)["proposals"]))
+
+
+class IntegrationMinimumAcceptanceTests(unittest.TestCase):
+    """Exercise the same explicit lifecycle through multiple fixed adapters."""
+
+    def setUp(self):
+        self.directory = tempfile.TemporaryDirectory()
+        self.addCleanup(self.directory.cleanup)
+        self.root = Path(self.directory.name)
+
+    def test_multiple_file_adapters_share_profile_stage_and_accept_path(self):
+        fixtures = {
+            "eml": (
+                "message.eml",
+                (
+                    b"Subject: Email task\r\nFrom: ignored@example.invalid"
+                    b"\r\n\r\nprivate body"
+                ),
+                "Email task",
+            ),
+            "ics": (
+                "calendar.ics",
+                (
+                    b"BEGIN:VCALENDAR\nVERSION:2.0\nBEGIN:VEVENT\n"
+                    b"UID:minimum-acceptance\nDTSTART:20270101T120000Z\n"
+                    b"SUMMARY:Calendar task\nEND:VEVENT\nEND:VCALENDAR\n"
+                ),
+                "Calendar task",
+            ),
+            "json": (
+                "items.json",
+                b'[{"status":"[ ]","type":"T","title":"JSON task"}]',
+                "JSON task",
+            ),
+            "csv": (
+                "items.csv",
+                b"status,type,title\n[ ],T,CSV task\n",
+                "CSV task",
+            ),
+        }
+        for adapter, (filename, content, title) in fixtures.items():
+            with self.subTest(adapter=adapter):
+                folder = self.root / adapter
+                folder.mkdir()
+                target = folder / "life.txt"
+                source = folder / filename
+                source.write_bytes(content)
+                config = {"write_file": str(target)}
+                profile = state.create_profile(config, adapter)["id"]
+                generation = state.set_enabled(config, profile, True)["generation"]
+
+                staged = state.stage_local(config, profile, generation, str(source))
+                self.assertEqual(1, len(staged["proposal_ids"]))
+                self.assertFalse(target.exists(), "stage must not write the target")
+                self.assertEqual(
+                    staged["proposal_ids"],
+                    state.stage_local(config, profile, generation, str(source))[
+                        "proposal_ids"
+                    ],
+                )
+                reviewed = state.list_proposals(config, profile, show_candidates=True)
+                self.assertIn(title, reviewed["proposals"][0]["candidate"])
+                self.assertEqual(generation, reviewed["proposals"][0]["generation"])
+
+                accepted = state.accept_local(
+                    config, profile, generation, staged["proposal_ids"][0]
+                )
+                self.assertTrue(accepted["applied"])
+                self.assertIn(title, target.read_text(encoding="utf-8"))
+                self.assertEqual(
+                    staged["proposal_ids"],
+                    state.stage_local(config, profile, generation, str(source))[
+                        "proposal_ids"
+                    ],
+                )
+                self.assertEqual(
+                    1, len(state.list_proposals(config, profile)["proposals"])
+                )
+
+    def test_apple_health_inventory_cannot_enter_persistent_candidate_flow(self):
+        from lifetxt.integration_preview import preview
+
+        xml = (
+            b'<HealthData><Record type="HKQuantityTypeIdentifierStepCount" '
+            b'startDate="2026-12-25 10:00:00 +0900" value="9876"/></HealthData>'
+        )
+        inventory = preview("apple-health-xml", xml).as_dict(show_candidates=True)
+        self.assertEqual("apple-health-xml", inventory["adapter"])
+        self.assertEqual(0, inventory["item_count"])
+        self.assertEqual(1, inventory["source_record_count"])
+        self.assertNotIn("candidate_text", inventory)
+        self.assertNotIn("9876", json.dumps(inventory))
+
+        target = self.root / "health" / "life.txt"
+        config = {"write_file": str(target)}
+        with self.assertRaisesRegex(ValueError, "cannot stage items"):
+            state.create_profile(config, "apple-health-xml")
+        self.assertFalse(target.parent.exists())

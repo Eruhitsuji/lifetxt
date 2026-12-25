@@ -39,7 +39,7 @@ def main() -> int:
     if not 0 <= args.shard_index < args.shard_count:
         parser.error("--shard-index must be in [0, shard-count)")
 
-    discovered = list(iter_test_cases(unittest.defaultTestLoader.discover()))
+    discovered = list(iter_test_cases(unittest.defaultTestLoader.discover(start_dir='.')))
     assignments = partition_test_ids(
         (test.id() for test in discovered), args.shard_count
     )[args.shard_index]

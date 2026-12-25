@@ -13,6 +13,15 @@ class PartitionTestIdsTests(unittest.TestCase):
         self.assertCountEqual(test_ids, [test_id for shard in first for test_id in shard])
         self.assertEqual(8, len(first))
 
+    def test_tests_in_one_class_stay_in_one_shard(self):
+        test_ids = [
+            "tests.example.ExampleTests.test_first",
+            "tests.example.ExampleTests.test_second",
+        ]
+        shards = partition_test_ids(test_ids, 8)
+        self.assertEqual(1, sum(bool(shard) for shard in shards))
+        self.assertCountEqual(test_ids, next(shard for shard in shards if shard))
+
     def test_single_shard_keeps_the_entire_suite(self):
         test_ids = ["tests.a.Test.test_one", "tests.b.Test.test_two"]
         self.assertEqual([test_ids], partition_test_ids(test_ids, 1))

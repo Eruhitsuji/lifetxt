@@ -1,7 +1,12 @@
+import json
 import os
 import tempfile
 import unittest
 from collections import OrderedDict
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+from threading import Barrier
+from unittest.mock import patch
 
 from lifetxt import inbox
 from lifetxt.parser import parse_text
@@ -494,6 +499,141 @@ class InboxEpistemicMetadataPreservationTests(unittest.TestCase):
         # The untouched confidence detail is preserved unchanged, proving
         # accept() itself did not touch either field on its own.
         self.assertEqual(["medium"], item.details.get("confidence"))
+
+
+class InboxStoreConcurrencyTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.store = Path(self.temp.name) / "proposals.json"
+        self.target = Path(self.temp.name) / "life.txt"
+        self.config = {
+            "inbox": {"proposals_file": str(self.store)},
+            "write_file": str(self.target),
+        }
+
+    def parallel(self, functions):
+        barrier = Barrier(len(functions))
+
+        def run(function):
+            barrier.wait(timeout=10)
+            return function()
+
+        with ThreadPoolExecutor(max_workers=len(functions)) as executor:
+            return list(executor.map(run, functions))
+
+    def stage(self, title, key=None):
+        return inbox.stage_create(self.config, title, idempotency_key=key)
+
+    def test_concurrent_same_key_returns_one_proposal(self):
+        results = self.parallel([lambda: self.stage("one", "same")] * 8)
+        self.assertEqual(1, len({result["id"] for result in results}))
+        self.assertEqual(1, len(inbox.load_proposals(self.config)))
+        self.assertFalse(self.target.exists())
+
+    def test_concurrent_conflicting_key_keeps_one(self):
+        def try_stage(title):
+            try:
+                return self.stage(title, "same")
+            except ValueError:
+                return None
+
+        results = self.parallel([lambda: try_stage("a"), lambda: try_stage("b")])
+        self.assertEqual(1, sum(result is not None for result in results))
+        self.assertEqual(1, len(inbox.load_proposals(self.config)))
+
+    def test_concurrent_distinct_keys_edit_and_status(self):
+        edit = self.stage("edit")
+        reject = self.stage("reject")
+        funcs = [lambda i=i: self.stage(str(i), "key-%s" % i) for i in range(8)]
+        funcs.extend(
+            [
+                lambda: inbox.edit_proposal(self.config, edit["id"], title="new"),
+                lambda: inbox.reject(self.config, reject["id"]),
+            ]
+        )
+        self.parallel(funcs)
+        records = inbox.load_proposals(self.config)
+        self.assertEqual(10, len(records))
+        self.assertEqual(
+            "new", inbox.get_proposal(self.config, edit["id"])["changes"][0]["title"]
+        )
+        self.assertEqual(
+            "rejected", inbox.get_proposal(self.config, reject["id"])["status"]
+        )
+        self.assertEqual(
+            {"key-%s" % i for i in range(8)},
+            {r["idempotency_key"] for r in records if r["idempotency_key"]},
+        )
+
+    def test_invalid_store_not_overwritten_by_mutations(self):
+        record = inbox.new_proposal("create", "manual", [inbox.build_create_change()])
+        key_record = dict(record, idempotency_key="duplicate")
+        other = dict(key_record, id="other")
+        invalid = [
+            b"",
+            b"{",
+            b"null",
+            b"{}",
+            b'{"proposals": 1}',
+            b"[1]",
+            b'{"proposals": [], "proposals": []}',
+            json.dumps([record, record]).encode(),
+            json.dumps([key_record, other]).encode(),
+            json.dumps([dict(record, changes="invalid")]).encode(),
+        ]
+        for raw in invalid:
+            with self.subTest(raw=raw):
+                self.store.write_bytes(raw)
+                for mutate in (
+                    lambda: self.stage("new"),
+                    lambda: inbox.edit_proposal(self.config, record["id"], title="new"),
+                    lambda: inbox.reject(self.config, record["id"]),
+                    lambda: inbox.accept(self.config, record["id"], str(self.target)),
+                ):
+                    with self.assertRaises(ValueError):
+                        mutate()
+                    self.assertEqual(raw, self.store.read_bytes())
+                    self.assertFalse(self.target.exists())
+
+    def test_legacy_wrapper_and_noop_retry_preserve_data(self):
+        first = self.stage("one", "same")
+        original = {"proposals": [first], "metadata": {"unknown": True}}
+        raw = json.dumps(original, separators=(",", ":")).encode()
+        self.store.write_bytes(raw)
+        self.assertEqual(first["id"], self.stage("one", "same")["id"])
+        self.assertEqual(raw, self.store.read_bytes())
+        self.stage("two")
+        updated = json.loads(self.store.read_bytes())
+        self.assertEqual(original["metadata"], updated["metadata"])
+        self.assertEqual(2, len(updated["proposals"]))
+
+    def test_failed_persistence_leaves_original_and_retry_works(self):
+        self.stage("original")
+        raw = self.store.read_bytes()
+        with patch(
+            "lifetxt.mutation.atomic_write_bytes", side_effect=OSError("failed")
+        ):
+            with self.assertRaises(OSError):
+                self.stage("new", "key")
+        self.assertEqual(raw, self.store.read_bytes())
+        self.stage("new", "key")
+        self.assertEqual(2, len(inbox.load_proposals(self.config)))
+
+    def test_generic_stage_reuses_key_and_rejects_different_changes(self):
+        first = inbox.new_proposal(
+            "create",
+            "fixture",
+            [inbox.build_create_change(title="one")],
+            idempotency_key="generic",
+        )
+        second = dict(first, id="other")
+        inbox.stage_proposal(self.config, first)
+        self.assertEqual(first["id"], inbox.stage_proposal(self.config, second)["id"])
+        third = dict(second, changes=[inbox.build_create_change(title="two")])
+        with self.assertRaises(ValueError):
+            inbox.stage_proposal(self.config, third)
+        self.assertEqual(1, len(inbox.load_proposals(self.config)))
 
 
 if __name__ == "__main__":

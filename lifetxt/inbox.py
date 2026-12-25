@@ -20,10 +20,9 @@ import time
 import uuid
 from collections import OrderedDict
 
-from .atomic import atomic_write_text
 from .config import config_paths, config_section, config_user_name, config_write_file
 from .model import Item
-from .mutation import MutationConflict
+from .mutation import MutationConflict, mutate_text
 from .serializer import item_to_line
 
 
@@ -49,17 +48,93 @@ def load_proposals(config):
         return []
     if isinstance(data, dict):
         data = data.get("proposals", [])
-    return [p for p in data if isinstance(p, dict)]
+    return [p for p in data if isinstance(p, dict)] if isinstance(data, list) else []
 
 
-def _save(config, proposals):
-    path = proposals_path(config)
-    directory = os.path.dirname(path)
-    if directory:
-        os.makedirs(directory, exist_ok=True)
-    atomic_write_text(
-        path, json.dumps(list(proposals), ensure_ascii=False, indent=2) + "\n"
+def _unique_object(pairs):
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError("Duplicate JSON member.")
+        result[key] = value
+    return result
+
+
+def _reject_constant(value):
+    raise ValueError("Non-finite JSON number.")
+
+
+def _validated_proposals(data):
+    proposals = data.get("proposals") if isinstance(data, dict) else data
+    if not isinstance(proposals, list):
+        raise ValueError("Invalid Inbox proposal store; repair before retrying.")
+    ids, keys = set(), set()
+    for proposal in proposals:
+        if not isinstance(proposal, dict):
+            raise ValueError("Invalid Inbox proposal record.")
+        pid = proposal.get("id")
+        key = proposal.get("idempotency_key", "")
+        changes = proposal.get("changes")
+        if (
+            not isinstance(pid, str)
+            or not pid
+            or not isinstance(key, str)
+            or proposal.get("proposal_version") != PROPOSAL_VERSION
+            or proposal.get("status") not in STATUSES
+            or not isinstance(proposal.get("operation"), str)
+            or not isinstance(proposal.get("source"), str)
+            or not isinstance(changes, list)
+            or any(not isinstance(change, dict) for change in changes)
+            or pid in ids
+            or (key and key in keys)
+        ):
+            raise ValueError("Invalid or duplicate Inbox proposal record.")
+        ids.add(pid)
+        if key:
+            keys.add(key)
+    return proposals
+
+
+def _decode_store(text):
+    try:
+        data = json.loads(
+            text, object_pairs_hook=_unique_object, parse_constant=_reject_constant
+        )
+    except ValueError:
+        raise ValueError(
+            "Invalid Inbox proposal JSON; repair before retrying."
+        ) from None
+    return data, _validated_proposals(data)
+
+
+def _mutate_store(config, operation, transform):
+    """Read, check, and update under the same existing file lock.
+
+    Missing stores can be initialized; existing corrupted stores cannot.
+    Preserve the legacy wrapper and its metadata, and keep exact bytes on
+    no-op retries.
+    """
+    result = None
+
+    def replace(text):
+        nonlocal result
+        data, proposals = _decode_store(text)
+        before = json.dumps(data, ensure_ascii=False, allow_nan=False)
+        result = transform(proposals)
+        _validated_proposals(data)
+        after = json.dumps(data, ensure_ascii=False, allow_nan=False)
+        if before == after:
+            return text
+        return json.dumps(data, ensure_ascii=False, indent=2, allow_nan=False) + "\n"
+
+    mutate_text(
+        proposals_path(config),
+        replace,
+        operation=operation,
+        create=True,
+        default_text="[]",
     )
+    return result
 
 
 def new_proposal_id():
@@ -137,10 +212,22 @@ def _timestamp():
 
 
 def stage_proposal(config, proposal):
-    proposals = load_proposals(config)
-    proposals.append(proposal)
-    _save(config, proposals)
-    return proposal
+    def transform(proposals):
+        key = proposal.get("idempotency_key")
+        if key:
+            for existing in proposals:
+                if existing.get("idempotency_key") == key:
+                    if existing.get("operation") == proposal.get(
+                        "operation"
+                    ) and existing.get("changes") == proposal.get("changes"):
+                        return existing
+                    raise ValueError(
+                        "Idempotency key already used for a different request."
+                    )
+        proposals.append(proposal)
+        return proposal
+
+    return _mutate_store(config, "inbox.stage", transform)
 
 
 def _idempotent_match(proposals, idempotency_key, change):
@@ -183,26 +270,29 @@ def stage_create(
     from .write_operations import snapshot
 
     change = build_create_change(kind=kind, title=title, details=details, status=status)
-    if idempotency_key:
-        existing = _idempotent_match(
-            load_proposals(config), str(idempotency_key), change
+
+    def transform(proposals):
+        if idempotency_key:
+            existing = _idempotent_match(proposals, str(idempotency_key), change)
+            if existing is not None:
+                return existing
+        target = _default_proposal_target(config)
+        revision = snapshot(target, allow_missing=True).content_hash
+        provenance = OrderedDict((("source", str(source)),))
+        proposal = new_proposal(
+            "create",
+            source,
+            [change],
+            warnings=warnings,
+            expected_revision=revision,
+            provenance=provenance,
+            staged_target=target,
+            idempotency_key=idempotency_key,
         )
-        if existing is not None:
-            return existing
-    target = _default_proposal_target(config)
-    revision = snapshot(target, allow_missing=True).content_hash
-    provenance = OrderedDict((("source", str(source)),))
-    proposal = new_proposal(
-        "create",
-        source,
-        [change],
-        warnings=warnings,
-        expected_revision=revision,
-        provenance=provenance,
-        staged_target=target,
-        idempotency_key=idempotency_key,
-    )
-    return stage_proposal(config, proposal)
+        proposals.append(proposal)
+        return proposal
+
+    return _mutate_store(config, "inbox.stage", transform)
 
 
 def list_proposals(config, status=None):
@@ -222,47 +312,48 @@ def get_proposal(config, proposal_id):
 def set_status(config, proposal_id, status):
     if status not in STATUSES:
         raise ValueError("Unknown proposal status %r." % status)
-    proposals = load_proposals(config)
-    found = False
-    for proposal in proposals:
-        if proposal.get("id") == proposal_id:
-            proposal["status"] = status
-            found = True
-    if not found:
+
+    def transform(proposals):
+        for proposal in proposals:
+            if proposal.get("id") == proposal_id:
+                proposal["status"] = status
+                return proposal
         raise ValueError("Unknown proposal %r." % proposal_id)
-    _save(config, proposals)
-    return get_proposal(config, proposal_id)
+
+    return _mutate_store(config, "inbox.status", transform)
 
 
 def edit_proposal(
     config, proposal_id, title=None, details=None, kind=None, status=None
 ):
     """Edit a pending create proposal's fields before it is applied."""
-    proposals = load_proposals(config)
-    target = None
-    for proposal in proposals:
-        if proposal.get("id") == proposal_id:
-            target = proposal
-            break
-    if target is None:
-        raise ValueError("Unknown proposal %r." % proposal_id)
-    if target.get("status") != "pending":
-        raise ValueError("Only pending proposals can be edited.")
-    change = _create_change(target)
-    if change is None:
-        raise ValueError("Proposal %r is not a create proposal." % proposal_id)
-    if title is not None:
-        change["title"] = str(title)
-    if kind is not None:
-        change["kind"] = str(kind)
-    if status is not None:
-        change["status"] = str(status)
-    if details:
-        merged = OrderedDict(change.get("details") or {})
-        merged.update(_normalize_details(details))
-        change["details"] = merged
-    _save(config, proposals)
-    return target
+
+    def transform(proposals):
+        target = None
+        for proposal in proposals:
+            if proposal.get("id") == proposal_id:
+                target = proposal
+                break
+        if target is None:
+            raise ValueError("Unknown proposal %r." % proposal_id)
+        if target.get("status") != "pending":
+            raise ValueError("Only pending proposals can be edited.")
+        change = _create_change(target)
+        if change is None:
+            raise ValueError("Proposal %r is not a create proposal." % proposal_id)
+        if title is not None:
+            change["title"] = str(title)
+        if kind is not None:
+            change["kind"] = str(kind)
+        if status is not None:
+            change["status"] = str(status)
+        if details:
+            merged = OrderedDict(change.get("details") or {})
+            merged.update(_normalize_details(details))
+            change["details"] = merged
+        return target
+
+    return _mutate_store(config, "inbox.edit", transform)
 
 
 def _create_change(proposal):
@@ -384,7 +475,12 @@ def apply_proposal(
 def accept(
     config, proposal_id, target, expected_revision=None, use_staged_revision=True
 ):
-    proposal = get_proposal(config, proposal_id)
+    try:
+        with open(proposals_path(config), "r", encoding="utf-8-sig") as handle:
+            _, proposals = _decode_store(handle.read())
+    except FileNotFoundError:
+        proposals = []
+    proposal = next((p for p in proposals if p["id"] == proposal_id), None)
     if proposal is None:
         raise ValueError("Unknown proposal %r." % proposal_id)
     if proposal.get("status") == "accepted":

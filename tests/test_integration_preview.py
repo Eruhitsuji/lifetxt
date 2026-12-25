@@ -37,7 +37,8 @@ class IntegrationPreviewTests(unittest.TestCase):
     def test_registry_covers_shared_converter(self):
         self.assertEqual(
             {a.adapter_id for a in adapters()},
-            set(SOURCE_FORMATS) | {"eml", "apple-health-xml"},
+            set(SOURCE_FORMATS)
+            | {"eml", "eml-text", "apple-health-xml", "apple-health-daily"},
         )
         self.assertTrue(all(a.mode == "local-preview" for a in adapters()))
 
@@ -85,6 +86,41 @@ class IntegrationPreviewTests(unittest.TestCase):
         ):
             with self.assertRaises(IntegrationPreviewError):
                 preview("eml", invalid)
+
+    def test_email_text_adapter_decodes_plain_text_only(self):
+        data = (
+            b"Subject: Prepare report\r\nMIME-Version: 1.0\r\n"
+            b'Content-Type: multipart/mixed; boundary="mail-boundary"\r\n\r\n'
+            b"--mail-boundary\r\nContent-Type: text/plain; charset=utf-8\r\n\r\n"
+            b"Draft the first page.\r\n"
+            b"--mail-boundary\r\nContent-Type: text/html; charset=utf-8\r\n\r\n"
+            b"<b>hidden html</b>\r\n"
+            b"--mail-boundary\r\nContent-Type: text/plain\r\n"
+            b'Content-Disposition: attachment; filename="private.txt"\r\n\r\n'
+            b"hidden attachment\r\n--mail-boundary--\r\n"
+        )
+        result = preview("eml-text", data).as_dict(show_candidates=True)
+        self.assertEqual(1, result["item_count"])
+        self.assertIn("Prepare report", result["candidate_text"])
+        self.assertIn("Draft the first page.", result["candidate_text"])
+        self.assertNotIn("hidden html", result["candidate_text"])
+        self.assertNotIn("hidden attachment", result["candidate_text"])
+        self.assertNotIn("private.txt", result["candidate_text"])
+
+    def test_health_daily_groups_by_type_day_and_unit(self):
+        data = b"""<!DOCTYPE HealthData [<!ELEMENT HealthData ANY>]>
+<HealthData>
+<Record type="HKQuantityTypeIdentifierStepCount" startDate="2026-12-25 10:00:00 +0900" value="10" unit="count" sourceName="private-device"/>
+<Record type="HKQuantityTypeIdentifierStepCount" startDate="2026-12-25 11:00:00 +0900" value="30" unit="count" sourceName="private-device"/>
+<Record type="HKQuantityTypeIdentifierStepCount" startDate="2026-12-26 01:00:00 +0900" value="5" unit="count"/>
+</HealthData>"""
+        result = preview("apple-health-daily", data).as_dict(show_candidates=True)
+        self.assertEqual(2, result["item_count"])
+        self.assertEqual(3, result["source_record_count"])
+        self.assertIn("samples=2; unit=count; sum=40; mean=20; min=10; max=30", result["candidate_text"])
+        self.assertIn("2026-12-25", result["candidate_text"])
+        self.assertIn("2026-12-26", result["candidate_text"])
+        self.assertNotIn("private-device", result["candidate_text"])
 
     def test_health_metadata_only(self):
         result = preview("apple-health-xml", HEALTH).as_dict(show_candidates=True)

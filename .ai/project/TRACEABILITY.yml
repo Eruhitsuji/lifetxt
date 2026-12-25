@@ -5,6 +5,7 @@ traceability:
     - requirement_id: req-external-integration-local-preview
       capability_id: cap-external-integration-local-preview
       task_issue: https://github.com/Eruhitsuji/lifetxt/issues/2191
+      pull_request: https://github.com/Eruhitsuji/lifetxt/pull/2192
       changed_files_or_scope:
         - lifetxt/integration_preview.py
         - lifetxt/integration_cli.py

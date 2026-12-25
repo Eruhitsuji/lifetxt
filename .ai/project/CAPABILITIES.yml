@@ -17,7 +17,7 @@ capabilities:
     public_interfaces: [lifetxt integration list, lifetxt integration preview]
     tests_or_evidence: [tests/test_integration_preview.py, tests/test_conversion.py, tests/test_cli_taxonomy.py, tests/test_sync_ics_integrity.py, tests/test_inbox.py]
     related_issues: [https://github.com/Eruhitsuji/lifetxt/issues/2190, https://github.com/Eruhitsuji/lifetxt/issues/2191]
-    related_pull_requests: []
+    related_pull_requests: [https://github.com/Eruhitsuji/lifetxt/pull/2192]
     reuse_policy: Reuse cap-import-export-format-expansion, existing ICS validation and shared Item model; no alternative writer.
     notes: Local preview only. No persistent proposals, network, sync, health values, scheduling or authorization changes. High assurance independent implementation/security and integration reviews pending.
     replacement: {replaces: [], replaced_by: null, deprecation_issue: null}

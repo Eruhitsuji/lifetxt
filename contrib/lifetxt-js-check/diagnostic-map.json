@@ -326,5 +326,9 @@
   "attachment-unreadable": {
     "code": "W406",
     "category": "files"
+  },
+  "temporal-reference-order": {
+    "code": "W244",
+    "category": "time"
   }
 }

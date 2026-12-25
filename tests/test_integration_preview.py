@@ -107,11 +107,30 @@ class IntegrationPreviewTests(unittest.TestCase):
         self.assertNotIn("hidden attachment", result["candidate_text"])
         self.assertNotIn("private.txt", result["candidate_text"])
 
+    def test_email_text_ignores_nested_forwarded_message(self):
+        data = (
+            b"Subject: Review request\\r\\nMIME-Version: 1.0\\r\\n"
+            b'Content-Type: multipart/mixed; boundary="outer-boundary"\\r\\n\\r\\n'
+            b"--outer-boundary\\r\\nContent-Type: text/plain; charset=utf-8\\r\\n\\r\\n"
+            b"Please see the forwarded message.\\r\\n"
+            b"--outer-boundary\\r\\nContent-Type: message/rfc822\\r\\n\\r\\n"
+            b"From: someone@example.invalid\\r\\n"
+            b"Subject: Forwarded confidential note\\r\\n"
+            b"Content-Type: text/plain; charset=utf-8\\r\\n\\r\\n"
+            b"Nested private body.\\r\\n"
+            b"--outer-boundary--\\r\\n"
+        )
+        result = preview("eml-text", data).as_dict(show_candidates=True)
+        self.assertEqual(1, result["item_count"])
+        self.assertIn("Please see the forwarded message.", result["candidate_text"])
+        self.assertNotIn("Forwarded confidential note", result["candidate_text"])
+        self.assertNotIn("Nested private body.", result["candidate_text"])
+
     def test_health_daily_groups_by_type_day_and_unit(self):
         data = b"""<!DOCTYPE HealthData [<!ELEMENT HealthData ANY>]>
 <HealthData>
 <Record type="HKQuantityTypeIdentifierStepCount" startDate="2026-12-25 10:00:00 +0900" value="10" unit="count" sourceName="private-device"/>
-<Record type="HKQuantityTypeIdentifierStepCount" startDate="2026-12-25 11:00:00 +0900" value="30" unit="count" sourceName="private-device"/>
+<Record type="HKQuantityTypeIdentifierStepCount" startDate="2026-12-25 11:00:00 -0800" value="30" unit="count" sourceName="private-device"/>
 <Record type="HKQuantityTypeIdentifierStepCount" startDate="2026-12-26 01:00:00 +0900" value="5" unit="count"/>
 </HealthData>"""
         result = preview("apple-health-daily", data).as_dict(show_candidates=True)

@@ -11,4 +11,7 @@ chains:
       - docs/ja/integrations.md
       - .ai/project/CAPABILITIES.yml
       - .ai/project/TRACEABILITY.yml
-   
+    tests_or_evidence:
+      - Required CI on the PR head
+      - Independent High-assurance privacy and integration review
+    status: in_review

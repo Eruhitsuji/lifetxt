@@ -10,6 +10,7 @@ change:
 scope:
   write_scope:
     - contrib/lifetxt-js-check
+    - contrib/lifetxt-js-check/package_zip.py
     - website/js-checker/ui.mjs
     - scripts/build_js_checker_site.py
     - .github/workflows/website-pages.yml

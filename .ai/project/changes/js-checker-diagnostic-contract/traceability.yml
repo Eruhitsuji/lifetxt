@@ -11,6 +11,7 @@ traceability:
       - contrib/lifetxt-js-check/check_core.py
       - contrib/lifetxt-js-check/parser.test.mjs
       - contrib/lifetxt-js-check/README.md
+      - contrib/lifetxt-js-check/package_zip.py
       - website/js-checker/ui.mjs
       - scripts/build_js_checker_site.py
       - .github/workflows/website-pages.yml

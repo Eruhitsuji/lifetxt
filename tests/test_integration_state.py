@@ -55,6 +55,28 @@ class IntegrationStateTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             state.accept_local(self.config, self.profile, gen, first["proposal_ids"][0])
 
+    def test_health_daily_candidate_requires_explicit_accept(self):
+        source = self.root / "health.xml"
+        source.write_bytes(
+            b'<HealthData><Record type="HKQuantityTypeIdentifierStepCount" '
+            b'startDate="2026-12-25 10:00:00 +0900" value="12" unit="count"/>'
+            b'</HealthData>'
+        )
+        profile = state.create_profile(self.config, "apple-health-daily")["id"]
+        generation = state.set_enabled(self.config, profile, True)["generation"]
+
+        staged = state.stage_local(self.config, profile, generation, str(source))
+        self.assertEqual(1, len(staged["proposal_ids"]))
+        self.assertFalse(self.target.exists())
+        candidates = state.list_proposals(self.config, profile, show_candidates=True)
+        self.assertIn("Apple Health", candidates["proposals"][0]["candidate"])
+
+        accepted = state.accept_local(
+            self.config, profile, generation, staged["proposal_ids"][0]
+        )
+        self.assertTrue(accepted["applied"])
+        self.assertIn("Apple Health", self.target.read_text())
+
     def test_generation_workspace_and_target_binding(self):
         gen = self.enable()
         candidate = self.stage(gen)["proposal_ids"][0]

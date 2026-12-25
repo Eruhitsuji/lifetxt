@@ -22,7 +22,7 @@ from collections import OrderedDict
 
 from .config import config_paths, config_section, config_user_name, config_write_file
 from .model import Item
-from .mutation import MutationConflict, mutate_text
+from .mutation import FileLock, MutationConflict, hash_text, mutate_text
 from .serializer import item_to_line
 
 
@@ -295,6 +295,60 @@ def stage_create(
     return _mutate_store(config, "inbox.stage", transform)
 
 
+def _bound_key(binding, digest, slot):
+    return "integration:" + hash_text(
+        json.dumps([binding, digest, slot], sort_keys=True)
+    )
+
+
+def _stage_bound_batch(config, items, binding, digest, max_bytes):
+    """Atomically stage a normalized local snapshot in an isolated Inbox."""
+    target = _default_proposal_target(config)
+    from .write_operations import snapshot
+
+    def transform(proposals):
+        revision = snapshot(target, allow_missing=True).content_hash
+        by_key = {
+            p["idempotency_key"]: p for p in proposals if p.get("idempotency_key")
+        }
+        result = []
+        for slot, item in enumerate(items):
+            key = _bound_key(binding, digest, slot)
+            change = build_create_change(
+                item.kind, item.title, item.details, item.status
+            )
+            existing = by_key.get(key)
+            if existing is not None:
+                if (
+                    existing.get("integration_binding") != binding
+                    or _create_change(existing) != change
+                ):
+                    raise ValueError(
+                        "Integration candidate conflicts with an existing proposal."
+                    )
+                result.append(existing["id"])
+                continue
+            proposal = new_proposal(
+                "create",
+                "integration",
+                [change],
+                expected_revision=revision,
+                staged_target=target,
+                idempotency_key=key,
+            )
+            proposal["integration_binding"] = binding
+            proposals.append(proposal)
+            result.append(proposal["id"])
+        if (
+            len(json.dumps(proposals, ensure_ascii=False, indent=2).encode("utf-8")) + 1
+            > max_bytes
+        ):
+            raise ValueError("Integration proposal queue limit exceeded.")
+        return result
+
+    return _mutate_store(config, "inbox.integration_stage", transform)
+
+
 def list_proposals(config, status=None):
     proposals = load_proposals(config)
     if status:
@@ -316,6 +370,14 @@ def set_status(config, proposal_id, status):
     def transform(proposals):
         for proposal in proposals:
             if proposal.get("id") == proposal_id:
+                if proposal.get("integration_binding") is not None:
+                    raise ValueError(
+                        "Integration proposal requires its current profile."
+                    )
+                if "acceptance_intent" in proposal:
+                    raise InboxRecoveryError("Resolve interrupted acceptance first.")
+                if proposal["status"] == "accepted" and status != "accepted":
+                    raise ValueError("Accepted proposals cannot be reopened.")
                 proposal["status"] = status
                 return proposal
         raise ValueError("Unknown proposal %r." % proposal_id)
@@ -336,6 +398,10 @@ def edit_proposal(
                 break
         if target is None:
             raise ValueError("Unknown proposal %r." % proposal_id)
+        if target.get("integration_binding") is not None:
+            raise ValueError("Integration proposal requires its current profile.")
+        if "acceptance_intent" in target:
+            raise InboxRecoveryError("Resolve interrupted acceptance first.")
         if target.get("status") != "pending":
             raise ValueError("Only pending proposals can be edited.")
         change = _create_change(target)
@@ -407,86 +473,188 @@ def _ticket_creation_event_line(item, config):
     return item_to_line(event)
 
 
+class InboxRecoveryError(ValueError):
+    """An interrupted acceptance cannot safely be retried automatically."""
+
+
+def _is_revision(value, allow_missing=False):
+    return isinstance(value, str) and (
+        (allow_missing and value == "<missing>")
+        or (len(value) == 64 and all(c in "0123456789abcdef" for c in value))
+    )
+
+
+def _target_identity(target):
+    return hash_text(os.path.normcase(os.path.realpath(target)))
+
+
+def _find_proposal(proposals, proposal_id):
+    for proposal in proposals:
+        if proposal["id"] == proposal_id:
+            return proposal
+    raise ValueError("Unknown proposal %r." % proposal_id)
+
+
+def _accept_local(
+    config, proposal_id, target, expected_revision, use_staged_revision, binding=None
+):
+    from .write_operations import _parse_or_raise, append_life_records, snapshot
+
+    # Distinct from the store mutation lock: acceptance needs two durable
+    # store writes around the existing target CAS. The intent prevents
+    # concurrent edit/reject/status transitions between these writes.
+    store = os.path.realpath(proposals_path(config))
+    target = os.path.realpath(target)
+    if store == target:
+        raise ValueError("Inbox store cannot be its own write target.")
+    with FileLock(store, operation="inbox.accept", lock_path=store + ".accept.lock"):
+        current = snapshot(target, allow_missing=True)
+        prepared = {}
+
+        def prepare(proposals):
+            for other in proposals:
+                if other["id"] == proposal_id or "acceptance_intent" not in other:
+                    continue
+                intent = other["acceptance_intent"]
+                if not isinstance(intent, dict) or intent.get(
+                    "target"
+                ) == _target_identity(target):
+                    raise InboxRecoveryError(
+                        "Another proposal needs acceptance recovery first."
+                    )
+            proposal = _find_proposal(proposals, proposal_id)
+            if proposal.get("integration_binding") != binding:
+                raise ValueError("Integration proposal requires its current profile.")
+            if proposal["status"] == "accepted":
+                raise ValueError("Proposal %r is already accepted." % proposal_id)
+            if binding is not None and proposal["status"] != "pending":
+                raise ValueError("Only pending integration proposals may be accepted.")
+            line = proposal_to_line(proposal)
+            prepared["line"] = line
+            intent = proposal.get("acceptance_intent")
+            if "acceptance_intent" in proposal:
+                if (
+                    not isinstance(intent, dict)
+                    or set(intent) != {"version", "target", "before", "after"}
+                    or intent["version"] != 1
+                    or intent["target"] != _target_identity(target)
+                    or not _is_revision(intent["before"], allow_missing=True)
+                    or not _is_revision(intent["after"])
+                    or intent["before"] == intent["after"]
+                ):
+                    raise InboxRecoveryError("Invalid or different acceptance target.")
+                if current.content_hash == intent["after"]:
+                    prepared["recovered"] = True
+                    prepared["intent"] = intent
+                    return
+                if current.content_hash != intent["before"]:
+                    raise InboxRecoveryError(
+                        "Unknown acceptance outcome; review the target manually."
+                    )
+            else:
+                revision = expected_revision
+                if (
+                    revision is None
+                    and use_staged_revision
+                    and proposal.get("staged_target")
+                    and _target_identity(proposal["staged_target"])
+                    == _target_identity(target)
+                ):
+                    revision = proposal.get("expected_revision") or None
+                if revision not in (None, "", current.content_hash):
+                    raise ValueError(
+                        "Proposal is stale; review the target and re-stage."
+                    )
+            event_line = _ticket_creation_event_line(proposal_item(proposal), config)
+            payload = (
+                line + "\n" if event_line is None else line + "\n" + event_line + "\n"
+            )
+            prefix = (
+                ""
+                if not current.text or current.text.endswith(("\n", "\r"))
+                else current.newline
+            )
+            replacement = current.text + prefix + payload
+            _parse_or_raise(replacement)
+            if binding is not None:
+                from .parser import parse_text
+
+                _, diagnostics = parse_text(replacement, check_references=False)
+                if any(d.severity == "error" for d in diagnostics):
+                    raise ValueError("Integration candidate conflicts with the target.")
+            intent = {
+                "version": 1,
+                "target": _target_identity(target),
+                "before": current.content_hash,
+                "after": hash_text(
+                    replacement, encoding=current.encoding, bom=current.bom
+                ),
+            }
+            proposal["acceptance_intent"] = intent
+            prepared.update(intent=intent, payload=payload, event_line=event_line)
+
+        _mutate_store(config, "inbox.prepare_accept", prepare)
+        result = None
+        if not prepared.get("recovered"):
+            try:
+                result = append_life_records(
+                    target,
+                    prepared["payload"],
+                    expected_revision=prepared["intent"]["before"],
+                    operation="inbox.accept",
+                )
+            except MutationConflict:
+                raise InboxRecoveryError(
+                    "Acceptance target changed; retry to reconcile or review manually."
+                ) from None
+        # Finalize only when the planned exact after revision can be observed.
+        if (
+            snapshot(target, allow_missing=True).content_hash
+            != prepared["intent"]["after"]
+        ):
+            raise InboxRecoveryError(
+                "Unknown acceptance outcome; review the target manually."
+            )
+
+        def finalize(proposals):
+            proposal = _find_proposal(proposals, proposal_id)
+            if proposal.get("acceptance_intent") != prepared["intent"]:
+                raise InboxRecoveryError("Acceptance intent changed; review manually.")
+            proposal["status"] = "accepted"
+            del proposal["acceptance_intent"]
+
+        _mutate_store(config, "inbox.finalize_accept", finalize)
+        outcome = OrderedDict(
+            (
+                ("id", proposal_id),
+                ("applied", True),
+                ("target", target),
+                ("line", prepared["line"]),
+                ("result", result),
+                ("after_revision", prepared["intent"]["after"]),
+            )
+        )
+        if prepared.get("recovered"):
+            outcome["recovered"] = True
+        if prepared.get("event_line") is not None:
+            outcome["event_line"] = prepared["event_line"]
+        return outcome
+
+
 def apply_proposal(
     config, proposal, target, expected_revision=None, use_staged_revision=True
 ):
-    """Append a create proposal's item to ``target`` and mark it accepted.
-
-    If the caller does not explicitly supply ``expected_revision``, and
-    ``use_staged_revision`` is true, and the proposal's own ``staged_target``
-    matches ``target``, the revision captured when the proposal was staged is
-    used: a workspace that has materially changed since then is refused with
-    a distinct stale-proposal error instead of silently rebasing onto
-    whatever ``target`` currently contains. A ``staged_target`` mismatch
-    (accepting into a different file than the one assumed at stage time)
-    intentionally skips this check, since the captured revision does not
-    describe ``target``. ``use_staged_revision=False`` lets
-    :func:`batch_apply` accept several proposals staged before any of them
-    were applied without each later one seeing an earlier one's own
-    just-written change as external staleness.
-
-    A ticket-shaped create proposal (``record:ticket`` on a ``T`` item, with
-    an ``id:``) also gets its ``record:ticket_event`` creation entry
-    appended in the same write, matching what ``ticket new`` produces --
-    accepting such a proposal is no longer indistinguishable, in the audit
-    trail, from a ticket that was never audited at all.
-    """
-    from .write_operations import append_life_records
-
-    item = proposal_item(proposal)
-    line = item_to_line(item)
-    event_line = _ticket_creation_event_line(item, config)
-    text = line if event_line is None else line + "\n" + event_line
-    revision = expected_revision
-    if (
-        revision is None
-        and use_staged_revision
-        and proposal.get("staged_target") == target
-    ):
-        revision = proposal.get("expected_revision") or None
-    try:
-        result = append_life_records(
-            target,
-            text + "\n",
-            expected_revision=revision,
-            operation="inbox.accept",
-        )
-    except MutationConflict:
-        raise ValueError(
-            "Proposal %r is stale: %s changed since it was staged. "
-            "Review the current file and re-stage if the change still "
-            "applies." % (proposal.get("id"), target)
-        )
-    set_status(config, proposal["id"], "accepted")
-    outcome = OrderedDict(
-        (
-            ("id", proposal["id"]),
-            ("applied", True),
-            ("target", target),
-            ("line", line),
-            ("result", result),
-        )
+    """Apply the current stored proposal, never a stale caller's copy."""
+    return accept(
+        config, proposal["id"], target, expected_revision, use_staged_revision
     )
-    if event_line is not None:
-        outcome["event_line"] = event_line
-    return outcome
 
 
 def accept(
     config, proposal_id, target, expected_revision=None, use_staged_revision=True
 ):
-    try:
-        with open(proposals_path(config), "r", encoding="utf-8-sig") as handle:
-            _, proposals = _decode_store(handle.read())
-    except FileNotFoundError:
-        proposals = []
-    proposal = next((p for p in proposals if p["id"] == proposal_id), None)
-    if proposal is None:
-        raise ValueError("Unknown proposal %r." % proposal_id)
-    if proposal.get("status") == "accepted":
-        raise ValueError("Proposal %r is already accepted." % proposal_id)
-    return apply_proposal(
-        config, proposal, target, expected_revision, use_staged_revision
+    return _accept_local(
+        config, proposal_id, target, expected_revision, use_staged_revision
     )
 
 
@@ -510,7 +678,19 @@ def batch_apply(config, proposal_ids, target, expected_revision=None):
     """
     results = []
     use_staged_revision = True
+    blocked = False
     for proposal_id in proposal_ids:
+        if blocked:
+            results.append(
+                OrderedDict(
+                    (
+                        ("id", proposal_id),
+                        ("applied", False),
+                        ("error", "Earlier acceptance requires recovery."),
+                    )
+                )
+            )
+            continue
         try:
             results.append(
                 accept(
@@ -521,9 +701,11 @@ def batch_apply(config, proposal_ids, target, expected_revision=None):
                     use_staged_revision=use_staged_revision,
                 )
             )
-            expected_revision = None  # revision changes after the first append
+            expected_revision = results[-1]["after_revision"]
             use_staged_revision = False
         except ValueError as exc:
+            if isinstance(exc, InboxRecoveryError):
+                blocked = True
             results.append(
                 OrderedDict(
                     (("id", proposal_id), ("applied", False), ("error", str(exc)))

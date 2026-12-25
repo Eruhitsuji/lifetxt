@@ -1,10 +1,10 @@
-# 外部サービス連携 — ローカルプレビュー
+# 外部サービス連携 — ローカルプレビューと候補登録
 
 [English](../en/integrations.md)
 
 外部連携共通基盤の初期機能です。明示的に指定したローカルファイルを固定の
 アダプターで検査・変換します。ネットワーク通信、バックグラウンド処理、
-認証情報の保存、アイテムや提案ファイルへの書き込みは行いません。
+認証情報の保存は行いません。preview は書き込みを行わず、明示的な候補登録は下記の操作で実行します。
 既存の `import`、`convert`、`sync-ics`、Inbox コマンドは従来どおりです。
 
 ```sh
@@ -37,9 +37,66 @@ XMLの外部DTDやエンティティ宣言を拒否します。不正な入力�
 本文をエラーに出さず拒否し、出力を黙って切り捨てません。
 ネイティブ形式のdirectiveは従来の明示的なimport経路を利用してください。
 
-## 今後の拡張
+## 接続プロファイルと明示的なInbox登録
 
+先に現在のワークスペースの設定で書込み先 `write_file` を指定します。
+名前付きワークスペースでは宣言済みの書込み可能ソースを使用します。
+PROFILE / PROPOSAL は実際に返されたID、GEN は enable で返る整数の世代番号
+に置き換えてください。各コマンドはJSONを返します。
+
+```sh
+lifetxt integration profile-create --adapter eml
+lifetxt integration profiles
+lifetxt integration enable PROFILE
+lifetxt integration stage PROFILE forwarded.eml --generation GEN
+lifetxt integration proposals PROFILE --show-candidates
+lifetxt integration receipts PROFILE
+lifetxt integration accept PROFILE PROPOSAL --generation GEN
+# 承認しない場合
+lifetxt integration reject PROFILE PROPOSAL --generation GEN
+lifetxt integration disable PROFILE
+```
+
+プロファイルの初期状態は無効です。有効/無効の変更時に世代番号が増加します。
+異なるワークスペース・書込み先、無効化されたプロファイル、古い世代では
+候補登録・承認を拒否します。既存Inboxの仕組みを利用しますが、候補は
+ワークスペース専用キューに隔離されるため、従来の `proposal list` ではなく
+`integration proposals` で確認します。stage では life.txt に書き込まず、
+明示的な accept で確定、reject で拒否します。候補本文は
+`--show-candidates` の明示指定時のみ表示します。ICS/CSV等も同様に利用でき、
+Apple Healthは引き続きインベントリのpreview専用です。
+
+保存先は書込み先の親ディレクトリ配下
+`.cache/lifetxt/integration/<scope-digest>/` です。profiles.json はプロファイルID、
+アダプター、世代、状態、取込レシートだけを保存し、proposals.json は明示的に
+登録した正規化候補とInboxの復旧情報を含みます。元ファイル、認証情報、
+元ファイルパス、メール本文、健康値は保存しません。POSIXでは専用ディレクトリと
+ファイルのプライベート権限を確認し、WindowsではOSアカウントのACLに依存します。
+暗号化やリモート認証ではありません。キャッシュ・バックアップ・表示された候補を
+適切に保護してください。
+
+同じ世代の完全に同じ正規化スナップショットは再送しても同じ候補IDを返します。
+レシート保存に失敗した場合の再実行も対象です。異なるファイルでも正規化候補が
+同じ場合は同一扱い、変更されたスナップショットや新世代は新規取込扱いです。
+既存アイテムの同期更新・削除ではありません。ダイジェストは暗号化ではありません。
+上限は64プロファイル、各512レシート、メタデータ8 MiB、候補キュー32 MiBで、
+自動削除せず上限超過時は拒否します。レシートがあるのに候補キューが欠落・破損
+している場合も拒否します。
+
+一度に複数候補を登録した場合、最初の承認で対象ファイルのrevisionが変わるため、
+後続候補は古くなることがあります。実際のlife.txtを確認し、
+`integration proposals PROFILE --show-candidates` の target_revision を参照し、
+適切な場合のみ accept に `--expected-revision REVISION` を指定して再確認します。
+暗黙的な再ベースは行いません。無効化後や古い世代の候補は自動承認されません。
+
+## 障害復旧・残る拡張
+
+承認中断時は対象識別子と書込み前後のハッシュのみを候補に記録します。
+同じ承認を再試行すると、書込み後のハッシュなら二重追記せず確定、書込み前なら
+再試行、それ以外は結果不明として停止します。未解決の状態で候補ファイルを編集・
+旧バージョンへ戻さないでください。別の操作が以前のバイト列を完全に復元した場合や
+外部変更を含む任意の障害に対するexactly-once保証ではありません。
+
+受信メールサーバ・外部API・HealthKit・定期スケジューラ・provider固有の差分cursor、
+双方向同期、自動承認は対象外です。既存ICS同期は変更しません。
 [#2190](https://github.com/Eruhitsuji/lifetxt/issues/2190) を参照してください。
-接続設定・同期状態・実行履歴、Inboxの並行登録と復旧、既存ICS同期の管理統合、
-Web/API、認証済み外部接続、自動確定は個別のレビュー対象です。
-初期版はネットワーク同期、スケジューラ、外部プラグインSDKではありません。

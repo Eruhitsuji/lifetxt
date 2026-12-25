@@ -47,6 +47,42 @@ def schema_bundle_v12():
                         },
                         "provenance": {"type": "object"},
                         "created": {"type": "string"},
+                        "acceptance_intent": {
+                            "type": "object",
+                            "required": ["version", "target", "before", "after"],
+                            "additionalProperties": False,
+                            "properties": {
+                                "version": {"const": 1},
+                                "target": {
+                                    "type": "string",
+                                    "pattern": "^[0-9a-f]{64}$",
+                                },
+                                "before": {
+                                    "type": "string",
+                                    "pattern": "^(<missing>|[0-9a-f]{64})$",
+                                },
+                                "after": {
+                                    "type": "string",
+                                    "pattern": "^[0-9a-f]{64}$",
+                                },
+                            },
+                        },
+                        "integration_binding": {
+                            "type": "object",
+                            "required": ["scope", "profile", "generation"],
+                            "additionalProperties": False,
+                            "properties": {
+                                "scope": {
+                                    "type": "string",
+                                    "pattern": "^[0-9a-f]{64}$",
+                                },
+                                "profile": {
+                                    "type": "string",
+                                    "pattern": "^I-[0-9a-f]{32}$",
+                                },
+                                "generation": {"type": "integer", "minimum": 1},
+                            },
+                        },
                     },
                     "additionalProperties": True,
                 },

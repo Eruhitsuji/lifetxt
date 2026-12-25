@@ -786,6 +786,7 @@ WRITE_COMMANDS = frozenset(
         "tag",
         "undo",
         "import",
+        "integration",
         "import-ics",
         "sync-ics",
         "from-json",

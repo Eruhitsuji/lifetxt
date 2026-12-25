@@ -110,7 +110,7 @@
     },
     "inbox-proposal-v1.schema.json": {
       "$id": "https://github.com/Eruhitsuji/lifetxt/raw/main/dist/schemas/inbox-proposal-v1.schema.json",
-      "sha256": "703f693ae1e21eef7f4f8ab11c4f8eadbede4764e1fbcddae60210c8aed64e60"
+      "sha256": "b6a08b0764582f518c268b39a146fccc2dd838b3d83c79bccbded25b5fa66b41"
     },
     "item-event-v1.schema.json": {
       "$id": "https://github.com/Eruhitsuji/lifetxt/raw/main/dist/schemas/item-event-v1.schema.json",

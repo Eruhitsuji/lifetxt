@@ -395,6 +395,7 @@ class JSCheckerSiteTests(unittest.TestCase):
             button.click()
             expect(status).to_contain_text("見つかりません" if lang == "ja" else "No errors found")
             expect(output).to_be_empty()
+            clear_files.click()
             text.fill("[N] N Note energy:high")
             config.set_input_files({
                 "name": "custom-fields.json", "mimeType": "application/json",

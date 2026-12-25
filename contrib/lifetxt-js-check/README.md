@@ -26,10 +26,29 @@ An explicit `--config PATH` reads a UTF-8 JSON object (up to 16 KiB). The
 checker uses the first nonempty ID key from `ids.key` and `api.id_key`, or
 defaults to `id`. For example, `{"ids":{"key":"uid"}}` makes `uid:` the
 identity for hierarchy inference, references, duplicate detection, and history
-parent lookup. The option also accepts the Node attachment settings below. It does not
+parent lookup. The same config can declare generic `custom_fields` for ordinary
+records. A declaration can constrain `type` (`string`, `integer`, `number`,
+`boolean`, `date`, `datetime`, `duration`, or `enum`), `values`/`enum`, numeric
+and length bounds, `pattern`, `repeatable`, `required`, and `kinds`/`projects`.
+Applicable declared fields suppress the generic custom-key warning and report
+Core-compatible `CF00x` validation diagnostics. `record:ticket` items remain
+under the separate ticket-specific registry and are not validated by generic
+`custom_fields`. For example:
+
+```json
+{
+  "custom_fields": {
+    "energy": {"type": "enum", "values": ["low", "medium", "high"], "kinds": ["N"]},
+    "rating": {"type": "integer", "minimum": 1, "maximum": 5, "required": true}
+  }
+}
+```
+
+The option also accepts the Node attachment settings below. It does not
 discover configuration files automatically. In the browser, select the JSON under
-Checker settings to apply the same ID key to pasted text or selected life.txt
-files. Clear that selection to use `id:` again.
+Checker settings to apply the ID key and generic field declarations to pasted
+text or selected life.txt files. Clear that selection to return to the default
+ID key and no custom field declarations.
 
 The Node CLI checks attachment paths when you pass `--check-files` before
 your inputs. Relative `file:` and `dir:` paths resolve from the life.txt file
@@ -193,8 +212,9 @@ changes to either implementation are visible in CI.
   diagnostics.
 - JavaScript reports an attachment's source file in multiple-file mode. Some
   Python attachment diagnostics omit the source even when several files were supplied.
-- Python offers additional configuration and reporting, including custom
-  field declarations, diagnostic filtering, and JSON or SARIF output.
+- Python offers additional CLI reporting features, including diagnostic
+  filtering and JSON or SARIF output. Ticket-specific custom-field validation
+  is not part of the JavaScript checker's generic `custom_fields` support.
 
 ## Core comparison
 

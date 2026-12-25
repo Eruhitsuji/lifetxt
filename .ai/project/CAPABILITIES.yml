@@ -263,6 +263,7 @@ capabilities:
       - req-official-website-pages-v1
       - req-official-website-live-quality-v1
       - req-browser-local-check-feasibility-v1
+      - req-js-checker-generic-custom-fields-v1
       - req-browser-readiness-measurements-v1
       - req-browser-engine-matrix-v1
       - req-browser-local-check-acceptance-v1
@@ -280,6 +281,7 @@ capabilities:
       - req-hkscs-fixture-coverage-reporting-v1
     implementation_locations:
       - website/
+      - contrib/lifetxt-js-check/
       - scripts/build_website.py
       - scripts/check_website.py
       - .github/workflows/website-pages.yml
@@ -299,6 +301,8 @@ capabilities:
       - .ai/project/changes/official-website/public-acceptance.md
       - tests/test_website.py
       - tests/test_website_pages_workflow.py
+      - contrib/lifetxt-js-check/parser.test.mjs
+      - contrib/lifetxt-js-check/check_core.py
       - contrib/browser_check_poc/ENGINE_MATRIX.md (Firefox/WebKit blocked; portable runner Chromium smoke only)
       - Local Chromium HTTP checks at 320, 390, 1280 pixels for both languages
     related_issues:

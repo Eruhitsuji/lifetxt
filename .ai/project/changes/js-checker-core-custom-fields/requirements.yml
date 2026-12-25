@@ -1,0 +1,12 @@
+schema_version: 1
+requirements:
+  - id: req-js-checker-generic-custom-fields-v1
+    kind: ADDED
+    owner: Eruhitsuji
+    statement: The shared JavaScript checker validates generic custom_fields with the same observable result as Python Core check.
+    acceptance_criteria:
+      - Registry definitions accept the Core-supported primitive types and metadata and report the same CF registry diagnostics.
+      - Values produce the same CF006, CF007, and CF008 diagnostics, with matching severity, code, line, message, source, and hint.
+      - Applicable declared fields suppress the existing custom-key warning; kinds, projects, and record:ticket applicability match Core.
+      - Node CLI configuration and browser checker use the same shared implementation.
+      - Differential fixtures cover every supported type, constraints, applicability, and invalid registry definitions.

@@ -343,7 +343,18 @@ function validateItemMarker(item, report) {
     }
 }
 
-function validateItemDetails(item, report) {
+function customFieldApplies(definition, item) {
+    const record = item.details.find(([key]) => key === 'record')?.[1][0];
+    if (record !== undefined && pythonString(record).toLowerCase() === 'ticket') return false;
+    if (definition.kinds?.length && !definition.kinds.includes(item.type)) return false;
+    if (definition.projects?.length) {
+        const projects = item.details.find(([key]) => key === 'project')?.[1] ?? [];
+        if (!projects.some(project => definition.projects.includes(pythonString(project).trim()))) return false;
+    }
+    return true;
+}
+
+function validateItemDetails(item, report, definitions = new Map()) {
     validateItemMarker(item, report);
     const record = item.details.find(([key]) => key === 'record')?.[1][0];
     const recordKeys = RECORD_OWNED_KEYS.get(typeof record === 'string' ? record.toLowerCase() : record);
@@ -368,7 +379,8 @@ function validateItemDetails(item, report) {
         }
         if (!KEY_STYLE.test(key)) report('warning', 'detail-key-style', item.line, key);
         const noteReviewKey = item.type === 'N' && key === 'review';
-        if (!known && !noteReviewKey && !recordKeys?.includes(key)) {
+        const declared = definitions.has(key) && customFieldApplies(definitions.get(key), item);
+        if (!known && !noteReviewKey && !recordKeys?.includes(key) && !declared) {
             report('warning', 'custom-detail-key', item.line, key);
         }
 
@@ -411,6 +423,230 @@ function validateItemDetails(item, report) {
     if (item.type === 'E' && !hasTypeError) validateEventRange(item, report);
     if (item.type === 'S' && !hasTypeError) validateStatusItem(item, report);
     if (item.type === 'M' && !hasTypeError) validateMessageItem(item, report);
+}
+
+const CUSTOM_FIELD_TYPES = ['string', 'integer', 'number', 'boolean', 'date', 'datetime', 'duration', 'enum'];
+const CUSTOM_FIELD_DEFINITION_KEYS = new Set([
+    'type', 'label', 'description', 'repeatable', 'required', 'enum', 'values', 'minimum', 'maximum',
+    'min_length', 'max_length', 'pattern', 'kinds', 'projects', 'filterable',
+]);
+const CUSTOM_FIELD_NAME = /^[A-Za-z_][A-Za-z0-9_.-]*$/;
+const CUSTOM_FIELD_RESERVED = new Set([...KNOWN_KEYS, 'record']);
+
+function pythonString(value) {
+    if (value === true) return 'True';
+    if (value === false) return 'False';
+    if (value === null) return 'None';
+    if (Array.isArray(value)) return '[' + value.map(pythonString).join(', ') + ']';
+    if (typeof value === 'object') return '[object Object]';
+    return String(value);
+}
+
+function pyRepr(value) {
+    const text = String(value);
+    return "'" + text.replaceAll('\\', '\\\\').replaceAll("'", "\\'") + "'";
+}
+
+function stringList(value) {
+    if (value === undefined || value === null || value === '') return [];
+    const entries = Array.isArray(value) ? value : [value];
+    return [...new Set(entries.map(entry => pythonString(entry).trim()).filter(Boolean))];
+}
+
+function boolMetadata(value, key, field, diagnostics) {
+    if (value === undefined || value === null) return false;
+    if (typeof value === 'boolean') return value;
+    diagnostics.push({ code: 'CF001', message: `Custom field ${pyRepr(field)} metadata ${key} must be a boolean.`, field });
+    return Boolean(value);
+}
+
+function integerMetadata(value, key, field, diagnostics) {
+    if (value === undefined || value === null) return null;
+    let parsed;
+    if (typeof value === 'boolean' || !/^[+-]?\d+$/.test(String(value).trim())) parsed = null;
+    else {
+        try { parsed = BigInt(String(value).trim()); } catch { parsed = null; }
+    }
+    if (parsed === null || parsed < 0n) {
+        diagnostics.push({ code: 'CF001', message: parsed === null || typeof value === 'boolean'
+            ? `Custom field ${pyRepr(field)} metadata ${key} must be an integer.`
+            : `Custom field ${pyRepr(field)} metadata ${key} must be zero or greater.`, field });
+        return null;
+    }
+    return parsed;
+}
+
+function decimalParts(value) {
+    const text = String(value).trim();
+    const digits = '(?:\\d(?:_?\\d)*)';
+    const match = new RegExp(`^([+-]?)(?:(${digits})(?:\\.(${digits})?)?|\\.(${digits}))(?:[eE]([+-]?${digits}))?$`).exec(text);
+    if (!match) return null;
+    const fraction = (match[3] ?? match[4] ?? '').replaceAll('_', '');
+    const whole = (match[2] ?? '0').replaceAll('_', '');
+    const exponent = Number((match[5] ?? '0').replaceAll('_', ''));
+    if (!Number.isSafeInteger(exponent) || Math.abs(exponent) > 10000) return null;
+    let coefficient = BigInt((match[1] === '-' ? '-' : '') + (whole + fraction || '0'));
+    let scale = fraction.length - exponent;
+    if (scale < 0) { coefficient *= 10n ** BigInt(-scale); scale = 0; }
+    return { coefficient, scale };
+}
+
+function decimalText(value) {
+    const parsed = decimalParts(value);
+    if (!parsed) return null;
+    let { coefficient, scale } = parsed;
+    const negative = coefficient < 0n || (coefficient === 0n && /^-/.test(String(value).trim()));
+    let digits = (negative ? -coefficient : coefficient).toString();
+    if (scale) {
+        digits = digits.padStart(scale + 1, '0');
+        digits = digits.slice(0, -scale) + '.' + digits.slice(-scale);
+        digits = digits.replace(/0+$/, '').replace(/\.$/, '');
+    }
+    return (negative ? '-' : '') + (digits || '0');
+}
+
+function compareDecimal(left, right) {
+    const a = decimalParts(left);
+    const b = decimalParts(right);
+    if (!a || !b) return null;
+    const scale = Math.max(a.scale, b.scale);
+    const x = a.coefficient * 10n ** BigInt(scale - a.scale);
+    const y = b.coefficient * 10n ** BigInt(scale - b.scale);
+    return x < y ? -1 : x > y ? 1 : 0;
+}
+
+function customFieldRegistry(raw) {
+    const definitions = new Map();
+    const diagnostics = [];
+    const add = (code, message, field) => diagnostics.push({ code, message, field });
+    if (raw === undefined || raw === null || raw === '') return { definitions, diagnostics };
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+        add('CF001', 'custom_fields must be an object keyed by field name.');
+        return { definitions, diagnostics };
+    }
+    for (const [rawName, rawDefinition] of Object.entries(raw)) {
+        const name = rawName.trim();
+        if (!CUSTOM_FIELD_NAME.test(name)) add('CF002', `Invalid custom field name ${pyRepr(name)}; use letters, digits, underscore, dot, or hyphen.`, name);
+        if (CUSTOM_FIELD_RESERVED.has(name)) add('CF003', `Custom field ${pyRepr(name)} conflicts with a known life.txt detail key.`, name);
+        const definition = typeof rawDefinition === 'string' ? { type: rawDefinition } : rawDefinition;
+        if (!definition || typeof definition !== 'object' || Array.isArray(definition)) {
+            add('CF001', `Custom field ${pyRepr(name)} definition must be an object or type string.`, name);
+            continue;
+        }
+        const unknown = Object.keys(definition).filter(key => !CUSTOM_FIELD_DEFINITION_KEYS.has(key)).sort();
+        if (unknown.length) add('CF001', `Custom field ${pyRepr(name)} has unknown metadata keys: ${unknown.join(', ')}.`, name);
+        let type = String(definition.type || 'string').trim().toLowerCase();
+        if (!CUSTOM_FIELD_TYPES.includes(type)) {
+            add('CF004', `Custom field ${pyRepr(name)} has unsupported type ${pyRepr(type)}; use one of: ${CUSTOM_FIELD_TYPES.join(', ')}.`, name);
+            type = 'string';
+        }
+        const repeatable = boolMetadata(definition.repeatable, 'repeatable', name, diagnostics);
+        const required = boolMetadata(definition.required, 'required', name, diagnostics);
+        const filterable = boolMetadata(definition.filterable, 'filterable', name, diagnostics);
+        const values = stringList(definition.enum ?? definition.values);
+        if (type === 'enum' && !values.length) add('CF001', `Enum custom field ${pyRepr(name)} requires a non-empty enum or values list.`, name);
+        const minimum = definition.minimum == null ? null : decimalText(definition.minimum);
+        const maximum = definition.maximum == null ? null : decimalText(definition.maximum);
+        if (definition.minimum != null && minimum === null) add('CF001', `Custom field ${pyRepr(name)} metadata minimum must be a number.`, name);
+        if (definition.maximum != null && maximum === null) add('CF001', `Custom field ${pyRepr(name)} metadata maximum must be a number.`, name);
+        if (minimum !== null && maximum !== null && compareDecimal(minimum, maximum) > 0) add('CF001', `Custom field ${pyRepr(name)} minimum is greater than maximum.`, name);
+        const minLength = integerMetadata(definition.min_length, 'min_length', name, diagnostics);
+        const maxLength = integerMetadata(definition.max_length, 'max_length', name, diagnostics);
+        if (minLength !== null && maxLength !== null && minLength > maxLength) add('CF001', `Custom field ${pyRepr(name)} min_length is greater than max_length.`, name);
+        const pattern = definition.pattern == null ? null : pythonString(definition.pattern);
+        if (pattern !== null) {
+            try { new RegExp(pattern); } catch (error) { add('CF001', `Custom field ${pyRepr(name)} pattern is invalid: ${error.message}.`, name); }
+        }
+        const kindsRaw = stringList(definition.kinds);
+        const kinds = kindsRaw.map(value => value.toUpperCase());
+        const invalidKinds = [...new Set(kinds.filter(value => !'TEDRHNSMJ'.includes(value) || value.length !== 1))].sort();
+        if (invalidKinds.length) add('CF001', `Custom field ${pyRepr(name)} has invalid kinds: ${invalidKinds.join(', ')}. Use one of: D, E, H, J, M, N, R, S, T.`, name);
+        definitions.set(name, { type, repeatable, required, filterable, enum: values,
+            minimum, maximum, min_length: minLength, max_length: maxLength, pattern,
+            kinds: kinds.filter(value => 'TEDRHNSMJ'.includes(value) && value.length === 1),
+            projects: stringList(definition.projects) });
+    }
+    return { definitions, diagnostics };
+}
+
+function typedValueProblem(value, definition) {
+    const text = pythonString(value);
+    let normalized = text;
+    let comparable = null;
+    if (definition.type === 'integer') {
+        const trimmed = text.trim();
+        if (!/^[+-]?\d+$/.test(trimmed)) return 'must be an integer';
+        normalized = BigInt(trimmed).toString();
+        comparable = normalized;
+    } else if (definition.type === 'number') {
+        normalized = decimalText(text);
+        if (normalized === null) return /^[+-]?(?:nan|inf(?:inity)?)$/i.test(text.trim()) ? 'must be a finite number' : 'must be a number';
+        comparable = normalized;
+    } else if (definition.type === 'boolean') {
+        const lower = text.trim().toLowerCase();
+        if (['1', 'true', 'yes', 'on'].includes(lower)) { normalized = 'true'; comparable = '1'; }
+        else if (['0', 'false', 'no', 'off'].includes(lower)) { normalized = 'false'; comparable = '0'; }
+        else return 'must be true/false, yes/no, on/off, or 1/0';
+    } else if (definition.type === 'date') {
+        if (text.includes('T') || text.includes(' ' ) || !isDate(text)) return 'must be an ISO date (YYYY-MM-DD)';
+    } else if (definition.type === 'datetime') {
+        let datetime = text.trim();
+        if (!datetime.includes('T') && !datetime.includes(' ')) return 'must include a date and time';
+        if (!datetime.includes('T') && datetime.includes(' ')) datetime = datetime.replace(' ', 'T');
+        const match = /^(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2})(?::(\d{2})(?:\.(\d{1,6}))?)?(Z|[+-]\d{2}:?\d{2})?$/.exec(datetime);
+        if (!match || !isDate(match[1]) || !isTime(match[2] + (match[3] ? ':' + match[3] + (match[4] ? '.' + match[4] : '') : '') + (match[5] ?? ''))) return 'must be an ISO date-time';
+        let [, date, clock, seconds = '00', fraction, zone = ''] = match;
+        if (fraction) fraction = fraction.padEnd(6, '0');
+        if (zone === 'Z') zone = '+00:00';
+        else if (zone) zone = zone.includes(':') ? zone : zone.slice(0, 3) + ':' + zone.slice(3);
+        datetime = `${date}T${clock}:${seconds}${fraction ? '.' + fraction : ''}${zone}`;
+        normalized = datetime;
+    } else if (definition.type === 'duration') {
+        const match = /^(\d+)([a-z]*)$/i.exec(text.trim().toLowerCase());
+        const unit = match?.[2] || 'm';
+        const seconds = { s: 1, sec: 1, secs: 1, second: 1, seconds: 1,
+            m: 60, min: 60, mins: 60, minute: 60, minutes: 60,
+            h: 3600, hr: 3600, hrs: 3600, hour: 3600, hours: 3600,
+            d: 86400, day: 86400, days: 86400, w: 604800, week: 604800, weeks: 604800,
+            mo: 2592000, mon: 2592000, month: 2592000, months: 2592000,
+            y: 31536000, yr: 31536000, yrs: 31536000, year: 31536000, years: 31536000 }[unit];
+        if (!match || seconds === undefined) return 'must be a lifetxt duration such as 30m, 2h, or 1d';
+        comparable = (BigInt(match[1]) * BigInt(seconds)).toString();
+        normalized = text.trim();
+    }
+    if (definition.enum.length && !definition.enum.includes(normalized)) return `must be one of: ${definition.enum.join(', ')}`;
+    if (comparable !== null && definition.minimum !== null && compareDecimal(comparable, definition.minimum) < 0) return `must be at least ${definition.minimum}`;
+    if (comparable !== null && definition.maximum !== null && compareDecimal(comparable, definition.maximum) > 0) return `must be at most ${definition.maximum}`;
+    const length = BigInt([...normalized].length);
+    if (definition.min_length !== null && length < definition.min_length) return `must contain at least ${definition.min_length} characters`;
+    if (definition.max_length !== null && length > definition.max_length) return `must contain at most ${definition.max_length} characters`;
+    if (definition.pattern) {
+        try { if (!new RegExp(definition.pattern).test(normalized)) return `does not match pattern ${definition.pattern}`; }
+        catch { /* Registry validation reports the invalid pattern. */ }
+    }
+    return null;
+}
+
+function applyCustomFields(items, definitions, registryDiagnostics, report) {
+    for (const entry of registryDiagnostics) {
+        report('error', entry.code, undefined, undefined, { message: entry.message, hint: 'Fix the top-level custom_fields configuration.' });
+    }
+    if (!definitions.size) return;
+    for (const item of items) {
+        for (const [name, definition] of definitions) {
+            if (!customFieldApplies(definition, item)) continue;
+            const values = item.details.find(([key]) => key === name)?.[1] ?? [];
+            if (!values.length) {
+                if (definition.required) report('error', 'CF008', item.line, undefined, { source: item.source, message: `Item is missing required custom field ${pyRepr(name)}.`, hint: 'Fix the top-level custom_fields configuration.' });
+                continue;
+            }
+            if (!definition.repeatable && values.length > 1) report('error', 'CF007', item.line, undefined, { source: item.source, message: `Custom field ${pyRepr(name)} is not repeatable but has ${values.length} values.`, hint: 'Fix the top-level custom_fields configuration.' });
+            for (const value of values) {
+                const problem = typedValueProblem(value, definition);
+                if (problem) report('error', 'CF006', item.line, undefined, { source: item.source, message: `Custom field ${pyRepr(name)} value ${pyRepr(pythonString(value))} ${problem}.`, hint: 'Fix the top-level custom_fields configuration.' });
+            }
+        }
+    }
 }
 
 function indexIds(items, report, idKey) {
@@ -1120,7 +1356,7 @@ function collectDiagnostics() {
     return { result, report };
 }
 
-function parseDocument(text, report, idKey) {
+function parseDocument(text, report, idKey, customFields = new Map()) {
     if (typeof text !== 'string') throw new TypeError('Expected text');
     /** @type {Item[]} */
     const items = [];
@@ -1151,7 +1387,7 @@ function parseDocument(text, report, idKey) {
     let previous = null;
     let previousHasError = false;
     function finishItem() {
-        if (previous && !previousHasError) validateItemDetails(previous, report);
+        if (previous && !previousHasError) validateItemDetails(previous, report, customFields);
         previous = null;
         previousHasError = false;
     }
@@ -1213,10 +1449,12 @@ function checkItemSet(items, report, idKey) {
  * @param {{idKey?: string}} [options]
  * @returns {ParseResult}
  */
-export function parse(text, { idKey = 'id' } = {}) {
+export function parse(text, { idKey = 'id', customFields: rawCustomFields } = {}) {
     const { result, report } = collectDiagnostics();
-    result.items = parseDocument(text, report, idKey);
+    const registry = customFieldRegistry(rawCustomFields);
+    result.items = parseDocument(text, report, idKey, registry.definitions);
     checkItemSet(result.items, report, idKey);
+    applyCustomFields(result.items, registry.definitions, registry.diagnostics, report);
     return result;
 }
 
@@ -1224,14 +1462,15 @@ export function parse(text, { idKey = 'id' } = {}) {
  * @param {{source: string, text: string}[]} documents
  * @param {{idKey?: string}} [options]
  */
-export function parseDocuments(documents, { idKey = 'id' } = {}) {
+export function parseDocuments(documents, { idKey = 'id', customFields: rawCustomFields } = {}) {
     const { result, report } = collectDiagnostics();
+    const registry = customFieldRegistry(rawCustomFields);
     const locations = [];
     const sharedItems = [];
     for (const { source, text } of documents) {
         const items = parseDocument(text, (severity, code, line, key, fields) => {
             report(severity, code, line, key, { ...fields, source });
-        }, idKey);
+        }, idKey, registry.definitions);
         for (const item of items) {
             const locationIndex = locations.length;
             locations.push({ source, line: item.line });
@@ -1247,6 +1486,7 @@ export function parseDocuments(documents, { idKey = 'id' } = {}) {
         const original = first ? { firstLine: first.line, firstSource: first.source } : {};
         report(severity, code, line, key, { ...fields, source, ...original });
     }, idKey);
+    applyCustomFields(result.items, registry.definitions, registry.diagnostics, report);
     return result;
 }
 
@@ -1260,6 +1500,7 @@ export function parseCheckerConfig(text) {
     if (config.attachments && typeof config.attachments === 'object' && !Array.isArray(config.attachments)) {
         options.attachments = config.attachments;
     }
+    if (Object.hasOwn(config, 'custom_fields')) options.customFields = config.custom_fields;
     for (const value of [config.ids?.key, config.api?.id_key]) {
         if (value === undefined || value === null || value === '') continue;
         if (typeof value !== 'string' || /[\s:"]/.test(value)) {

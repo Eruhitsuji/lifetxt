@@ -395,7 +395,6 @@ class JSCheckerSiteTests(unittest.TestCase):
             button.click()
             expect(status).to_contain_text("見つかりません" if lang == "ja" else "No errors found")
             expect(output).to_be_empty()
-            clear_files.click()
             text.fill("[N] N Note energy:high")
             config.set_input_files({
                 "name": "custom-fields.json", "mimeType": "application/json",
@@ -408,7 +407,6 @@ class JSCheckerSiteTests(unittest.TestCase):
             clear_config.click()
             button.click()
             expect(output).to_contain_text("custom-detail-key")
-            clear_files.click()
             for payload, message in (
                 (b'{"ids":{"key":5}}', "無効" if lang == "ja" else "invalid configuration"),
                 (b"invalid", "無効" if lang == "ja" else "invalid configuration"),

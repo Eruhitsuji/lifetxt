@@ -395,9 +395,19 @@ class JSCheckerSiteTests(unittest.TestCase):
             button.click()
             expect(status).to_contain_text("見つかりません" if lang == "ja" else "No errors found")
             expect(output).to_be_empty()
+            clear_files.click()
+            text.fill("[N] N Note energy:high")
+            config.set_input_files({
+                "name": "custom-fields.json", "mimeType": "application/json",
+                "buffer": b'{"custom_fields":{"energy":{"type":"enum","values":["low","medium"]}}}',
+            })
+            button.click()
+            expect(output).to_contain_text("CF006")
+            expect(output).to_contain_text("energy")
+            expect(status).to_contain_text("エラー" if lang == "ja" else "Errors found")
             clear_config.click()
             button.click()
-            expect(output).to_contain_text("missing-reference")
+            expect(output).to_contain_text("custom-detail-key")
             clear_files.click()
             for payload, message in (
                 (b'{"ids":{"key":5}}', "無効" if lang == "ja" else "invalid configuration"),

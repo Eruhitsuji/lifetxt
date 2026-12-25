@@ -16,6 +16,7 @@ from lifetxt.attachments import hash_directory
 from lifetxt.model import DATETIME_KEYS, DATE_KEYS, DATE_OR_DATETIME_KEYS, TIME_OR_DATETIME_KEYS
 from lifetxt.model import KNOWN_KEYS, REFERENCE_KEYS, STATUS_STATE_VALUES
 from lifetxt.parser import parse_text
+from lifetxt.custom_fields import generic_custom_field_diagnostics
 
 
 JS_CODES = {
@@ -86,6 +87,7 @@ JS_CODES = {
     "W276": "item-history-discontinuous",
     "W277": "item-history-current-mismatch",
 }
+CORE_CODES = {js: core for core, js in JS_CODES.items()}
 
 
 @dataclass(frozen=True)
@@ -800,6 +802,90 @@ def parse_js(inputs):
 class CoreComparisonTests(unittest.TestCase):
     def test_records_and_diagnostics(self):
         self.check_cases(cases())
+
+    def test_generic_custom_field_config_matches_core(self):
+        fixtures = [
+            (
+                "enum, applicability, and required typed values",
+                "[N] N Valid project:home energy:calm score:4\n"
+                "[N] N Invalid project:home energy:storm energy:calm score:9\n"
+                "[N] N Missing project:home energy:calm\n"
+                "[ ] T Out-of-kind project:home energy:storm\n"
+                "[N] N Out-of-project project:work energy:storm\n"
+                "[ ] T Ticket record:ticket energy:storm\n",
+                {"custom_fields": {
+                    "energy": {"type": "enum", "values": ["calm"], "kinds": ["N"], "projects": ["home"]},
+                    "score": {"type": "integer", "minimum": 1, "maximum": 5, "required": True, "kinds": ["N"]},
+                }},
+            ),
+            (
+                "registry definition diagnostics",
+                "[ ] T Item\n",
+                {"custom_fields": {"due": {"type": "string"}, "bad": {"type": "unknown", "privacy": "secret"}}},
+            ),
+            (
+                "string, boolean, date, datetime, duration, number, and enum values",
+                "[N] N Valid label:ok enabled:yes day:2024-02-29 moment:2024-02-29T10:00 duration:30m ratio:1_2.5e-1 choice:yes\n"
+                "[N] N Date-only label:okay moment:2024-02-29\n"
+                "[N] N Offset-datetime label:okay moment:2024-02-29T10:00+0900\n"
+                "[N] N Invalid label:A enabled:maybe day:2024-02-30 moment:2024-02-30T10:00 duration:soon ratio:Infinity choice:no\n",
+                {"custom_fields": {
+                    "label": {"type": "string", "min_length": 2, "max_length": 4, "pattern": "^[a-z]+$"},
+                    "enabled": "boolean",
+                    "day": "date",
+                    "moment": "datetime",
+                    "duration": "duration",
+                    "ratio": {"type": "number", "minimum": 0, "maximum": 2},
+                    "choice": {"type": "enum", "values": ["yes"]},
+                }},
+            ),
+        ]
+        for name, text, config in fixtures:
+            with self.subTest(case=name):
+                from lifetxt._legacy_bootstrap import bootstrap
+                bootstrap()
+                items, core_diagnostics = parse_text(text)
+                core_diagnostics = generic_custom_field_diagnostics(items, core_diagnostics, config)
+                expected = tuple(
+                    (d.severity, d.code, d.line, getattr(d, "field", None),
+                     (d.message, d.source, d.hint) if d.code.startswith("CF") else None)
+                    for d in core_diagnostics
+                )
+                run = subprocess.run(
+                    [
+                        "node", "--input-type=module", "-e",
+                        "import {readFileSync} from 'node:fs';"
+                        "import {parse} from './contrib/lifetxt-js-check/parser.mjs';"
+                        "const x=JSON.parse(readFileSync(0,'utf8'));"
+                        "console.log(JSON.stringify(parse(x.text,{customFields:x.config.custom_fields}).diagnostics));",
+                    ],
+                    input=json.dumps({"text": text, "config": config}),
+                    stdout=subprocess.PIPE,
+                    encoding="utf-8",
+                    check=True,
+                )
+                actual = tuple(
+                    (d["severity"], CORE_CODES.get(d["code"], d["code"]), d.get("line"), d.get("field"),
+                     (d.get("message"), d.get("source"), d.get("hint"))
+                     if CORE_CODES.get(d["code"], d["code"]).startswith("CF") else None)
+                    for d in json.loads(run.stdout)
+                )
+                self.assertEqual(actual, expected)
+
+        with TemporaryDirectory() as directory:
+            config_path = Path(directory) / "lifetxt.json"
+            input_path = Path(directory) / "life.txt"
+            config_path.write_text(json.dumps({"custom_fields": {
+                "energy": {"type": "enum", "values": ["calm"]},
+            }}), encoding="utf-8")
+            input_path.write_text("[N] N Note energy:storm\n", encoding="utf-8")
+            run = subprocess.run(
+                ["node", "contrib/lifetxt-js-check/check.mjs", "--config", str(config_path), str(input_path)],
+                capture_output=True,
+                encoding="utf-8",
+            )
+            self.assertEqual(run.returncode, 1, run.stderr)
+            self.assertIn("CF006", run.stdout)
 
     def test_cli_checks_multiple_files_with_core_locations(self):
         checker = Path("contrib/lifetxt-js-check/check.mjs").resolve()

@@ -495,16 +495,18 @@ function displayResult(result) {
     status.textContent = summaries.length ? summaries.join(' ') : copy.ok;
 
     const lines = result.diagnostics.map(diagnostic => {
-        const { severity, code, line, key, part, value, path, source } = diagnostic;
-        const location = source === undefined
-            ? (lang === 'ja' ? `${line}${copy.line}` : `${copy.line} ${line}`)
-            : copy.fileLine(JSON.stringify(source), line);
+        const { severity, code, line, key, part, value, path, source, field } = diagnostic;
+        const location = line === undefined
+            ? (lang === 'ja' ? '設定' : 'Configuration')
+            : source === undefined
+                ? (lang === 'ja' ? `${line}${copy.line}` : `${copy.line} ${line}`)
+                : copy.fileLine(JSON.stringify(source), line);
         const isRequirement = code === 'invalid-requires';
-        const field = key ? `${key}: ${part && !isRequirement ? `[${part}] ` : ''}` : '';
-        let message = isRequirement ? copy.requires[part] : copy[code];
+        const fieldLabel = key ? `${key}: ${part && !isRequirement ? `[${part}] ` : ''}` : field ? `${field}: ` : '';
+        let message = isRequirement ? copy.requires[part] : copy[code] ?? diagnostic.message;
         if (typeof message === 'function') message = message(value, diagnostic);
         if (path) message += ` ${path.map(id => JSON.stringify(id)).join(' → ')}`;
-        return `${location} · ${copy.labels[severity]} · ${code} · ${field}${message ?? code}`;
+        return `${location} · ${copy.labels[severity]} · ${code} · ${fieldLabel}${message ?? code}`;
     });
     const hidden = result.diagnosticCount - result.diagnostics.length;
     if (hidden) lines.push(lang === 'ja' ? `${hidden}${copy.omitted}` : `${hidden} ${copy.omitted}`);

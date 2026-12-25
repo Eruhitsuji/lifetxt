@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { parse, parseDocuments } from './parser.mjs';
+import { parse, parseCheckerConfig, parseDocuments } from './parser.mjs';
 
 test('recognizes every Format 1 status and type', () => {
     for (const status of ['[ ]', '[/]', '[x]', '[-]', '[>]', '[?]', '[N]']) {
@@ -553,4 +553,59 @@ test('uses a configured ID for hierarchy, reference cycles, and history parents'
     assert.deepEqual(result.diagnostics, [
         { severity: 'warning', code: 'reference-cycle', line: 1, key: 'depends_on', path: ['a', 'b', 'a'] },
     ]);
+});
+
+test('validates generic custom fields and suppresses W106 only where declared', () => {
+    const config = {
+        custom_fields: {
+            energy: { type: 'enum', values: ['low', 'medium', 'high'], kinds: ['N'] },
+            score: { type: 'integer', minimum: 1, maximum: 5, required: true, kinds: ['N'] },
+            label: { type: 'string', min_length: 2, max_length: 4, pattern: '^[a-z]+$', kinds: ['N'] },
+        },
+    };
+    const result = parse([
+        '[N] N Note energy:high score:3 label:ok',
+        '[N] N Invalid energy:extreme score:9 label:A',
+        '[ ] T Task energy:high',
+        '[N] N Missing energy:low label:longer',
+    ].join('\n'), { customFields: config.custom_fields });
+    assert.deepEqual(result.diagnostics.map(({ code, line, key, message }) => [code, line, key, message]), [
+        ['custom-detail-key', 3, 'energy', undefined],
+        ['CF006', 2, undefined, "Custom field 'energy' value 'extreme' must be one of: low, medium, high."],
+        ['CF006', 2, undefined, "Custom field 'score' value '9' must be at most 5."],
+        ['CF006', 2, undefined, "Custom field 'label' value 'A' must contain at least 2 characters."],
+        ['CF008', 4, undefined, "Item is missing required custom field 'score'."],
+        ['CF006', 4, undefined, "Custom field 'label' value 'longer' must contain at most 4 characters."],
+    ]);
+    assert.equal(result.hasErrors, true);
+});
+
+test('reports custom-field registry errors and excludes ticket records', () => {
+    const invalid = parse('[ ] T Item', { customFields: {
+        due: { type: 'string' }, bad: { type: 'unknown', privacy: 'secret' },
+    } });
+    assert.deepEqual(invalid.diagnostics.map(({ code, line, message }) => [code, line, message]), [
+        ['CF003', undefined, "Custom field 'due' conflicts with a known life.txt detail key."],
+        ['CF001', undefined, "Custom field 'bad' has unknown metadata keys: privacy."],
+        ['CF004', undefined, "Custom field 'bad' has unsupported type 'unknown'; use one of: string, integer, number, boolean, date, datetime, duration, enum."],
+    ]);
+
+    const tickets = parse('[N] N Ticket record:ticket energy:unknown\n[N] N Note energy:unknown', {
+        customFields: { energy: { type: 'enum', values: ['ok'], kinds: ['N'] } },
+    });
+    assert.deepEqual(tickets.diagnostics.map(({ code, line }) => [code, line]), [
+        ['custom-detail-key', 1],
+        ['CF006', 2],
+    ]);
+});
+
+test('keeps custom_fields in checker settings alongside ID and attachment options', () => {
+    const options = parseCheckerConfig(JSON.stringify({
+        ids: { key: 'uid' },
+        attachments: { max_files: 9 },
+        custom_fields: { mood: { type: 'enum', values: ['calm'] } },
+    }));
+    assert.equal(options.idKey, 'uid');
+    assert.deepEqual(options.attachments, { max_files: 9 });
+    assert.deepEqual(options.customFields, { mood: { type: 'enum', values: ['calm'] } });
 });

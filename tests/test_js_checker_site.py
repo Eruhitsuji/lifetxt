@@ -457,7 +457,7 @@ class JSCheckerSiteTests(unittest.TestCase):
                 expect(output).to_contain_text("attachment-directory-unobserved")
                 expect(output).to_contain_text("attachment-outside-folder")
                 expect(output).to_contain_text("W407")
-                self.assertEqual(output.inner_text().count("attachment-wrong-type"), 2)
+                self.assertEqual(output.inner_text().count("W403"), 2)
                 files.set_input_files({
                     "name": "inbox.txt", "mimeType": "text/plain",
                     "buffer": b"[ ] T Docs file:docs/report.bin dir:. file:missing",

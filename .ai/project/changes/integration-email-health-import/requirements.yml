@@ -1,0 +1,12 @@
+schema_version: 1
+requirements:
+  - id: req-integration-email-health-import
+    description: Support explicit local email and Apple Health export imports without provider connections or automatic synchronization.
+    acceptance_criteria:
+      - eml-text previews one Task from Subject and decoded plain-text MIME parts while ignoring HTML and attachments.
+      - apple-health-daily previews one Note per Record type, local start day and unit, with deterministic daily summaries, no raw XML/per-sample rows, and no identifiers or source names; a one-sample aggregate may equal its source value.
+      - Both adapters use the existing disabled-by-default profile and explicit stage/review/accept/reject lifecycle.
+      - Preview and stage do not write life.txt; acceptance is explicit and revision checked.
+      - Existing eml subject-only and apple-health-xml inventory-only behavior remains compatible.
+      - Japanese and English docs explain candidate privacy, storage, limits and manual-only support.
+      - No direct mailbox/HealthKit access, scheduler, automatic sync or bidirectional sync is introduced.

@@ -1,0 +1,31 @@
+schema_version: 1
+change:
+  id: integration-email-health-import
+  title: Import standard email text and Apple Health daily summaries locally
+  status: in_review
+  change_type: Feature
+  assurance_level: High
+  owner: Eruhitsuji
+  accountable_owner: Eruhitsuji
+  related_issue: https://github.com/Eruhitsuji/lifetxt/issues/2206
+  related_parent_issue: https://github.com/Eruhitsuji/lifetxt/issues/2190
+scope:
+  in_scope:
+    - Add an opt-in EML adapter variant that imports decoded plain-text body with Subject
+    - Add an opt-in Apple Health XML adapter variant that emits deterministic daily Note summaries
+    - Reuse existing local preview, profile, Inbox stage and explicit accept/reject flow
+    - Document sensitive-data storage and standard-support boundaries in Japanese and English
+    - Update capability and traceability evidence
+  out_of_scope:
+    - Live email service or HealthKit access
+    - Automatic polling, scheduler, sync, autoaccept or bidirectional writes
+    - Retaining original email, raw Health samples, source/device names or identifiers
+    - New dependency, public API, authentication or credential storage
+  write_scope:
+    - lifetxt/integration_preview.py
+    - docs/en/integrations.md
+    - docs/ja/integrations.md
+    - .ai/project/CAPABILITIES.yml
+    - .ai/project/TRACEABILITY.yml
+    - .ai/project/changes/integration-email-health-import/**
+rollback: Revert the PR; existing eml and apple-health-xml preview contracts remain available.

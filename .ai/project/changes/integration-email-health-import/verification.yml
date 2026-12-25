@@ -1,0 +1,21 @@
+schema_version: 1
+verification:
+  - command: Focused integration preview and Inbox lifecycle tests
+    result: not_run
+    notes: No tests were added or run in this implementation session; feature-specific coverage and required CI remain pending.
+  - command: python scripts/validate_release_docs.py
+    result: passed
+    notes: ok=true, errors=0.
+  - command: git diff --check
+    result: passed
+    notes: No whitespace errors.
+  - command: ruff format/check
+    result: not_run
+    notes: Ruff is not installed in the local execution environment.
+  - command: Required GitHub CI and independent High-assurance review
+    result: not_run
+    notes: Must pass on the latest PR head before merge.
+review_ledger:
+  - reviewer: Eruhitsuji
+    review_type: independent_implementation_integration_privacy
+    result: pending

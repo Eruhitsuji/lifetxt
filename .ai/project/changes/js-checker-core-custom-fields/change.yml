@@ -7,7 +7,7 @@ change:
   assurance_level: Standard
   owner: Eruhitsuji
   related_issue: https://github.com/Eruhitsuji/lifetxt/issues/2211
-  related_pull_request: null
+  related_pull_request: https://github.com/Eruhitsuji/lifetxt/pull/2213
 scope:
   write_scope:
     - contrib/lifetxt-js-check

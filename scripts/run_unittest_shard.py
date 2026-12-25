@@ -10,12 +10,13 @@ from collections.abc import Iterable
 
 
 def partition_test_ids(test_ids: Iterable[str], shard_count: int) -> list[list[str]]:
-    """Partition test IDs by a stable hash, preserving each input exactly once."""
+    """Keep each test class together in a stable shard, preserving every test."""
     if shard_count < 1:
         raise ValueError("shard_count must be at least 1")
     shards = [[] for _ in range(shard_count)]
     for test_id in test_ids:
-        digest = hashlib.sha256(test_id.encode("utf-8")).digest()
+        class_id = test_id.rpartition(".")[0] or test_id
+        digest = hashlib.sha256(class_id.encode("utf-8")).digest()
         shard = int.from_bytes(digest[:8], "big") % shard_count
         shards[shard].append(test_id)
     return shards

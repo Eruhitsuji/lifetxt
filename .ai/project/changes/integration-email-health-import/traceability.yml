@@ -1,0 +1,17 @@
+schema_version: 1
+chains:
+  - requirement_id: req-integration-email-health-import
+    capability_id: cap-external-integration-local-preview
+    epic: https://github.com/Eruhitsuji/lifetxt/issues/2190
+    task_issue: https://github.com/Eruhitsuji/lifetxt/issues/2206
+    pull_request: https://github.com/Eruhitsuji/lifetxt/pull/2207
+    changed_files_or_scope:
+      - lifetxt/integration_preview.py
+      - docs/en/integrations.md
+      - docs/ja/integrations.md
+      - .ai/project/CAPABILITIES.yml
+      - .ai/project/TRACEABILITY.yml
+    tests_or_evidence:
+      - Required CI on the PR head
+      - Independent High-assurance privacy and integration review
+    status: in_review

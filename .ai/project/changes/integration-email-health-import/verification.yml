@@ -1,0 +1,33 @@
+schema_version: 1
+verification:
+  - command: Focused integration preview and Inbox lifecycle tests
+    result: passed
+    notes: MPLBACKEND=Agg python -m unittest tests.test_integration_preview tests.test_integration_state; 32 tests passed, including adapter registry, EML plain-text filtering, Apple Health daily grouping, and explicit acceptance.
+  - command: python scripts/validate_release_docs.py
+    result: passed
+    notes: ok=true, errors=0.
+  - command: git diff --check
+    result: passed
+    notes: No whitespace errors.
+  - command: ruff format/check
+    result: not_run
+    notes: Ruff is not installed in the local execution environment.
+  - command: MPLBACKEND=Agg python -m unittest tests.test_integration_preview tests.test_integration_state (re-run on head b85721f7766171c6501624ab489e3b5db5239982)
+    result: passed
+    notes: Ran 32 tests, OK (skipped=1).
+  - command: Required GitHub CI on head b85721f7766171c6501624ab489e3b5db5239982
+    result: passed
+    notes: CI run 51798359441 completed success for all executed jobs; skipped jobs were out of path scope.
+  - command: Address independent review P2 findings (nested message parts and Health day bucketing)
+    result: passed
+    notes: Nested message/* parts, including message/rfc822, are excluded from eml-text and covered by a regression test. English and Japanese docs define Apple Health day buckets from each Record's written startDate date under its own offset. Full Python CI passed on head df51ab52d09c23199716116b94cbecf61a55f05f.
+  - command: Required GitHub CI on head df51ab52d09c23199716116b94cbecf61a55f05f
+    result: passed
+    notes: CI run 51804193577, lifetxt-mini CI 51804193609, and JS checker CI 51804193585 completed successfully; skipped jobs were outside the changed path scope.
+  - command: Independent High-assurance review of the updated head
+    result: pending
+    notes: P2 changes are implemented, but the review predates this head. An independent reviewer must inspect the updated diff and reconfirm findings before merge.
+review_ledger:
+  - reviewer: Eruhitsuji
+    review_type: independent_implementation_integration_privacy
+    result: pending

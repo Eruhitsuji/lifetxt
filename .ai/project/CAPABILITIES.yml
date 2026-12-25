@@ -3,12 +3,14 @@ schema_version: 1
 capabilities:
   - id: cap-external-integration-local-preview
     name: External integration local preview and staging
-    summary: Bounded local adapter preview, disabled-by-default workspace profiles, explicit isolated Inbox stage/review/accept, snapshot receipts and profile-local ICS UID deduplication; Apple Health inventory preview only.
+    summary: Bounded manual file imports through disabled-by-default workspace profiles and explicit isolated Inbox review/accept; EML plain-text body and Apple Health daily summary adapters alongside existing ICS identity handling.
     status: implemented
     owner: Eruhitsuji
-    source_requirements: [req-external-integration-local-preview, req-integration-local-profiles, req-integration-local-stage, req-integration-ics-uid-dedup, req-integration-minimum-acceptance]
+    source_requirements: [req-external-integration-local-preview, req-integration-local-profiles, req-integration-local-stage, req-integration-ics-uid-dedup, req-integration-minimum-acceptance, req-integration-email-health-import]
     implementation_locations:
       - lifetxt/integration_preview.py
+      - tests/test_integration_preview.py
+      - tests/test_integration_state.py
       - lifetxt/integration_cli.py
       - lifetxt/integration_state.py
       - lifetxt/inbox.py
@@ -18,10 +20,10 @@ capabilities:
       - docs/ja/integrations.md
     public_interfaces: [lifetxt integration list, lifetxt integration preview, lifetxt integration profiles, lifetxt integration profile-create, lifetxt integration enable, lifetxt integration disable, lifetxt integration stage, lifetxt integration proposals, lifetxt integration receipts, lifetxt integration accept, lifetxt integration reject]
     tests_or_evidence: [tests/test_integration_preview.py, tests/test_conversion.py, tests/test_cli_taxonomy.py, tests/test_sync_ics_integrity.py, tests/test_inbox.py, tests/test_integration_state.py, tests/test_inbox_recovery.py, tests/test_ics_feed_items.py]
-    related_issues: [https://github.com/Eruhitsuji/lifetxt/issues/2190, https://github.com/Eruhitsuji/lifetxt/issues/2191, https://github.com/Eruhitsuji/lifetxt/issues/2198, https://github.com/Eruhitsuji/lifetxt/issues/2199, https://github.com/Eruhitsuji/lifetxt/issues/2201, https://github.com/Eruhitsuji/lifetxt/issues/2204]
-    related_pull_requests: [https://github.com/Eruhitsuji/lifetxt/pull/2192, https://github.com/Eruhitsuji/lifetxt/pull/2200, https://github.com/Eruhitsuji/lifetxt/pull/2202, https://github.com/Eruhitsuji/lifetxt/pull/2205]
+    related_issues: [https://github.com/Eruhitsuji/lifetxt/issues/2190, https://github.com/Eruhitsuji/lifetxt/issues/2191, https://github.com/Eruhitsuji/lifetxt/issues/2198, https://github.com/Eruhitsuji/lifetxt/issues/2199, https://github.com/Eruhitsuji/lifetxt/issues/2201, https://github.com/Eruhitsuji/lifetxt/issues/2204, https://github.com/Eruhitsuji/lifetxt/issues/2206]
+    related_pull_requests: [https://github.com/Eruhitsuji/lifetxt/pull/2192, https://github.com/Eruhitsuji/lifetxt/pull/2200, https://github.com/Eruhitsuji/lifetxt/pull/2202, https://github.com/Eruhitsuji/lifetxt/pull/2205, https://github.com/Eruhitsuji/lifetxt/pull/2207]
     reuse_policy: Reuse cap-import-export-format-expansion, existing ICS validation and shared Item model; no alternative writer.
-    notes: Minimum local-only contract covers EML, ICS, JSON and CSV through explicit profile/stage/review/accept with replay receipts; Apple Health XML remains inventory-only. No network, health value persistence, scheduler, automatic acceptance, remote principal authorization, or exactly-once claim. Existing network/provider integrations require separately scoped adapter and privacy contracts.
+    notes: Standard provider integrations are explicit local EML/MIME and Apple Health export imports only. eml-text imports plain text; apple-health-daily creates bounded daily Note summaries and never retains raw samples. Both require explicit stage and accept. Direct provider connections, HealthKit, scheduling, automatic or bidirectional sync remain outside standard support.
     replacement: {replaces: [], replaced_by: null, deprecation_issue: null}
   - id: cap-web-game
     name: Optional game progress and quests

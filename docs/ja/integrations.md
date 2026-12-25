@@ -12,40 +12,53 @@
 最小実装では、明示選択したローカルファイルを固定アダプターでpreviewし、
 ワークスペース単位の無効状態プロファイルで明示stageを制御します。候補は
 専用Inboxで確認し、accept/rejectと再送レシートまで同じ共通経路で扱います。
-EML、ICS、JSON、CSVは同じプロファイルと候補経路を利用します。previewとstageは
+EML、EML本文、Apple Health日別集計、ICS、JSON、CSVは同じプロファイルと候補経路を利用します。previewとstageは
 life.txtを変更せず、acceptだけが既存のrevision確認付きwriterに進みます。
 
-Apple Health XMLは件数と日付範囲のインベントリ表示に限定し、健康値や集計を
-候補・プロファイル・レシートへ保存できません。Apple Healthの実データ取り込み、
-メールサーバ/Gmail/Graph、外部API、定期実行、双方向同期はこの最小範囲に含みません。
-それらには認証・権限・健康データの保存/削除/バックアップ契約が別途必要です。
+メールとApple Healthはユーザーが選んだファイルだけを処理します。メールサービスや
+HealthKitへの接続、外部API、定期実行、自動同期、双方向同期は標準機能に含みません。
 
 ```sh
 lifetxt integration list
 lifetxt integration preview calendar.ics --adapter ics
 lifetxt integration preview mail.eml --adapter eml --show-candidates
 lifetxt integration preview export.xml --adapter apple-health-xml
+lifetxt integration preview mail.eml --adapter eml-text --show-candidates
+lifetxt integration preview export.xml --adapter apple-health-daily --show-candidates
 ```
 
 対応アダプターは life、json、jsonl、csv、ics、markdown-task-list、todo、
-eml、apple-health-xml です。形式を明示的に指定します。既定のJSONには件数・
+eml、eml-text、apple-health-xml、apple-health-daily です。形式を明示的に指定します。既定のJSONには件数・
 診断コードを表示し、アイテム候補のレコード本文は `--show-candidates` で
 明示表示します。出力は個人情報を含み得るため、ログやAI、外部サービスへの
 意図しない転送を避けてください。プレビューは取り込みの承認でも、
 ワークスペース全体の重複・参照・認可チェックでもありません。
 
-EML は単一の有効な Subject から未完了タスク候補を作ります。送信者を認証済み
-の利用者として扱ったり、送信日を期限にしたりしません。本文・HTML・添付・
-リンクは処理しません。確認後、必要なものだけ既存の手動追加やInboxへ進めます。
+`eml` は互換用の件名のみの候補です。`eml-text` は単一の有効な Subject を
+未完了タスクのタイトルにし、MIMEでデコードした `text/plain` 本文を `body:` に
+含めます。HTML、添付ファイル、リンク先、ネストした `message/*` パート（転送メールの
+`message/rfc822` を含む）は候補に含めません。Fromを認証済み利用者と
+扱ったり、送信日を期限にしたりもしません。本文は機微情報として扱われ、
+`--show-candidates` を付けた場合だけCLI出力に含まれます。
 
-Apple Health XML は HealthData 直下の Record の種類、件数、開始日の範囲のみを
-表示します。この情報自体も機微です。サンプル値の出力・保存は行わず、
-`item_count` は0、`source_record_count` は確認したレコード件数です。
-健康データ集計やワークアウト処理、健康判断は行いません。ZIPではなく展開した
-XMLを指定してください。大規模なエクスポートは初期版の上限により対象外となります。
+`apple-health-xml` は従来どおり件数・日付範囲のインベントリ専用です。
+`apple-health-daily` は Apple Health の展開済みXMLにある HealthData 直下の
+Recordを、種類・各サンプルの `startDate` に書かれた日付部分（そのサンプル自身の
+タイムゾーンオフセット）・単位ごとにまとめてNote候補にします。UTCや共通の
+タイムゾーンへ変換してから集計することはありません。数量型はサンプル数、合計、
+平均、最小、最大を含み、その他のRecordは件数と期間の合計だけを含みます。
+元サンプル値、端末名、sourceName、サンプル識別子は候補へ残しません。
+ただしグループ内のサンプルが1件だけの場合、集計値がそのサンプル値と一致する
+ことがあります。健康判断や推奨は行いません。
+
+日別集計も健康情報です。stageすると集計候補がローカルの候補キューに保存され、
+acceptすると集計値がlife.txtに書き込まれます。以後はワークスペースの通常の
+バックアップ、共有、出力、削除ポリシーが適用されます。候補を確定する前に内容と
+保存先を確認してください。previewのみでは保存しません。ZIPではなく展開したXMLを
+指定してください。
 
 入力上限は8 MiB、候補は2,000件です。健康XMLは要素100,000件、深さ32、
-Record種類256、メールのヘッダー部分は64 KiBを上限とします。
+Record種類256、日別集計2,000件、メールのヘッダー部分は64 KiB、本文は64 Ki文字を上限とします。
 XMLの外部DTDやエンティティ宣言を拒否します。不正な入力や上限超過を
 本文をエラーに出さず拒否し、出力を黙って切り捨てません。
 ネイティブ形式のdirectiveは従来の明示的なimport経路を利用してください。
@@ -70,20 +83,25 @@ lifetxt integration reject PROFILE PROPOSAL --generation GEN
 lifetxt integration disable PROFILE
 ```
 
+本文つきメールには `--adapter eml-text`、日別Health集計には
+`--adapter apple-health-daily` を指定してプロファイルを作ります。
+Healthの日別集計候補もstage後に確認し、明示acceptするまでlife.txtには書き込まれません。
+
 プロファイルの初期状態は無効です。有効/無効の変更時に世代番号が増加します。
 異なるワークスペース・書込み先、無効化されたプロファイル、古い世代では
 候補登録・承認を拒否します。既存Inboxの仕組みを利用しますが、候補は
 ワークスペース専用キューに隔離されるため、従来の `proposal list` ではなく
 `integration proposals` で確認します。stage では life.txt に書き込まず、
 明示的な accept で確定、reject で拒否します。候補本文は
-`--show-candidates` の明示指定時のみ表示します。ICS/CSV等も同様に利用でき、
-Apple Healthは引き続きインベントリのpreview専用です。
+`--show-candidates` の明示指定時のみ表示します。ICS/CSV等も同様に利用できます。
 
 保存先は書込み先の親ディレクトリ配下
 `.cache/lifetxt/integration/<scope-digest>/` です。profiles.json はプロファイルID、
 アダプター、世代、状態、取込レシートだけを保存し、proposals.json は明示的に
 登録した正規化候補とInboxの復旧情報を含みます。元ファイル、認証情報、
-元ファイルパス、メール本文、健康値は保存しません。POSIXでは専用ディレクトリと
+元ファイルパス、元メールファイル、Healthの元サンプルは保存しません。本文つきメールと
+Health日別集計は候補をstageした場合に限り候補として保存し、accept時にはlife.txtへ書き込みます。
+POSIXでは専用ディレクトリと
 ファイルのプライベート権限を確認し、WindowsではOSアカウントのACLに依存します。
 暗号化やリモート認証ではありません。キャッシュ・バックアップ・表示された候補を
 適切に保護してください。
@@ -114,6 +132,6 @@ sync-icsを利用してください。ICSでは各VEVENTに一意なUIDが必要
 旧バージョンへ戻さないでください。別の操作が以前のバイト列を完全に復元した場合や
 外部変更を含む任意の障害に対するexactly-once保証ではありません。
 
-受信メールサーバ・外部API・HealthKit・定期スケジューラ・provider固有の差分cursor、
-双方向同期、自動承認は対象外です。既存ICS同期は変更しません。
+受信メールサービスへの直接接続、外部API、HealthKit、定期スケジューラ、
+provider固有の差分cursor、双方向同期、自動承認は対象外です。既存ICS同期は変更しません。
 [#2190](https://github.com/Eruhitsuji/lifetxt/issues/2190) を参照してください。

@@ -113,6 +113,7 @@ traceability:
       capability_id: cap-external-integration-local-preview
       epic: https://github.com/Eruhitsuji/lifetxt/issues/2190
       task_issue: https://github.com/Eruhitsuji/lifetxt/issues/2206
+      pull_request: https://github.com/Eruhitsuji/lifetxt/pull/2207
       changed_files_or_scope:
         - lifetxt/integration_preview.py
         - docs/en/integrations.md
@@ -23064,4 +23065,4 @@ traceability:
       scope: Revert of f283625f and 999f748e (lifetxt/web_assets*, tests/test_web_more_nav_js.py, tests/test_web_assets.py, .ai/project/CAPABILITIES.yml); resulting tree equals f09ed531
       reason: Process-incident remediation that removes unreviewed commits pushed directly to main; it introduces no requirement or behavior, and the #1068 requirement chain is recorded by its own reviewed follow-up PR
       approved_by: Eruhitsuji
-      status: accepted
+      status

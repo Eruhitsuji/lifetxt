@@ -41,14 +41,17 @@ and is not a workspace-level duplicate/reference/authorization check.
 
 `eml` remains the compatibility subject-only adapter. `eml-text` extracts a
 single valid Subject as an open Task title and decodes MIME `text/plain` parts
-into the candidate's `body:`. It ignores HTML, attachments and links. It never
+into the candidate's `body:`. It ignores HTML, attachments, links and nested
+`message/*` parts (including forwarded `message/rfc822` messages). It never
 interprets From as authenticated identity or the sent date as a due date. The
 body is private data and is shown in CLI output only with `--show-candidates`.
 
 `apple-health-xml` remains an inventory-only adapter for record counts and date
 ranges. `apple-health-daily` groups direct `Record` children in an expanded
-Apple Health XML export by type, sample start date as written with its local
-timezone, and unit, then emits one Note candidate for each group. Quantity
+Apple Health XML export by type, the calendar date written in each sample's `startDate`
+(using that sample's own timezone offset), and unit, then emits one Note candidate
+for each group. Records are not converted to UTC or a shared timezone before
+grouping. Quantity
 types include sample count, sum, mean, minimum and maximum. Other record types
 include count and summed duration only. Raw samples, device names, sourceName
 and sample identifiers are not retained. The importer makes no health

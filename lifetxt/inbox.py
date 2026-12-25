@@ -295,13 +295,39 @@ def stage_create(
     return _mutate_store(config, "inbox.stage", transform)
 
 
-def _bound_key(binding, digest, slot):
-    return "integration:" + hash_text(
-        json.dumps([binding, digest, slot], sort_keys=True)
-    )
+def _ics_uid_from_change(change):
+    if not isinstance(change, dict) or change.get("op") != "create":
+        return None
+    details = change.get("details")
+    if not isinstance(details, dict):
+        return None
+    source = details.get("source") or []
+    uid = details.get("uid") or []
+    if (
+        isinstance(source, list)
+        and source == ["ics"]
+        and isinstance(uid, list)
+        and len(uid) == 1
+        and isinstance(uid[0], str)
+    ):
+        return uid[0].strip() or None
+    return None
 
 
-def _stage_bound_batch(config, items, binding, digest, max_bytes):
+def _bound_key(binding, digest, slot, item=None, adapter_id=None):
+    if adapter_id == "ics" and item is not None:
+        sources = item.details.get("source") or []
+        uids = item.details.get("uid") or []
+        if sources == ["ics"] and len(uids) == 1 and str(uids[0]).strip():
+            identity = [binding, "ics", str(uids[0]).strip()]
+        else:
+            raise ValueError("ICS integration candidates require one stable UID.")
+    else:
+        identity = [binding, digest, slot]
+    return "integration:" + hash_text(json.dumps(identity, sort_keys=True))
+
+
+def _stage_bound_batch(config, items, binding, digest, max_bytes, adapter_id=None):
     """Atomically stage a normalized local snapshot in an isolated Inbox."""
     target = _default_proposal_target(config)
     from .write_operations import snapshot
@@ -313,11 +339,25 @@ def _stage_bound_batch(config, items, binding, digest, max_bytes):
         }
         result = []
         for slot, item in enumerate(items):
-            key = _bound_key(binding, digest, slot)
+            key = _bound_key(binding, digest, slot, item, adapter_id)
             change = build_create_change(
                 item.kind, item.title, item.details, item.status
             )
             existing = by_key.get(key)
+            if existing is None and adapter_id == "ics":
+                uid = str((item.details.get("uid") or [""])[0]).strip()
+                matches = [
+                    candidate
+                    for candidate in proposals
+                    if candidate.get("integration_binding") == binding
+                    and _ics_uid_from_change(_create_change(candidate)) == uid
+                ]
+                if len(matches) > 1:
+                    raise ValueError(
+                        "Duplicate ICS UID already exists in this profile."
+                    )
+                if matches:
+                    existing = matches[0]
             if existing is not None:
                 if (
                     existing.get("integration_binding") != binding

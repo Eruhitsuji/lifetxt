@@ -3,13 +3,14 @@ schema_version: 1
 capabilities:
   - id: cap-external-integration-local-preview
     name: External integration local preview and staging
-    summary: Bounded local adapter preview, workspace-scoped disabled-by-default profiles and snapshot receipts, explicit isolated Inbox stage/review/accept; Apple Health inventory preview only.
+    summary: Bounded local adapter preview, disabled-by-default workspace profiles, explicit isolated Inbox stage/review/accept, snapshot receipts and profile-local ICS UID deduplication; Apple Health inventory preview only.
     status: implemented
     owner: Eruhitsuji
     source_requirements: [req-external-integration-local-preview, req-integration-local-profiles, req-integration-local-stage]
     implementation_locations:
       - lifetxt/integration_preview.py
       - lifetxt/integration_cli.py
+      - lifetxt/inbox.py
       - lifetxt/integration_state.py
       - lifetxt/inbox.py
       - lifetxt/cli.py
@@ -17,9 +18,9 @@ capabilities:
       - docs/en/integrations.md
       - docs/ja/integrations.md
     public_interfaces: [lifetxt integration list, lifetxt integration preview, lifetxt integration profiles, lifetxt integration profile-create, lifetxt integration enable, lifetxt integration disable, lifetxt integration stage, lifetxt integration proposals, lifetxt integration receipts, lifetxt integration accept, lifetxt integration reject]
-    tests_or_evidence: [tests/test_integration_preview.py, tests/test_conversion.py, tests/test_cli_taxonomy.py, tests/test_sync_ics_integrity.py, tests/test_inbox.py, tests/test_integration_state.py, tests/test_inbox_recovery.py]
-    related_issues: [https://github.com/Eruhitsuji/lifetxt/issues/2190, https://github.com/Eruhitsuji/lifetxt/issues/2191, https://github.com/Eruhitsuji/lifetxt/issues/2198, https://github.com/Eruhitsuji/lifetxt/issues/2199]
-    related_pull_requests: [https://github.com/Eruhitsuji/lifetxt/pull/2192, https://github.com/Eruhitsuji/lifetxt/pull/2200]
+    tests_or_evidence: [tests/test_integration_preview.py, tests/test_conversion.py, tests/test_cli_taxonomy.py, tests/test_sync_ics_integrity.py, tests/test_inbox.py, tests/test_integration_state.py, tests/test_inbox_recovery.py, tests/test_ics_feed_items.py]
+    related_issues: [https://github.com/Eruhitsuji/lifetxt/issues/2190, https://github.com/Eruhitsuji/lifetxt/issues/2191, https://github.com/Eruhitsuji/lifetxt/issues/2198, https://github.com/Eruhitsuji/lifetxt/issues/2199, https://github.com/Eruhitsuji/lifetxt/issues/2201]
+    related_pull_requests: [https://github.com/Eruhitsuji/lifetxt/pull/2192, https://github.com/Eruhitsuji/lifetxt/pull/2200, https://github.com/Eruhitsuji/lifetxt/pull/2202]
     reuse_policy: Reuse cap-import-export-format-expansion, existing ICS validation and shared Item model; no alternative writer.
     notes: Local profile metadata and isolated candidate queue only. Snapshot identity is normalized content within profile generation, not provider-object or delta-sync identity. No network, health sample persistence, scheduler, automatic acceptance, remote principal authorization, or exactly-once claim. High assurance independent review pending for PR 2200.
     replacement: {replaces: [], replaced_by: null, deprecation_issue: null}

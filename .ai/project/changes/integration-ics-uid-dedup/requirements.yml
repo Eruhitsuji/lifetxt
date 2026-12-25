@@ -1,0 +1,11 @@
+schema_version: 1
+requirements:
+  - id: req-integration-ics-uid-dedup
+    description: Prevent duplicate ICS proposals when a local calendar snapshot grows.
+    acceptance_criteria:
+      - Identical candidate with same UID/profile/workspace reuses the existing proposal ID across different snapshots.
+      - New UID stages a new proposal normally.
+      - Same UID with changed normalized details refuses the whole batch without queue or receipt mutation.
+      - Duplicate or missing UID in the ICS snapshot is refused before staging.
+      - Accepted existing UID is not appended to life.txt a second time.
+      - Separate profiles remain independent; existing sync-ics behavior stays unchanged.

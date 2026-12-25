@@ -62,28 +62,29 @@ class CiWorkflowResponsibilityTests(unittest.TestCase):
         )
         self.assertIn("outputs['run-coverage']", self.jobs["coverage-baseline"]["if"])
 
-    def test_python_312_reports_slowest_tests_without_new_suite_runs(self):
+    def test_pull_request_full_suites_are_sharded_and_main_stays_unsharded(self):
+        test_matrix = self.jobs["test"]["strategy"]["matrix"]
+        self.assertIn("'[0,1,2,3,4,5,6,7]'", test_matrix["shard-index"])
         web = next(
             step
             for step in self.jobs["test"]["steps"]
-            if step["name"] == "Run unit tests"
+            if step["name"] == "Run unit test shard"
         )["run"]
-        self.assertIn('if [[ "${{ matrix.python-version }}" == "3.12" ]]; then', web)
-        self.assertIn("duration_args=()", web)
-        self.assertIn("duration_args=(--durations=20)", web)
-        self.assertIn('python -m unittest discover "${duration_args[@]}"', web)
+        self.assertIn("scripts/run_unittest_shard.py", web)
+        self.assertIn("--shard-index", web)
+        self.assertIn("github.event_name == 'pull_request' && '8' || '1'", web)
         self.assertIn("set -o pipefail", web)
-        self.assertIn("| tee unit-tests-${{ matrix.python-version }}.log", web)
+        self.assertIn("tee unit-tests-${{ matrix.python-version }}-${{ matrix.shard-index }}.log", web)
 
+        no_web_job = self.jobs["no-web-extras"]
+        self.assertIn("'[0,1,2,3,4,5,6,7]'", no_web_job["strategy"]["matrix"]["shard-index"])
         no_web = next(
             step
-            for step in self.jobs["no-web-extras"]["steps"]
-            if step["name"] == "Run unit tests without extras"
+            for step in no_web_job["steps"]
+            if step["name"] == "Run unit test shard without extras"
         )["run"]
-        self.assertIn(
-            "python -m unittest discover --durations=20 2>&1 | tee unit-tests-no-web.log",
-            no_web,
-        )
+        self.assertIn("scripts/run_unittest_shard.py", no_web)
+        self.assertIn("--shard-index", no_web)
         self.assertIn("set -o pipefail", no_web)
 
         coverage = next(

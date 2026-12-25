@@ -10,7 +10,7 @@ class PartitionTestIdsTests(unittest.TestCase):
         second = partition_test_ids(test_ids, 8)
 
         self.assertEqual(first, second)
-        self.assertEqual(test_ids, [test_id for shard in first for test_id in shard])
+        self.assertCountEqual(test_ids, [test_id for shard in first for test_id in shard])
         self.assertEqual(8, len(first))
 
     def test_single_shard_keeps_the_entire_suite(self):

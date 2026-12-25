@@ -439,7 +439,7 @@
         "What do you want to remember?": "何を記録しますか？",
         "Capture": "記録",
         "shorthand and full life.txt lines use the same Quick add semantics.": "省略記法と完全な life.txt 行は同じクイック追加の仕様を使用します。",
-        "Open full Web UI": "Web UI 全体を開く",
+        "Open full app": "アプリ全体を開く",
         "Captured:": "記録しました:",
         "Capture failed:": "記録に失敗しました:",
         "item": "アイテム",

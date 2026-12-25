@@ -1,0 +1,26 @@
+schema_version: 1
+verification:
+  - command: python -m unittest tests.test_integration_preview tests.test_conversion tests.test_sync_ics_integrity tests.test_cli_taxonomy tests.test_inbox
+    result: passed
+    notes: 111 tests, 1 skipped, final focused regression suite.
+  - command: python -m unittest tests.test_integration_preview
+    result: passed
+    notes: 10 tests after additional converter test.
+  - command: ruff check lifetxt tests scripts
+    result: passed
+  - command: ruff format lifetxt/integration_preview.py lifetxt/integration_cli.py tests/test_integration_preview.py
+    result: passed
+  - command: python -m lifetxt check examples/minimal_life.txt
+    result: passed
+  - command: git diff --check
+    result: passed
+  - command: python scripts/validate_release_docs.py --output <temporary-file>
+    result: passed
+    notes: errors 0, ok true.
+  - command: Full test suite, physical device, mailbox or network service
+    result: not_run
+    notes: Full suite delegated to CI; no real service or device integration in this scope.
+review_ledger:
+  - reviewer: Eruhitsuji
+    review_type: independent_implementation_security_and_integration
+    result: pending

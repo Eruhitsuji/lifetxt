@@ -1,0 +1,10 @@
+schema_version: 1
+requirements:
+  - id: req-external-integration-local-preview
+    description: Discover and preview explicitly selected local external data without network or persistent writes.
+    acceptance_criteria:
+      - Fixed adapter selection and explicit input format with bounded bytes and candidate count.
+      - Existing conversion and ICS semantics are reused.
+      - Email header only, health record metadata only, no body or health value output.
+      - Invalid input refuses without echo and no source/workspace mutation.
+      - Existing command help, format, Inbox and ICS remain compatible.

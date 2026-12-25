@@ -21,6 +21,8 @@ python -m lifetxt links [path ...]
 python -m lifetxt sources [path ...]
 python -m lifetxt notes [path ...]
 python -m lifetxt convert --from FORMAT --to FORMAT [path ...]
+python -m lifetxt integration list
+python -m lifetxt integration preview PATH --adapter FORMAT
 python -m lifetxt to-json [path ...]
 python -m lifetxt to-jsonl [path ...]
 python -m lifetxt to-csv [path ...]
@@ -250,7 +252,7 @@ audience、そしてこの表と同じカテゴリ分類を表示します。
 | Query / Explore | `filter`、`search`、`find`、`query`、`view`、`summary`、`inbox`、`health`、`temporal`、`timeline`、`history-check`、`thread`、`lifecycle-stats`、`freebusy`、`flow`、`count`、`status`、`recent`、`item-uri`、`notes` |
 | Projects / People / Collaboration | `project`、`procedure`、`portfolio`、`area`、`person`、`group`、`who`、`message`、`proposal`、`ticket`、`version`、`sprint` |
 | Structure / Data Integrity | `check`、`integrity`、`maintenance`、`storage`、`ids`、`links`、`backlinks`、`sources`、`tag`、`lint`、`deps`、`diff`、`snapshot`、`undo`、`cleanup`、`files` |
-| Import / Export / Reports | `convert`、`import`、`export`、`import-ics`、`sync-ics`、`to-json`、`to-jsonl`、`to-csv`、`from-json`、`from-jsonl`、`from-csv`、`from-markdown`、`from-todo`、`to-ics`、`markdown`、`stats`、`plot`、`export-heatmap`、`standup`、`invoice`、`share`、`digest`、`report` |
+| Import / Export / Reports | `convert`、`integration`、`import`、`export`、`import-ics`、`sync-ics`、`to-json`、`to-jsonl`、`to-csv`、`from-json`、`from-jsonl`、`from-csv`、`from-markdown`、`from-todo`、`to-ics`、`markdown`、`stats`、`plot`、`export-heatmap`、`standup`、`invoice`、`share`、`digest`、`report` |
 | Interfaces / Integration | `tui`、`fzf`、`web`、`serve`、`mcp`、`ai`、`completion`、`git-hook`、`watch`、`remote` |
 | Workspace / Configuration / Safety | `config`、`workspace`、`path`、`doctor`、`format`、`safety`、`capabilities`、`attachment`、`update`、`update-check`、`server-init`、`server-profile`、`server-update`、`server-report`、`git-commit-worker`、`backup` |
 | Personal Context | `context`、`memory`、`decisions`、`decision-review`、`change-feed`、`future-intent` |
@@ -3630,3 +3632,8 @@ lifetxt server-profile --backup-plan server.json --format json
 旧形式の `remote` と提案形式の `remotes` を検証できます。複数形式の各項目は `name`、`backend: "rclone"`、`target_env` を指定します。環境変数名は英大文字・数字・アンダースコアを使用し、先頭は英大文字またはアンダースコアです。識別名は小文字英字から始まる英小文字・数字・`_`・`-` の最大64文字です。
 
 検証は環境変数の値や接続先を読み取りません。結果に設定値やファイル名を表示しません。新形式は計画案であり、現時点の `server-init` は複数転送を生成しません。検証成功は遠隔接続や復元の成功を保証しません。
+
+
+## 外部サービス連携
+
+[外部連携のローカルプレビュー](integrations.md) を参照してください。

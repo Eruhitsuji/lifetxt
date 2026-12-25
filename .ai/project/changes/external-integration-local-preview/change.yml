@@ -1,0 +1,29 @@
+schema_version: 1
+change:
+  id: external-integration-local-preview
+  title: External integration local preview registry and adapters
+  status: in_review
+  change_type: Feature
+  assurance_level: High
+  owner: Eruhitsuji
+  accountable_owner: Eruhitsuji
+  related_issue: https://github.com/Eruhitsuji/lifetxt/issues/2191
+  base_commit: 9a43f46b8a9983a8931f7a5618c9e026b8183c54
+scope:
+  in_scope:
+    - Bounded local preview registry, conversion reuse, EML header and Health XML inventory
+  out_of_scope:
+    - Network, credentials, scheduler, persistent checkpoint, Inbox mutation, health sample persistence, Web API, external plugins
+  write_scope:
+    - lifetxt/integration_preview.py
+    - lifetxt/integration_cli.py
+    - lifetxt/cli.py
+    - lifetxt/cli_taxonomy.py
+    - tests/test_integration_preview.py
+    - docs/en/integrations.md
+    - docs/ja/integrations.md
+    - docs/en/cli.md
+    - docs/ja/cli.md
+    - .ai/project/CAPABILITIES.yml
+    - .ai/project/TRACEABILITY.yml
+    - .ai/project/changes/external-integration-local-preview/**

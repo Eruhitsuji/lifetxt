@@ -1,6 +1,26 @@
 schema_version: 1
 
 capabilities:
+  - id: cap-external-integration-local-preview
+    name: External integration local preview
+    summary: Opt-in bounded read-only local adapter registry for shared text conversions, ICS, EML subject candidates and Apple Health XML inventories.
+    status: implemented
+    owner: Eruhitsuji
+    source_requirements: [req-external-integration-local-preview]
+    implementation_locations:
+      - lifetxt/integration_preview.py
+      - lifetxt/integration_cli.py
+      - lifetxt/cli.py
+      - lifetxt/cli_taxonomy.py
+      - docs/en/integrations.md
+      - docs/ja/integrations.md
+    public_interfaces: [lifetxt integration list, lifetxt integration preview]
+    tests_or_evidence: [tests/test_integration_preview.py, tests/test_conversion.py, tests/test_cli_taxonomy.py, tests/test_sync_ics_integrity.py, tests/test_inbox.py]
+    related_issues: [https://github.com/Eruhitsuji/lifetxt/issues/2190, https://github.com/Eruhitsuji/lifetxt/issues/2191]
+    related_pull_requests: []
+    reuse_policy: Reuse cap-import-export-format-expansion, existing ICS validation and shared Item model; no alternative writer.
+    notes: Local preview only. No persistent proposals, network, sync, health values, scheduling or authorization changes. High assurance independent implementation/security and integration reviews pending.
+    replacement: {replaces: [], replaced_by: null, deprecation_issue: null}
   - id: cap-web-game
     name: Optional game progress and quests
     summary: Browser-local opt-in projection of task and habit completion into XP, levels and achievements, with Game and Desk views and a link to existing focus controls.

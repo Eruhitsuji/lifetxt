@@ -1,0 +1,13 @@
+schema_version: 1
+chains:
+  - requirement_id: req-external-integration-local-preview
+    capability_id: cap-external-integration-local-preview
+    epic: https://github.com/Eruhitsuji/lifetxt/issues/2190
+    task_issue: https://github.com/Eruhitsuji/lifetxt/issues/2191
+    tests_or_evidence:
+      - tests/test_integration_preview.py
+      - tests/test_conversion.py
+      - tests/test_cli_taxonomy.py
+      - tests/test_sync_ics_integrity.py
+      - tests/test_inbox.py
+    status: in_review

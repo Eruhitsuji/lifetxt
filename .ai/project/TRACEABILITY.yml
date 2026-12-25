@@ -17,7 +17,7 @@ traceability:
         - tests.test_integration_state.IcsProfileIdentityTests
         - tests.test_ics_feed_items
         - tests.test_sync_ics_integrity
-      status: in_review
+      status: verified
     - requirement_id: req-inbox-acceptance-intent-recovery
       capability_id: cap-unified-inbox-proposals
       epic: https://github.com/Eruhitsuji/lifetxt/issues/2190
@@ -33,7 +33,7 @@ traceability:
         - tests/test_inbox_recovery.py
         - tests/test_inbox.py
         - tests/test_schema_extensions_v2.py
-      status: in_review
+      status: verified
     - requirement_id: req-integration-local-profiles
       capability_id: cap-external-integration-local-preview
       epic: https://github.com/Eruhitsuji/lifetxt/issues/2190
@@ -46,7 +46,7 @@ traceability:
       tests_or_evidence:
         - tests/test_integration_state.py
         - tests/test_cli_taxonomy.py
-      status: in_review
+      status: verified
     - requirement_id: req-integration-local-stage
       capability_id: cap-external-integration-local-preview
       epic: https://github.com/Eruhitsuji/lifetxt/issues/2190
@@ -62,7 +62,7 @@ traceability:
         - tests/test_integration_state.py
         - tests/test_integration_preview.py
         - tests/test_inbox_recovery.py
-      status: in_review
+      status: verified
     - requirement_id: req-inbox-store-serialized-mutations
       capability_id: cap-unified-inbox-proposals
       epic: https://github.com/Eruhitsuji/lifetxt/issues/2190
@@ -76,7 +76,7 @@ traceability:
         - tests/test_inbox.py InboxStoreConcurrencyTests
         - tests/test_integration_preview.py
         - tests/test_mcp_expansion.py
-      status: in_review
+      status: verified
     - requirement_id: req-external-integration-local-preview
       capability_id: cap-external-integration-local-preview
       task_issue: https://github.com/Eruhitsuji/lifetxt/issues/2191
@@ -94,6 +94,20 @@ traceability:
         - tests/test_cli_taxonomy.py
         - tests/test_sync_ics_integrity.py
         - tests/test_inbox.py
+      status: verified
+    - requirement_id: req-integration-minimum-acceptance
+      capability_id: cap-external-integration-local-preview
+      epic: https://github.com/Eruhitsuji/lifetxt/issues/2190
+      task_issue: https://github.com/Eruhitsuji/lifetxt/issues/2204
+      pull_request: https://github.com/Eruhitsuji/lifetxt/pull/2205
+      changed_files_or_scope:
+        - tests/test_integration_state.py
+        - docs/en/integrations.md
+        - docs/ja/integrations.md
+      tests_or_evidence:
+        - tests.test_integration_state.IntegrationMinimumAcceptanceTests
+        - tests.test_integration_state.IntegrationStateTests
+        - tests.test_integration_state.IcsProfileIdentityTests
       status: in_review
     - requirement_id: req-desktop-restored-binary-preflight
       capability_id: cap-stable-release-governance

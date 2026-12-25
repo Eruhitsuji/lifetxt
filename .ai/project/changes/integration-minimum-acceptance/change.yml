@@ -1,0 +1,29 @@
+schema_version: 1
+change:
+  id: integration-minimum-acceptance
+  title: Verify the minimum local integration framework across adapters
+  status: in_review
+  change_type: Feature
+  assurance_level: Standard
+  owner: Eruhitsuji
+  accountable_owner: Eruhitsuji
+  related_issue: https://github.com/Eruhitsuji/lifetxt/issues/2204
+  related_pull_request: https://github.com/Eruhitsuji/lifetxt/pull/2205
+scope:
+  in_scope:
+    - Add one contract test for EML, ICS, JSON and CSV through the shared explicit profile and Inbox lifecycle
+    - Verify Apple Health inventory cannot be staged or persisted
+    - Clarify the minimum supported scope and provider-specific exclusions in bilingual docs
+    - Reconcile the integration capability and traceability evidence
+  out_of_scope:
+    - Runtime behavior changes
+    - Health sample persistence, mailbox/API connections, scheduler or bidirectional sync
+    - New authentication, authorization or public API
+  write_scope:
+    - tests/test_integration_state.py
+    - docs/en/integrations.md
+    - docs/ja/integrations.md
+    - .ai/project/CAPABILITIES.yml
+    - .ai/project/TRACEABILITY.yml
+    - .ai/project/changes/integration-minimum-acceptance/**
+rollback: Revert this PR; no runtime state or migration is introduced.

@@ -1,0 +1,10 @@
+schema_version: 1
+requirements:
+  - id: req-integration-minimum-acceptance
+    description: Demonstrate the minimum local-first integration contract across supported item adapters.
+    acceptance_criteria:
+      - EML, ICS, JSON and CSV use one profile, explicit stage, scoped proposal, and explicit accept path.
+      - Repeating stage for each fixture reuses its proposal and does not write the target before accept.
+      - Apple Health XML remains inventory-only and cannot create a stageable profile.
+      - The bilingual guide distinguishes the delivered local foundation from unimplemented remote/provider features.
+      - Existing import, conversion and sync-ics behavior is unchanged.

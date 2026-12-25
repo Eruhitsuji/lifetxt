@@ -7,6 +7,19 @@
 認証情報の保存は行いません。preview は書き込みを行わず、明示的な候補登録は下記の操作で実行します。
 既存の `import`、`convert`、`sync-ics`、Inbox コマンドは従来どおりです。
 
+## 最小の共通連携範囲
+
+最小実装では、明示選択したローカルファイルを固定アダプターでpreviewし、
+ワークスペース単位の無効状態プロファイルで明示stageを制御します。候補は
+専用Inboxで確認し、accept/rejectと再送レシートまで同じ共通経路で扱います。
+EML、ICS、JSON、CSVは同じプロファイルと候補経路を利用します。previewとstageは
+life.txtを変更せず、acceptだけが既存のrevision確認付きwriterに進みます。
+
+Apple Health XMLは件数と日付範囲のインベントリ表示に限定し、健康値や集計を
+候補・プロファイル・レシートへ保存できません。Apple Healthの実データ取り込み、
+メールサーバ/Gmail/Graph、外部API、定期実行、双方向同期はこの最小範囲に含みません。
+それらには認証・権限・健康データの保存/削除/バックアップ契約が別途必要です。
+
 ```sh
 lifetxt integration list
 lifetxt integration preview calendar.ics --adapter ics

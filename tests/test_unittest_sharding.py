@@ -1,0 +1,26 @@
+import unittest
+
+from scripts.run_unittest_shard import partition_test_ids
+
+
+class PartitionTestIdsTests(unittest.TestCase):
+    def test_assignments_are_stable_and_cover_each_test_once(self):
+        test_ids = [f"tests.example.ExampleTests.test_{index}" for index in range(100)]
+        first = partition_test_ids(test_ids, 8)
+        second = partition_test_ids(test_ids, 8)
+
+        self.assertEqual(first, second)
+        self.assertEqual(test_ids, [test_id for shard in first for test_id in shard])
+        self.assertEqual(8, len(first))
+
+    def test_single_shard_keeps_the_entire_suite(self):
+        test_ids = ["tests.a.Test.test_one", "tests.b.Test.test_two"]
+        self.assertEqual([test_ids], partition_test_ids(test_ids, 1))
+
+    def test_invalid_shard_count_is_rejected(self):
+        with self.assertRaisesRegex(ValueError, "at least 1"):
+            partition_test_ids([], 0)
+
+
+if __name__ == "__main__":
+    unittest.main()

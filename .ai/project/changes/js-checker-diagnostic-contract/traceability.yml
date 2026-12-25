@@ -6,6 +6,7 @@ traceability:
     task_issue: https://github.com/Eruhitsuji/lifetxt/issues/2214
     changed_files_or_scope:
       - contrib/lifetxt-js-check/diagnostic-map.json
+      - contrib/lifetxt-js-check/diagnostic-map.mjs
       - contrib/lifetxt-js-check/parser.mjs
       - contrib/lifetxt-js-check/check.mjs
       - contrib/lifetxt-js-check/check_core.py

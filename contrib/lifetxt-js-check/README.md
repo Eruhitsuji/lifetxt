@@ -17,9 +17,10 @@ validation errors, 2 for usage or input errors, and 3 for incomplete checks
 without validation errors.
 Diagnostics use the Python Core `check` code (for example `W213`) in CLI output.
 The browser keeps its localized explanation but shows the same Core code. The
-shared checker retains its internal rule key for message lookup; a checked-in
-mapping supplies the Core code and category to both surfaces and to the
-differential test harness.
+shared checker retains its internal rule key for message lookup. The canonical
+JSON mapping supplies Core codes and categories to the differential harness; a
+checked-in JavaScript module generated from that JSON supplies the same mapping
+to the Node CLI and browser.
 Pass up to 64 regular files in argument order. Each file is limited to
 16,384 UTF-8 bytes. The check displays up to 100 diagnostics in total.
 Multiple-file output identifies the path and line, including the first
@@ -235,8 +236,9 @@ PYTHONPATH=. python contrib/lifetxt-js-check/check_core.py
 
 The comparison runs both parsers over the same fixtures. It checks parsed
 records and matches diagnostic severity and physical line number. The
-`diagnostic-map.json` table supplies the Core code and category used by the
-Node CLI, browser checker, and differential harness. The current JS
+`diagnostic-map.json` is canonical and `diagnostic-map.mjs` is its browser-safe
+runtime form. A unit test checks the generated module against the JSON table.
+The current JS
 diagnostic format has no column field.
 
 Fixtures also document the current engine-specific results for known gaps,

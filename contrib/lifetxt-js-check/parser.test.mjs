@@ -1,6 +1,12 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import diagnosticMap from './diagnostic-map.mjs';
+import diagnosticMapJson from './diagnostic-map.json' with { type: 'json' };
 import { diagnosticContract, parse, parseCheckerConfig, parseDocuments } from './parser.mjs';
+
+test('browser diagnostic module matches the canonical JSON mapping', () => {
+    assert.deepEqual(diagnosticMap, diagnosticMapJson);
+});
 
 test('maps shared diagnostics to Python Core codes and categories', () => {
     assert.deepEqual(diagnosticContract({ code: 'duplicate-id' }), {

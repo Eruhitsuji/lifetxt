@@ -1,4 +1,4 @@
-import diagnosticMap from './diagnostic-map.json' with { type: 'json' };
+import diagnosticMap from './diagnostic-map.mjs';
 
 /** @typedef {{severity: 'error'|'warning'|'unsupported', code: string, line: number, key?: string, part?: string, firstLine?: number, source?: string, firstSource?: string, value?: string, path?: string[], childCount?: number}} Diagnostic */
 /** @typedef {null|boolean|number|string|JsonValue[]|{[key: string]: JsonValue}} JsonValue */

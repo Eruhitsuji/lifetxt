@@ -54,7 +54,7 @@ jobs:
           python scripts/classify_ci_paths.py changed-paths.txt --added-paths-file added-paths.txt --github-output "$GITHUB_OUTPUT"
 
   test:
-    name: Python ${{ matrix.python-version }} with Web extras
+    name: Python ${{ matrix.python-version }} with Web extras (shard ${{ matrix.shard-index }})
     needs: [classify-changes]
     if: ${{ needs['classify-changes'].outputs['run-heavy'] == 'true' }}
     runs-on: ubuntu-latest
@@ -62,6 +62,7 @@ jobs:
       fail-fast: false
       matrix:
         python-version: ${{ fromJSON(github.event_name == 'pull_request' && '["3.12"]' || '["3.10", "3.11", "3.12"]') }}
+        shard-index: ${{ fromJSON(github.event_name == 'pull_request' && '[0,1,2,3,4,5,6,7]' || '[0]') }}
 
     steps:
       - name: Check out repository
@@ -81,22 +82,19 @@ jobs:
       - name: Compile Python files
         run: python -m compileall lifetxt tests scripts
 
-      - name: Run unit tests
+      - name: Run unit test shard
         shell: bash
         run: |
           set -o pipefail
-          duration_args=()
-          if [[ "${{ matrix.python-version }}" == "3.12" ]]; then
-            duration_args=(--durations=20)
-          fi
-          python -m unittest discover "${duration_args[@]}" 2>&1 | tee unit-tests-${{ matrix.python-version }}.log
+          shard_count="${{ github.event_name == 'pull_request' && '8' || '1' }}"
+          python scripts/run_unittest_shard.py --shard-index "${{ matrix.shard-index }}" --shard-count "$shard_count" 2>&1 | tee unit-tests-${{ matrix.python-version }}-${{ matrix.shard-index }}.log
 
       - name: Upload unit test log on failure
         if: failure()
         uses: actions/upload-artifact@v6
         with:
-          name: unit-tests-${{ matrix.python-version }}
-          path: unit-tests-${{ matrix.python-version }}.log
+          name: unit-tests-${{ matrix.python-version }}-${{ matrix.shard-index }}
+          path: unit-tests-${{ matrix.python-version }}-${{ matrix.shard-index }}.log
 
       - name: Validate examples
         run: |
@@ -224,10 +222,14 @@ jobs:
         run: python -W error::ResourceWarning -m unittest tests.test_config_validation tests.test_archive_plan_v1 tests.test_safety_foundation
 
   no-web-extras:
-    name: Python 3.12 without optional Web dependencies
+    name: Python 3.12 without optional Web dependencies (shard ${{ matrix.shard-index }})
     needs: [classify-changes]
     if: ${{ needs['classify-changes'].outputs['run-heavy'] == 'true' && (github.event_name != 'pull_request' || needs['classify-changes'].outputs['run-no-web'] == 'true') }}
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard-index: ${{ fromJSON(github.event_name == 'pull_request' && '[0,1,2,3,4,5,6,7]' || '[0]') }}
 
     steps:
       - name: Check out repository
@@ -255,18 +257,19 @@ jobs:
       - name: Compile Python files
         run: python -m compileall lifetxt tests scripts
 
-      - name: Run unit tests without extras
+      - name: Run unit test shard without extras
         shell: bash
         run: |
           set -o pipefail
-          python -m unittest discover --durations=20 2>&1 | tee unit-tests-no-web.log
+          shard_count="${{ github.event_name == 'pull_request' && '8' || '1' }}"
+          python scripts/run_unittest_shard.py --shard-index "${{ matrix.shard-index }}" --shard-count "$shard_count" 2>&1 | tee unit-tests-no-web-${{ matrix.shard-index }}.log
 
       - name: Upload no-Web unit test log on failure
         if: failure()
         uses: actions/upload-artifact@v6
         with:
-          name: unit-tests-no-web
-          path: unit-tests-no-web.log
+          name: unit-tests-no-web-${{ matrix.shard-index }}
+          path: unit-tests-no-web-${{ matrix.shard-index }}.log
 
       - name: Run dependency-free smoke checks
         run: |

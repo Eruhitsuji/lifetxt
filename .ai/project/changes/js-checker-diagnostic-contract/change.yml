@@ -16,5 +16,6 @@ scope:
     - .github/workflows/website-pages.yml
     - tests/test_js_checker_site.py
     - .ai/project/changes/js-checker-diagnostic-contract
+    - .ai/project/TRACEABILITY.yml
   forbidden_scope: [lifetxt Core behavior, diagnostic filtering, JSON/SARIF, I/O parity, release or publication]
 human_approvals_required: [independent review, merge]

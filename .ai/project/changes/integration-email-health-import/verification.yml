@@ -1,8 +1,8 @@
 schema_version: 1
 verification:
   - command: Focused integration preview and Inbox lifecycle tests
-    result: not_run
-    notes: No tests were added or run in this implementation session; feature-specific coverage and required CI remain pending.
+    result: passed
+    notes: MPLBACKEND=Agg python -m unittest tests.test_integration_preview tests.test_integration_state; 32 tests passed, including adapter registry, EML plain-text filtering, Apple Health daily grouping, and explicit acceptance.
   - command: python scripts/validate_release_docs.py
     result: passed
     notes: ok=true, errors=0.
@@ -13,8 +13,8 @@ verification:
     result: not_run
     notes: Ruff is not installed in the local execution environment.
   - command: Required GitHub CI and independent High-assurance review
-    result: not_run
-    notes: Must pass on the latest PR head before merge.
+    result: pending
+    notes: GitHub CI rerun is in progress on d801b91caf088ac75158434e3483e54693c8be16; independent High-assurance review remains pending.
 review_ledger:
   - reviewer: Eruhitsuji
     review_type: independent_implementation_integration_privacy

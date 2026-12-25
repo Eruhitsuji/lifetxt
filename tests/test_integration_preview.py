@@ -109,16 +109,16 @@ class IntegrationPreviewTests(unittest.TestCase):
 
     def test_email_text_ignores_nested_forwarded_message(self):
         data = (
-            b"Subject: Review request\\r\\nMIME-Version: 1.0\\r\\n"
-            b'Content-Type: multipart/mixed; boundary="outer-boundary"\\r\\n\\r\\n'
-            b"--outer-boundary\\r\\nContent-Type: text/plain; charset=utf-8\\r\\n\\r\\n"
-            b"Please see the forwarded message.\\r\\n"
-            b"--outer-boundary\\r\\nContent-Type: message/rfc822\\r\\n\\r\\n"
-            b"From: someone@example.invalid\\r\\n"
-            b"Subject: Forwarded confidential note\\r\\n"
-            b"Content-Type: text/plain; charset=utf-8\\r\\n\\r\\n"
-            b"Nested private body.\\r\\n"
-            b"--outer-boundary--\\r\\n"
+            b"Subject: Review request\r\nMIME-Version: 1.0\r\n"
+            b'Content-Type: multipart/mixed; boundary="outer-boundary"\r\n\r\n'
+            b"--outer-boundary\r\nContent-Type: text/plain; charset=utf-8\r\n\r\n"
+            b"Please see the forwarded message.\r\n"
+            b"--outer-boundary\r\nContent-Type: message/rfc822\r\n\r\n"
+            b"From: someone@example.invalid\r\n"
+            b"Subject: Forwarded confidential note\r\n"
+            b"Content-Type: text/plain; charset=utf-8\r\n\r\n"
+            b"Nested private body.\r\n"
+            b"--outer-boundary--\r\n"
         )
         result = preview("eml-text", data).as_dict(show_candidates=True)
         self.assertEqual(1, result["item_count"])

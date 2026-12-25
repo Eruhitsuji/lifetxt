@@ -1,0 +1,10 @@
+schema_version: 1
+requirements:
+  - id: req-inbox-store-serialized-mutations
+    description: Serialize Inbox proposal-store mutations and fail closed on invalid stores.
+    acceptance_criteria:
+      - Same-key same-content concurrent staging returns one proposal; conflicting content fails.
+      - Concurrent distinct staging, edit and status mutation retain all changes.
+      - Malformed JSON, invalid record structure and duplicate IDs or keys do not overwrite the store.
+      - Legacy list and wrapper are accepted; wrapper metadata and unchanged retry bytes are retained.
+      - Failed persistence raises and allows safe retry; no life.txt write from staging.

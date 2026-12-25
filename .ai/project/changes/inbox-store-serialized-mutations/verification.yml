@@ -1,0 +1,23 @@
+schema_version: 1
+verification:
+  - command: python -m unittest tests.test_inbox tests.test_integration_preview tests.test_conversion tests.test_sync_ics_integrity tests.test_mcp_expansion tests.test_mutation
+    result: passed
+    notes: 417 tests, zero failures.
+  - command: ruff format lifetxt/inbox.py tests/test_inbox.py
+    result: passed
+  - command: ruff check lifetxt tests scripts
+    result: passed
+  - command: python -m lifetxt check examples/minimal_life.txt
+    result: passed
+  - command: git diff --check
+    result: passed
+  - command: python scripts/validate_release_docs.py --output <temporary-file>
+    result: passed
+    notes: errors 0, ok true.
+  - command: Full required CI
+    result: not_run
+    notes: delegated to GitHub Actions; independent review and merge approval pending.
+review_ledger:
+  - reviewer: Eruhitsuji
+    review_type: independent_implementation_security_and_integration
+    result: pending

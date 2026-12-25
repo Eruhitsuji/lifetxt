@@ -18,6 +18,9 @@ verification:
   - command: Required GitHub CI on head b85721f7766171c6501624ab489e3b5db5239982
     result: passed
     notes: CI run 51798359441 completed success for all executed jobs; skipped jobs were out of path scope.
+  - command: Address independent review P2 findings (nested message parts and Health day bucketing)
+    result: pending
+    notes: Nested message/* parts are excluded from eml-text; Apple Health grouping is explicitly documented as each record's written startDate calendar date under its own offset. The regression test and latest-head CI are pending.
   - command: Independent High-assurance review
     result: pending
     notes: Review requested by PR comment; no reviewer was formally assigned. Implementer self-review found no blocking issue (see PR comment).

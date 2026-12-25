@@ -425,6 +425,10 @@ def build_parser():
     )
     subparsers = parser.add_subparsers(dest="command")
 
+    from .integration_cli import register_integration_parser
+
+    register_integration_parser(subparsers)
+
     check = subparsers.add_parser("check", help="Check life.txt syntax and warnings.")
     _add_input_paths(check)
     check.add_argument(

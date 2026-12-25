@@ -21,6 +21,8 @@ python -m lifetxt links [path ...]
 python -m lifetxt sources [path ...]
 python -m lifetxt notes [path ...]
 python -m lifetxt convert --from FORMAT --to FORMAT [path ...]
+python -m lifetxt integration list
+python -m lifetxt integration preview PATH --adapter FORMAT
 python -m lifetxt to-json [path ...]
 python -m lifetxt to-jsonl [path ...]
 python -m lifetxt to-csv [path ...]
@@ -240,7 +242,7 @@ including its `--json` machine-readable form for scripts and AI clients.
 | Query / Explore | `filter`, `list`, `search`, `find`, `query`, `view`, `summary`, `inbox`, `health`, `temporal`, `timeline`, `history-check`, `thread`, `lifecycle-stats`, `freebusy`, `flow`, `count`, `status`, `recent`, `item-uri`, `notes` |
 | Projects / People / Collaboration | `project`, `procedure`, `portfolio`, `area`, `person`, `group`, `who`, `message`, `proposal`, `ticket`, `version`, `sprint` |
 | Structure / Data Integrity | `check`, `integrity`, `maintenance`, `storage`, `ids`, `links`, `backlinks`, `sources`, `tag`, `lint`, `deps`, `diff`, `snapshot`, `undo`, `cleanup`, `files` |
-| Import / Export / Reports | `convert`, `import`, `export`, `import-ics`, `sync-ics`, `to-json`, `to-jsonl`, `to-csv`, `from-json`, `from-jsonl`, `from-csv`, `from-markdown`, `from-todo`, `to-ics`, `markdown`, `stats`, `plot`, `export-heatmap`, `standup`, `invoice`, `share`, `digest`, `report` |
+| Import / Export / Reports | `convert`, `integration`, `import`, `export`, `import-ics`, `sync-ics`, `to-json`, `to-jsonl`, `to-csv`, `from-json`, `from-jsonl`, `from-csv`, `from-markdown`, `from-todo`, `to-ics`, `markdown`, `stats`, `plot`, `export-heatmap`, `standup`, `invoice`, `share`, `digest`, `report` |
 | Interfaces / Integration | `tui`, `fzf`, `web`, `serve`, `mcp`, `ai`, `completion`, `git-hook`, `watch`, `remote` |
 | Workspace / Configuration / Safety | `config`, `workspace`, `path`, `doctor`, `format`, `safety`, `capabilities`, `attachment`, `update`, `update-check`, `server-init`, `server-profile`, `server-update`, `server-report`, `git-commit-worker`, `backup` |
 | Personal Context | `context`, `memory`, `decisions`, `decision-review`, `change-feed`, `future-intent` |
@@ -4664,3 +4666,8 @@ lifetxt server-profile --backup-plan server.json --format json
 The validator accepts the legacy `remote` and proposed `remotes` forms. Each proposed entry requires `name`, `backend: "rclone"` and `target_env`. Environment variable names start with an uppercase ASCII letter or underscore and contain uppercase letters, digits or underscores. Names start with a lowercase ASCII letter and contain lowercase letters, digits, underscores or hyphens, up to 64 characters.
 
 Validation does not read environment values or contact destinations. Configuration values and file paths are omitted from the result. The proposed format is not yet supported for multi-target transfer by `server-init`. Validation does not verify connectivity or recovery.
+
+
+## External integrations
+
+See [External integration local preview](integrations.md).

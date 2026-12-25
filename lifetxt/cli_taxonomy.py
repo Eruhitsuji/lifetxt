@@ -359,6 +359,7 @@ CATEGORIES = OrderedDict(
                 "generate reports.",
                 "commands": (
                     "convert",
+                    "integration",
                     "import",
                     "export",
                     "import-ics",

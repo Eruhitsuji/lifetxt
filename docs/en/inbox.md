@@ -289,3 +289,15 @@ directly.
 
 Proposals follow `inbox-proposal-v1.schema.json` (an extension of
 `proposal-v1`); the `status` enum is `pending`/`accepted`/`rejected`/`deferred`.
+
+### Interrupted acceptance
+
+Acceptance now records a metadata-only intent before the authoritative
+append, then clears it after acceptance is finalized. Retry the same
+proposal and target after an interruption. Exact after-revision finalizes
+without appending again; exact before-revision allows retry; any third
+revision refuses and requires manual review. Editing/rejecting an unresolved
+proposal or accepting another proposal for the same target is refused.
+Do not downgrade to an older writer until unresolved intents are reconciled.
+The mechanism does not duplicate the candidate payload and cannot infer
+historical operations if another actor restores an identical prior revision.

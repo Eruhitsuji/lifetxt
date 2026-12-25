@@ -1,0 +1,35 @@
+schema_version: 1
+change:
+  id: local-integration-stage-recovery
+  title: Local integration profiles, explicit staging and revision-only acceptance recovery
+  status: in_review
+  change_type: Feature
+  assurance_level: High
+  owner: Eruhitsuji
+  accountable_owner: Eruhitsuji
+  related_issue: https://github.com/Eruhitsuji/lifetxt/issues/2199
+  related_pull_request: https://github.com/Eruhitsuji/lifetxt/pull/2200
+  base_commit: a14e85dfbaf407f649c0ce3e00c7d7f6e7c46e7c
+scope:
+  in_scope:
+    - Metadata-only acceptance recovery (#2197)
+    - Local profile and snapshot receipt metadata (#2198)
+    - Explicit scoped Inbox staging and acceptance (#2199)
+  out_of_scope:
+    - Remote services, provider delta cursors, health samples, scheduled sync, auto-accept, remote principal authorization
+  write_scope:
+    - lifetxt/inbox.py
+    - lifetxt/integration_state.py
+    - lifetxt/integration_cli.py
+    - lifetxt/cli_taxonomy.py
+    - lifetxt/schema_extensions_v12.py
+    - dist/schemas/inbox-proposal-v1.schema.json
+    - tests/test_inbox_recovery.py
+    - tests/test_integration_state.py
+    - docs/en/inbox.md
+    - docs/ja/inbox.md
+    - docs/en/integrations.md
+    - docs/ja/integrations.md
+    - .ai/project/CAPABILITIES.yml
+    - .ai/project/TRACEABILITY.yml
+    - .ai/project/changes/local-integration-stage-recovery/**

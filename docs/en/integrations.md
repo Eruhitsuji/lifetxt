@@ -1,11 +1,11 @@
-# External integrations — local preview
+# External integrations — local preview and staging
 
 [日本語](../ja/integrations.md)
 
 The external integration framework begins with an explicitly selected local
 file and a fixed adapter registry. It makes no network requests, starts no
-background workers, stores no credentials, and creates no records or proposal
-files. The existing `import`, `convert`, `sync-ics`, and Inbox commands are
+background workers or stores credentials. Preview creates no records or proposal
+files; explicit staging is described below. The existing `import`, `convert`, `sync-ics`, and Inbox commands are
 unchanged.
 
 ```sh
@@ -43,10 +43,68 @@ and entity declarations are rejected. Malformed or over-limit inputs are
 refused without echoing their contents. No output is silently truncated.
 Native directives require the existing native import workflow.
 
-## Roadmap
+## Local connection profiles and explicit staging
 
-See [#2190](https://github.com/Eruhitsuji/lifetxt/issues/2190). Connection
-profiles, operational receipts/checkpoints, concurrent Inbox staging and
-recovery, ICS synchronization management, Web/API, authenticated remote
-connectors, and automatic commits are intentionally separate reviewed tasks.
-The local preview is not a network integration, scheduler, or a plugin SDK.
+Configure an explicit writable workspace target (`write_file`); named
+workspaces must declare it as a writable source. Replace PROFILE and
+PROPOSAL with the returned IDs, and GEN with the integer generation returned
+by enable. Commands return JSON.
+
+```sh
+lifetxt integration profile-create --adapter eml
+lifetxt integration profiles
+lifetxt integration enable PROFILE
+lifetxt integration stage PROFILE forwarded.eml --generation GEN
+lifetxt integration proposals PROFILE --show-candidates
+lifetxt integration receipts PROFILE
+lifetxt integration accept PROFILE PROPOSAL --generation GEN
+# or decline a pending candidate
+lifetxt integration reject PROFILE PROPOSAL --generation GEN
+lifetxt integration disable PROFILE
+```
+
+Profiles start disabled. Enable/disable increments the generation on change.
+Stale generations, disabled profiles and changed workspace/target are refused.
+The scoped Inbox queue uses the existing proposal engine, but is separate
+from the legacy shared default; use `integration proposals` to review it.
+Stage never writes life.txt; explicit accept does. Candidate text is shown
+only with `--show-candidates`. Rejected candidates cannot be accepted.
+Other item adapters, including ICS, can use the same flow. Apple Health
+remains inventory-preview only.
+
+Storage is under the write target's parent:
+`.cache/lifetxt/integration/<scope-digest>/`. Scope binds resolved configuration,
+workspace, target, and local OS account. profiles.json contains only profile
+IDs, adapters, generations, enable state and receipts. proposals.json contains
+explicitly staged normalized candidates and existing Inbox recovery metadata.
+Raw source files, credential values, source paths, email body and health
+values are not retained by this feature. The scoped directory and files are
+checked for private POSIX permissions; Windows relies on the OS account ACL.
+This is a trusted local CLI boundary, not encrypted storage or remote multi-user
+authorization. Protect cache, backups and displayed candidates.
+
+Same normalized snapshot in the same generation returns the same proposal IDs,
+including retry after receipt persistence failure. Distinct inputs with identical
+normalized candidates are intentionally treated as one snapshot; a changed
+snapshot or new generation is a new import, not an update or deletion.
+A digest is a fingerprint, not encryption. Limits are 64 profiles, 512 receipts
+per profile, 8 MiB metadata and 32 MiB proposal queue, with no automatic
+eviction. Missing/corrupt queues associated with committed receipts are refused.
+
+After accepting one of several candidates, others staged at the old revision
+may become stale. Review the actual target, obtain target_revision from
+`integration proposals PROFILE --show-candidates`, and explicitly pass
+`--expected-revision REVISION` to accept only if still appropriate.
+No silent rebase. Disabling makes old-generation candidates ineligible.
+
+## Recovery and future extensions
+
+An interrupted accept records only target identity and before/after hashes
+in its proposal. Retry the same accept: exact after finalizes without another
+append; exact before allows retry; any other revision refuses and requires
+manual review. Do not edit the store or downgrade while an intent is
+unresolved. This is not exactly-once if another actor restores an identical
+prior file revision. No live mailbox/API, HealthKit client, scheduler,
+provider delta cursor, bidirectional synchronization or automatic acceptance
+is included. Existing ICS sync remains unchanged. See
+[#2190](https://github.com/Eruhitsuji/lifetxt/issues/2190).

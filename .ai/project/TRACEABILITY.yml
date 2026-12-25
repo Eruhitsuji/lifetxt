@@ -2,6 +2,51 @@ schema_version: 1
 
 traceability:
   chains:
+    - requirement_id: req-inbox-acceptance-intent-recovery
+      capability_id: cap-unified-inbox-proposals
+      epic: https://github.com/Eruhitsuji/lifetxt/issues/2190
+      task_issue: https://github.com/Eruhitsuji/lifetxt/issues/2197
+      pull_request: https://github.com/Eruhitsuji/lifetxt/pull/2200
+      changed_files_or_scope:
+        - lifetxt/inbox.py
+        - lifetxt/schema_extensions_v12.py
+        - dist/schemas/inbox-proposal-v1.schema.json
+        - docs/en/inbox.md
+        - docs/ja/inbox.md
+      tests_or_evidence:
+        - tests/test_inbox_recovery.py
+        - tests/test_inbox.py
+        - tests/test_schema_extensions_v2.py
+      status: in_review
+    - requirement_id: req-integration-local-profiles
+      capability_id: cap-external-integration-local-preview
+      epic: https://github.com/Eruhitsuji/lifetxt/issues/2190
+      task_issue: https://github.com/Eruhitsuji/lifetxt/issues/2198
+      pull_request: https://github.com/Eruhitsuji/lifetxt/pull/2200
+      changed_files_or_scope:
+        - lifetxt/integration_state.py
+        - lifetxt/integration_cli.py
+        - lifetxt/cli_taxonomy.py
+      tests_or_evidence:
+        - tests/test_integration_state.py
+        - tests/test_cli_taxonomy.py
+      status: in_review
+    - requirement_id: req-integration-local-stage
+      capability_id: cap-external-integration-local-preview
+      epic: https://github.com/Eruhitsuji/lifetxt/issues/2190
+      task_issue: https://github.com/Eruhitsuji/lifetxt/issues/2199
+      pull_request: https://github.com/Eruhitsuji/lifetxt/pull/2200
+      changed_files_or_scope:
+        - lifetxt/integration_state.py
+        - lifetxt/integration_cli.py
+        - lifetxt/inbox.py
+        - docs/en/integrations.md
+        - docs/ja/integrations.md
+      tests_or_evidence:
+        - tests/test_integration_state.py
+        - tests/test_integration_preview.py
+        - tests/test_inbox_recovery.py
+      status: in_review
     - requirement_id: req-inbox-store-serialized-mutations
       capability_id: cap-unified-inbox-proposals
       epic: https://github.com/Eruhitsuji/lifetxt/issues/2190

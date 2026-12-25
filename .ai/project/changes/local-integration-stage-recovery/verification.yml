@@ -1,0 +1,27 @@
+schema_version: 1
+verification:
+  - command: python -m unittest tests.test_inbox_recovery tests.test_integration_state tests.test_inbox tests.test_integration_preview tests.test_schema_extensions_v2 tests.test_cli_taxonomy tests.test_conversion tests.test_sync_ics_integrity tests.test_mcp_expansion tests.test_mutation
+    result: passed
+    notes: 479 tests, 1 skipped, zero failures after generating the updated published schema. Earlier 112-test run failed 2 schema equality checks before generation; fixed and rerun.
+  - command: Local CLI smoke with disposable EML and configured workspace
+    result: passed
+    notes: profile create/enable, stage/replay, candidate review and explicit accept; no email body retained, no pre-accept target write.
+  - command: ruff format changed Python files and ruff check lifetxt tests scripts
+    result: passed
+  - command: python scripts/validate_release_docs.py --output temporary-file
+    result: passed
+  - command: git diff --check
+    result: passed
+  - command: GitHub CI run 51773629473 (PR 2200, initial complete head)
+    result: failed
+    notes: All three unit/coverage jobs failed only the reviewed public schema digest test. Existing public schema contract fixture was not updated for the approved optional acceptance_intent and integration_binding fields. Traceability, documentation, type check and Chromium revision contract passed.
+  - command: python -m unittest tests.test_public_schema_contract tests.test_schema_extensions_v2 tests.test_safety_cli tests.test_inbox_recovery tests.test_integration_state tests.test_inbox tests.test_integration_preview tests.test_cli_taxonomy
+    result: passed
+    notes: 129 tests, 1 skipped, zero failures. Reproduced the original digest failure before correction; compared generated and published schema with main, verified only the two optional properties were added, updated exactly one reviewed fixture entry with schema_digest. No runtime code or schema change in CI fix.
+  - command: Required GitHub CI and independent security/integration review on corrected PR head
+    result: not_run
+    notes: Pending; no actual mailbox, network, HealthKit or physical OS ACL validation.
+review_ledger:
+  - reviewer: Eruhitsuji
+    review_type: independent_implementation_security_and_integration
+    result: pending

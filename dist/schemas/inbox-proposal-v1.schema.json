@@ -3,6 +3,33 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "additionalProperties": true,
   "properties": {
+    "acceptance_intent": {
+      "additionalProperties": false,
+      "properties": {
+        "after": {
+          "pattern": "^[0-9a-f]{64}$",
+          "type": "string"
+        },
+        "before": {
+          "pattern": "^(<missing>|[0-9a-f]{64})$",
+          "type": "string"
+        },
+        "target": {
+          "pattern": "^[0-9a-f]{64}$",
+          "type": "string"
+        },
+        "version": {
+          "const": 1
+        }
+      },
+      "required": [
+        "version",
+        "target",
+        "before",
+        "after"
+      ],
+      "type": "object"
+    },
     "changes": {
       "items": {
         "type": "object"
@@ -21,6 +48,29 @@
     },
     "idempotency_key": {
       "type": "string"
+    },
+    "integration_binding": {
+      "additionalProperties": false,
+      "properties": {
+        "generation": {
+          "minimum": 1,
+          "type": "integer"
+        },
+        "profile": {
+          "pattern": "^I-[0-9a-f]{32}$",
+          "type": "string"
+        },
+        "scope": {
+          "pattern": "^[0-9a-f]{64}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "scope",
+        "profile",
+        "generation"
+      ],
+      "type": "object"
     },
     "operation": {
       "type": "string"

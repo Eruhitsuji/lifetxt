@@ -1,0 +1,22 @@
+schema_version: 1
+requirements:
+  - id: req-inbox-acceptance-intent-recovery
+    description: Recover interrupted Inbox accept without duplicating candidate text.
+    acceptance_criteria:
+      - Persist intended revisions before authoritative CAS; finalize only on exact after revision.
+      - Before revision retries; unrelated revision, corrupt intent, or changed target blocks.
+      - Concurrent accepts, edit or reject cannot invalidate an unresolved intent.
+      - Existing manual Inbox syntax and normal ticket creation behavior remain.
+  - id: req-integration-local-profiles
+    description: Persist local workspace-bound metadata profiles with generation and enable control.
+    acceptance_criteria:
+      - Profile starts disabled and stale generation refuses writes.
+      - Metadata store is scope-bound and validated under CAS; no credentials or raw input.
+      - Profile and receipt bounds refuse overflow without silently deleting history.
+  - id: req-integration-local-stage
+    description: Explicit local snapshot stage and review using the isolated Inbox engine.
+    acceptance_criteria:
+      - Same normalized snapshot in generation uses stable proposal keys and receipt replay.
+      - Recovery after receipt failure does not create duplicate candidates.
+      - Only explicitly confirmed scope and enabled generation may accept or reject.
+      - Health adapter stays inventory-only; no authoritative write until explicit accept.

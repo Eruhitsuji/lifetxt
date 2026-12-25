@@ -5,6 +5,7 @@ traceability:
     - requirement_id: req-ci-pr-parallel-test-shards
       capability_id: cap-ci-responsibility-separation
       task_issue: https://github.com/Eruhitsuji/lifetxt/issues/2208
+      pull_request: https://github.com/Eruhitsuji/lifetxt/pull/2209
       changed_files_or_scope:
         - .github/workflows/ci.yml
         - scripts/run_unittest_shard.py

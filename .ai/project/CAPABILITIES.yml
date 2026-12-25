@@ -2,24 +2,26 @@ schema_version: 1
 
 capabilities:
   - id: cap-external-integration-local-preview
-    name: External integration local preview
-    summary: Opt-in bounded read-only local adapter registry for shared text conversions, ICS, EML subject candidates and Apple Health XML inventories.
+    name: External integration local preview and staging
+    summary: Bounded local adapter preview, workspace-scoped disabled-by-default profiles and snapshot receipts, explicit isolated Inbox stage/review/accept; Apple Health inventory preview only.
     status: implemented
     owner: Eruhitsuji
-    source_requirements: [req-external-integration-local-preview]
+    source_requirements: [req-external-integration-local-preview, req-integration-local-profiles, req-integration-local-stage]
     implementation_locations:
       - lifetxt/integration_preview.py
       - lifetxt/integration_cli.py
+      - lifetxt/integration_state.py
+      - lifetxt/inbox.py
       - lifetxt/cli.py
       - lifetxt/cli_taxonomy.py
       - docs/en/integrations.md
       - docs/ja/integrations.md
-    public_interfaces: [lifetxt integration list, lifetxt integration preview]
-    tests_or_evidence: [tests/test_integration_preview.py, tests/test_conversion.py, tests/test_cli_taxonomy.py, tests/test_sync_ics_integrity.py, tests/test_inbox.py]
-    related_issues: [https://github.com/Eruhitsuji/lifetxt/issues/2190, https://github.com/Eruhitsuji/lifetxt/issues/2191]
-    related_pull_requests: [https://github.com/Eruhitsuji/lifetxt/pull/2192]
+    public_interfaces: [lifetxt integration list, lifetxt integration preview, lifetxt integration profiles, lifetxt integration profile-create, lifetxt integration enable, lifetxt integration disable, lifetxt integration stage, lifetxt integration proposals, lifetxt integration receipts, lifetxt integration accept, lifetxt integration reject]
+    tests_or_evidence: [tests/test_integration_preview.py, tests/test_conversion.py, tests/test_cli_taxonomy.py, tests/test_sync_ics_integrity.py, tests/test_inbox.py, tests/test_integration_state.py, tests/test_inbox_recovery.py]
+    related_issues: [https://github.com/Eruhitsuji/lifetxt/issues/2190, https://github.com/Eruhitsuji/lifetxt/issues/2191, https://github.com/Eruhitsuji/lifetxt/issues/2198, https://github.com/Eruhitsuji/lifetxt/issues/2199]
+    related_pull_requests: [https://github.com/Eruhitsuji/lifetxt/pull/2192, https://github.com/Eruhitsuji/lifetxt/pull/2200]
     reuse_policy: Reuse cap-import-export-format-expansion, existing ICS validation and shared Item model; no alternative writer.
-    notes: Local preview only. No persistent proposals, network, sync, health values, scheduling or authorization changes. High assurance independent implementation/security and integration reviews pending.
+    notes: Local profile metadata and isolated candidate queue only. Snapshot identity is normalized content within profile generation, not provider-object or delta-sync identity. No network, health sample persistence, scheduler, automatic acceptance, remote principal authorization, or exactly-once claim. High assurance independent review pending for PR 2200.
     replacement: {replaces: [], replaced_by: null, deprecation_issue: null}
   - id: cap-web-game
     name: Optional game progress and quests
@@ -7208,6 +7210,7 @@ capabilities:
       - req-inbox-ticket-creation-event
       - req-inbox-proposal-idempotency-key
       - req-inbox-store-serialized-mutations
+      - req-inbox-acceptance-intent-recovery
       - req-personal-context-inference-provenance
     implementation_locations:
       - lifetxt/inbox.py
@@ -7218,6 +7221,7 @@ capabilities:
       - lifetxt/schema_extensions_v12.py
       - dist/schemas/inbox-proposal-v1.schema.json
       - tests/test_inbox.py
+      - tests/test_inbox_recovery.py
       - tests/test_ticket_creation_event.py
       - docs/en/inbox.md
       - docs/ja/inbox.md
@@ -7233,6 +7237,7 @@ capabilities:
       - MCP tools list_proposals, stage_proposal
       - inbox-proposal-v1.schema.json (staged_target, idempotency_key fields)
     tests_or_evidence:
+      - tests/test_inbox_recovery.py (before/after interruption, third revision stop, parallel accept, corrupt intent)
       - tests/test_inbox.py InboxStoreConcurrencyTests (#2195; locked stage/edit/status, corruption refusal, wrapper compatibility, no-op and failure retry)
       - tests/test_inbox.py (23 tests: stage-time target/revision/provenance capture, accept success when unchanged, accept refusal when the target changed since staging with a distinct stale-proposal error and no write, explicit-revision override precedence, target-mismatch skip, batch-of-proposals-staged-before-any-were-applied succeeding, batch stale-first-proposal reporting without crashing, ticket-shaped proposal acceptance writing a creation event, non-ticket proposals unaffected, id-less ticket-shaped proposal treated as non-ticket)
       - tests/test_ticket_creation_event.py (7 tests: build_creation_event() shape/transaction-id/author defaults, CLI `ticket new` writing a companion creation event, event correctly referencing the new ticket id, dry-run writing nothing)
@@ -7262,8 +7267,10 @@ capabilities:
       - https://github.com/Eruhitsuji/lifetxt/issues/936
       - https://github.com/Eruhitsuji/lifetxt/issues/941
       - https://github.com/Eruhitsuji/lifetxt/issues/2195
+      - https://github.com/Eruhitsuji/lifetxt/issues/2197
     related_pull_requests:
       - https://github.com/Eruhitsuji/lifetxt/pull/2196
+      - https://github.com/Eruhitsuji/lifetxt/pull/2200
     reuse_policy: prefer_reuse_or_extension_before_new_implementation
     notes: >-
       No existing capability entry covered `lifetxt/inbox.py` before this

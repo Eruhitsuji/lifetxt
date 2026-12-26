@@ -248,6 +248,19 @@ fn show_error(window: &tauri::WebviewWindow, message: &str) {
     let _ = window.eval(&script);
 }
 
+fn show_launch_error(app: &tauri::AppHandle, message: &'static str) -> tauri::Result<()> {
+    let mut config = app.config().app.windows[0].clone();
+    config.label = "launch-error".into();
+    tauri::WebviewWindowBuilder::from_config(app, &config)?
+        .on_page_load(move |window, payload| {
+            if payload.event() == PageLoadEvent::Finished {
+                show_error(&window, message);
+            }
+        })
+        .build()?;
+    Ok(())
+}
+
 fn stop_child(mut process: CompanionProcess) {
     #[cfg(windows)]
     drop(process.job);
@@ -534,24 +547,38 @@ fn main() {
             let handle = app.handle();
             let profiles: connections::Profiles = preferences.read_json("profiles.json");
             match server_url::parse(std::env::args_os().skip(1)) {
-                Ok(Some(url)) => connections::open_remote(handle, url, &preferences)?,
+                Ok(Some(url)) => {
+                    if connections::verify_lifetxt_server(&url).is_ok() {
+                        connections::open_remote(handle, url, &preferences)?;
+                    } else {
+                        show_launch_error(
+                            app.handle(),
+                            preferences.language().label(
+                                "The supplied address did not respond as a reachable lifetxt server.",
+                                "指定されたURLは、接続可能な lifetxt サーバーとして応答しませんでした。",
+                            ),
+                        )?;
+                    }
+                }
                 Ok(None) => {
                     if let Some(url) = profiles.startup_url() {
-                        connections::open_remote_page(handle, url, &preferences)?;
+                        if connections::verify_lifetxt_server(&url).is_ok() {
+                            connections::open_remote_page(handle, url, &preferences)?;
+                        } else {
+                            show_launch_error(
+                                app.handle(),
+                                preferences.language().label(
+                                    "The saved startup address did not respond as a reachable lifetxt server.",
+                                    "保存された起動時の接続先は、接続可能な lifetxt サーバーとして応答しませんでした。",
+                                ),
+                            )?;
+                        }
                     } else {
                         open_local(handle)?;
                     }
                 }
                 Err(message) => {
-                    let mut config = app.config().app.windows[0].clone();
-                    config.label = "launch-error".into();
-                    tauri::WebviewWindowBuilder::from_config(app, &config)?
-                        .on_page_load(move |window, payload| {
-                            if payload.event() == PageLoadEvent::Finished {
-                                show_error(&window, message);
-                            }
-                        })
-                        .build()?;
+                    show_launch_error(app.handle(), message)?;
                 }
             }
             alerts::poll(handle.clone());

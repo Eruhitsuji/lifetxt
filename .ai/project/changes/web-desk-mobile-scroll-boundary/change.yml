@@ -2,13 +2,13 @@ schema_version: 1
 change:
   id: web-desk-mobile-scroll-boundary
   title: Preserve the mobile Desk scroll boundary across viewport changes
-  status: in_progress
+  status: in_review
   change_type: Bug
   assurance_level: Standard
   owner: Eruhitsuji
   accountable_owner: Eruhitsuji
   related_issue: https://github.com/Eruhitsuji/lifetxt/issues/2251
-  related_pull_request: null
+  related_pull_request: https://github.com/Eruhitsuji/lifetxt/pull/2252
   base_commit: 0c7696631cbbd9744176675ea148213e16a90580
   target_release: next normal maintenance release
 scope:

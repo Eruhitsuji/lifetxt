@@ -32,5 +32,4 @@ links:
   - Node unit and Python Core differential suites
   status: in_review
 gaps:
-- The full repository CI and distributable ZIP/browser surface have not yet been verified on the final PR head.
 - Some less common Core diagnostic message/hint wording remains unverified; see the README's known differences.

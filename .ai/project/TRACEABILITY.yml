@@ -23198,7 +23198,7 @@ traceability:
         - .ai/project/changes/js-checker-core-parity/**
       tests_or_evidence:
         - Python checker integration tests: 18 passed, 2 browser-dependent skipped
-        - Full required GitHub Actions CI pending on PR #2224
+        - Full required GitHub Actions CI run #4892 passed on PR head b9fc383
       status: in_review
 
   gap_policy:

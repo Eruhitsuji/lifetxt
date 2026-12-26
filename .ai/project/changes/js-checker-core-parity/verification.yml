@@ -21,6 +21,12 @@ verification:
       status: passed
       requirement_ids:
         - req-js-check-final-parity-evidence-v1
+    - type: github-actions
+      command: Required GitHub Actions CI on PR head b9fc383ae44b0b48a7abc363b2670586f521291f
+      result: Run 4892 passed; JS checker run 940, Pages run 115, Mini CI run 1015 passed.
+      status: passed
+      requirement_ids:
+        - req-js-check-final-parity-evidence-v1
     - type: syntax-and-diff
       command: node --check contrib/lifetxt-js-check/check.mjs; git diff --check
       result: Passed.

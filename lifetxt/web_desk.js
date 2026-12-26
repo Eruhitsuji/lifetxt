@@ -5467,7 +5467,7 @@
   const INFORMATION = [...RECORD_WIDGET_NAMES, "gameprogress", "gamequests", "gameweekly", "gameskills", "gamegoals", "habits", "messages", "deadlines", "summary", "inbox", "review", "statistics", "nextaction", "todayflow", "freeband", "mood", "matrix", "balance", "focushistory", "lifecalendar", "relations", "activity"];
   const SAVED_SEARCH_SLOTS = ["search1", "search2", "search3"];
   const DATE_CARD_TYPES = ["period", "datecountdown"];
-  const WIDGETS = [...DATE_CARD_TYPES, "commands", "search", "attention", "scratch", "postitem", "focuswork", "bookmarks", "timer", ...SAVED_SEARCH_SLOTS, "rotation"];
+  const WIDGETS = [...DATE_CARD_TYPES, "commands", "search", "attention", "scratch", "postitem", "focuswork", "bookmarks", "timer", "rotation", ...SAVED_SEARCH_SLOTS];
   const EXTRAS = [...INFORMATION, ...WIDGETS];
   // Widgets whose rows can be shown as a list (default) or as visual cards.
   const VIEW_TYPES = ["tasks", "search", ...SAVED_SEARCH_SLOTS], VIEW_MODES = ["cards", "board"], CARD_TYPES = ["attention", "bookmarks"];
@@ -5973,7 +5973,7 @@
     }
   }
   // Copies and rotations share the same display-only projection of live content.
-  function projectWidgetContent(source, snapshot, projection) {
+  function renderWidgetProjection(source, snapshot, projection) {
     const fields = source.querySelectorAll("textarea");
     snapshot.querySelectorAll("textarea").forEach((field, index) => {
       const text = document.createElement("p");
@@ -6068,7 +6068,7 @@
       body.append(projection);
       const observer = watchWidget(source, () => {
         const snapshot = copyViewSnapshot(name, type, source) || source.cloneNode(true);
-        projectWidgetContent(source, snapshot, projection);
+        renderWidgetProjection(source, snapshot, projection);
         if (zone.dataset.widgetDisplay === "summary") refreshWidgetSummary(zone);
       }, zone);
       copyRefreshers.set(name, observer.schedule);
@@ -6120,7 +6120,7 @@
       refreshWidgetSummary(zone);
       body.scrollTop = 0;
       observer?.disconnect();
-      observer = watchWidget(source, () => projectWidgetContent(source, source.cloneNode(true), projection), zone);
+      observer = watchWidget(source, () => renderWidgetProjection(source, source.cloneNode(true), projection), zone);
       schedule();
     }
     zone.addEventListener("pointerenter", () => { hovered = true; schedule(); }, options);

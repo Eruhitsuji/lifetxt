@@ -2011,7 +2011,7 @@ IoT などの固定表示では、エディターが作る `layout` を使わず
 /display?lang=ja&show=clock,date,tasks,updated&title=受付&refresh=600&limit=3&horizon=14&scroll=fit
 ```
 
-`show` は表示要素をカンマ区切りで指定します。`title`、`refresh`、`limit`、`horizon`、`scroll` はそれぞれ設定ファイルの値をそのURLだけ上書きします。範囲は設定と同じです。`area` と `saved_view` も併用できますが、両方を同時には指定できません。URLの設定は保存されません。APIを直接呼ぶ場合、`limit` と `horizon` は省略時に `web.display` の設定値を使います。APIは表示内容が変わらないかを判定できる `revision` を返します。
+`show` は表示要素をカンマ区切りで指定します。`title`、`refresh`、`limit`、`horizon`、`scroll` はそれぞれ設定ファイルの値をそのURLだけ上書きします。範囲は設定と同じです。`area` と `saved_view` も併用できますが、両方を同時には指定できません。URLの設定は保存されません。JSON設定ファイルを変更した場合はWebサーバーを再起動してください。APIを直接呼ぶ場合、`limit` と `horizon` は省略時に `web.display` の設定値を使います。APIは表示内容が変わらないかを判定できる `revision` を返します。
 
 v1 の JSON には `version`、ワークスペースの `date` と `timezone`、`evaluated_at`、`next_event`（該当なしは `null`）、上限付きの `statuses` と `tasks` 配列、解決済みの `scope`（該当なしは `null`）、`revision` が含まれます。予定・タスク・状態の文字列は表示用に長さを制限し、ソースパスや行番号は含めません。
 

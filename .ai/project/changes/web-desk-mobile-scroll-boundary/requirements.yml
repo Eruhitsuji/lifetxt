@@ -1,0 +1,21 @@
+schema_version: 1
+
+requirements:
+  - id: req-web-desk-mobile-scroll-boundary
+    kind: ADDED
+    statement: >-
+      Mobile Desk preserves a column's bottom position when its viewport
+      container changes size, while retaining the current position for columns
+      that were not already at the bottom.
+    acceptance_criteria:
+      - On a coarse-pointer viewport at or below 720px, a Desk column within 32px of its bottom remains at the bottom after its #cols viewport container resizes.
+      - A Desk column that is more than 32px from its bottom does not jump to the bottom after the same resize.
+      - Desktop, non-touch, and expanded-widget scrolling are unchanged.
+      - Existing application and browser regressions pass in repository CI.
+      - Real iPhone 12 Safari behavior remains marked pending until Owner device verification.
+    constraints:
+      - Use existing browser scroll containers and native ResizeObserver; do not add dependencies.
+      - No data, API, or user preference changes.
+    owner: Eruhitsuji
+
+open_questions: []

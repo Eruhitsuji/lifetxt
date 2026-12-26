@@ -825,6 +825,50 @@ class DeskLayoutBrowserTests(unittest.TestCase):
             key("rotation").click()
             expect(key("rotation-target-virtual-search")).to_be_checked()
             expect(key("rotation-target-virtual-timer")).to_be_checked()
+            key("rotation-target-down-0").click()
+            expect(panel).to_have_attribute("data-rotation-target", "virtual-timer")
+            key("rotation-target-up-1").click()
+            expect(panel).to_have_attribute("data-rotation-target", "virtual-timer")
+            page.get_by_text("Additional target appearance").nth(0).click()
+            title = key("rotation-target-title-0")
+            title.fill("Daily search")
+            title.dispatch_event("change")
+            key("rotation-add-virtual-search").click()
+            row = page.locator(".desk-rotation-target-row").nth(2)
+            row.locator("summary").click()
+            duplicate_title = key("rotation-target-title-2")
+            duplicate_title.fill("Second search")
+            duplicate_title.dispatch_event("change")
+            page.locator("#layout-close").click()
+            next_widget = page.locator("#rotation-zone").get_by_role("button", name="Next widget")
+            for _ in range(3):
+                if current.inner_text() == "Daily search":
+                    break
+                next_widget.click()
+            expect(current).to_have_text("Daily search")
+            for _ in range(3):
+                if current.inner_text() == "Second search":
+                    break
+                next_widget.click()
+            expect(current).to_have_text("Second search")
+            current.click()
+            expect(page.locator("#desk-expanded-dialog")).to_be_visible()
+            expect(page.locator("#desk-expanded-dialog #search-zone")).to_be_visible()
+            page.locator("#desk-expanded-close").click()
+
+            # Interactive controls in the projection proxy to the live widget.
+            layout["widgetOptions"]["rotation"]["targets"] = ["virtual-timer"]
+            page.goto(url + "&layout=" + quote(json.dumps(layout)))
+            expect(panel.get_by_role("button", name="Stopwatch")).to_be_visible()
+            panel.locator('input[type="number"]').first.click()
+            expect(page.locator("#desk-expanded-dialog #timer-zone")).to_be_visible()
+            expect(page.locator("#desk-expanded-dialog #desk-elapsed-minutes")).to_be_focused()
+
+            # Quick capture remains disabled while this browser fixture is read-only.
+            layout["widgetOptions"]["rotation"]["targets"] = ["virtual-capture"]
+            page.goto(url + "&layout=" + quote(json.dumps(layout)))
+            expect(panel.get_by_role("button", name="Expand quick input")).to_be_disabled()
+            expect(panel.locator("textarea")).to_be_disabled()
         finally:
             page.close()
 

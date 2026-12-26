@@ -92,3 +92,34 @@ assert.deepEqual(readWidgetOptions({surface: "raised", radius: "round"}, "clock"
 assert.equal(readWidgetOptions({surface: "url(evil)", radius: -1}, "clock"), null);
 """
         self.run_js(source)
+
+    def test_rotation_target_order_and_individual_additional_settings_round_trip(self):
+        source = """
+const assert = require("node:assert/strict");
+const BLOCKS = ["clock", "search", "rotation"];
+const WIDGET_ACCENTS = ["blue", "red"], WIDGET_INSETS = ["tight", "roomy"];
+const WIDGET_SURFACES = ["flat", "raised"], WIDGET_RADII = ["square", "soft"];
+const POST_ITEM_KINDS = [];
+const widgetType = name => name.split("~")[0];
+const clamp = (value, low, high) => Math.min(high, Math.max(low, Math.round(value)));
+const rotationInterval = seconds => Number.isFinite(seconds) ? clamp(seconds, 5, 300) : 30;
+const readWidgetTitle = value => typeof value === "string" ? value.trim() : "";
+const virtualTargetType = name => {
+  const match = typeof name === "string" && /^virtual-([a-z0-9]+)(?:-copy-([2-9]|[1-9][0-9]+))?$/.exec(name);
+  return match && BLOCKS.includes(match[1]) && match[1] !== "rotation" ? match[1] : null;
+};
+""" + between(DESK, "  function readWidgetOptions", "  function readLayout") + """
+const options = readWidgetOptions({
+  targets: ["virtual-search", "clock", "virtual-search-copy-2", "virtual-rotation", "virtual-unknown", "rotation"],
+  targetOptions: {
+    "virtual-search-copy-2": {title: "Second search", accent: "blue", surface: "raised"},
+    "virtual-search": {accent: "invalid"}
+  }, seconds: 400
+}, "rotation", ["rotation", "clock"]);
+assert.deepEqual(options, {
+  targets: ["virtual-search", "clock", "virtual-search-copy-2"],
+  seconds: 300,
+  targetOptions: {"virtual-search-copy-2": {title: "Second search", accent: "blue", surface: "raised"}}
+});
+""";
+        self.run_js(source)

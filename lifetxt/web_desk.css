@@ -670,9 +670,20 @@ body[data-desk-mode="mobile"] .status-title { flex-basis: 100%; }
 .desk-rotation-open { margin-bottom: 8px; }
 .desk-rotation-open::after { content: "↗"; margin-inline-start: 6px; }
 .zone[data-rotation-target] > .zh .go { min-width: 36px; font-size: 20px; }
-.desk-rotation-targets { grid-column: 1 / -1; min-width: 0; max-height: 14rem; overflow: auto; }
+.desk-rotation-targets, .desk-rotation-order { grid-column: 1 / -1; min-width: 0; }
+.desk-rotation-targets { max-height: 14rem; overflow: auto; }
+.desk-rotation-candidate { display: flex; align-items: center; gap: 4px; }
+.desk-rotation-candidate > .fld.check { flex: 1; min-width: 0; }
 .desk-rotation-targets .fld.check { flex-direction: row-reverse; justify-content: flex-end; align-items: center; }
 .desk-rotation-targets .fld.check input { width: auto; }
+.desk-rotation-add-target { margin-inline-start: auto; min-width: 36px; }
+.desk-rotation-target-row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto auto; align-items: center; gap: 6px; }
+.desk-rotation-target-row > span { min-width: 0; overflow-wrap: anywhere; }
+.desk-rotation-target-customization { grid-column: 1 / -1; min-width: 0; }
+.desk-rotation-target-customization > .detail-fields { margin-block: 8px; }
+.desk-rotation-targets :is(button, input), .desk-rotation-target-row button { min-height: 36px; }
+.desk-rotation-live :is(button, a, input, select, textarea) { cursor: pointer; }
+.desk-rotation-live input[aria-readonly="true"], .desk-rotation-live textarea[aria-readonly="true"] { cursor: text; }
 .layout-display, #desk-widget-inspector {
   min-width: 0;
   border: 1px solid var(--line);
@@ -1855,9 +1866,11 @@ body[data-desk-mode="desktop"] #cols:not([data-flow])
 [data-widget-accent="amber"] { --widget-accent: var(--warn); }
 [data-widget-accent="red"] { --widget-accent: var(--danger); }
 [data-widget-accent="purple"] { --widget-accent: var(--violet); }
-:is(.zone, .layout-display-widget)[data-widget-accent] { border-block-start: 3px solid var(--widget-accent); }
+:is(.zone, .layout-display-widget, .widget-copy-content)[data-widget-accent] { border-block-start: 3px solid var(--widget-accent); }
 .zone[data-widget-inset="tight"] { --widget-inset: 8px; }
 .zone[data-widget-inset="roomy"] { --widget-inset: clamp(12px, 7cqi, 28px); }
+.widget-copy-content[data-widget-inset="tight"] { padding-inline: 8px; }
+.widget-copy-content[data-widget-inset="roomy"] { padding-inline: clamp(12px, 7cqi, 28px); }
 .cols .zone[data-widget-inset] > .desk-widget-summary,
 #desk:not([data-private]) #cols .zone[data-folded][data-widget-inset] > .desk-folded-widget {
   padding-inline: var(--widget-inset);
@@ -1927,14 +1940,14 @@ body[data-desk-mode="desktop"] #cols:not([data-flow])
 #clock-content .clock-preview-main .clock-preview { font-size: calc(1.6rem * var(--clock-scale, 1)); }
 
 /* Per-widget surfaces are shared by the dashboard and layout preview. */
-:is(.zone, .layout-display-widget)[data-widget-surface="flat"] { background: var(--bg); box-shadow: none; }
-:is(.zone, .layout-display-widget)[data-widget-surface="raised"] {
+:is(.zone, .layout-display-widget, .widget-copy-content)[data-widget-surface="flat"] { background: var(--bg); box-shadow: none; }
+:is(.zone, .layout-display-widget, .widget-copy-content)[data-widget-surface="raised"] {
   background: var(--raise); box-shadow: 0 3px 10px rgb(0 0 0 / 16%);
 }
-:is(.zone, .layout-display-widget)[data-widget-surface="outline"] { background: transparent; box-shadow: none; border-color: var(--muted); }
-:is(.zone, .layout-display-widget)[data-widget-radius="square"] { border-radius: 0; }
-:is(.zone, .layout-display-widget)[data-widget-radius="soft"] { border-radius: 8px; }
-:is(.zone, .layout-display-widget)[data-widget-radius="round"] { border-radius: 22px; }
+:is(.zone, .layout-display-widget, .widget-copy-content)[data-widget-surface="outline"] { background: transparent; box-shadow: none; border-color: var(--muted); }
+:is(.zone, .layout-display-widget, .widget-copy-content)[data-widget-radius="square"] { border-radius: 0; }
+:is(.zone, .layout-display-widget, .widget-copy-content)[data-widget-radius="soft"] { border-radius: 8px; }
+:is(.zone, .layout-display-widget, .widget-copy-content)[data-widget-radius="round"] { border-radius: 22px; }
 
 /* Optional clock colors apply to both the display and its settings preview. */
 .clock-main .clock-part-hour { color: var(--clock-hour-color, inherit); }

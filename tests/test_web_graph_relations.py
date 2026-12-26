@@ -77,7 +77,7 @@ assert.equal(labelY(force, "obstructed"), "-26");
 assert.match(nodeGroup(force, "clipped"), /&lt;full &amp; text&gt;<\/title>/);
 assert.match(nodeGroup(force, "clipped"), /onclick="drawerNavigate/);
 assert.match(nodeGroup(force, "clipped"), /role="button" tabindex="0"/);
-assert.match(nodeGroup(force, "clipped"), /aria-label="左端の長いタイトル &lt;full &amp; text&gt; \\(clipped\\)"/);
+assert.match(nodeGroup(force, "clipped"), /aria-label="左端の長いタイトル &lt;full &amp; text&gt; \(clipped\)"/);
 const keyboardHandler = nodeGroup(force, "clipped").match(/onkeydown="([^"]+)"/)[1].replaceAll("&quot;", "\\\"");
 assert.match(nodeGroup(force, "clipped"), /drawerNavigate\\(&quot;clipped&quot;\\)/);
 const calls = [];

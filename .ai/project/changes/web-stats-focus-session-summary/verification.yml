@@ -1,0 +1,70 @@
+schema_version: 1
+
+verification:
+  planned:
+    - type: independent_review
+      command: Independent implementation review of the final PR head
+      requirement_ids: [req-web-focus-session-summary]
+      status: pending
+    - type: independent_integration_review
+      command: Independent integration review of the final PR head and CI
+      requirement_ids: [req-web-focus-session-summary]
+      status: pending
+    - type: integration
+      command: Required GitHub Actions CI for the final PR head
+      requirement_ids: [req-web-focus-session-summary]
+      status: pending
+  executed:
+    - type: unit_and_integration
+      command: python -m unittest tests.test_web_routes_analytics tests.test_web_stats_range_layout tests.test_web_i18n tests.test_web_assets tests.test_traceability_gate tests.test_change_package_closeout -q
+      requirement_ids: [req-web-focus-session-summary]
+      status: passed
+      evidence: 88 focused route, range/UI, localization, asset assembly, traceability, and change-package tests.
+    - type: syntax
+      command: python -m py_compile lifetxt/web_routes_analytics.py
+      requirement_ids: [req-web-focus-session-summary]
+      status: passed
+    - type: repository_hygiene
+      command: git diff --check
+      requirement_ids: [req-web-focus-session-summary]
+      status: passed
+    - type: integration
+      command: GitHub Actions CI for PR head c5103cf7d8e281349372d3de8bd52527eec73245
+      requirement_ids: [req-web-focus-session-summary]
+      status: passed
+      evidence:
+        - https://github.com/Eruhitsuji/lifetxt/actions/runs/51903241088 (CI)
+        - https://github.com/Eruhitsuji/lifetxt/actions/runs/51903241027 (life.txt JS checker CI)
+        - https://github.com/Eruhitsuji/lifetxt/actions/runs/51903240941 (lifetxt-mini CI)
+    - type: lint
+      command: python -m ruff check lifetxt/web_routes_analytics.py tests/test_web_routes_analytics.py tests/test_web_stats_range_layout.py
+      requirement_ids: [req-web-focus-session-summary]
+      status: not_run
+      notes: Ruff is not installed in the local runtime; CI lint is still required.
+    - type: integration
+      command: Final-head GitHub Actions CI for PR head 7107a0a16d2eec1965a41b9a2a7b1ae9c6a4976c
+      requirement_ids: [req-web-focus-session-summary]
+      status: passed
+      evidence:
+        - https://github.com/Eruhitsuji/lifetxt/actions/runs/51903958237 (CI)
+        - https://github.com/Eruhitsuji/lifetxt/actions/runs/51903958124 (life.txt JS checker CI)
+        - https://github.com/Eruhitsuji/lifetxt/actions/runs/51903958174 (lifetxt-mini CI)
+
+review_ledger:
+  - reviewer: null
+    review_type: implementation
+    target_commit: null
+    result: pending
+    finding_count: 0
+    completed_at: null
+  - reviewer: null
+    review_type: integration
+    target_commit: null
+    result: pending
+    finding_count: 0
+    completed_at: null
+
+release_evidence:
+  migration_notes: No stored data or record-format migration.
+  rollback_plan: Revert the PR; no persisted data needs rollback.
+  operations_evidence: []

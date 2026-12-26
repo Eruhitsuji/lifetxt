@@ -445,6 +445,27 @@
           .sort((a,b) => b[1]-a[1])
           .map(([k,v]) => `<div style="display:flex;justify-content:space-between"><span>${escapeHtml(STATUS_EMOJI[k]||"")} ${escapeHtml(STATUS_LABEL[k]||k)}</span><span style="color:var(--muted)">${v}</span></div>`)
           .join("");
+        const focus = data.focus_sessions || {};
+        const focusMetric = (label, value) =>
+          `<div><span style="color:var(--muted)">${escapeHtml(t(label))}</span><br><strong>${escapeHtml(value)}</strong></div>`;
+        const focusRows = (focus.by_source || [])
+          .map(row => {
+            const source = row.source === "task" ? t("Task timer")
+              : row.source === "pomodoro" ? t("Pomodoro")
+                : row.source === "(other)" ? t("Other") : row.source;
+            return `<div style="display:flex;justify-content:space-between;gap:.5rem"><span>${escapeHtml(source)}</span><span style="color:var(--muted)">${row.count} · ${row.total_minutes} ${escapeHtml(t("minutes"))}</span></div>`;
+          })
+          .join("");
+        const focusMarkup = focus.count
+          ? `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(8rem,1fr));gap:.5rem;margin:.35rem 0 .7rem">
+              ${focusMetric("Sessions", focus.count)}
+              ${focusMetric("Total focus time", `${focus.total_minutes} ${t("minutes")}`)}
+              ${focusMetric("Average session", `${focus.average_minutes} ${t("minutes")}`)}
+              ${focusMetric("Longest session", `${focus.longest_minutes} ${t("minutes")}`)}
+            </div>
+            <div class="drawer-section-title" style="font-size:.72rem;margin-bottom:.3rem">${escapeHtml(t("Sessions by source"))}</div>
+            <div style="font-size:.82rem;display:grid;gap:.2rem">${focusRows}</div>`
+          : `<em>${escapeHtml(t("No recorded focus sessions in this period."))}</em>`;
         if (!typeRows && !statusRows) {
           el.innerHTML = `<div class="empty" style="grid-column:1 / -1" role="status">${escapeHtml(t("No statistics breakdown data."))}</div>`;
           return;
@@ -458,6 +479,10 @@
           <div>
             <div class="drawer-section-title" style="font-size:.72rem;margin-bottom:.3rem">${escapeHtml(t("By Status"))}</div>
             <div style="font-size:.82rem;display:grid;gap:.2rem">${statusRows || emptyColumn}</div>
+          </div>
+          <div style="grid-column:1/-1">
+            <div class="drawer-section-title" style="font-size:.72rem;margin-bottom:.3rem">${escapeHtml(t("Recorded focus sessions"))}</div>
+            ${focusMarkup}
           </div>`;
       } catch (_) {
         if (generation !== statsBreakdownGeneration) return;

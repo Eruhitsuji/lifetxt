@@ -2155,7 +2155,7 @@ Configure the display with URL query parameters or the JSON configuration file's
 /display?lang=ja&show=clock,date,tasks,updated&title=Lobby&refresh=600&limit=3&horizon=14&scroll=fit
 ```
 
-`show` is a comma-separated element list. `title`, `refresh`, `limit`, `horizon`, and `scroll` override their configured values for that URL only. They use the same bounds as the configuration settings. `area` and `saved_view` can be combined with these options, but cannot be used together. URL overrides are not saved. Direct API calls use `web.display` values for `limit` and `horizon` when those parameters are omitted, and the API returns a `revision` for detecting unchanged display content.
+`show` is a comma-separated element list. `title`, `refresh`, `limit`, `horizon`, and `scroll` override their configured values for that URL only. They use the same bounds as the configuration settings. `area` and `saved_view` can be combined with these options, but cannot be used together. URL overrides are not saved. Restart the Web server after changing the JSON configuration file. Direct API calls use `web.display` values for `limit` and `horizon` when those parameters are omitted, and the API returns a `revision` for detecting unchanged display content.
 
 The v1 JSON contains `version`, workspace `date` and `timezone`, `evaluated_at`, `next_event` (or `null`), bounded `statuses` and `tasks` arrays, resolved `scope` (or `null`), and `revision`. Event/task/status text is clipped for display, and source paths and line numbers are not included.
 

@@ -97,6 +97,67 @@ class StatsRangeLayoutTests(unittest.TestCase):
 
 @unittest.skipUnless(shutil.which("node"), "Node.js unavailable")
 class StatsBreakdownLoadingTests(unittest.TestCase):
+    def test_focus_session_metrics_render_with_escaped_source_values(self):
+        start = HTML_PAGE.index("    function statsDate(")
+        end = HTML_PAGE.index("    function toggleNotifPanel(", start)
+        script = r"""
+const assert = require("node:assert/strict");
+const {source, ja} = JSON.parse(require("node:fs").readFileSync(0, "utf8"));
+const vm = require("node:vm");
+const elements = {
+  "stats-breakdown": {innerHTML: ""},
+  "stats-range-status": {textContent: ""},
+  "stats-breakdown-applied": {textContent: ""},
+  "breakdown-from": {value: "2026-11-01"},
+  "breakdown-to": {value: "2026-11-08"},
+};
+let resolveRequest;
+const context = vm.createContext({
+  document: {getElementById: id => elements[id]},
+  appConfig: {today: "2026-11-08"},
+  t: text => ja[text] || text,
+  escapeHtml: text => String(text).replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;"),
+  ITEM_TYPE_NAMES: {N: "Note"},
+  STATUS_LABEL: {"[N]": "Note"},
+  api: () => new Promise(resolve => { resolveRequest = resolve; }),
+});
+vm.runInContext(source, context);
+(async () => {
+  const pending = vm.runInContext("loadStatsBreakdown()", context);
+  resolveRequest({
+    by_type: {N: 2}, by_status: {"[N]": 2},
+    focus_sessions: {count: 2, total_minutes: 50, average_minutes: 25, longest_minutes: 30,
+      by_source: [{source: "task", count: 1, total_minutes: 30}, {source: "<custom>", count: 1, total_minutes: 20}]},
+    range: {from: "2026-11-01", to: "2026-11-08"},
+  });
+  await pending;
+  const markup = elements["stats-breakdown"].innerHTML;
+  assert.match(markup, /記録済みFocus session/);
+  assert.match(markup, /セッション数/);
+  assert.match(markup, /50/);
+  assert.match(markup, /平均セッション時間/);
+  assert.match(markup, /最長セッション/);
+  assert.match(markup, /タスクタイマー/);
+  assert.match(markup, /&lt;custom&gt;/);
+  assert.doesNotMatch(markup, /<custom>/);
+
+  const empty = vm.runInContext("loadStatsBreakdown()", context);
+  resolveRequest({by_type: {N: 1}, by_status: {"[N]": 1},
+    focus_sessions: {count: 0, total_minutes: 0, average_minutes: 0, longest_minutes: 0, by_source: []},
+    range: {from: "2026-11-01", to: "2026-11-08"}});
+  await empty;
+  assert.match(elements["stats-breakdown"].innerHTML, /この期間に記録されたFocus sessionはありません/);
+})().catch(error => { console.error(error); process.exitCode = 1; });
+"""
+        result = subprocess.run(
+            ["node", "-e", script],
+            input=json.dumps({"source": HTML_PAGE[start:end], "ja": _ja_dictionary()}),
+            capture_output=True,
+            text=True,
+            timeout=10,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+
     def test_latest_date_request_controls_display_and_failed_reads_can_be_retried(self):
         start = HTML_PAGE.index("    function statsDate(")
         end = HTML_PAGE.index("    function toggleNotifPanel(", start)

@@ -282,9 +282,32 @@ def register_analytics_routes(app, read_life_inputs, elapsed_to_minutes):
         by_project = project_stats(tasks)
         by_type = {}
         by_status = {}
+        focus_sessions = []
         for item in items:
             by_type[item.kind] = by_type.get(item.kind, 0) + 1
             by_status[item.status] = by_status.get(item.status, 0) + 1
+            if "focus_session" not in item.details.get("record", []):
+                continue
+            session_minutes = sum(
+                minutes
+                for value in item.details.get("elapsed", [])
+                if (minutes := elapsed_to_minutes(value)) is not None and minutes > 0
+            )
+            if session_minutes <= 0:
+                continue
+            sources = item.details.get("source", [])
+            focus_sessions.append(
+                (sources[0] if sources and sources[0] else "(other)", session_minutes)
+            )
+        focus_by_source = {}
+        for source, minutes in focus_sessions:
+            totals = focus_by_source.setdefault(
+                source, {"count": 0, "total_minutes": 0}
+            )
+            totals["count"] += 1
+            totals["total_minutes"] += minutes
+        focus_total_minutes = sum(minutes for _, minutes in focus_sessions)
+        focus_count = len(focus_sessions)
         top_projects = sorted(by_project.items(), key=lambda entry: -entry[1]["total"])[
             :10
         ]
@@ -292,6 +315,23 @@ def register_analytics_routes(app, read_life_inputs, elapsed_to_minutes):
             "total": len(items),
             "by_type": by_type,
             "by_status": by_status,
+            "focus_sessions": {
+                "count": focus_count,
+                "total_minutes": focus_total_minutes,
+                "average_minutes": round(focus_total_minutes / focus_count, 1)
+                if focus_count
+                else 0,
+                "longest_minutes": max(
+                    (minutes for _, minutes in focus_sessions), default=0
+                ),
+                "by_source": [
+                    {"source": source, **totals}
+                    for source, totals in sorted(
+                        focus_by_source.items(),
+                        key=lambda entry: (-entry[1]["total_minutes"], entry[0]),
+                    )
+                ],
+            },
             "by_project": [
                 {
                     "project": key or "(none)",

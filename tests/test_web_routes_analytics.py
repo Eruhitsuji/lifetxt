@@ -80,8 +80,60 @@ class AnalyticsRouteTests(unittest.TestCase):
             {"habits", "range"}, set(responses["/api/chart/habits-heatmap"].json())
         )
         self.assertEqual(
-            {"total", "by_type", "by_status", "by_project", "range"},
+            {"total", "by_type", "by_status", "focus_sessions", "by_project", "range"},
             set(responses["/api/stats/summary"].json()),
+        )
+
+    def test_summary_counts_only_recorded_focus_sessions_in_the_selected_period(self):
+        Path(self.path).write_text(
+            '[N] N "Task timer" record:focus_session source:task on:2026-06-11 elapsed:25m elapsed:15m\n'
+            '[N] N "Pomodoro" record:focus_session source:pomodoro on:2026-06-10 elapsed:25m\n'
+            '[N] N "Custom" record:focus_session source:custom on:2026-06-10 elapsed:12m\n'
+            '[N] N "No source" record:focus_session on:2026-06-10 elapsed:10m\n'
+            '[N] N "Zero" record:focus_session source:task on:2026-06-10 elapsed:0m\n'
+            '[N] N "Invalid" record:focus_session source:task on:2026-06-10 elapsed:unknown\n'
+            '[N] N "Outside" record:focus_session source:task on:2026-06-12 elapsed:99m\n'
+            '[x] T "Task total is not a session" done:2026-06-10 elapsed:99m\n',
+            encoding="utf-8",
+        )
+        response = self.client.get(
+            "/api/stats/summary",
+            params={"from": "2026-06-10", "to": "2026-06-11"},
+        )
+        self.assertEqual(200, response.status_code, response.text)
+        focus = response.json()["focus_sessions"]
+        self.assertEqual(
+            {
+                "count": 4,
+                "total_minutes": 87,
+                "average_minutes": 21.8,
+                "longest_minutes": 40,
+                "by_source": [
+                    {"source": "task", "count": 1, "total_minutes": 40},
+                    {"source": "pomodoro", "count": 1, "total_minutes": 25},
+                    {"source": "custom", "count": 1, "total_minutes": 12},
+                    {"source": "(other)", "count": 1, "total_minutes": 10},
+                ],
+            },
+            focus,
+        )
+
+    def test_summary_focus_session_statistics_are_empty_without_valid_sessions(self):
+        Path(self.path).write_text(
+            '[N] N "Zero" record:focus_session source:task on:2026-06-10 elapsed:0m\n'
+            '[N] N "Invalid" record:focus_session source:task on:2026-06-10 elapsed:nope\n',
+            encoding="utf-8",
+        )
+        focus = self.client.get("/api/stats/summary").json()["focus_sessions"]
+        self.assertEqual(
+            {
+                "count": 0,
+                "total_minutes": 0,
+                "average_minutes": 0,
+                "longest_minutes": 0,
+                "by_source": [],
+            },
+            focus,
         )
 
     def test_summary_uses_the_stats_date_rule_for_all_breakdowns(self):
@@ -203,7 +255,8 @@ class AnalyticsRouteTests(unittest.TestCase):
             "[x] T Finished done:2026-06-10T23:30:00Z project:work elapsed:30m\n"
             "[ ] T Undated project:work elapsed:15m\n"
             "[x] H Exercise done:2026-06-10T23:30:00Z\n"
-            "[N] J Journal created:2026-06-10T23:30:00Z mood:good\n",
+            "[N] J Journal created:2026-06-10T23:30:00Z mood:good\n"
+            '[N] N "Focus" record:focus_session source:task on:2026-06-10T23:30:00Z elapsed:20m project:work\n',
             encoding="utf-8",
         )
         client = TestClient(
@@ -233,8 +286,11 @@ class AnalyticsRouteTests(unittest.TestCase):
                 self.assertEqual(["work"], elapsed["labels"])
                 self.assertEqual([minutes], elapsed["datasets"][0]["data"])
                 summary = get("/api/stats/summary", day)
-                self.assertEqual(4 if count else 1, summary["total"])
+                self.assertEqual(5 if count else 1, summary["total"])
                 self.assertEqual(2 if count else 1, summary["by_type"]["T"])
+                focus = summary["focus_sessions"]
+                self.assertEqual(count, focus["count"])
+                self.assertEqual(20 if count else 0, focus["total_minutes"])
 
     def test_elapsed_grouping_counts_timer_records_once_and_keeps_pomodoros(self):
         from lifetxt.webapp import create_app

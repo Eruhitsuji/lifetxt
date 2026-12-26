@@ -1,0 +1,51 @@
+schema_version: 1
+change:
+  id: web-stats-focus-session-summary
+  title: Recorded focus session statistics in Web Stats
+  status: in_review
+  change_type: Feature
+  assurance_level: High
+  owner: Eruhitsuji
+  accountable_owner: Eruhitsuji
+  related_issue: https://github.com/Eruhitsuji/lifetxt/issues/2234
+  related_pull_request: null
+  base_commit: b9b24c028f5106a5596862c7f846d4e4dfb89cac
+  target_release: next normal maintenance release
+scope:
+  in_scope:
+    - Add an additive focus_sessions aggregate to GET /api/stats/summary.
+    - Render session count, total, average, longest, and source totals in Web Stats.
+    - Test date, duration, source, localization, and backward-compatible behavior.
+  out_of_scope:
+    - New collection or inferred sessions from task elapsed values.
+    - Persisted record format, authentication, migration, or external integration changes.
+  write_scope:
+    - lifetxt/web_routes_analytics.py
+    - lifetxt/web_assets_js_01.js
+    - lifetxt/web_assets_js_13.js
+    - tests/test_web_routes_analytics.py
+    - tests/test_web_stats_range_layout.py
+    - tests/test_web_assets.py
+    - docs/en/web.md
+    - docs/ja/web.md
+    - .ai/project/CAPABILITIES.yml
+    - .ai/project/TRACEABILITY.yml
+    - .ai/project/changes/web-stats-focus-session-summary/**
+  forbidden_scope:
+    - .ai/managed/**
+    - stored record changes or migration
+    - external services or passive collection
+  shared_files:
+    - lifetxt/web_assets_js_01.js
+    - lifetxt/web_routes_analytics.py
+    - .ai/project/CAPABILITIES.yml
+    - .ai/project/TRACEABILITY.yml
+task_size:
+  size: S
+  split_justification: >-
+    The additive summary contract and its localized rendering are one data-to-UI
+    feature, and focused route/UI evidence verifies them together.
+human_approvals_required:
+  - Explicit owner approval for the additive public API change (granted 2026-12-26).
+  - Independent implementation and integration reviews of the final PR head.
+  - Human Merge Authority approval; the implementer must not merge.

@@ -1920,6 +1920,14 @@ project and period, with undated time in its own bucket. Task timer totals are
 counted once; Pomodoro sessions remain included. The Heatmap shows only dates
 in the requested interval.
 
+The Statistics breakdown also summarizes explicitly recorded Focus sessions
+(`record:focus_session`) in the selected period: session count, total, average
+and longest recorded minutes, plus counts and time by source. Task timer and
+Pomodoro session records are included here as sessions. Entries without a
+positive recorded `elapsed` value are omitted. These metrics describe saved
+session records only; they do not infer sessions from task elapsed totals.
+Undated sessions follow the breakdown's existing inclusion rule.
+
 The record date is the first valid value from `done`, `on`, `due`, `do`, `from`,
 `created`, or `updated`, in that order. Task counts show current status by
 record date (undated tasks are omitted); habit cells use recorded completion

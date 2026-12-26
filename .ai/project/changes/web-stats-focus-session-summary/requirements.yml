@@ -1,0 +1,21 @@
+schema_version: 1
+
+requirements:
+  - id: req-web-focus-session-summary
+    kind: ADDED
+    statement: >-
+      Web Stats summarizes explicitly recorded focus sessions for the selected
+      period without inferring sessions from accumulated task elapsed values.
+    acceptance_criteria:
+      - Count each focus_session record with positive parseable elapsed as one session; sum positive elapsed values per record.
+      - Report count, total minutes, one-decimal average minutes, longest session, and source counts and totals.
+      - Exclude zero or invalid-only elapsed records; retain missing and unknown sources without dropping their sessions.
+      - Use the existing Stats date range and workspace time-zone rules; include undated records as the existing breakdown does.
+      - Keep all existing summary fields and data unchanged; make no data write or record-format change.
+      - Render Japanese and English summaries, safely escaped source values, and an explicit empty state.
+    constraints:
+      - Additive extension to GET /api/stats/summary only.
+      - Timer and Pomodoro focus_session entries count as sessions in this summary.
+    owner: Eruhitsuji
+
+open_questions: []

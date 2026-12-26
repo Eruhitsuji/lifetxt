@@ -4487,6 +4487,7 @@ capabilities:
     source_requirements:
       - req-web-graph-force-label-placement
       - req-web-graph-relation-search
+      - req-web-graph-keyboard-navigation
       - req-state-dependent-start
       - req-reference-keys-duplicate-replaced-coverage
       - req-extended-reference-cycle-detection
@@ -4499,11 +4500,13 @@ capabilities:
       - lifetxt/diagnostic_contract.py
       - lifetxt/validator.py
       - lifetxt/webapp.py
+      - lifetxt/web_assets_js_11.js
       - lifetxt/mcp.py
       - lifetxt/cli.py
       - tests/test_links.py
       - tests/test_paths.py
       - tests/test_lifetxt.py
+      - tests/test_web_graph_relations.py
       - docs/en/ai-integration.md
       - docs/en/cli.md
       - docs/en/life-hub.md

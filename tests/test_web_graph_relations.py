@@ -47,6 +47,8 @@ class GraphRelationsTests(unittest.TestCase):
             functions
             + r"""
 const assert = require("node:assert/strict");
+const t = text => text;
+const drawerText = (_english, japanese) => japanese;
 const positions = {
   root: {x: 300, y: 140},
   neighbor: {x: 383, y: 134},
@@ -74,6 +76,19 @@ assert.equal(labelY(force, "clipped"), undefined);
 assert.equal(labelY(force, "obstructed"), "-26");
 assert.match(nodeGroup(force, "clipped"), /&lt;full &amp; text&gt;<\/title>/);
 assert.match(nodeGroup(force, "clipped"), /onclick="drawerNavigate/);
+assert.match(nodeGroup(force, "clipped"), /role="button" tabindex="0"/);
+assert.ok(nodeGroup(force, "clipped").includes('aria-label="左端の長いタイトル &lt;full &amp; text&gt; (clipped)"'));
+const keyboardHandler = nodeGroup(force, "clipped").match(/onkeydown="([^"]+)"/)[1].replaceAll("&quot;", '"');
+assert.ok(nodeGroup(force, "clipped").includes('drawerNavigate(&quot;clipped&quot;)'));
+assert.match(force, /role="group" aria-label="life\.txt dependency graph"/);
+const calls = [];
+const drawerNavigate = id => calls.push(id);
+let prevented = 0;
+new Function("event", "drawerNavigate", keyboardHandler)({key:"Enter", preventDefault:() => prevented++}, drawerNavigate);
+new Function("event", "drawerNavigate", keyboardHandler)({key:" ", preventDefault:() => prevented++}, drawerNavigate);
+new Function("event", "drawerNavigate", keyboardHandler)({key:"Escape", preventDefault:() => prevented++}, drawerNavigate);
+assert.deepEqual(calls, ["clipped", "clipped"]);
+assert.equal(prevented, 2);
 assert.equal(force.match(/<circle /g).length, nodes.length);
 assert.equal(force.match(/<line /g).length, edges.length);
 for (const layout of ["ring", "lr", "tb", "force"]) {
@@ -92,6 +107,7 @@ assert.equal(automatic.match(/graph-edge-label-crowded/g).length, 1);
 assert.equal(automatic.match(/<line /g).length, 2);
 const compactGraph = renderGraphSvg(crowdedNodes, crossed, {compact: true});
 assert.doesNotMatch(compactGraph, /graph-edge-label-crowded|data-edge-labels/);
+assert.match(compactGraph, /role="button" tabindex="0"/);
 assert.match(renderGraphSvg(crowdedNodes, crossed, {edgeLabels: "none"}), /data-edge-labels="none"/);
 assert.match(renderGraphSvg(crowdedNodes, crossed, {edgeLabels: "all"}), /data-edge-labels="all"/);
 const rootEdge = {x: 200, y: 100, label: "depends_on", focused: true};

@@ -642,6 +642,7 @@
         "Refresh dependency graph": "依存グラフを更新",
         "Refresh focus list": "フォーカス一覧を更新",
         "Refresh graph": "グラフを更新",
+        "life.txt dependency graph": "life.txt 依存関係グラフ",
         "Refresh server backup status": "サーバーバックアップ状態を更新",
         "Loading backup status…": "バックアップ状態を読み込み中…",
         "Local backup": "ローカルバックアップ",

@@ -3640,16 +3640,24 @@ capabilities:
       - req-web-stats-shared-range
       - req-web-stats-date-examples
       - req-web-stats-canonical-refresh
+      - req-web-elapsed-trends-no-double-count
       - req-web-runtime-build-info
     implementation_locations:
       - lifetxt/web_clock_config.py
       - lifetxt/web_assets_js_13.js
+      - lifetxt/web_assets_js_14.js
+      - lifetxt/web_routes_analytics.py
+      - docs/en/web.md
+      - docs/ja/web.md
       - lifetxt/web_assets.py
       - lifetxt/web_routes_git.py
       - lifetxt/webapp.py
       - lifetxt/web_build_info.py
       - tests/test_web_assets.py
       - tests/test_web_routes_git.py
+      - tests/test_web_routes_analytics.py
+      - tests/test_web_chart_refresh.py
+      - tests/chart_refresh_probe.mjs
     public_interfaces:
       - lifetxt.webapp.HTML_PAGE
       - lifetxt.web_assets.HTML_PAGE

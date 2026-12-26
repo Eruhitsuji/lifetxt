@@ -152,9 +152,71 @@ def register_analytics_routes(app, read_life_inputs, elapsed_to_minutes):
 
     @app.get("/api/chart/elapsed")
     def chart_elapsed(
-        start=Query(None, alias="from"), end=Query(None, alias="to"), project=None
+        start=Query(None, alias="from"),
+        end=Query(None, alias="to"),
+        project=None,
+        group=None,
     ):
         items, s, e, timezone_name = read_period(start, end)
+        # A task timer writes the accumulated duration on the task and also
+        # emits a focus_session note for the Focus History widget. Count the
+        # task's elapsed value only; Pomodoro notes remain independent sessions.
+        items = [
+            item
+            for item in items
+            if not (
+                "focus_session" in item.details.get("record", [])
+                and "task" in item.details.get("source", [])
+            )
+        ]
+        if group in ("daily", "weekly", "monthly"):
+            buckets = make_buckets(s, e, group)
+            labels = [
+                bucket_start.isoformat()
+                if bucket_start == bucket_end
+                else "%s/%s" % (bucket_start.isoformat(), bucket_end.isoformat())
+                for bucket_start, bucket_end in buckets
+            ]
+            by_project = {}
+            has_undated = False
+            for item in items:
+                item_date = item_date_value(item, timezone_name=timezone_name)
+                bucket_index = None
+                if item_date is None:
+                    bucket_index = len(buckets)
+                else:
+                    for index, (bucket_start, bucket_end) in enumerate(buckets):
+                        if bucket_start <= item_date <= bucket_end:
+                            bucket_index = index
+                            break
+                if bucket_index is None:
+                    continue
+                for elapsed_val in item.details.get("elapsed", []):
+                    minutes = elapsed_to_minutes(elapsed_val)
+                    if minutes is None:
+                        continue
+                    if item_date is None:
+                        has_undated = True
+                    for proj in item.details.get("project") or ["(none)"]:
+                        if project and proj != project:
+                            continue
+                        values = by_project.setdefault(proj, [0] * (len(buckets) + 1))
+                        values[bucket_index] += minutes
+            visible_buckets = len(buckets) + int(has_undated)
+            if has_undated:
+                labels.append("Undated")
+            datasets = [
+                {"label": name, "data": values[:visible_buckets]}
+                for name, values in sorted(
+                    by_project.items(), key=lambda entry: -sum(entry[1])
+                )
+            ]
+            return {
+                "labels": labels,
+                "datasets": datasets,
+                "range": {"from": s.isoformat(), "to": e.isoformat()},
+            }
+
         elapsed_by_project = {}
         for item in items:
             item_date = item_date_value(item, timezone_name=timezone_name)

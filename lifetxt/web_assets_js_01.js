@@ -710,6 +710,8 @@
         "Habits: recorded done dates; completed habits without done use the record date. Streak ends on To.": "習慣：doneの日付を使用。doneがない完了済み習慣は記録日を使用。連続日数は終了日時点です。",
         "Mood: journal record date; values are averaged within each bucket.": "気分：日誌の記録日を使用し、集計単位内の値を平均します。",
         "Elapsed: record date; undated elapsed records are included.": "経過時間：記録日を使用し、日付なしの経過時間も含みます。",
+        "Elapsed: grouped by workspace record date. Undated time is shown separately; Task timer totals are counted once, while Pomodoro sessions remain included.": "経過時間：ワークスペースの記録日で集計します。日付なしの時間は別に表示します。タスクのタイマー時間は一度だけ数え、ポモドーロの記録も含めます。",
+        "Undated": "日付なし",
         "How dates affect the counts": "日付と集計の関係",
         "Statistics convert offset-bearing timestamps to the workspace time zone before counting dates. For example, 2026-06-10T23:30:00Z counts on June 11 in a Tokyo workspace. Dates and timestamps without offsets keep their written date.": "統計ではオフセット付き日時をワークスペースのタイムゾーンに換算して集計します。たとえば東京設定では 2026-06-10T23:30:00Z を6月11日に集計します。日付のみ、またはオフセットなしの日時は記載の日付を使います。",
         "Undated records still count in the breakdown. If they have recorded elapsed time, that time appears in the Elapsed chart. The Tasks chart only counts tasks with a record date.": "日付なしの記録も内訳に含まれます。経過時間が記録されていれば、経過時間グラフにも反映されます。タスクグラフは記録日があるタスクを集計します。",

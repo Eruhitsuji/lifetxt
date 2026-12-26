@@ -7,6 +7,7 @@ import yaml
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CI_PATH = os.path.join(ROOT, ".github", "workflows", "ci.yml")
 RELEASE_PATH = os.path.join(ROOT, ".github", "workflows", "release.yml")
+RETRY_MACOS_PATH = os.path.join(ROOT, ".github", "workflows", "retry-unstarted-macos.yml")
 
 
 def _load(path):
@@ -216,6 +217,45 @@ class CiWorkflowResponsibilityTests(unittest.TestCase):
         self.assertEqual(
             {"MAIN_GATE_RESULT", "FULL_COMPATIBILITY"}, set(visibility_env)
         )
+
+
+    def test_unstarted_macos_runner_failures_get_bounded_infra_only_retries(self):
+        workflow = self.retry_workflow
+        self.assertEqual(
+            {"workflow_run"},
+            set(workflow["on"]),
+        )
+        self.assertEqual(
+            {"workflows": ["CI"], "types": ["completed"]},
+            workflow["on"]["workflow_run"],
+        )
+        self.assertEqual({"actions": "write"}, workflow["permissions"])
+
+        retry = workflow["jobs"]["retry-unstarted-macos"]
+        guard = retry["if"]
+        self.assertIn("conclusion == 'failure'", guard)
+        self.assertIn("event == 'push'", guard)
+        self.assertIn("head_branch == 'main'", guard)
+        self.assertIn("run_attempt < 3", guard)
+
+        self.assertEqual("ubuntu-latest", retry["runs-on"])
+        self.assertEqual(1, len(retry["steps"]))
+        step = retry["steps"][0]
+        self.assertNotIn("uses", step)
+        self.assertEqual(
+            {"GH_TOKEN", "GH_REPO", "RUN_ID"},
+            set(step["env"]),
+        )
+        self.assertIn("macOS core CLI smoke", step["run"])
+        self.assertIn('conclusion == "cancelled"', step["run"])
+        self.assertIn('(.runner_name // "") == ""', step["run"])
+        self.assertIn("((.steps // []) | length) == 0", step["run"])
+        self.assertIn('index("macos-latest")', step["run"])
+        self.assertIn("Main compatibility gate", step["run"])
+        self.assertIn("($failed | length) == 2", step["run"])
+        self.assertIn("rerun-failed-jobs", step["run"])
+        self.assertNotIn("actions/checkout", step["run"])
+        self.assertNotIn("timeout-minutes", retry)
 
     def test_release_artifact_work_stays_in_release_workflow(self):
         self.assertNotIn("release-gate", self.jobs)

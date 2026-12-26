@@ -23335,13 +23335,13 @@ traceability:
       task_issue: https://github.com/Eruhitsuji/lifetxt/issues/2251
       changed_files_or_scope:
         - lifetxt/web_desk.js
-        - tests/test_web_desk_mobile_scroll.py
+        - tests/test_web_desk_layout_browser.py
         - .ai/project/CAPABILITIES.yml
         - .ai/project/TRACEABILITY.yml
         - .ai/project/changes/web-desk-mobile-scroll-boundary/
       pull_request: https://github.com/Eruhitsuji/lifetxt/pull/2252
       tests_or_evidence:
-        - python -m unittest tests.test_web_desk_mobile_scroll -q (pending)
+        - python -m unittest tests.test_web_desk_layout_browser -q (pending)
         - Required GitHub Actions CI for final PR head (pending)
         - Owner iPhone 12 Safari viewport-resize verification (pending)
       status: in_review

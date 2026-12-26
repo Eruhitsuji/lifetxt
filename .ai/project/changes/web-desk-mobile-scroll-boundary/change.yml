@@ -22,7 +22,7 @@ scope:
     - iOS device-specific workarounds beyond the shared mobile Desk viewport behavior.
   write_scope:
     - lifetxt/web_desk.js
-    - tests/test_web_desk_mobile_scroll.py
+    - tests/test_web_desk_layout_browser.py
     - .ai/project/CAPABILITIES.yml
     - .ai/project/TRACEABILITY.yml
     - .ai/project/changes/web-desk-mobile-scroll-boundary/**

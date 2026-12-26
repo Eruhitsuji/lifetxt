@@ -816,6 +816,8 @@ class CoreComparisonTests(unittest.TestCase):
             root = Path(directory)
             large = root / "large.txt"
             large.write_text("# " + "x" * 20_000 + "\n", encoding="utf-8")
+            large_config = root / "large-config.json"
+            large_config.write_text('{"padding":"' + "x" * 20_000 + '"}', encoding="utf-8")
             many_diagnostics = root / "many.txt"
             many_diagnostics.write_text("[ ] T Task custom:value\n" * 120, encoding="utf-8")
             files = [root / f"item-{index}.txt" for index in range(65)]
@@ -834,6 +836,18 @@ class CoreComparisonTests(unittest.TestCase):
                     )
                     self.assertEqual(js.returncode, core.returncode, js.stderr)
                     self.assertEqual(json.loads(js.stdout), json.loads(core.stdout))
+
+            for command in (
+                [sys.executable, "-m", "lifetxt", "check", "--no-files", "--format", "json", "--config", str(large_config), str(large)],
+                ["node", checker, "--no-files", "--format", "json", "--config", str(large_config), str(large)],
+            ):
+                result = subprocess.run(command, capture_output=True, encoding="utf-8")
+                if command[0] == "node":
+                    large_config_js = result
+                else:
+                    large_config_core = result
+            self.assertEqual(large_config_js.returncode, large_config_core.returncode)
+            self.assertEqual(json.loads(large_config_js.stdout), json.loads(large_config_core.stdout))
 
             stdin = "[ ] T stdin due:bad\n"
             core = subprocess.run(

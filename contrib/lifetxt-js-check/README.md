@@ -34,7 +34,8 @@ are evaluated within each file. Shared checks use records from the supported
 inputs. Input and config failures use exit code 1, matching Python Core; command
 usage errors use exit code 2.
 
-An explicit `--config PATH` reads a UTF-8 JSON object (up to 16 KiB). The
+An explicit `--config PATH` reads a UTF-8 JSON object. The Node CLI does not
+apply a size cap, matching Core. The browser config picker accepts up to 16 KiB. The
 checker uses the first nonempty ID key from `ids.key` and `api.id_key`, or
 defaults to `id`. For example, `{"ids":{"key":"uid"}}` makes `uid:` the
 identity for hierarchy inference, references, duplicate detection, and history

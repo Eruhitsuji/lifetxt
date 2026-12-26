@@ -5,15 +5,15 @@ verification:
     - type: independent_review
       command: Independent implementation review of the final PR head
       requirement_ids: [req-web-focus-session-summary]
-      status: planned
+      status: pending
     - type: independent_integration_review
       command: Independent integration review of the final PR head and CI
       requirement_ids: [req-web-focus-session-summary]
-      status: planned
+      status: pending
     - type: integration
       command: Required GitHub Actions CI for the final PR head
       requirement_ids: [req-web-focus-session-summary]
-      status: planned
+      status: pending
   executed:
     - type: unit_and_integration
       command: python -m unittest tests.test_web_routes_analytics tests.test_web_stats_range_layout tests.test_web_i18n tests.test_web_assets tests.test_traceability_gate tests.test_change_package_closeout -q

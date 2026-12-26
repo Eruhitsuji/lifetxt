@@ -6,7 +6,7 @@ use tauri::{AppHandle, Manager, Url, WebviewUrl, WebviewWindow, WebviewWindowBui
 
 use crate::{
     preferences::{Preferences, StartupPage},
-    server_url, window_state,
+    server_url, updates, window_state,
 };
 
 #[derive(Default)]
@@ -147,6 +147,25 @@ pub fn notification_url(server: &Url) -> Url {
     target
 }
 
+/// Return the health endpoint under the selected lifetxt deployment prefix.
+pub fn health_url(server: &Url) -> Url {
+    notification_base(server)
+        .join("api/health")
+        .expect("valid lifetxt health path")
+}
+
+/// Accept only the existing lifetxt health contract. Keep network details out
+/// of the caller's UI so URLs and query values are never echoed to users.
+pub fn verify_lifetxt_server(server: &Url) -> Result<(), ()> {
+    let url = health_url(server);
+    let health = updates::json_response(url.as_str(), 1_048_576, 8).map_err(|_| ())?;
+    if health["ok"] == true {
+        Ok(())
+    } else {
+        Err(())
+    }
+}
+
 pub fn open_remote(app: &AppHandle, url: Url, preferences: &Preferences) -> tauri::Result<()> {
     // Navigation callbacks consult the selected origin, including on reconnect.
     let previous = app.state::<ActiveRemote>().0.lock().unwrap().clone();
@@ -252,6 +271,58 @@ mod tests {
                 notification_url(&Url::parse(server).unwrap()).as_str(),
                 expected
             );
+        }
+    }
+
+    #[test]
+    fn health_url_keeps_the_deployment_prefix() {
+        for (server, expected) in [
+            ("https://office/", "https://office/api/health"),
+            (
+                "https://office:8443/life/desk?lang=ja&token=secret#top",
+                "https://office:8443/life/api/health",
+            ),
+            (
+                "http://office/life/planner",
+                "http://office/life/api/health",
+            ),
+        ] {
+            assert_eq!(health_url(&Url::parse(server).unwrap()).as_str(), expected);
+        }
+    }
+
+    #[test]
+    fn remote_server_preflight_requires_lifetxt_health_response() {
+        use std::{
+            io::{Read, Write},
+            net::TcpListener,
+            thread,
+        };
+
+        for (body, expected) in [
+            (r#"{"ok":true}"#, true),
+            (r#"{"ok":false}"#, false),
+            (r#"{"service":"other"}"#, false),
+        ] {
+            let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+            let address = listener.local_addr().unwrap();
+            let body = body.to_string();
+            let response_body = body.clone();
+            let server = thread::spawn(move || {
+                let (mut stream, _) = listener.accept().unwrap();
+                let mut request = [0; 2048];
+                let _ = stream.read(&mut request);
+                write!(
+                    stream,
+                    "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",
+                    response_body.len(),
+                    response_body
+                )
+                .unwrap();
+            });
+            let url = Url::parse(&format!("http://{address}/")).unwrap();
+            assert_eq!(verify_lifetxt_server(&url).is_ok(), expected, "{body}");
+            server.join().unwrap();
         }
     }
 

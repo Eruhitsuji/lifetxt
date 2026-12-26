@@ -202,6 +202,29 @@ class WriterTests(unittest.TestCase):
                 ("_active_workspace", "default"),
             ]
         )
+
+    def test_invalid_display_config_is_diagnosed(self):
+        self.assertIn(
+            "C012",
+            self.codes({"web": {"display": {"refresh_seconds": 1}}}),
+        )
+        self.assertNotIn(
+            "C012",
+            self.codes({"web": {"display": {"scroll_mode": "fit"}}}),
+        )
+
+    def test_registry_describes_display_settings(self):
+        for dotted, expected_type, expected_default in (
+            ("web.display.title", "string", ""),
+            ("web.display.refresh_seconds", "integer", 300),
+            ("web.display.task_limit", "integer", 5),
+            ("web.display.horizon_days", "integer", 7),
+            ("web.display.scroll_mode", "string", "auto"),
+        ):
+            entry = explain_key(dotted)
+            self.assertIsNotNone(entry, dotted)
+            self.assertEqual(expected_type, entry["type"], dotted)
+            self.assertEqual(expected_default, entry["default"], dotted)
         report = write_config(self.path, data)
         self.assertTrue(os.path.exists(report["backup"]))
         with open(self.path, "r", encoding="utf-8") as handle:

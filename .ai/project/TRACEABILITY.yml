@@ -23,6 +23,7 @@ traceability:
         - python -m unittest tests.test_web_routes_analytics tests.test_web_stats_range_layout tests.test_web_i18n tests.test_web_assets tests.test_traceability_gate tests.test_change_package_closeout -q (88 tests passed)
         - python -m py_compile lifetxt/web_routes_analytics.py
         - git diff --check
+        - CI, life.txt JS checker CI, and lifetxt-mini CI passed on PR head c5103cf7d8e281349372d3de8bd52527eec73245
       status: in_review
     - requirement_id: req-web-elapsed-trends-no-double-count
       capability_id: cap-web-surface-structure

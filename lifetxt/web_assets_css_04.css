@@ -240,6 +240,7 @@
       font-size: .9rem;
     }
     .cmdk-row.focus, .cmdk-row:hover { background: var(--soft); }
+    .cmdk-row > span:nth-child(2) { min-width: 0; overflow-wrap: anywhere; }
     .cmdk-row .cmdk-kind {
       font-size: .7rem;
       font-weight: 700;
@@ -247,6 +248,18 @@
       text-transform: uppercase;
       letter-spacing: .05em;
       min-width: 3.4rem;
+    }
+    .cmdk-shortcut {
+      margin-left: auto;
+      padding: .08rem .35rem;
+      border: 1px solid var(--line);
+      border-radius: .3rem;
+      color: var(--muted);
+      background: var(--panel);
+      font: inherit;
+      font-size: .76rem;
+      line-height: 1.35;
+      white-space: nowrap;
     }
     .cmdk-section {
       padding: .55rem .65rem .18rem;

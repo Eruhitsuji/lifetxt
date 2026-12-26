@@ -2,6 +2,24 @@ schema_version: 1
 
 traceability:
   chains:
+    - requirement_id: req-web-command-palette-action-discovery
+      capability_id: cap-web-command-palette-discovery
+      epic: https://github.com/Eruhitsuji/lifetxt/issues/1386
+      task_issue: https://github.com/Eruhitsuji/lifetxt/issues/2227
+      pull_request: https://github.com/Eruhitsuji/lifetxt/pull/2228
+      changed_files_or_scope:
+        - Extend existing command-palette actions with English/Japanese search synonyms and registered shortcut hints
+        - lifetxt/web_assets_js_09.js
+        - lifetxt/web_assets_js_10.js
+        - lifetxt/web_assets_css_04.css
+        - tests/test_web_commands.py
+        - tests/test_web_i18n.py
+        - tests/test_web_assets.py
+        - .ai/project/CAPABILITIES.yml
+        - .ai/project/TRACEABILITY.yml
+      tests_or_evidence:
+        - python -m unittest tests.test_web_commands.CommandPaletteNavigationTests tests.test_web_i18n.DictionaryTests.test_items_export_scope_is_visible_in_both_languages tests.test_web_assets.WebAssetExtractionTests.test_split_resources_assemble_the_legacy_pristine_page -> Ran 6 tests, OK
+      status: in_review
     - requirement_id: req-web-desk-design-clipboard-transfer
       capability_id: cap-web-desk
       epic: https://github.com/Eruhitsuji/lifetxt/issues/1829

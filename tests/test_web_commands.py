@@ -107,6 +107,40 @@ for (const [en, ja, destination] of [
 """
         )
 
+    def test_action_synonyms_find_existing_actions_in_japanese_and_english(self):
+        self._run_palette(
+            r"""
+for (const [query, expected] of [
+  ["バックアップ", "Go to Server"],
+  ["backup", "Go to Server"],
+  ["集中", "Go to Focus"],
+  ["concentrate", "Go to Focus"],
+  ["振り返り", "Go to Review"],
+  ["statistics", "Go to Stats"],
+  ["クイック追加", "Go to Quick Capture"],
+]) {
+  renderCmdk(query);
+  assert.ok(_cmdkEntries.some(entry => entry.label === t(expected)), query);
+}
+"""
+        )
+
+    def test_palette_shows_only_declared_action_shortcuts(self):
+        self._run_palette(
+            r"""
+renderCmdk("");
+const actions = Object.fromEntries(_cmdkEntries
+  .filter(entry => entry.section === "Actions")
+  .map(entry => [entry.label, entry.hint]));
+assert.equal(actions["New item"], "N");
+assert.equal(actions["Toggle quick-add bar"], "Q");
+assert.equal(actions["Refresh all"], "R");
+assert.equal(actions["Toggle dark mode"], "D");
+assert.equal(actions["Toggle fullscreen"], "F");
+assert.equal(actions["Go to Planner"], "");
+"""
+        )
+
     def test_recent_history_reopens_the_current_record_by_exact_id(self):
         self._run_palette(
             r"""

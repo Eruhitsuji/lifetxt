@@ -5264,6 +5264,40 @@ capabilities:
       replaced_by: null
       deprecation_issue: null
 
+  - id: cap-web-command-palette-discovery
+    name: Bilingual command palette action discovery
+    summary: >-
+      Find existing Web navigation and actions through purpose-based English
+      and Japanese search terms, with visible keyboard hints for registered
+      shortcuts. Reuses the existing action handlers and fuzzy matcher.
+    status: active
+    owner: Eruhitsuji
+    source_requirements:
+      - req-web-command-palette-action-discovery
+    implementation_locations:
+      - lifetxt/web_assets_js_09.js
+      - lifetxt/web_assets_js_10.js
+      - lifetxt/web_assets_css_04.css
+      - tests/test_web_commands.py
+      - tests/test_web_i18n.py
+    public_interfaces:
+      - Web UI command palette (Ctrl+K)
+    tests_or_evidence:
+      - tests.test_web_commands.CommandPaletteNavigationTests
+    related_issues:
+      - https://github.com/Eruhitsuji/lifetxt/issues/1386
+      - https://github.com/Eruhitsuji/lifetxt/issues/2227
+    related_pull_requests: []
+    reuse_policy: Extend CMDK_ACTIONS; do not introduce a parallel action registry or alter handlers.
+    notes: >-
+      Shortcut hints must match keyboard shortcuts already registered by the
+      Web UI. Purpose synonyms are search metadata and do not change labels or
+      execution behavior.
+    replacement:
+      replaces: []
+      replaced_by: null
+      deprecation_issue: null
+
   - id: cap-cli-update-check
     name: CLI update-check command
     summary: >-

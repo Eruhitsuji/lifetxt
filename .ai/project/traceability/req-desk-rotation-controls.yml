@@ -1,0 +1,38 @@
+schema_version: 1
+
+traceability:
+  chains:
+    - requirement_id: req-desk-rotation-controls
+      capability_id: cap-web-desk
+      epic: https://github.com/Eruhitsuji/lifetxt/issues/1829
+      task_issue: https://github.com/Eruhitsuji/lifetxt/issues/2248
+      status: in_progress
+      task_contract:
+        owner: Eruhitsuji
+        executor: Codex
+        branch: feature/desk-rotation-controls-2248
+        phase: implementation
+        method: adaptive-default / W-model
+        assurance: Standard / Feature
+        size: M
+        complexity_score: 6
+        reuse: Extend the existing rotation target model, per-widget decoration, layout editor, live widget handlers and browser regression suite.
+        scope: Reorder targets, customize repeated virtual targets independently, proxy interactive preview controls to live widgets, and open the active target from the rotation control. No API, record format or mutation changes.
+        dependencies: Merged rotation target support from #2247.
+        review: Check target order round trips, repeated target IDs, form and button proxies, focus movement, timer cleanup, both languages and mobile layout.
+        security: Validate target tokens against BLOCKS, retain text-only labels and keep all mutations routed through the existing live widget controls.
+        integration: Rebase against main and verify the complete Desk browser suite. Revert this feature PR to roll back.
+        approvals: Independent review and human merge approval.
+      changed_files_or_scope:
+        - lifetxt/web_desk.js
+        - lifetxt/web_desk.css
+        - tests/test_web_desk_layout_browser.py
+        - tests/test_web_desk_design_collection.py
+        - docs/en/web.md
+        - docs/ja/web.md
+        - .ai/project/CAPABILITIES.yml
+        - .ai/project/traceability/req-desk-rotation-controls.yml
+      tests_or_evidence:
+        - python -m unittest tests.test_web_desk_design_collection (includes virtual target validation, duplicate target settings, interval normalization and target-option round trip)
+        - DeskLayoutBrowserTests.check_rotation (target reorder, repeated virtual target appearance, ↗ expansion, Quick add dialog and input focus)
+      release_or_deployment: null

@@ -182,26 +182,40 @@ class ValidationTests(unittest.TestCase):
         invalid = {"update": {"repository": 12345}}
         self.assertTrue([e.message for e in validator.iter_errors(invalid)])
 
+    def test_config_schema_declares_display_settings(self):
+        try:
+            from jsonschema import Draft202012Validator
+        except ImportError:
+            self.skipTest("Draft 2020-12 jsonschema validation not available")
+        from lifetxt.safety_foundation import schema_bundle
 
-class WriterTests(unittest.TestCase):
-    def setUp(self):
-        self.temp = tempfile.TemporaryDirectory()
-        self.path = os.path.join(self.temp.name, ".lifetxt.json")
-
-    def tearDown(self):
-        self.temp.cleanup()
-
-    def test_write_creates_backup_and_strips_runtime_keys(self):
-        with open(self.path, "w", encoding="utf-8") as handle:
-            handle.write('{"config_version": 1}\n')
-        data = OrderedDict(
-            [
-                ("config_version", 1),
-                ("web", {"port": 9000}),
-                ("_path", self.path),
-                ("_active_workspace", "default"),
-            ]
-        )
+        validator = Draft202012Validator(schema_bundle()["config-v1.schema.json"])
+        valid = {
+            "web": {
+                "display": {
+                    "title": "Lobby",
+                    "elements": ["title", "clock", "tasks"],
+                    "refresh_seconds": 300,
+                    "task_limit": 5,
+                    "horizon_days": 7,
+                    "scroll_mode": "fit",
+                }
+            }
+        }
+        self.assertEqual([], [e.message for e in validator.iter_errors(valid)])
+        invalid = {
+            "web": {
+                "display": {
+                    "title": "x" * 81,
+                    "elements": ["untrusted"],
+                    "refresh_seconds": 1,
+                    "task_limit": 9,
+                    "horizon_days": 15,
+                    "scroll_mode": "hidden",
+                }
+            }
+        }
+        self.assertTrue([e.message for e in validator.iter_errors(invalid)])
 
     def test_invalid_display_config_is_diagnosed(self):
         self.assertIn(
@@ -225,6 +239,27 @@ class WriterTests(unittest.TestCase):
             self.assertIsNotNone(entry, dotted)
             self.assertEqual(expected_type, entry["type"], dotted)
             self.assertEqual(expected_default, entry["default"], dotted)
+
+
+class WriterTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.path = os.path.join(self.temp.name, ".lifetxt.json")
+
+    def tearDown(self):
+        self.temp.cleanup()
+
+    def test_write_creates_backup_and_strips_runtime_keys(self):
+        with open(self.path, "w", encoding="utf-8") as handle:
+            handle.write('{"config_version": 1}\n')
+        data = OrderedDict(
+            [
+                ("config_version", 1),
+                ("web", {"port": 9000}),
+                ("_path", self.path),
+                ("_active_workspace", "default"),
+            ]
+        )
         report = write_config(self.path, data)
         self.assertTrue(os.path.exists(report["backup"]))
         with open(self.path, "r", encoding="utf-8") as handle:

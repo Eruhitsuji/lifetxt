@@ -345,6 +345,10 @@
     packEmpty: "保存済みレイアウトがありません。先にレイアウトを保存してください。",
     packHelp: "画面構成・時計・外観をまとめて移動できます。個人用のタイムゾーンやカウントダウンは含みません。",
     densityGraph: "小型グラフ", exportDesign: "デザインJSONを書き出す",
+    copyDesign: "デザインをコピー", designCopied: "デザインをコピーしました。別の端末で貼り付けて読み込めます。",
+    designCopyFallback: "コピーできませんでした。下の欄の内容を手動でコピーしてください。",
+    designPaste: "コピーしたデザインを貼り付け", designPasteRead: "貼り付けた内容を確認",
+    designPasteEmpty: "貼り付け欄が空です。", designPasteReady: "内容を確認しました。「読み込む」で適用します。",
     designApplyFailed: "デザイン設定を保存できませんでした。",
     miniEvents: "{date} · 予定 {n}件", miniActivity: "{date} · 実績 {n}件", miniDeadlines: "{date} · 締切 {n}件", miniNoDeadlines: "期間内の締切なし",
     miniHabits: "直近7日 · 今日 {done}/{total}件", miniProgress: "今日の期限タスク {done}/{total}件"
@@ -357,6 +361,10 @@
     packEmpty: "Save a layout first.",
     packHelp: "Transfer layouts, clock appearance and theme together. Private time zones and countdowns are excluded.",
     densityGraph: "Small chart", exportDesign: "Export design JSON",
+    copyDesign: "Copy design", designCopied: "Design copied. Paste it on another device to import.",
+    designCopyFallback: "Could not copy. Copy the text in the box below manually.",
+    designPaste: "Paste a copied design", designPasteRead: "Check pasted design",
+    designPasteEmpty: "The paste box is empty.", designPasteReady: "Checked. Press Apply to use it.",
     designApplyFailed: "Could not save the design settings.",
     miniEvents: "{date} · {n} events", miniActivity: "{date} · {n} activity records", miniDeadlines: "{date} · {n} due", miniNoDeadlines: "No deadlines in range",
     miniHabits: "Last 7 days · {done}/{total} today", miniProgress: "Tasks due today · {done}/{total}"
@@ -8296,15 +8304,11 @@
         Object.keys(imported.searches || {}).forEach(loadSavedSearch);
       } else replaceEditorLayout(next, "export-json");
     }, true);
-    file.onchange = async () => {
-      const chosen = file.files[0];
-      imported = null;
-      applyImport.disabled = true;
-      if (!chosen) { importStatus.textContent = ""; return; }
+    const validateImport = text => {
       let validated = null;
       try {
-        if (chosen.size <= 2 * 1024 * 1024) {
-          const data = JSON.parse(await chosen.text());
+        if (text.length <= 2 * 1024 * 1024) {
+          const data = JSON.parse(text);
           if (data?.kind === "desk-backup") validated = readBackup(data);
           else if (data?.v === 1) {
             const current = readLayout(shareableLayout(data));
@@ -8312,7 +8316,22 @@
           } else validated = readDesign(data);
         }
       } catch (_) {}
+      return validated;
+    };
+    let showImport = null;
+    file.onchange = async () => {
+      const chosen = file.files[0];
+      imported = null;
+      applyImport.disabled = true;
+      if (!chosen) { importStatus.textContent = ""; return; }
+      let validated = null;
+      if (chosen.size <= 2 * 1024 * 1024) {
+        try { validated = validateImport(await chosen.text()); } catch (_) {}
+      }
       if (!file.isConnected || file.files[0] !== chosen) return;
+      showImport(validated);
+    };
+    showImport = validated => {
       imported = validated;
       applyImport.disabled = !imported;
       const describe = settings => fmt(t.layoutImportReady, {
@@ -8424,6 +8443,36 @@
     collection.append(outgoing.all, outgoing.none, outgoing.list, exportPack,
       detailField(t.packImport, packFile), incomingBox, detailField(t.packConflict, policy), savePack, packStatus);
     portability.append(collection);
+    const transfer = document.createElement("div");
+    transfer.className = "layout-actions layout-transfer";
+    const pasted = document.createElement("textarea");
+    pasted.dataset.key = "design-paste";
+    pasted.rows = 3;
+    pasted.spellcheck = false;
+    const transferStatus = document.createElement("p");
+    transferStatus.className = "muted";
+    transferStatus.setAttribute("role", "status");
+    transfer.append(
+      button("copy-design", t.copyDesign, t.copyDesign, async () => {
+        const body = JSON.stringify(designSnapshot(), null, 2) + "\n";
+        try {
+          await navigator.clipboard.writeText(body);
+          transferStatus.textContent = t.designCopied;
+        } catch (_) {
+          pasted.value = body;
+          pasted.select();
+          transferStatus.textContent = t.designCopyFallback;
+        }
+      }),
+      detailField(t.designPaste, pasted),
+      button("read-pasted", t.designPasteRead, t.designPasteRead, () => {
+        const text = pasted.value.trim();
+        if (!text) { transferStatus.textContent = t.designPasteEmpty; return; }
+        const validated = validateImport(text);
+        showImport(validated);
+        transferStatus.textContent = validated ? t.designPasteReady : t.layoutInvalidFile;
+      }),
+      transferStatus);
     const defaults = localJson("desk-startup-layouts", {});
     for (const [mode, label] of [["desktop", t.desktopDefault], ["mobile", t.mobileDefault]]) {
       portability.append(select("startup-" + mode, label,
@@ -8446,7 +8495,7 @@
     feedback.setAttribute("role", "status");
     feedback.hidden = true;
     nodes.push(feedback, sections("setup", t.layoutOptions, setup),
-      sections("profiles", t.layoutProfiles, actions, profiles, removeProfile, profileHint, portability));
+      sections("profiles", t.layoutProfiles, transfer, actions, profiles, removeProfile, profileHint, portability));
     box.replaceChildren(...nodes);
     for (const field of box.querySelectorAll("input[data-key]")) {
       const key = field.dataset.key;

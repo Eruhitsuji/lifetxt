@@ -2004,6 +2004,8 @@ Add **Upcoming deadlines** and select it in the layout preview. Set **Deadline v
 
 Under **Appearance**, choose a time/date arrangement, alignment, spacing, font, weight and clock color independently. The preview updates as you change settings. Named layouts and design JSON retain these settings.
 
+To move a design without files, use **Copy design** at the top of Layout > Save and share, paste it into the paste box on the other device, and choose **Check pasted design**. The preview and apply steps are the same as for file import.
+
 In **Time display**, use **Standard** to set the hour’s leading zero, the AM/PM position in 12-hour mode, and whether seconds are small or the same size as hours and minutes. Small seconds are omitted in the mobile widget. Choose **Custom** and enter a format such as `HH:mm:ss` or `A h:mm` to control exactly what the digital clock displays. In analog mode, choose hour marks, minute marks, or no marks, and choose which numbers to show. The preview updates when you change an option or leave the custom format field. Use **Reset clock** to restore the defaults.
 
 The **Status** widget shows your current state, activity, start time, and elapsed time. Select **Change**, pick a standard state or **Custom…**, and optionally enter an activity. Select **Set** or press Enter in a text field to record it and close the previous state in one step, as in Quick Status. **End current status** closes the active state. Setting the same state keeps its start time and title unless **Restart even if this status is already current** is checked. The form keeps your input if saving fails. If the data changed elsewhere, close and reopen the form to review the latest state before saving again.

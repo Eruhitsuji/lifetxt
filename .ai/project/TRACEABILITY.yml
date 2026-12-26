@@ -2,6 +2,20 @@ schema_version: 1
 
 traceability:
   chains:
+    - requirement_id: req-web-desk-design-clipboard-transfer
+      capability_id: cap-web-desk
+      epic: https://github.com/Eruhitsuji/lifetxt/issues/1829
+      task_issue: https://github.com/Eruhitsuji/lifetxt/issues/2222
+      pull_request: null
+      changed_files_or_scope:
+        - lifetxt/web_desk.js
+        - tests/test_web_desk_layout_browser.py
+        - docs/ja/web.md
+        - docs/en/web.md
+      tests_or_evidence:
+        - tests/test_web_desk_layout_browser.py (paste invalid and valid design JSON)
+        - Real browser clipboard permission not verified
+      status: in_progress
     - requirement_id: req-ci-parallel-coverage-baseline
       capability_id: cap-ci-responsibility-separation
       task_issue: https://github.com/Eruhitsuji/lifetxt/issues/2216

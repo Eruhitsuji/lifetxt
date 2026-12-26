@@ -481,7 +481,7 @@ def create_app(paths=None, writable_path=None, config=None, read_only=False):
             raise HTTPException(status_code=400, detail="Invalid display settings.")
         settings_json = json.dumps(
             settings, ensure_ascii=False, separators=(",", ":")
-        ).replace("<", "\\u003c")
+        ).replace("<", "\\u003c").replace(">", "\\u003e")
         page = DISPLAY_PAGE.replace(
             "__LIFETXT_DISPLAY_SETTINGS__", settings_json, 1
         ).replace('<html lang="en">', f'<html lang="{language}">', 1)

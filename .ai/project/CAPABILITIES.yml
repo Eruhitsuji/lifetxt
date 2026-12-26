@@ -5736,8 +5736,10 @@ capabilities:
       The Desktop menu stores a local startup page and an always-on-top
       preference on the device. Desktop Settings also manages window placement,
       tray and login behavior, local alerts, saved remote profiles, and official
-      update discovery. A proved companion workspace can restore Desk designs
-      independently of the assigned port.
+      update discovery. Remote profiles are checked against the lifetxt health
+      contract before connection, including startup and reconnect flows. A
+      proved companion workspace can restore Desk designs independently of the
+      assigned port.
     status: active
     owner: Eruhitsuji
     source_requirements:
@@ -5761,6 +5763,8 @@ capabilities:
       - req-desktop-app-server-spawn
       - req-desktop-app-health-poll-navigation
       - req-desktop-app-process-lifecycle
+      - req-desktop-close-dialog-refinement
+      - req-desktop-remote-server-preflight
     implementation_locations:
       - desktop/src-tauri/Cargo.toml
       - desktop/src-tauri/build.rs
@@ -5772,10 +5776,14 @@ capabilities:
       - desktop/src-tauri/src/window_state.rs
       - desktop/src-tauri/src/tray_host.rs
       - desktop/src-tauri/src/connections.rs
+      - desktop/src-tauri/src/desktop_windows.rs
       - desktop/src-tauri/src/alerts.rs
       - desktop/src-tauri/src/desk_design.rs
       - desktop/src-tauri/src/updates.rs
       - desktop/src-tauri/dist/settings.html
+      - desktop/src-tauri/dist/close-confirm.html
+      - desktop/src-tauri/dist/close-confirm.css
+      - desktop/src-tauri/dist/close-confirm.js
       - desktop/src-tauri/src/server_url.rs
       - desktop/src-tauri/dist/index.html
       - desktop/src-tauri/icons/icon.png

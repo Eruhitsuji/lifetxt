@@ -857,12 +857,17 @@ class DeskLayoutBrowserTests(unittest.TestCase):
             page.locator("#desk-expanded-close").click()
 
             # Interactive controls in the projection proxy to the live widget.
+            layout["widgetOptions"]["rotation"]["targets"] = ["virtual-timer"]
+            page.goto(url + "&layout=" + quote(json.dumps(layout)))
+            panel.get_by_role("button", name="Start").click()
+            expect(page.locator("#desk-expanded-dialog #timer-zone")).to_be_visible()
+            expect(page.locator("#desk-expanded-dialog #timer-zone").get_by_role("button", name="Pause")).to_be_visible()
+
+            # Quick capture remains disabled while this browser fixture is read-only.
             layout["widgetOptions"]["rotation"]["targets"] = ["virtual-capture"]
             page.goto(url + "&layout=" + quote(json.dumps(layout)))
             expect(panel.get_by_role("button", name="Expand quick input")).to_be_disabled()
-            panel.locator("textarea").click()
-            expect(page.locator("#desk-expanded-dialog #capture-zone")).to_be_visible()
-            expect(page.locator("#desk-expanded-dialog #capture-text")).to_be_focused()
+            expect(panel.locator("textarea")).to_be_disabled()
         finally:
             page.close()
 

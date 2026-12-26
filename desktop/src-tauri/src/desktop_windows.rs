@@ -51,7 +51,7 @@ fn request(app: &AppHandle, intent: CloseIntent) {
             let _ = window.set_focus();
             return;
         }
-        if let Err(error) = WebviewWindowBuilder::new(
+        match WebviewWindowBuilder::new(
             &app,
             "desktop-close-confirm",
             WebviewUrl::App("close-confirm.html".into()),
@@ -62,9 +62,14 @@ fn request(app: &AppHandle, intent: CloseIntent) {
         .always_on_top(true)
         .build()
         {
-            eprintln!("Could not show close confirmation: {error}");
-            *app.state::<CloseRequest>().0.lock().unwrap() = None;
-            desktop_menu::show_main(&app);
+            Ok(window) => {
+                let _ = window.center();
+            }
+            Err(error) => {
+                eprintln!("Could not show close confirmation: {error}");
+                *app.state::<CloseRequest>().0.lock().unwrap() = None;
+                desktop_menu::show_main(&app);
+            }
         }
     });
 }

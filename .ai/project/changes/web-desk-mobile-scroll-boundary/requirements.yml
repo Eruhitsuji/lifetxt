@@ -8,7 +8,7 @@ requirements:
       container changes size, while retaining the current position for columns
       that were not already at the bottom.
     acceptance_criteria:
-      - On a coarse-pointer viewport at or below 720px, a Desk column within 32px of its bottom remains at the bottom after its #cols viewport container resizes.
+      - On a coarse-pointer viewport at or below 720px, a Desk column within max(8px, min(32px, 2.5% of the scroller height)) of its bottom remains at the bottom after its #cols viewport container resizes.
       - A Desk column that is more than 32px from its bottom does not jump to the bottom after the same resize.
       - Desktop, non-touch, and expanded-widget scrolling are unchanged.
       - Existing application and browser regressions pass in repository CI.

@@ -95,7 +95,7 @@ class CiWorkflowResponsibilityTests(unittest.TestCase):
 
         coverage_tests = self.jobs["coverage-tests"]
         self.assertEqual(
-            [0, 1, 2, 3, 4, 5, 6, 7],
+            ["0", "1", "2", "3", "4", "5", "6", "7"],
             coverage_tests["strategy"]["matrix"]["shard-index"],
         )
         coverage_run = next(

@@ -227,7 +227,9 @@
         const missing = !!node.missing;
         const nav = escapeHtml(jsLiteral(id));
         const tooltip = id + " " + (node.title || "") + (missing ? " — referenced but not found in loaded files" : "");
-        return `<g class="graph-node${missing ? " missing" : ""}" onclick="drawerNavigate(${nav})" transform="translate(${p.x},${p.y})">` +
+        const accessibleName = (node.title || id) + (node.title && id ? ` (${id})` : "") +
+          (missing ? `, ${drawerText("Missing record", "未検出の記録")}` : "");
+        return `<g class="graph-node${missing ? " missing" : ""}" role="button" tabindex="0" aria-label="${escapeHtml(accessibleName)}" onclick="drawerNavigate(${nav})" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();drawerNavigate(${nav})}" transform="translate(${p.x},${p.y})">` +
           `<title>${escapeHtml(tooltip)}</title>` +
           `<circle r="${radius}"${missing ? "" : ` fill="${graphColor(node.type)}"`}></circle>` +
           (labelY === null ? "" : `<text text-anchor="middle" y="${labelY}">${escapeHtml(label)}</text>`) +
@@ -238,7 +240,7 @@
         : "";
       const labels = ["all", "none"].includes(options.edgeLabels) ? options.edgeLabels : "auto";
       const labelMode = compact ? "" : ` data-edge-labels="${labels}"`;
-      return `<svg class="graph-svg"${labelMode} viewBox="0 0 ${w} ${h}" role="img" aria-label="life.txt dependency graph">${defs}${edgeHtml}${nodeHtml}${more}</svg>`;
+      return `<svg class="graph-svg"${labelMode} viewBox="0 0 ${w} ${h}" role="group" aria-label="${escapeHtml(t("life.txt dependency graph"))}">${defs}${edgeHtml}${nodeHtml}${more}</svg>`;
     }
 
     // ── Graph layout presets + SVG/PNG export ─────────────────────
@@ -268,6 +270,8 @@
       ".graph-edge-label{fill:#68706a;font-size:9px}" +
       '[data-edge-labels="auto"] .graph-edge-label-crowded,[data-edge-labels="none"] .graph-edge-label{display:none}' +
       ".graph-node circle{stroke:#fff;stroke-width:2}" +
+      ".graph-node:focus{outline:none}" +
+      ".graph-node:focus circle{stroke:var(--accent);stroke-width:4;filter:drop-shadow(0 0 3px var(--accent))}" +
       ".graph-node text{fill:#202421;font-size:10px;font-weight:700}" +
       ".graph-node.missing circle{fill:#ffffff;stroke:#9ca3af;stroke-dasharray:4 3}" +
       ".graph-node.missing text{font-style:italic;fill:#9ca3af}";

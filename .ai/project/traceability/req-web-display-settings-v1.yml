@@ -4,7 +4,7 @@ traceability:
     - requirement_id: req-web-display-settings-v1
       capability_id: cap-web-desk
       task_issue: https://github.com/Eruhitsuji/lifetxt/issues/2250
-      pull_request: null
+      pull_request: https://github.com/Eruhitsuji/lifetxt/pull/2250
       changed_files_or_scope:
         - lifetxt/display_settings.py
         - lifetxt/display_page.py
@@ -21,4 +21,4 @@ traceability:
         - tests.test_display_settings
         - tests.test_web_display
         - tests.test_config_validation
-      status: in_progress
+      status: in_review

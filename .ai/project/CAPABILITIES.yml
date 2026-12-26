@@ -5279,6 +5279,7 @@ capabilities:
       - lifetxt/web_assets_js_10.js
       - lifetxt/web_assets_css_04.css
       - tests/test_web_commands.py
+      - tests/test_web_i18n.py
     public_interfaces:
       - Web UI command palette (Ctrl+K)
     tests_or_evidence:

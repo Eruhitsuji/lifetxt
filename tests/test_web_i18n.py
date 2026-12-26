@@ -126,8 +126,9 @@ class DictionaryTests(unittest.TestCase):
                 )
                 if value != "life":
                     action = f"Export listed items as {label.split(' (')[0]}"
-                    self.assertIn(
-                        f'label: "{action}", run: () => exportItems("{value}")', PAGE
+                    self.assertRegex(
+                        PAGE,
+                        rf'label: "{re.escape(action)}", [^\n]*run: \(\) => exportItems\("{value}"\)',
                     )
                     self.assertIn("表示分", self.dictionary[action])
         button = re.search(

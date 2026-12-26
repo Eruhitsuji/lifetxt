@@ -3,7 +3,7 @@ schema_version: 1
 verification:
   planned:
     - type: browser_regression
-      command: python -m unittest tests.test_web_desk_mobile_scroll -q
+      command: python -m unittest tests.test_web_desk_layout_browser -q
       requirement_ids: [req-web-desk-mobile-scroll-boundary]
       status: pending
     - type: independent_review

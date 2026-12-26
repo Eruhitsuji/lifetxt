@@ -12,6 +12,7 @@ traceability:
         - lifetxt/config.py
         - lifetxt/config_registry.py
         - lifetxt/config_validation.py
+        - lifetxt/schema_extensions_v5.py
         - tests/test_display_settings.py
         - tests/test_web_display.py
         - tests/test_config_validation.py

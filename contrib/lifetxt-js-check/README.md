@@ -12,21 +12,27 @@ node check.mjs --verify-files inbox.life.txt projects.life.txt
 node check.mjs --config lifetxt.config.json inbox.life.txt projects.life.txt
 ```
 
-Exit codes are 0 for no errors in checked input (warnings are allowed), 1 for
-validation errors, 2 for usage or input errors, and 3 for incomplete checks
-without validation errors.
+The CLI accepts the same `--format text|json|sarif`, `--severity`, `--code`,
+`--category`, `--ignore`, and `--warnings-as-errors` options as Python Core.
+Options may appear before or after file paths. Use `-` or omit all paths to
+read UTF-8 text from stdin. JSON and SARIF expose the Core diagnostic shape,
+including source, line, column, span, message, and hint when available. Exit
+codes are 0 for checked input without errors (warnings are allowed), 1 for
+validation or input errors, 2 for command usage errors, and 3 for incomplete
+checks without validation errors.
 Diagnostics use the Python Core `check` code (for example `W213`) in CLI output.
 The browser keeps its localized explanation but shows the same Core code. The
 shared checker retains its internal rule key for message lookup. The canonical
 JSON mapping supplies Core codes and categories to the differential harness; a
 checked-in JavaScript module generated from that JSON supplies the same mapping
 to the Node CLI and browser.
-Pass up to 64 regular files in argument order. Each file is limited to
-16,384 UTF-8 bytes. The check displays up to 100 diagnostics in total.
-Multiple-file output identifies the path and line, including the first
-occurrence of a duplicate ID. Hierarchy, continuations, and format version
+The Node CLI accepts regular files in argument order and uses Python Core's
+unbounded input and diagnostic behavior. Multiple-file output identifies the
+path and line, including the first occurrence of a duplicate ID. Hierarchy,
+continuations, and format version
 are evaluated within each file. Shared checks use records from the supported
-inputs. An unreadable file stops the check with exit code 2.
+inputs. Input and config failures use exit code 1, matching Python Core; command
+usage errors use exit code 2.
 
 An explicit `--config PATH` reads a UTF-8 JSON object (up to 16 KiB). The
 checker uses the first nonempty ID key from `ids.key` and `api.id_key`, or
@@ -89,6 +95,10 @@ hashing uses the same default ignores, ordering, and limits as Node and
 only includes files exposed by the folder picker. Its additional Web Crypto
 limit is 16 MiB per file. With the checkbox off, the browser checks hash
 fragment syntax using path metadata only.
+
+The browser checker accepts up to 64 files of at most 16,384 UTF-8 bytes and
+displays up to 100 diagnostics per run. These limits apply only to the browser
+file-picker surface.
 
 The checker reads item headers, titles, details, backslash line joins, and
 `|` body lines. It preserves unknown and repeated detail keys. Unsupported
@@ -197,17 +207,18 @@ user-defined custom field declarations requires `lifetxt check`.
 
 ## Compatibility with Python Core
 
-The reference for this comparison is lifetxt 1.0.5 at commit
-[`6266fa5`](https://github.com/Eruhitsuji/lifetxt/commit/6266fa5165de5e32f7b69eb8e26cc9939f91deed).
+The tested Core baseline is lifetxt 1.0.5.6 at commit
+[`7d7c516`](https://github.com/Eruhitsuji/lifetxt/commit/7d7c51676a19a8b03c1aa372fc4deb4d75c135f3).
 The comparison suite uses the Python Core from the same checkout so that
 changes to either implementation are visible in CI.
 
 | Area | JavaScript checker behavior |
 | --- | --- |
-| Format 1 | Checks the syntax, values, hierarchy, references, and histories described above. Reports physical lines and Python Core diagnostic codes. Column and span reporting remain incomplete. |
-| Input and settings | Supports up to 64 input files, each up to 16 KiB, and shows up to 100 diagnostics. Supply settings explicitly. Node applies the ID and attachment options documented above. The browser applies the ID option. |
-| File and directory attachments | Node uses the location of each input file and enables filesystem checks via `--check-files` or `--verify-files`. The browser uses the selected folder as the common base and can only check files exposed by the picker. |
-| Hashes | Both check SHA-256 prefixes for files and directories when enabled. Browser hashing requires Web Crypto and limits each file to 16 MiB. Directories that the picker does not expose, including empty ones, are reported as unchecked. |
+| Syntax and values | `parser.test.mjs` and `cases()` in `check_core.py` compare parsed records and diagnostic identity, order, line, column, and span. `test_records_and_diagnostics` runs the fixture inventory against Python Core. |
+| CLI options and output | `test_cli_filters_formats_and_exit_codes_match_core` compares JSON and SARIF output, severity/code/category/ignore filters, warnings-as-errors, and invalid option exit codes. The CLI supports text, JSON, and SARIF. |
+| Input and resource boundaries | `test_cli_stdin_and_resource_boundaries_match_core` compares stdin, 20 KiB input, more than 100 diagnostics, and 65 files. Node has no browser-style byte, file-count, or diagnostic-count cap. |
+| File and directory attachments | `test_cli_checks_attachment_metadata_against_each_input`, `test_cli_verifies_file_hashes_against_core`, `test_cli_verifies_directory_hashes_against_core`, `test_cli_attachment_settings_and_portability_against_core`, and `test_cli_combines_configured_references_and_attachment_diagnostics` compare paths, metadata, hashes, settings, and source attribution. |
+| Browser limits | The browser accepts 64 files up to 16 KiB each and displays at most 100 diagnostics. Web Crypto hashing is limited to 16 MiB per file. Picker-unobservable paths, including empty directories, stay unchecked. |
 
 ### Known diagnostic differences
 
@@ -218,12 +229,15 @@ changes to either implementation are visible in CI.
   diagnostics.
 - JavaScript reports an attachment's source file in multiple-file mode. Some
   Python attachment diagnostics omit the source even when several files were supplied.
-- Diagnostic columns and spans are not yet emitted by the JavaScript checker.
-  The Core-code/category mapping does not imply full diagnostic parity; use the
-  linked Core comparison task for the remaining location and coverage work.
-- Python offers additional CLI reporting features, including diagnostic
-  filtering and JSON or SARIF output. Ticket-specific custom-field validation
-  is not part of the JavaScript checker's generic `custom_fields` support.
+- Text rendering matches the Core header, location, and summary contract for
+  tested fixtures. Less common rules may still have different explanatory
+  message or hint wording; JSON and SARIF use the same renderer and inherit that
+  limitation. The differential suite compares these fields for representative
+  syntax, duplicate/reference, temporal, and attachment diagnostics.
+- Browser file-picker states that the browser cannot observe, including empty
+  directories, remain marked unchecked rather than clean.
+- Ticket-specific custom-field validation is not part of the JavaScript
+  checker's generic `custom_fields` support.
 
 ## Core comparison
 
@@ -235,11 +249,13 @@ PYTHONPATH=. python contrib/lifetxt-js-check/check_core.py
 ```
 
 The comparison runs both parsers over the same fixtures. It checks parsed
-records and matches diagnostic severity and physical line number. The
+records and matches diagnostic severity, code, category, physical line,
+column, and span for corresponding diagnostics. It also compares representative
+CLI text headers and JSON/SARIF payloads, filters, and exit status. The
 `diagnostic-map.json` is canonical and `diagnostic-map.mjs` is its browser-safe
 runtime form. A unit test checks the generated module against the JSON table.
-The current JS
-diagnostic format has no column field.
+The parser's internal rule keys remain available for localized browser
+messages while the CLI and browser show Core's stable diagnostic codes.
 
 Fixtures also document the current engine-specific results for known gaps,
 including oversized JSON integers and non-text ID or reference values.

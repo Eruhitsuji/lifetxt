@@ -383,7 +383,7 @@ function validateItemDetails(item, report, definitions = new Map()) {
         const noteReviewKey = item.type === 'N' && key === 'review';
         const declared = definitions.has(key) && customFieldApplies(definitions.get(key), item);
         if (!known && !noteReviewKey && !recordKeys?.includes(key) && !declared) {
-            report('warning', 'custom-detail-key', item.line, key);
+            report('warning', 'custom-detail-key', item.line, key, { itemType: item.type });
         }
 
         let code;
@@ -949,7 +949,10 @@ function reportReferences(items, index, report, idKey) {
         else if (!index.has(value)) code = 'missing-reference';
         else if (index.get(value).count > 1) code = 'ambiguous-reference';
         else return;
-        report('warning', code, item.line, key, { value });
+        const entry = index.get(value);
+        report('warning', code, item.line, key, {
+            value, idKey, matchCount: entry?.count,
+        });
     }
 
     for (const item of items) {
@@ -1000,14 +1003,21 @@ function reportClosedParents(items, report, idKey) {
         }
         for (const id of details.get('parent') ?? []) {
             if (typeof id !== 'string') continue;
-            const count = openChildren.get(id) ?? 0;
-            openChildren.set(id, count + Number(OPEN_STATUSES.has(item.status)));
+            if (OPEN_STATUSES.has(item.status)) {
+                const children = openChildren.get(id) ?? [];
+                children.push(item);
+                openChildren.set(id, children);
+            }
         }
     }
-    for (const [value, childCount] of openChildren) {
+    for (const [value, children] of openChildren) {
         const parent = parents.get(value);
-        if (childCount && (parent?.status === '[x]' || parent?.status === '[-]')) {
-            report('warning', 'closed-parent-with-open-children', parent.line, idKey, { value, childCount });
+        if (children.length && (parent?.status === '[x]' || parent?.status === '[-]')) {
+            const childIds = children.flatMap(child =>
+                child.details.find(([name]) => name === idKey)?.[1] ?? []);
+            report('warning', 'closed-parent-with-open-children', parent.line, idKey, {
+                value, childCount: children.length, childIds,
+            });
         }
     }
 }
@@ -1113,6 +1123,11 @@ function jsonClose(text) {
     return -1;
 }
 
+function columnAt(text, offset) {
+    const prefix = text.slice(0, offset);
+    return Array.from(prefix.slice(prefix.lastIndexOf('\n') + 1)).length + 1;
+}
+
 function extendJson(lines, index, candidate, lineNumber) {
     const parts = [candidate];
     let end = index;
@@ -1150,13 +1165,21 @@ function* logicalLines(lines, report) {
             parts.push(current.replace(JOIN, ''));
             index++;
             if (index === lines.length) {
-                report('error', 'dangling-line-join', index);
+                const join = JOIN.exec(current);
+                const slash = current.indexOf('\\', join?.index ?? 0);
+                const column = columnAt(current, slash);
+                report('error', 'dangling-line-join', index, undefined, {
+                    column, endColumn: column + 1,
+                });
                 current = '';
                 break;
             }
-            current = lines[index].replace(/^ */, '');
+            const physical = lines[index];
+            current = physical.replace(/^ */, '');
             if (current.startsWith('|')) {
-                report('error', 'line-join-into-body', index + 1);
+                report('error', 'line-join-into-body', index + 1, undefined, {
+                    column: 1, endColumn: Array.from(current).length + 1,
+                });
             }
         }
         parts.push(current);
@@ -1217,18 +1240,18 @@ function readJson(line, pos, probe, report) {
         return { values: Array.isArray(value) ? value : [value], end };
     } catch (error) {
         if (!(error instanceof SyntaxError)) throw error;
-        report('error', 'invalid-json-detail', offset);
+        report('error', 'invalid-json-detail', offset, { column: columnAt(line, pos) });
         return { values: [], end };
     }
 }
 
-function readValue(line, start, report) {
+function readValue(line, start, report, role) {
     if (line[start] !== '"') {
         const space = line.indexOf(' ', start);
         const end = space < 0 ? line.length : space;
         const value = line.slice(start, end);
         if (!value || value.includes('"')) {
-            report('error', 'invalid-bare-value');
+            report('error', 'invalid-bare-value', 0, { column: columnAt(line, start) });
             return null;
         }
         return { value, end };
@@ -1240,40 +1263,50 @@ function readValue(line, start, report) {
         if (char === '"') {
             const end = pos + 1;
             if (end < line.length && line[end] !== ' ') {
-                report('error', 'quoted-value-separator');
+                report('error', 'quoted-value-separator', 0, { column: columnAt(line, end) });
                 return null;
             }
             return { value, end };
         }
         if (char === '\\') {
             const escaped = line[++pos];
-            if (escaped === undefined) break;
+            if (escaped === undefined) {
+                report('error', 'invalid-escape', 0, {
+                    column: columnAt(line, pos - 1), role,
+                });
+                return { value: value + '\\', end: line.length };
+            }
             if (escaped !== '"' && escaped !== '\\') {
-                report('warning', 'unknown-escape');
+                report('warning', 'unknown-escape', 0, { column: columnAt(line, pos - 1) });
             }
             value += escaped;
         } else {
             value += char;
         }
     }
-    report('error', 'unclosed-quote');
+    report('error', 'unclosed-quote', 0, {
+        column: columnAt(line, start),
+        endLine: undefined,
+        endColumn: columnAt(line, line.length),
+        role,
+    });
     return null;
 }
 
 function readItem(line, lineNumber, report, probe = false) {
     if (!line.includes('json<<') && line.includes('\t')) {
-        report('error', 'tab-in-item');
+        report('error', 'tab-in-item', 0, { column: columnAt(line, line.indexOf('\t')) });
         return null;
     }
     const start = ITEM_START.exec(line);
     if (!start) {
-        report('error', 'invalid-item-start');
+        report('error', 'invalid-item-start', 0, { column: 1 });
         return null;
     }
-    const title = readValue(line, start[0].length, report);
+    const title = readValue(line, start[0].length, report, 'title');
     if (!title) return null;
     if (line.slice(0, title.end).includes('\t')) {
-        report('error', 'tab-in-item');
+        report('error', 'tab-in-item', 0, { column: columnAt(line, line.indexOf('\t')) });
         return null;
     }
 
@@ -1284,7 +1317,9 @@ function readItem(line, lineNumber, report, probe = false) {
         if (pos === line.length) break;
         const key = DETAIL.exec(line.slice(pos));
         if (!key) {
-            report('error', line[pos] === '\t' ? 'tab-in-item' : 'invalid-detail');
+            report('error', line[pos] === '\t' ? 'tab-in-item' : 'invalid-detail', 0, {
+                column: columnAt(line, pos),
+            });
             return null;
         }
         const name = key[0].slice(0, -1);
@@ -1294,10 +1329,10 @@ function readItem(line, lineNumber, report, probe = false) {
             detail = readJson(line, valueStart, probe, report);
             if (detail === UNCLOSED_JSON) return detail;
         } else {
-            const value = readValue(line, valueStart, report);
+            const value = readValue(line, valueStart, report, 'detail value');
             if (!value) return null;
             if (value.value.includes('\t')) {
-                report('error', 'tab-in-item');
+                report('error', 'tab-in-item', 0, { column: columnAt(line, pos) });
                 return null;
             }
             detail = { values: [value.value], end: value.end };
@@ -1306,7 +1341,9 @@ function readItem(line, lineNumber, report, probe = false) {
         for (const value of detail.values) details.get(name).push(value);
         pos = detail.end;
         if (pos < line.length && line[pos] !== ' ') {
-            report('error', line[pos] === '\t' ? 'tab-in-item' : 'json-detail-separator');
+            report('error', line[pos] === '\t' ? 'tab-in-item' : 'json-detail-separator', 0, {
+                column: columnAt(line, pos),
+            });
             break;
         }
     }
@@ -1325,12 +1362,16 @@ function inferParent(item, ancestor, report, idKey) {
     if (item.indent === 0 || parent?.[1].length) return;
 
     if (!ancestor) {
-        report('warning', 'indent-no-parent', item.line);
+        report('warning', 'indent-no-parent', item.line, undefined, {
+            column: item.indent + 1,
+        });
         return;
     }
     const ids = ancestor.details.find(([name]) => name === idKey)?.[1];
     if (!ids?.length) {
-        report('warning', 'indent-parent-no-id', item.line);
+        report('warning', 'indent-parent-no-id', item.line, undefined, {
+            column: item.indent + 1,
+        });
         return;
     }
     if (parent) {
@@ -1340,7 +1381,7 @@ function inferParent(item, ancestor, report, idKey) {
     }
 }
 
-function collectDiagnostics() {
+function collectDiagnostics(maxDiagnostics = MAX_DIAGNOSTICS) {
     /** @type {ParseResult} */
     const result = {
         items: [], diagnostics: [], diagnosticCount: 0, hasErrors: false, incomplete: false,
@@ -1349,8 +1390,20 @@ function collectDiagnostics() {
         result.diagnosticCount++;
         result.hasErrors ||= severity === 'error';
         result.incomplete ||= severity === 'unsupported';
-        if (result.diagnostics.length < MAX_DIAGNOSTICS) {
-            const diagnostic = { severity, code, line, ...fields };
+        if (result.diagnostics.length < maxDiagnostics) {
+            const { itemType, idKey, matchCount, childIds, role, ...publicFields } = fields ?? {};
+            const diagnostic = { severity, code, line, ...publicFields };
+            for (const [name, value] of [['itemType', itemType], ['idKey', idKey], ['matchCount', matchCount], ['childIds', childIds], ['role', role]]) {
+                if (value !== undefined) Object.defineProperty(diagnostic, name, { value });
+            }
+            if (fields?.endColumn !== undefined) {
+                diagnostic.span = {
+                    start: { line, column: fields.column },
+                    end: { line: fields.endLine ?? line, column: fields.endColumn },
+                };
+                delete diagnostic.endLine;
+                delete diagnostic.endColumn;
+            }
             if (key !== undefined) diagnostic.key = key;
             result.diagnostics.push(diagnostic);
         }
@@ -1358,11 +1411,11 @@ function collectDiagnostics() {
     return { result, report };
 }
 
-function parseDocument(text, report, idKey, customFields = new Map()) {
+function parseDocument(text, report, idKey, customFields = new Map(), maxBytes = MAX_BYTES) {
     if (typeof text !== 'string') throw new TypeError('Expected text');
     /** @type {Item[]} */
     const items = [];
-    if (text.length > MAX_BYTES || encoder.encode(text).length > MAX_BYTES) {
+    if (Number.isFinite(maxBytes) && (text.length > maxBytes || encoder.encode(text).length > maxBytes)) {
         report('error', 'input-too-large', 1);
         return items;
     }
@@ -1401,7 +1454,9 @@ function parseDocument(text, report, idKey, customFields = new Map()) {
         const visible = line.replace(/^ */, '');
         if (visible.startsWith('|')) {
             if (!previous) {
-                report('error', 'orphan-body', lineNumber);
+                report('error', 'orphan-body', lineNumber, undefined, {
+                    column: 1, endColumn: Array.from(line).length + 1,
+                });
                 continue;
             }
             const body = previous.details.find(([name]) => name === 'body');
@@ -1413,14 +1468,16 @@ function parseDocument(text, report, idKey, customFields = new Map()) {
             } else if (body[1].length === 1 && typeof body[1][0] === 'string') {
                 body[1][0] += '\n' + content;
             } else {
-                report('error', 'ambiguous-body', lineNumber);
+                report('error', 'ambiguous-body', lineNumber, undefined, {
+                    column: 1, endColumn: Array.from(line).length + 1,
+                });
                 previousHasError = true;
             }
         } else {
             finishItem();
             if (/^[ \t]*$/.test(line) || visible.startsWith('#')) continue;
-            const item = readItem(line, lineNumber, (severity, code, offset = 0) => {
-                report(severity, code, lineNumber + offset);
+            const item = readItem(line, lineNumber, (severity, code, offset = 0, fields) => {
+                report(severity, code, lineNumber + offset, undefined, fields);
                 previousHasError ||= severity === 'error';
             });
             previous = item === UNCLOSED_JSON ? null : item;
@@ -1451,10 +1508,10 @@ function checkItemSet(items, report, idKey) {
  * @param {{idKey?: string}} [options]
  * @returns {ParseResult}
  */
-export function parse(text, { idKey = 'id', customFields: rawCustomFields } = {}) {
-    const { result, report } = collectDiagnostics();
+export function parse(text, { idKey = 'id', customFields: rawCustomFields, maxBytes = MAX_BYTES, maxDiagnostics = MAX_DIAGNOSTICS } = {}) {
+    const { result, report } = collectDiagnostics(maxDiagnostics);
     const registry = customFieldRegistry(rawCustomFields);
-    result.items = parseDocument(text, report, idKey, registry.definitions);
+    result.items = parseDocument(text, report, idKey, registry.definitions, maxBytes);
     checkItemSet(result.items, report, idKey);
     applyCustomFields(result.items, registry.definitions, registry.diagnostics, report);
     return result;
@@ -1464,15 +1521,15 @@ export function parse(text, { idKey = 'id', customFields: rawCustomFields } = {}
  * @param {{source: string, text: string}[]} documents
  * @param {{idKey?: string}} [options]
  */
-export function parseDocuments(documents, { idKey = 'id', customFields: rawCustomFields } = {}) {
-    const { result, report } = collectDiagnostics();
+export function parseDocuments(documents, { idKey = 'id', customFields: rawCustomFields, maxBytes = MAX_BYTES, maxDiagnostics = MAX_DIAGNOSTICS } = {}) {
+    const { result, report } = collectDiagnostics(maxDiagnostics);
     const registry = customFieldRegistry(rawCustomFields);
     const locations = [];
     const sharedItems = [];
     for (const { source, text } of documents) {
         const items = parseDocument(text, (severity, code, line, key, fields) => {
             report(severity, code, line, key, { ...fields, source });
-        }, idKey, registry.definitions);
+        }, idKey, registry.definitions, maxBytes);
         for (const item of items) {
             const locationIndex = locations.length;
             locations.push({ source, line: item.line });
@@ -1535,6 +1592,16 @@ export function attachmentPath(value) {
 
 /** Return Core's stable code and category for a shared parser diagnostic. */
 export function diagnosticContract(diagnostic) {
+    if (diagnostic.code === 'reference-cycle') {
+        if (diagnostic.key === 'depends_on') return { code: 'W227', category: 'reference' };
+        if (diagnostic.key === 'parent') return { code: 'W217', category: 'reference' };
+        return {
+            code: {
+                duplicate_of: 'W228', replaced_by: 'W229', follows: 'W230', realizes: 'W231',
+            }[diagnostic.key] ?? 'W217',
+            category: 'reference',
+        };
+    }
     return diagnosticMap[diagnostic.code] ?? {
         code: diagnostic.code, category: 'semantic',
     };

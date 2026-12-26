@@ -1,0 +1,22 @@
+schema_version: 1
+requirements:
+- id: req-js-checker-diagnostic-location-parity-v1
+  description: Preserve Core-compatible diagnostic identity, ordering, location and structured CLI content.
+  acceptance_criteria:
+  - Shared diagnostics retain physical line, column and span when the parser can identify them.
+  - Node CLI emits Core codes, categories, messages, hints, filters and output formats for covered diagnostics.
+- id: req-js-check-cli-output-parity-v1
+  description: Match Python Core check CLI filters, formats and exit behavior.
+  acceptance_criteria:
+  - Text, JSON and SARIF output and severity/code/category/ignore filters are available.
+  - Warnings-as-errors and invalid-option outcomes are compared with Core.
+- id: req-js-check-io-resource-parity-v1
+  description: Match Core CLI input and attachment behavior within Node's filesystem environment.
+  acceptance_criteria:
+  - Stdin, multiple inputs, UTF-8 errors, ordering and inputs beyond browser caps are handled.
+  - Attachment metadata and file/directory hash checking are covered by differential tests.
+- id: req-js-check-final-parity-evidence-v1
+  description: Maintain a current inventory of checker parity evidence and browser limitations.
+  acceptance_criteria:
+  - Documentation maps compatibility areas to test evidence and records remaining differences.
+  - Final CI and distribution/browser validation are recorded before merge.

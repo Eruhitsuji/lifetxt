@@ -7,6 +7,10 @@ export default Object.freeze({
     "code": "E010",
     "category": "syntax"
   },
+  "invalid-escape": {
+    "code": "E017",
+    "category": "syntax"
+  },
   "unclosed-quote": {
     "code": "E018",
     "category": "syntax"

@@ -1,0 +1,22 @@
+schema_version: 1
+change:
+  id: js-checker-core-parity
+  title: JavaScript checker parity with Python Core
+  status: in_review
+  change_type: Feature
+  assurance_level: Standard
+  owner: Eruhitsuji
+  accountable_owner: Eruhitsuji
+  related_issue: https://github.com/Eruhitsuji/lifetxt/issues/2217
+  related_pull_request: pending
+  base_commit: d0accef
+scope:
+  in_scope:
+  - Node checker diagnostics, CLI reporting, stdin and multi-file I/O, attachment checks, compatibility evidence and docs
+  out_of_scope:
+  - Python Core behavior changes and browser file-picker capabilities unavailable to the browser
+  - Ticket-specific custom-field validation
+  write_scope:
+  - contrib/lifetxt-js-check/**
+  - .ai/project/changes/js-checker-core-parity/**
+  - .ai/project/TRACEABILITY.yml

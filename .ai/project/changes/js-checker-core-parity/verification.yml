@@ -1,0 +1,17 @@
+schema_version: 1
+verification:
+- command: node --test contrib/lifetxt-js-check/parser.test.mjs
+  result: passed
+  notes: 42 tests passed, including canonical diagnostic-map equality and source location cases.
+- command: PYTHONPATH=. python contrib/lifetxt-js-check/check_core.py
+  result: passed
+  notes: 12 Core differential tests passed, including CLI formats/filters, stdin, resource boundaries and attachment checks.
+- command: python -m unittest tests.test_js_checker_site tests.test_website tests.test_website_pages_workflow
+  result: passed
+  notes: 18 tests passed, 2 browser-dependent tests skipped by the environment.
+- command: node --check contrib/lifetxt-js-check/check.mjs; git diff --check
+  result: passed
+  notes: CLI syntax and patch whitespace checks passed.
+- command: Full required GitHub Actions CI
+  result: planned
+  notes: Must pass on the final PR head before merge.

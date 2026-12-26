@@ -5,6 +5,7 @@ from hashlib import sha256
 import json
 import os
 from pathlib import Path
+import re
 import subprocess
 import sys
 from tempfile import TemporaryDirectory
@@ -737,9 +738,124 @@ def parse_js(inputs):
     return json.loads(run.stdout)
 
 
+def text_diagnostic_headers(text):
+    return [
+        line for line in text.splitlines()
+        if re.match(r"^.*:\d+(?::\d+)?  (?:ERROR|WARNING|UNSUPPORTED) [A-Z]+\d+  ", line)
+    ]
+
+
 class CoreComparisonTests(unittest.TestCase):
     def test_records_and_diagnostics(self):
         self.check_cases(cases())
+
+    def test_cli_filters_formats_and_exit_codes_match_core(self):
+        checker = Path("contrib/lifetxt-js-check/check.mjs").resolve()
+        with TemporaryDirectory() as directory:
+            source = Path(directory) / "life.txt"
+            source.write_text(
+                '[ ] T A id:x ref:missing due:bad custom:value title:"bad\\q"\n'
+                '[ ] T B id:x\n',
+                encoding="utf-8",
+            )
+
+            def run_core(*options):
+                return subprocess.run(
+                    [sys.executable, "-m", "lifetxt", "check", "--no-files", *options, str(source)],
+                    capture_output=True, encoding="utf-8",
+                )
+
+            def run_js(*options):
+                return subprocess.run(
+                    ["node", checker, "--no-files", *options, str(source)],
+                    capture_output=True, encoding="utf-8",
+                )
+
+            core = run_core("--format", "json")
+            js = run_js("--format", "json")
+            self.assertEqual(core.returncode, 0, core.stderr)
+            self.assertEqual(js.returncode, core.returncode, js.stderr)
+            self.assertEqual(json.loads(js.stdout), json.loads(core.stdout))
+            self.assertEqual(
+                [row["code"] for row in json.loads(js.stdout)],
+                ["W005", "W203", "W106", "W106", "W213", "W215"],
+            )
+
+            for options in (
+                ("--severity", "error"),
+                ("--code", "W213", "--category", "id"),
+                ("--ignore", "W213"),
+                ("--severity", "warning", "--ignore", "W203,W215"),
+            ):
+                with self.subTest(options=options):
+                    core = run_core("--format", "json", *options)
+                    js = run_js("--format", "json", *options)
+                    self.assertEqual(js.returncode, core.returncode, js.stderr)
+                    self.assertEqual(json.loads(js.stdout), json.loads(core.stdout))
+
+            core = run_core("--format", "sarif")
+            js = run_js("--format", "sarif")
+            self.assertEqual(js.returncode, core.returncode, js.stderr)
+            self.assertEqual(json.loads(js.stdout), json.loads(core.stdout))
+
+            for options, expected in (
+                (("--warnings-as-errors",), 1),
+                (("--severity", "unknown"), 1),
+                (("--category", "unknown"), 1),
+                (("--format", "yaml"), 2),
+            ):
+                with self.subTest(options=options):
+                    core = run_core(*options)
+                    js = run_js(*options)
+                    self.assertEqual(core.returncode, expected, core.stderr)
+                    self.assertEqual(js.returncode, expected, js.stderr)
+
+    def test_cli_stdin_and_resource_boundaries_match_core(self):
+        checker = Path("contrib/lifetxt-js-check/check.mjs").resolve()
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            large = root / "large.txt"
+            large.write_text("# " + "x" * 20_000 + "\n", encoding="utf-8")
+            many_diagnostics = root / "many.txt"
+            many_diagnostics.write_text("[ ] T Task custom:value\n" * 120, encoding="utf-8")
+            files = [root / f"item-{index}.txt" for index in range(65)]
+            for path in files:
+                path.write_text("[ ] T Item\n", encoding="utf-8")
+
+            for paths in ([str(large)], [str(many_diagnostics)], [str(path) for path in files]):
+                with self.subTest(file_count=len(paths), path=paths[0]):
+                    core = subprocess.run(
+                        [sys.executable, "-m", "lifetxt", "check", "--no-files", "--format", "json", *paths],
+                        capture_output=True, encoding="utf-8",
+                    )
+                    js = subprocess.run(
+                        ["node", checker, "--no-files", "--format", "json", *paths],
+                        capture_output=True, encoding="utf-8",
+                    )
+                    self.assertEqual(js.returncode, core.returncode, js.stderr)
+                    self.assertEqual(json.loads(js.stdout), json.loads(core.stdout))
+
+            stdin = "[ ] T stdin due:bad\n"
+            core = subprocess.run(
+                [sys.executable, "-m", "lifetxt", "check", "--no-files", "--format", "json"],
+                input=stdin, capture_output=True, encoding="utf-8",
+            )
+            js = subprocess.run(
+                ["node", checker, "--no-files", "--format", "json"],
+                input=stdin, capture_output=True, encoding="utf-8",
+            )
+            self.assertEqual(js.returncode, core.returncode, js.stderr)
+            self.assertEqual(json.loads(js.stdout), json.loads(core.stdout))
+
+            invalid_bytes = subprocess.run(
+                ["node", checker, "--no-files"], input=b"\xff", capture_output=True,
+            )
+            core_invalid_bytes = subprocess.run(
+                [sys.executable, "-m", "lifetxt", "check", "--no-files"],
+                input=b"\xff", capture_output=True,
+            )
+            self.assertEqual(invalid_bytes.returncode, core_invalid_bytes.returncode)
+            self.assertEqual(invalid_bytes.stdout, b"")
 
     def test_generic_custom_field_config_matches_core(self):
         fixtures = [
@@ -848,25 +964,25 @@ class CoreComparisonTests(unittest.TestCase):
                 ["node", checker, *paths], capture_output=True, encoding="utf-8", check=True,
             )
             expected = [
-                (row["source"], row["line"], row["severity"], row["code"])
+                (row["source"], row["line"], row.get("column"), row["severity"], row["code"])
                 for row in json.loads(core.stdout)
             ]
             self.assertEqual(len(expected), 5)
-            lines = js.stdout.splitlines()
+            lines = text_diagnostic_headers(js.stdout)
             prefixes = [
-                f"{json.dumps(source)}: line {line}: {severity} {code}"
-                for source, line, severity, code in expected
+                f"{source}:{line}{f':{column}' if column is not None else ''}  {severity.upper()} {code}  "
+                for source, line, column, severity, code in expected
             ]
-            self.assertEqual(len(lines), len(prefixes) + 1)
+            self.assertEqual(len(lines), len(prefixes))
             for line, prefix in zip(lines, prefixes):
                 self.assertTrue(line.startswith(prefix), line)
-            self.assertIn(f"first seen at {json.dumps(paths[0])}: line 3", js.stdout)
+            self.assertIn(f"first seen at {paths[0]}:3", js.stdout)
 
             second.write_bytes(b"\xff")
             invalid = subprocess.run(
                 ["node", checker, *paths], capture_output=True, encoding="utf-8",
             )
-            self.assertEqual(invalid.returncode, 2)
+            self.assertEqual(invalid.returncode, 1)
             self.assertEqual(invalid.stdout, "")
             self.assertIn(json.dumps(paths[1]), invalid.stderr)
 
@@ -909,19 +1025,18 @@ class CoreComparisonTests(unittest.TestCase):
                         capture_output=True, encoding="utf-8", check=True,
                     )
                     self.assertEqual(js.stderr, "")
-                    self.assertEqual(js.stdout.splitlines()[:2], [
-                        f'{json.dumps(paths[1])}: line 2: warning W213 (uid:) "dup", '
-                        f'first seen at {json.dumps(paths[0])}: line 3',
-                        f'{json.dumps(paths[0])}: line 1: warning W225 '
-                        '(uid:) "root", 1 open child item(s)',
-                    ])
-                    self.assertEqual(len(js.stdout.splitlines()), 3)
+                    headers = text_diagnostic_headers(js.stdout)
+                    self.assertEqual(len(headers), 2)
+                    self.assertTrue(headers[0].startswith(
+                        f"{paths[1]}:2  WARNING W213  Duplicate uid:dup; first seen at {paths[0]}:3."
+                    ))
+                    self.assertTrue(headers[1].startswith(f"{paths[0]}:1  WARNING W225  "))
 
             config.write_text("[]", encoding="utf-8")
             invalid = subprocess.run(
                 ["node", checker, *options, *paths], capture_output=True, encoding="utf-8",
             )
-            self.assertEqual(invalid.returncode, 2)
+            self.assertEqual(invalid.returncode, 1)
             self.assertEqual(invalid.stdout, "")
             self.assertIn("Expected a JSON object", invalid.stderr)
 
@@ -970,12 +1085,12 @@ class CoreComparisonTests(unittest.TestCase):
                 ["node", checker, "--check-files", *options, *paths],
                 check=True, cwd=root, capture_output=True, encoding="utf-8",
             )
-            lines = checked.stdout.splitlines()
-            self.assertEqual(len(lines), len(expected) + 1)
+            lines = text_diagnostic_headers(checked.stdout)
+            self.assertEqual(len(lines), len(expected))
             for line, (path, number, _, code, key) in zip(lines, expected):
                 code = DIAGNOSTIC_MAP[code]["code"]
                 self.assertTrue(
-                    line.startswith(f"{json.dumps(str(path))}: line {number}: warning {code} ({key}:)"),
+                    line.startswith(f"{path}:{number}  WARNING {code}  "),
                     line,
                 )
 
@@ -989,7 +1104,7 @@ class CoreComparisonTests(unittest.TestCase):
                 ["node", checker, "--check-files", str(first)],
                 check=True, cwd=root, capture_output=True, encoding="utf-8",
             )
-            self.assertIn("Line 2: warning W403", single.stdout)
+            self.assertIn(f"{first}:2  WARNING W403  ", single.stdout)
             self.assertNotIn("attachment-missing", single.stdout)
 
     def test_cli_verifies_file_hashes_against_core(self):
@@ -1028,9 +1143,9 @@ class CoreComparisonTests(unittest.TestCase):
                 ["node", checker, "--verify-files", *options, *paths],
                 check=True, capture_output=True, encoding="utf-8",
             )
-            self.assertIn(f"{json.dumps(str(second))}: line 1: warning W402", checked.stdout)
+            self.assertIn(f"{second}:1  WARNING W402  ", checked.stdout)
             self.assertIn(sha256(b"changed").hexdigest()[:16], checked.stdout)
-            self.assertEqual(len(checked.stdout.splitlines()), 2)
+            self.assertEqual(len(text_diagnostic_headers(checked.stdout)), 1)
             metadata = subprocess.run(
                 ["node", checker, "--check-files", *options, *paths],
                 check=True, capture_output=True, encoding="utf-8",
@@ -1090,11 +1205,11 @@ class CoreComparisonTests(unittest.TestCase):
                 ["node", checker, "--verify-files", *options, str(source)],
                 check=True, capture_output=True, encoding="utf-8",
             )
-            lines = checked.stdout.splitlines()
-            self.assertEqual(len(lines), 4)
-            self.assertIn(f"Line 2: warning W402 (dir: SHA-256 {digest[:4]})", lines[0])
-            self.assertIn("Line 3: warning W407 (dir: More than 209715200 bytes)", lines[1])
-            self.assertIn("Line 4: warning W407 (dir: More than 2000 files)", lines[2])
+            lines = text_diagnostic_headers(checked.stdout)
+            self.assertEqual(len(lines), 3)
+            self.assertTrue(lines[0].startswith(f"{source}:2  WARNING W402  "))
+            self.assertTrue(lines[1].startswith(f"{source}:3  WARNING W407  "))
+            self.assertTrue(lines[2].startswith(f"{source}:4  WARNING W407  "))
 
     def test_cli_attachment_settings_and_portability_against_core(self):
         checker = Path("contrib/lifetxt-js-check/check.mjs").resolve()
@@ -1149,10 +1264,10 @@ class CoreComparisonTests(unittest.TestCase):
                         ["node", checker, "--verify-files", *options, str(source)],
                         check=True, capture_output=True, encoding="utf-8",
                     )
-                    lines = js.stdout.splitlines()
-                    self.assertEqual(len(lines), len(rows) + 1)
+                    lines = text_diagnostic_headers(js.stdout)
+                    self.assertEqual(len(lines), len(rows))
                     for actual, expected in zip(lines, rows):
-                        prefix = f"Line {expected['line']}: {expected['severity']} {expected['code']} "
+                        prefix = f"{source}:{expected['line']}  {expected['severity'].upper()} {expected['code']}  "
                         self.assertTrue(actual.startswith(prefix), actual)
                     self.assertIn("More than 1 bytes", lines[0])
                     self.assertIn("More than 1 files", lines[1])
@@ -1215,13 +1330,13 @@ class CoreComparisonTests(unittest.TestCase):
                         [(d.get("source"), d["line"], d["severity"], d["code"]) for d in rows],
                         expected,
                     )
-                    lines = js.stdout.splitlines()
+                    lines = text_diagnostic_headers(js.stdout)
                     self.assertEqual(len(lines), len(rows))
                     for actual, (source, line, severity, code) in zip(lines, expected):
                         js_code = code
                         # Core omits the attachment source. JS still reports its file.
-                        filename = json.dumps(source or str(second))
-                        self.assertTrue(actual.startswith(f"{filename}: line {line}: {severity} {js_code} "), actual)
+                        filename = source or str(second)
+                        self.assertTrue(actual.startswith(f"{filename}:{line}  {severity.upper()} {js_code}  "), actual)
 
     @unittest.skipUnless(hasattr(time, "tzset"), "requires a configurable local timezone")
     def test_event_ranges_use_core_local_wall_clock(self):
@@ -1252,6 +1367,9 @@ class CoreComparisonTests(unittest.TestCase):
             core_diagnostics = tuple(
                 (d.severity, d.code, d.line, d.column) for d in diagnostics
             )
+            core_locations = tuple(
+                (d.line, d.column, d.to_dict().get("span")) for d in diagnostics
+            )
             if case.check_cli:
                 # The full CLI adds W225 and initializes legacy compatibility
                 # hooks. Run it separately from the direct Core fixtures.
@@ -1261,6 +1379,10 @@ class CoreComparisonTests(unittest.TestCase):
                 )
                 core_diagnostics = tuple(
                     (d["severity"], d["code"], d.get("line"), d.get("column"))
+                    for d in json.loads(run.stdout)
+                )
+                core_locations = tuple(
+                    (d.get("line"), d.get("column"), d.get("span"))
                     for d in json.loads(run.stdout)
                 )
             js_diagnostics = tuple(
@@ -1282,10 +1404,36 @@ class CoreComparisonTests(unittest.TestCase):
                 self.assertEqual(core_diagnostics, case.core)
             with self.subTest(case=case.name, check="JS diagnostics"):
                 self.assertEqual(js_diagnostics, expected_js)
+                unmatched_core = list(zip(core_diagnostics, core_locations, strict=True))
+                for diagnostic in js["diagnostics"]:
+                    core_code = diagnostic.get("coreCode")
+                    match_index = next((
+                        index for index, ((severity, code, line, _column), _location)
+                        in enumerate(unmatched_core)
+                        if severity == diagnostic["severity"]
+                        and code == core_code
+                        and line == diagnostic.get("line")
+                    ), None)
+                    if match_index is None:
+                        # Documented JS-only/incomplete compatibility cases have
+                        # no Core row whose source location can be compared.
+                        continue
+                    _identity, expected_location = unmatched_core.pop(match_index)
+                    self.assertEqual(
+                        (diagnostic.get("line"), diagnostic.get("column"), diagnostic.get("span")),
+                        expected_location,
+                    )
                 self.assertEqual(
                     tuple(d["coreCode"] for d in js["diagnostics"]),
-                    tuple(DIAGNOSTIC_MAP.get(code, {"code": code})["code"]
-                          for _, code, _ in expected_js),
+                    tuple(
+                        ({
+                            "parent": "W217", "depends_on": "W227", "duplicate_of": "W228",
+                            "replaced_by": "W229", "follows": "W230", "realizes": "W231",
+                        }.get(diagnostic.get("key"), "W217")
+                         if code == "reference-cycle"
+                         else DIAGNOSTIC_MAP.get(code, {"code": code})["code"])
+                        for (_, code, _), diagnostic in zip(expected_js, js["diagnostics"], strict=True)
+                    ),
                 )
                 self.assertEqual(
                     tuple(d["category"] for d in js["diagnostics"]),

@@ -164,7 +164,7 @@ class DisplayApiTests(unittest.TestCase):
             self.assertIn('"scroll_mode":"fit"', response.text)
             self.assertIn("body[data-scroll-mode=\"fit\"]", response.text)
             self.assertIn("\\u003cscript\\u003e", response.text)
-            self.assertNotIn("<script>\n", response.text)
+            self.assertEqual(1, response.text.count("<script>"))
 
             invalid = self._client(path).get("/display?show=untrusted")
             self.assertEqual(400, invalid.status_code)

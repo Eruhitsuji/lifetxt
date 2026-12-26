@@ -126,7 +126,7 @@ capabilities:
       - https://github.com/Eruhitsuji/lifetxt/pull/1826
       - https://github.com/Eruhitsuji/lifetxt/pull/1824
     reuse_policy: Reuse command-center, agenda, items and capture APIs and the Planner revision contract; no new API or mutation path.
-    notes: Display sizes 240px to 4K and an opt-in e-paper/low-power profile (?profile=eink). Today/7-day/month calendar, detail editing, completion time, Quick/todo.txt capture and theme toggle. Status uses the existing /api/status contract. The normal layout is stored in browser localStorage. A versioned layout in the URL overrides presentation without updating the saved layout. Resizing, optional information blocks and clock settings reuse existing read APIs. Clock settings stay browser-local. No service worker or offline queue.
+    notes: Display sizes 240px to 4K and an opt-in e-paper/low-power profile (?profile=eink). Today/7-day/month calendar, detail editing, completion time, Quick/todo.txt capture and theme toggle. Status uses the existing /api/status contract. The normal layout is stored in browser localStorage. A versioned layout in the URL overrides presentation without updating the saved layout. Resizing, optional information blocks and clock settings reuse existing read APIs. Clock settings stay browser-local. Short URL parameters (widgets/cols/refresh/display with built-in eink-small, wall-large, clock-only) choose IoT layouts without being saved; server-config-defined display presets are not implemented. No service worker or offline queue.
 
   - id: cap-web-bulk-done-date
     name: Explicit bulk task completion date

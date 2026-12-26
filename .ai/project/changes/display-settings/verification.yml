@@ -1,0 +1,42 @@
+schema_version: 1
+verification:
+  planned:
+    - type: unit-and-api
+      command: python -m unittest tests.test_display_settings tests.test_web_display tests.test_config_validation -q
+      requirement_ids:
+        - req-web-display-settings-v1
+    - type: static
+      command: ruff check and ruff format --check on changed Python files; node --check on extracted inline display script; git diff --check
+      requirement_ids:
+        - req-web-display-settings-v1
+  executed:
+    - type: local-syntax
+      command: python -m py_compile on changed Python and test files
+      result: Passed for the modified local source files.
+      requirement_ids:
+        - req-web-display-settings-v1
+      status: passed
+    - type: runtime-tests
+      command: python -m unittest tests.test_display_settings tests.test_web_display tests.test_config_validation -q
+      result: Not run locally because a complete repository checkout and project dependencies are unavailable in this execution environment; CI is required.
+      requirement_ids:
+        - req-web-display-settings-v1
+      status: blocked
+review_ledger:
+  - reviewer: Eruhitsuji
+    review_type: implementation-security
+    target_commit: null
+    result: pending
+    finding_count: 0
+    completed_at: null
+  - reviewer: Eruhitsuji
+    review_type: integration
+    target_commit: null
+    result: pending
+    finding_count: 0
+    completed_at: null
+release_evidence:
+  migration_notes: No migration; additive config and URL options preserve defaults.
+  rollback_plan: Revert this PR; no persistent display settings or data are created.
+  operations_evidence:
+    - Raspberry Pi Zero 2 W hardware validation remains unavailable; no browser support claim.

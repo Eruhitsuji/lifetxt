@@ -6010,7 +6010,9 @@
       text.textContent = fields[index].value;
       field.replaceWith(text);
     });
-    snapshot.querySelectorAll((interactive ? "[hidden], " : "input, select, textarea, [hidden], ") + ".zh, .desk-custom-widget-heading, .desk-date-controls, .desk-panel-refresh, .desk-widget-actions, .habit-actions, .desk-widget-summary, .desk-folded-widget, .desk-collapse-widget, #desk-pomo-settings")
+    const strippedControls = interactive ? "" : ", .desk-date-controls, .desk-panel-refresh, .desk-widget-actions, .habit-actions, #desk-pomo-settings";
+    snapshot.querySelectorAll((interactive ? "[hidden], " : "input, select, textarea, [hidden], ") +
+      ".zh, .desk-custom-widget-heading, .desk-widget-summary, .desk-folded-widget, .desk-collapse-widget" + strippedControls)
       .forEach(node => node.remove());
     if (!interactive) for (const control of snapshot.querySelectorAll("button, a")) {
       const text = document.createElement("span");

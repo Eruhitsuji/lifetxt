@@ -15,6 +15,12 @@ node check.mjs --config lifetxt.config.json inbox.life.txt projects.life.txt
 Exit codes are 0 for no errors in checked input (warnings are allowed), 1 for
 validation errors, 2 for usage or input errors, and 3 for incomplete checks
 without validation errors.
+Diagnostics use the Python Core `check` code (for example `W213`) in CLI output.
+The browser keeps its localized explanation but shows the same Core code. The
+shared checker retains its internal rule key for message lookup. The canonical
+JSON mapping supplies Core codes and categories to the differential harness; a
+checked-in JavaScript module generated from that JSON supplies the same mapping
+to the Node CLI and browser.
 Pass up to 64 regular files in argument order. Each file is limited to
 16,384 UTF-8 bytes. The check displays up to 100 diagnostics in total.
 Multiple-file output identifies the path and line, including the first
@@ -198,7 +204,7 @@ changes to either implementation are visible in CI.
 
 | Area | JavaScript checker behavior |
 | --- | --- |
-| Format 1 | Checks the syntax, values, hierarchy, references, and histories described above. Reports physical lines with symbolic codes. Python uses numeric codes and can also report columns. |
+| Format 1 | Checks the syntax, values, hierarchy, references, and histories described above. Reports physical lines and Python Core diagnostic codes. Column and span reporting remain incomplete. |
 | Input and settings | Supports up to 64 input files, each up to 16 KiB, and shows up to 100 diagnostics. Supply settings explicitly. Node applies the ID and attachment options documented above. The browser applies the ID option. |
 | File and directory attachments | Node uses the location of each input file and enables filesystem checks via `--check-files` or `--verify-files`. The browser uses the selected folder as the common base and can only check files exposed by the picker. |
 | Hashes | Both check SHA-256 prefixes for files and directories when enabled. Browser hashing requires Web Crypto and limits each file to 16 MiB. Directories that the picker does not expose, including empty ones, are reported as unchecked. |
@@ -212,6 +218,9 @@ changes to either implementation are visible in CI.
   diagnostics.
 - JavaScript reports an attachment's source file in multiple-file mode. Some
   Python attachment diagnostics omit the source even when several files were supplied.
+- Diagnostic columns and spans are not yet emitted by the JavaScript checker.
+  The Core-code/category mapping does not imply full diagnostic parity; use the
+  linked Core comparison task for the remaining location and coverage work.
 - Python offers additional CLI reporting features, including diagnostic
   filtering and JSON or SARIF output. Ticket-specific custom-field validation
   is not part of the JavaScript checker's generic `custom_fields` support.
@@ -226,9 +235,11 @@ PYTHONPATH=. python contrib/lifetxt-js-check/check_core.py
 ```
 
 The comparison runs both parsers over the same fixtures. It checks parsed
-records and matches diagnostic severity and physical line number using an
-explicit mapping from Core codes to JS codes. Core columns are checked against
-fixture expectations. The current JS diagnostic format has no column field.
+records and matches diagnostic severity and physical line number. The
+`diagnostic-map.json` is canonical and `diagnostic-map.mjs` is its browser-safe
+runtime form. A unit test checks the generated module against the JSON table.
+The current JS
+diagnostic format has no column field.
 
 Fixtures also document the current engine-specific results for known gaps,
 including oversized JSON integers and non-text ID or reference values.

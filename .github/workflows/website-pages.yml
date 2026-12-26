@@ -7,6 +7,8 @@ name: Official website Pages
     - website/**
     - assets/brand/**
     - contrib/lifetxt-js-check/parser.mjs
+    - contrib/lifetxt-js-check/diagnostic-map.json
+    - contrib/lifetxt-js-check/diagnostic-map.mjs
     - LICENSE
     - scripts/build_js_checker_site.py
     - scripts/build_website.py

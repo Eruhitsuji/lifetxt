@@ -1,0 +1,11 @@
+schema_version: 1
+requirements:
+  - id: req-js-checker-diagnostic-code-category-v1
+    kind: ADDED
+    owner: Eruhitsuji
+    statement: The JavaScript checker resolves and displays the same stable diagnostic code and category as Python Core for mapped diagnostics.
+    acceptance_criteria:
+      - A shared machine-readable mapping supplies Core code and category to Node CLI, browser checker, and differential harness.
+      - Differential tests compare mapped code and category for existing diagnostic fixtures.
+      - CLI and browser preserve their existing detailed/localized explanation while showing Core's stable code.
+      - Column and span parity remain explicitly tracked as a later slice.

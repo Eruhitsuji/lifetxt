@@ -1,0 +1,21 @@
+schema_version: 1
+change:
+  id: js-checker-diagnostic-contract
+  title: Core diagnostic codes and categories for the JavaScript checker
+  status: in_review
+  change_type: Feature
+  assurance_level: Standard
+  owner: Eruhitsuji
+  related_issue: https://github.com/Eruhitsuji/lifetxt/issues/2214
+scope:
+  write_scope:
+    - contrib/lifetxt-js-check
+    - contrib/lifetxt-js-check/package_zip.py
+    - website/js-checker/ui.mjs
+    - scripts/build_js_checker_site.py
+    - .github/workflows/website-pages.yml
+    - tests/test_js_checker_site.py
+    - .ai/project/changes/js-checker-diagnostic-contract
+    - .ai/project/TRACEABILITY.yml
+  forbidden_scope: [lifetxt Core behavior, diagnostic filtering, JSON/SARIF, I/O parity, release or publication]
+human_approvals_required: [independent review, merge]

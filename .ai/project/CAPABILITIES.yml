@@ -86,6 +86,7 @@ capabilities:
     status: implemented
     owner: Eruhitsuji
     source_requirements:
+      - req-web-lightweight-display-v1
       - req-web-desk-capture-dialog
       - req-web-desk-flexible-alerts
       - req-web-desk-presence-and-refresh
@@ -101,13 +102,21 @@ capabilities:
       - lifetxt/web_desk_clock.js
       - lifetxt/web_layout_url.js
       - lifetxt/desk_app_manifest.json
+      - lifetxt/display_snapshot.py
+      - lifetxt/display_page.py
+      - lifetxt/webapp.py
+      - lifetxt/web_collaboration.py
     public_interfaces:
       - GET /desk (optional versioned layout query parameter)
       - GET /desk.webmanifest
+      - GET /display (small read-only browser client)
+      - GET /api/display/v1/snapshot (bounded read-only display projection)
     tests_or_evidence:
       - tests/test_web_desk.py
       - tests/test_web_desk_display_profiles_browser.py
+      - tests/test_web_display.py
     related_issues:
+      - https://github.com/Eruhitsuji/lifetxt/issues/2243
       - https://github.com/Eruhitsuji/lifetxt/issues/1841
       - https://github.com/Eruhitsuji/lifetxt/issues/1842
       - https://github.com/Eruhitsuji/lifetxt/issues/1843
@@ -126,7 +135,7 @@ capabilities:
       - https://github.com/Eruhitsuji/lifetxt/pull/1826
       - https://github.com/Eruhitsuji/lifetxt/pull/1824
     reuse_policy: Reuse command-center, agenda, items and capture APIs and the Planner revision contract; no new API or mutation path.
-    notes: Display sizes 240px to 4K and an opt-in e-paper/low-power profile (?profile=eink). Today/7-day/month calendar, detail editing, completion time, Quick/todo.txt capture and theme toggle. Status uses the existing /api/status contract. The normal layout is stored in browser localStorage. A versioned layout in the URL overrides presentation without updating the saved layout. Resizing, optional information blocks and clock settings reuse existing read APIs. Clock settings stay browser-local. Short URL parameters (widgets/cols/refresh/display with built-in eink-small, wall-large, clock-only) choose IoT layouts without being saved; server-config-defined display presets are not implemented. No service worker or offline queue.
+    notes: Display sizes 240px to 4K and an opt-in e-paper/low-power profile (?profile=eink). Today/7-day/month calendar, detail editing, completion time, Quick/todo.txt capture and theme toggle. Status uses the existing /api/status contract. The normal layout is stored in browser localStorage. A versioned layout in the URL overrides presentation without updating the saved layout. Resizing, optional information blocks and clock settings reuse existing read APIs. Clock settings stay browser-local. Short URL parameters (widgets/cols/refresh/display with built-in eink-small, wall-large, clock-only) choose IoT layouts without being saved; server-config-defined display presets are not implemented. The self-contained /display client consumes a bounded v1 snapshot every five minutes and updates its clock locally. Browser kiosk compatibility follows the installed browser's device requirements; Raspberry Pi Zero 2 W is not verified and may need a non-browser API client. No service worker or offline queue.
 
   - id: cap-web-bulk-done-date
     name: Explicit bulk task completion date

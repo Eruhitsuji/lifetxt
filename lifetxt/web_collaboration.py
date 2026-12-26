@@ -38,7 +38,7 @@ WEB_LOGIN_PATH = "/api/web/v1/browser/login"
 WEB_SESSION_PATH = "/api/web/v1/browser/session"
 WEB_LOGOUT_PATH = "/api/web/v1/browser/logout"
 
-_PAGE_PATHS = frozenset(("/", "/capture", "/planner", "/state", "/desk"))
+_PAGE_PATHS = frozenset(("/", "/capture", "/planner", "/state", "/desk", "/display"))
 _STATIC_PAGE_PATHS = frozenset(
     (
         "/manifest.webmanifest",

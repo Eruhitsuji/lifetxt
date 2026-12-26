@@ -69,6 +69,21 @@ class WebCollaborationTests(unittest.TestCase):
         data = response.json()
         return {"Origin": ORIGIN, data["csrf_header"]: data["csrf_token"]}
 
+    def test_display_page_and_snapshot_use_standard_web_session_gate(self):
+        client = self.client()
+        login_redirect = client.get("/display", follow_redirects=False)
+        self.assertEqual(303, login_redirect.status_code)
+        self.assertIn("/web-login?next=/display", login_redirect.headers["location"])
+        self.assertEqual(401, client.get("/api/display/v1/snapshot").status_code)
+
+        self.login(client, "alice")
+        page = client.get("/display?lang=ja")
+        snapshot = client.get("/api/display/v1/snapshot")
+
+        self.assertEqual(200, page.status_code, page.text)
+        self.assertIn('<html lang="ja">', page.text)
+        self.assertEqual(200, snapshot.status_code, snapshot.text)
+
     def test_member_startup_and_live_role_change(self):
         client = self.client()
         headers = self.login(client, "alice")

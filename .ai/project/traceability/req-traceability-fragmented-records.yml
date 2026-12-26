@@ -1,0 +1,19 @@
+schema_version: 1
+
+traceability:
+  chains:
+    - requirement_id: req-traceability-fragmented-records
+      capability_id: cap-ai-standard-guided-activation
+      task_issue: https://github.com/Eruhitsuji/lifetxt/issues/2221
+      pull_request: https://github.com/Eruhitsuji/lifetxt/pull/2221
+      changed_files_or_scope:
+        - tests/test_traceability_gate.py
+        - .ai/project/traceability/
+        - .ai/project/RULES.md
+        - .ai/project/CONTEXT_INDEX.yml
+        - .ai/project/CAPABILITIES.yml
+      tests_or_evidence:
+        - tests.test_traceability_gate checks legacy and split record compatibility
+        - independent fragment additions merge without a central-file conflict
+        - PR CI traceability gate checks the added record and exact PR URL
+      status: in_review

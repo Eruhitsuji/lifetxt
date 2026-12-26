@@ -98,6 +98,7 @@ class DeskLayoutBrowserTests(unittest.TestCase):
                         self.check_clock_controls(browser, port, noon)
                         self.check_layout_portability(browser, port, noon)
                         self.check_widget_customization(browser, port)
+                        self.check_rotation(browser, port)
                         self.check_date_cards(browser, port, noon, day, title)
                         self.check_anchored_stacks(browser, port)
                         self.check_always_fold(browser, port)
@@ -699,6 +700,120 @@ class DeskLayoutBrowserTests(unittest.TestCase):
             )
         finally:
             phone.close()
+            page.close()
+
+    def check_rotation(self, browser, port):
+        from playwright.sync_api import expect
+
+        page = browser.new_page(viewport={"width": 1440, "height": 900})
+        url = f"http://127.0.0.1:{port}/desk?lang=en"
+        panel = page.locator("#rotation-zone")
+        current = panel.locator(".desk-rotation-open")
+
+        def key(name):
+            return page.locator(f'[data-key="{name}"]')
+
+        def set_interval(name, value):
+            field = key(f"{name}-seconds")
+            field.fill(str(value))
+            field.dispatch_event("change")
+
+        try:
+            page.clock.install()
+            page.goto(url)
+            expect(page.locator("#desk-refresh")).to_be_enabled()
+            expect(panel).to_be_hidden()
+            page.locator("#layout-open").click()
+            key("add-widget").click()
+            key("pick-rotation").click()
+            expect(panel).to_contain_text("Choose widgets to rotate")
+            expect(key("rotation-seconds")).to_have_value("30")
+            key("rotation-target-clock").check()
+            key("rotation-target-tasks").check()
+            set_interval("rotation", 1)
+            expect(key("rotation-seconds")).to_have_value("5")
+            key("rotation-copy").click()
+            copy = page.locator('[data-preview-widget^="rotation~"]').get_attribute(
+                "data-preview-widget"
+            )
+            expect(key(f"{copy}-target-clock")).to_be_checked()
+            set_interval(copy, 999)
+            expect(key(f"{copy}-seconds")).to_have_value("300")
+            key(f"{copy}-target-tasks").uncheck()
+            key("jump-save").click()
+            with page.expect_download() as download:
+                key("export-design").click()
+            design = json.loads(download.value.path().read_text(encoding="utf-8"))
+            settings = design["layout"]["widgetOptions"]
+            self.assertEqual(
+                settings["rotation"], {"targets": ["clock", "tasks"], "seconds": 5}
+            )
+            self.assertEqual(settings[copy], {"targets": ["clock"], "seconds": 300})
+            page.locator("#layout-close").click()
+            page.mouse.move(0, 0)
+            page.reload()
+            expect(current).to_have_text("Clock")
+            expect(panel.locator(".clock-time")).to_be_visible()
+            page.clock.fast_forward(5000)
+            expect(current).to_have_text("Tasks")
+            expect(panel.locator(".clock-time")).to_have_count(0)
+            expect(panel.locator(".widget-copy-content")).to_contain_text("Desk sample")
+            copy_panel = page.locator(f'[id="{copy}-zone"]')
+            expect(copy_panel.locator(".desk-rotation-open")).to_have_text("Clock")
+            panel.hover()
+            page.clock.fast_forward(5000)
+            expect(current).to_have_text("Tasks")
+            previous = panel.get_by_role("button", name="Previous widget")
+            previous.click()
+            page.mouse.move(0, 0)
+            page.clock.fast_forward(5000)
+            expect(current).to_have_text("Clock")
+            page.locator("#layout-open").focus()
+            page.emulate_media(reduced_motion="reduce")
+            page.clock.fast_forward(5000)
+            expect(current).to_have_text("Clock")
+            panel.get_by_role("button", name="Next widget").click()
+            expect(current).to_have_text("Tasks")
+            page.mouse.move(0, 0)
+            page.locator("#layout-open").focus()
+            page.emulate_media(reduced_motion="no-preference")
+            page.evaluate("""() => {
+                Object.defineProperty(document, "hidden", {value: true, configurable: true});
+                document.dispatchEvent(new Event("visibilitychange"));
+            }""")
+            page.clock.fast_forward(5000)
+            expect(current).to_have_text("Tasks")
+            page.evaluate("""() => {
+                delete document.hidden;
+                document.dispatchEvent(new Event("visibilitychange"));
+            }""")
+            page.clock.fast_forward(5000)
+            expect(current).to_have_text("Clock")
+            page.locator("#layout-open").click()
+            key("share").click()
+            shared = page.url
+            page.goto(shared.replace("lang=en", "lang=ja"))
+            expect(panel.locator("h2")).to_have_text("ローテーション")
+            expect(panel.get_by_role("button", name="次のウィジェットへ")).to_be_visible()
+            page.goto(shared)
+            page.locator("#layout-open").click()
+            key("clock").click()
+            key("clock-hide").click()
+            expect(current).to_have_text("Tasks")
+            expect(copy_panel).to_contain_text("Choose widgets to rotate")
+            key("tasks").click()
+            key("tasks-hide").click()
+            expect(panel).to_contain_text("Choose widgets to rotate")
+
+            # A shared layout may refer to a deleted copy or try to nest rotations.
+            layout = json.loads(parse_qs(urlsplit(shared).query)["layout"][0])
+            layout["widgetOptions"]["rotation"]["targets"] = [
+                "rotation", copy, "clock~000000000001", "clock", "clock"
+            ]
+            page.goto(url + "&layout=" + quote(json.dumps(layout)))
+            expect(current).to_have_text("Clock")
+            expect(panel.get_by_role("button", name="Next widget")).to_be_disabled()
+        finally:
             page.close()
 
     def check_layout_portability(self, browser, port, noon):

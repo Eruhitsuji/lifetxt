@@ -667,6 +667,12 @@ body[data-desk-mode="mobile"] .status-title { flex-basis: 100%; }
 .widget-copy-draft { white-space: pre-wrap; overflow-wrap: anywhere; }
 .widget-copy-draft:empty { display: none; }
 .widget-copy-content .clock-time { font-size: clamp(1.3rem, 15cqi, 5rem); }
+.desk-rotation-open { margin-bottom: 8px; }
+.desk-rotation-open::after { content: "↗"; margin-inline-start: 6px; }
+.zone[data-rotation-target] > .zh .go { min-width: 36px; font-size: 20px; }
+.desk-rotation-targets { grid-column: 1 / -1; min-width: 0; max-height: 14rem; overflow: auto; }
+.desk-rotation-targets .fld.check { flex-direction: row-reverse; justify-content: flex-end; align-items: center; }
+.desk-rotation-targets .fld.check input { width: auto; }
 .layout-display, #desk-widget-inspector {
   min-width: 0;
   border: 1px solid var(--line);

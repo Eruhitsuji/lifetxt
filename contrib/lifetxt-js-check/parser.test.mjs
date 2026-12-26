@@ -18,6 +18,14 @@ test('maps shared diagnostics to Python Core codes and categories', () => {
     assert.deepEqual(diagnosticContract({ code: 'missing-reference' }), {
         code: 'W215', category: 'reference',
     });
+    for (const [key, code] of [
+        ['parent', 'W217'], ['depends_on', 'W227'], ['duplicate_of', 'W228'],
+        ['replaced_by', 'W229'], ['follows', 'W230'], ['realizes', 'W231'],
+    ]) {
+        assert.deepEqual(diagnosticContract({ code: 'reference-cycle', key }), {
+            code, category: 'reference',
+        });
+    }
 });
 
 test('recognizes every Format 1 status and type', () => {
@@ -36,7 +44,7 @@ test('preserves Unicode, repeated and special keys, and body text', () => {
         'custom:"A B" custom:C __proto__:safe body:Start\n  | 続き\n|Last';
     const result = parse(text);
     assert.deepEqual(result.diagnostics, [
-        { severity: 'warning', code: 'indent-no-parent', line: 3 },
+        { severity: 'warning', code: 'indent-no-parent', line: 3, column: 3 },
         { severity: 'warning', code: 'custom-detail-key', line: 3, key: 'custom' },
         { severity: 'warning', code: 'detail-key-style', line: 3, key: '__proto__' },
         { severity: 'warning', code: 'custom-detail-key', line: 3, key: '__proto__' },
@@ -89,7 +97,10 @@ test('joins physical lines before parsing and attaches subsequent body lines', (
 test('reports malformed joins at the affected physical line', () => {
     const nextLineIsBody = parse('[ ] T title\\\n  |body\n[ ] T next');
     assert.deepEqual(nextLineIsBody.diagnostics, [
-        { severity: 'error', code: 'line-join-into-body', line: 2 },
+        {
+            severity: 'error', code: 'line-join-into-body', line: 2, column: 1,
+            span: { start: { line: 2, column: 1 }, end: { line: 2, column: 6 } },
+        },
     ]);
     assert.equal(nextLineIsBody.items[1].line, 3);
 
@@ -97,7 +108,10 @@ test('reports malformed joins at the affected physical line', () => {
         const text = '[ ] T title \\\n tag:a\\ ';
         const result = parse(text + ending);
         assert.deepEqual(result.diagnostics, [
-            { severity: 'error', code: 'dangling-line-join', line: 2 },
+            {
+                severity: 'error', code: 'dangling-line-join', line: 2, column: 6,
+                span: { start: { line: 2, column: 6 }, end: { line: 2, column: 7 } },
+            },
         ]);
         assert.equal(result.hasErrors, true);
         assert.equal(result.incomplete, false);
@@ -128,7 +142,7 @@ test('reports JSON errors and preserves the following details and items', () => 
     const result = parse('[ ] T title tag:json<<\n ["ok"]\n' +
         '>> options:json<< ["bad",] >> tag:after\n[ ] T next');
     assert.deepEqual(result.diagnostics, [
-        { severity: 'error', code: 'invalid-json-detail', line: 3 },
+        { severity: 'error', code: 'invalid-json-detail', line: 3, column: 12 },
     ]);
     assert.deepEqual(result.items[0].details, [['tag', ['ok', 'after']], ['options', []]]);
     assert.equal(result.items[1].line, 4);
@@ -173,8 +187,8 @@ test('warns if no parent can be inferred without falling back to a distant ances
     const result = parse('  [ ] T Orphan\n[ ] T Root id:root\n' +
         '  [ ] T WithoutId\n    [ ] T Grandchild\n  [ ] T Sibling');
     assert.deepEqual(result.diagnostics, [
-        { severity: 'warning', code: 'indent-no-parent', line: 1 },
-        { severity: 'warning', code: 'indent-parent-no-id', line: 4 },
+        { severity: 'warning', code: 'indent-no-parent', line: 1, column: 3 },
+        { severity: 'warning', code: 'indent-parent-no-id', line: 4, column: 5 },
     ]);
     assert.equal(result.hasErrors, false);
     assert.deepEqual(result.items[3].details, []);
@@ -541,8 +555,11 @@ test('keeps independent document boundaries while resolving shared references', 
         ['first', 1], ['first', 2], ['second', 2],
     ]);
     assert.deepEqual(result.diagnostics, [
-        { severity: 'error', code: 'orphan-body', source: 'second', line: 1 },
-        { severity: 'warning', code: 'indent-no-parent', source: 'second', line: 2 },
+        {
+            severity: 'error', code: 'orphan-body', source: 'second', line: 1, column: 1,
+            span: { start: { line: 1, column: 1 }, end: { line: 1, column: 9 } },
+        },
+        { severity: 'warning', code: 'indent-no-parent', source: 'second', line: 2, column: 3 },
         { severity: 'unsupported', code: 'unsupported-format', source: 'third', line: 1 },
     ]);
     assert.equal(result.hasErrors, true);

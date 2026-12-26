@@ -23142,6 +23142,65 @@ traceability:
         - life.txt JS checker CI passed on the latest PR head
       status: in_review
 
+    - requirement_id: req-js-checker-diagnostic-location-parity-v1
+      capability_id: cap-official-website
+      epic: https://github.com/Eruhitsuji/lifetxt/issues/2210
+      task_issue: https://github.com/Eruhitsuji/lifetxt/issues/2217
+      pull_request: https://github.com/Eruhitsuji/lifetxt/pull/2224
+      changed_files_or_scope:
+        - contrib/lifetxt-js-check/parser.mjs
+        - contrib/lifetxt-js-check/diagnostic-map.json
+        - contrib/lifetxt-js-check/diagnostic-map.mjs
+        - contrib/lifetxt-js-check/parser.test.mjs
+        - contrib/lifetxt-js-check/check_core.py
+        - tests/test_js_checker_site.py
+      tests_or_evidence:
+        - Node unit suite: 42 passed
+        - Core differential suite: 12 passed
+        - Diagnostic locations and representative message/hint JSON and SARIF match Core
+      status: in_review
+
+    - requirement_id: req-js-check-cli-output-parity-v1
+      capability_id: cap-official-website
+      epic: https://github.com/Eruhitsuji/lifetxt/issues/2210
+      task_issue: https://github.com/Eruhitsuji/lifetxt/issues/2218
+      pull_request: https://github.com/Eruhitsuji/lifetxt/pull/2224
+      changed_files_or_scope:
+        - contrib/lifetxt-js-check/check.mjs
+        - contrib/lifetxt-js-check/check_core.py
+        - contrib/lifetxt-js-check/README.md
+      tests_or_evidence:
+        - check_core.py test_cli_filters_formats_and_exit_codes_match_core
+      status: in_review
+
+    - requirement_id: req-js-check-io-resource-parity-v1
+      capability_id: cap-official-website
+      epic: https://github.com/Eruhitsuji/lifetxt/issues/2210
+      task_issue: https://github.com/Eruhitsuji/lifetxt/issues/2219
+      pull_request: https://github.com/Eruhitsuji/lifetxt/pull/2224
+      changed_files_or_scope:
+        - contrib/lifetxt-js-check/check.mjs
+        - contrib/lifetxt-js-check/attachments.mjs
+        - contrib/lifetxt-js-check/check_core.py
+      tests_or_evidence:
+        - check_core.py test_cli_stdin_and_resource_boundaries_match_core
+        - check_core.py attachment metadata and hash differential tests
+      status: in_review
+
+    - requirement_id: req-js-check-final-parity-evidence-v1
+      capability_id: cap-official-website
+      epic: https://github.com/Eruhitsuji/lifetxt/issues/2210
+      task_issue: https://github.com/Eruhitsuji/lifetxt/issues/2220
+      pull_request: https://github.com/Eruhitsuji/lifetxt/pull/2224
+      changed_files_or_scope:
+        - contrib/lifetxt-js-check/README.md
+        - contrib/lifetxt-js-check/check_core.py
+        - .ai/project/changes/js-checker-core-parity/**
+      tests_or_evidence:
+        - Python checker integration tests: 18 passed, 2 browser-dependent skipped
+        - Full required GitHub Actions CI run #4892 passed on PR head b9fc383
+      status: in_review
+
   gap_policy:
     missing_link_action: create_follow_up_issue_or_approved_exception
 

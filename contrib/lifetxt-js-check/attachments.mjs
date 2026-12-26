@@ -157,14 +157,14 @@ async function* attachmentProblems(value, key, source, verify, settings) {
     const problem = foreignDrive
         ? { code: 'attachment-missing' }
         : await inspectAttachment(resolved, key, digest, verify, settings);
-    if (problem) yield problem;
+    if (problem) yield { ...problem, attachmentPath: path, resolved };
     if (problem && problem.code !== 'attachment-missing' && problem.code !== 'attachment-hash-changed') return;
     for (const part of portabilityProblems(rawPath, path)) {
-        yield { code: 'attachment-nonportable', part };
+        yield { code: 'attachment-nonportable', part, attachmentPath: path };
     }
     if (problem?.code !== 'attachment-missing') {
         const part = await caseMismatch(resolved);
-        if (part !== undefined) yield { code: 'attachment-case-mismatch', part };
+        if (part !== undefined) yield { code: 'attachment-case-mismatch', part, attachmentPath: path };
     }
 }
 

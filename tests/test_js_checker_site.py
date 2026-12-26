@@ -229,7 +229,7 @@ class JSCheckerSiteTests(unittest.TestCase):
             expect(output).to_contain_text('ID "report"')
             text.fill("[ ] T A id:a depends_on:b blocks:b\n[ ] T B id:b")
             button.click()
-            expect(output).to_contain_text("W217")
+            expect(output).to_contain_text("W227")
             expect(output).to_contain_text("depends_on:")
             expect(output).to_contain_text('"a" → "b" → "a"')
             text.fill("[ ] T Old id:old on:2026-10-10\n"
@@ -353,7 +353,7 @@ class JSCheckerSiteTests(unittest.TestCase):
             expect(text).to_be_disabled()
             expect(status).to_be_empty()
             button.click()
-            expect(output).to_contain_text("W217")
+            expect(output).to_contain_text("W227")
             expect(output).to_contain_text("W213")
             expect(output).not_to_contain_text("W215")
             expect(output).to_contain_text('"work.txt" の2行目' if lang == "ja" else '"work.txt", line 2')

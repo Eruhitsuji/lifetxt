@@ -1,0 +1,35 @@
+schema_version: 1
+links:
+- requirement_id: req-js-checker-diagnostic-location-parity-v1
+  capability_id: cap-official-website
+  task_issue: https://github.com/Eruhitsuji/lifetxt/issues/2217
+  pull_request: https://github.com/Eruhitsuji/lifetxt/pull/2224
+  tests_or_evidence:
+  - contrib/lifetxt-js-check/parser.test.mjs
+  - contrib/lifetxt-js-check/check_core.py
+  status: in_review
+- requirement_id: req-js-check-cli-output-parity-v1
+  capability_id: cap-official-website
+  task_issue: https://github.com/Eruhitsuji/lifetxt/issues/2218
+  pull_request: https://github.com/Eruhitsuji/lifetxt/pull/2224
+  tests_or_evidence:
+  - check_core.py test_cli_filters_formats_and_exit_codes_match_core
+  status: in_review
+- requirement_id: req-js-check-io-resource-parity-v1
+  capability_id: cap-official-website
+  task_issue: https://github.com/Eruhitsuji/lifetxt/issues/2219
+  pull_request: https://github.com/Eruhitsuji/lifetxt/pull/2224
+  tests_or_evidence:
+  - check_core.py test_cli_stdin_and_resource_boundaries_match_core
+  - check_core.py attachment metadata and hash differential tests
+  status: in_review
+- requirement_id: req-js-check-final-parity-evidence-v1
+  capability_id: cap-official-website
+  task_issue: https://github.com/Eruhitsuji/lifetxt/issues/2220
+  pull_request: https://github.com/Eruhitsuji/lifetxt/pull/2224
+  tests_or_evidence:
+  - contrib/lifetxt-js-check/README.md compatibility inventory and limits
+  - Node unit and Python Core differential suites
+  status: in_review
+gaps:
+- Some less common Core diagnostic message/hint wording remains unverified; see the README's known differences.

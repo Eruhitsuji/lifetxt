@@ -534,3 +534,18 @@ review the associated merge policy. Never substitute `main` for a missing
 requested branch (or vice versa) without making the conflict visible.
 This section specializes project execution guidance; the common managed
 standards remain authoritative for non-overridable safety and review gates.
+
+## Traceability Record Files
+
+Keep historical requirement chains and exceptions in `.ai/project/TRACEABILITY.yml`
+for read compatibility. Record every new chain in its own file under
+`.ai/project/traceability/`; do not add new entries to the central file.
+
+- Use `<requirement-id>.yml` for one chain. Use
+  `exception-<issue-number>-<short-name>.yml` for one accepted exception.
+- Use the same `schema_version: 1` and `traceability:` wrapper as the
+  central file, with exactly one chain or exception per file.
+- Keep each record's issue, PR, evidence, and status linked to the work it
+  describes. Do not rewrite a different task's record.
+- The traceability gate reads both the legacy central file and these fragments,
+  so each parallel PR can add a unique path without editing a shared index.

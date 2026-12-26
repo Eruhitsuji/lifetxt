@@ -182,6 +182,64 @@ class ValidationTests(unittest.TestCase):
         invalid = {"update": {"repository": 12345}}
         self.assertTrue([e.message for e in validator.iter_errors(invalid)])
 
+    def test_config_schema_declares_display_settings(self):
+        try:
+            from jsonschema import Draft202012Validator
+        except ImportError:
+            self.skipTest("Draft 2020-12 jsonschema validation not available")
+        from lifetxt.safety_foundation import schema_bundle
+
+        validator = Draft202012Validator(schema_bundle()["config-v1.schema.json"])
+        valid = {
+            "web": {
+                "display": {
+                    "title": "Lobby",
+                    "elements": ["title", "clock", "tasks"],
+                    "refresh_seconds": 300,
+                    "task_limit": 5,
+                    "horizon_days": 7,
+                    "scroll_mode": "fit",
+                }
+            }
+        }
+        self.assertEqual([], [e.message for e in validator.iter_errors(valid)])
+        invalid = {
+            "web": {
+                "display": {
+                    "title": "x" * 81,
+                    "elements": ["untrusted"],
+                    "refresh_seconds": 1,
+                    "task_limit": 9,
+                    "horizon_days": 15,
+                    "scroll_mode": "hidden",
+                }
+            }
+        }
+        self.assertTrue([e.message for e in validator.iter_errors(invalid)])
+
+    def test_invalid_display_config_is_diagnosed(self):
+        self.assertIn(
+            "C012",
+            self.codes({"web": {"display": {"refresh_seconds": 1}}}),
+        )
+        self.assertNotIn(
+            "C012",
+            self.codes({"web": {"display": {"scroll_mode": "fit"}}}),
+        )
+
+    def test_registry_describes_display_settings(self):
+        for dotted, expected_type, expected_default in (
+            ("web.display.title", "string", ""),
+            ("web.display.refresh_seconds", "integer", 300),
+            ("web.display.task_limit", "integer", 5),
+            ("web.display.horizon_days", "integer", 7),
+            ("web.display.scroll_mode", "string", "auto"),
+        ):
+            entry = explain_key(dotted)
+            self.assertIsNotNone(entry, dotted)
+            self.assertEqual(expected_type, entry["type"], dotted)
+            self.assertEqual(expected_default, entry["default"], dotted)
+
 
 class WriterTests(unittest.TestCase):
     def setUp(self):

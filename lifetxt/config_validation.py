@@ -290,6 +290,18 @@ def validate_config(config, use_jsonschema=True):
                 path,
             )
         )
+    from .display_settings import invalid_display_paths
+
+    for path in invalid_display_paths(config):
+        rows.append(
+            diagnostic(
+                "error",
+                "C012",
+                "Invalid lightweight display configuration.",
+                "Check web.display elements, title, bounds, and scroll_mode.",
+                path,
+            )
+        )
     review_section = (
         config.get("personal_context") if isinstance(config, dict) else None
     )

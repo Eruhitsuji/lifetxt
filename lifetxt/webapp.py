@@ -1,4 +1,5 @@
 import contextlib
+import json
 from html import escape as html_escape
 import os
 import sys
@@ -467,12 +468,23 @@ def create_app(paths=None, writable_path=None, config=None, read_only=False):
 
     @app.get("/display", response_class=HTMLResponse)
     def display_page(request: Request):
+        from .display_settings import resolve_display_settings
+
         requested = request.query_params.get("lang", "").lower()
         web = config_section(app.state.config, "web")
         language = (
             "ja" if (requested or _configured_web_language(web)) == "ja" else "en"
         )
-        page = DISPLAY_PAGE.replace('<html lang="en">', f'<html lang="{language}">', 1)
+        try:
+            settings = resolve_display_settings(app.state.config, request.query_params)
+        except (TypeError, ValueError, OverflowError):
+            raise HTTPException(status_code=400, detail="Invalid display settings.")
+        settings_json = json.dumps(
+            settings, ensure_ascii=False, separators=(",", ":")
+        ).replace("<", "\\u003c").replace(">", "\\u003e")
+        page = DISPLAY_PAGE.replace(
+            "__LIFETXT_DISPLAY_SETTINGS__", settings_json, 1
+        ).replace('<html lang="en">', f'<html lang="{language}">', 1)
         return HTMLResponse(
             content=_with_web_session_ui(page),
             headers={"Cache-Control": "no-store"},
@@ -2444,26 +2456,32 @@ def create_app(paths=None, writable_path=None, config=None, read_only=False):
 
     @app.get("/api/display/v1/snapshot")
     def get_display_snapshot(
+        request: Request,
         area=Query(None, max_length=256),
         saved_view=Query(None, max_length=256),
-        limit=5,
-        horizon=7,
+        limit=None,
+        horizon=None,
     ):
         """Return a bounded read-only projection for always-on display clients."""
         from .display_snapshot import build_display_snapshot
+        from .display_settings import resolve_display_settings
         from .read_scope import resolve_read_scope
         from .timezone_policy import current_timezone_name, now as timezone_now
 
         try:
-            task_limit = int(limit)
-            horizon_days = int(horizon)
-            if not 1 <= task_limit <= 8 or not 1 <= horizon_days <= 14:
-                raise ValueError
-        except (TypeError, ValueError):
+            options = {
+                key: request.query_params[key]
+                for key in ("limit", "horizon")
+                if key in request.query_params
+            }
+            settings = resolve_display_settings(app.state.config, options)
+            task_limit = settings["task_limit"]
+            horizon_days = settings["horizon_days"]
+        except (TypeError, ValueError, OverflowError):
             return JSONResponse(
                 {
                     "error": "INVALID_DISPLAY_REQUEST",
-                    "message": "Invalid display bounds.",
+                    "message": "Invalid display settings.",
                 },
                 status_code=400,
                 headers={"Cache-Control": "no-store"},

@@ -87,6 +87,7 @@ capabilities:
     owner: Eruhitsuji
     source_requirements:
       - req-web-lightweight-display-v1
+      - req-web-display-settings-v1
       - req-desk-widget-rotation
       - req-desk-rotation-unplaced-targets
       - req-desk-rotation-controls
@@ -107,12 +108,14 @@ capabilities:
       - lifetxt/desk_app_manifest.json
       - lifetxt/display_snapshot.py
       - lifetxt/display_page.py
+      - lifetxt/display_settings.py
+      - lifetxt/schema_extensions_v5.py
       - lifetxt/webapp.py
       - lifetxt/web_collaboration.py
     public_interfaces:
       - GET /desk (optional versioned layout query parameter)
       - GET /desk.webmanifest
-      - GET /display (small read-only browser client)
+      - GET /display (small read-only browser client with validated URL and server config options)
       - GET /api/display/v1/snapshot (bounded read-only display projection)
     tests_or_evidence:
       - tests/test_web_desk.py
@@ -120,7 +123,9 @@ capabilities:
       - tests/test_web_desk_layout_browser.py
       - tests/test_web_desk_design_collection.py
       - tests/test_web_display.py
+      - tests/test_display_settings.py
     related_issues:
+      - https://github.com/Eruhitsuji/lifetxt/issues/2250
       - https://github.com/Eruhitsuji/lifetxt/issues/2243
       - https://github.com/Eruhitsuji/lifetxt/issues/2245
       - https://github.com/Eruhitsuji/lifetxt/issues/2247
@@ -139,11 +144,12 @@ capabilities:
       - https://github.com/Eruhitsuji/lifetxt/issues/1806
       - https://github.com/Eruhitsuji/lifetxt/issues/1821
     related_pull_requests:
+      - https://github.com/Eruhitsuji/lifetxt/pull/2250
       - https://github.com/Eruhitsuji/lifetxt/pull/1845
       - https://github.com/Eruhitsuji/lifetxt/pull/1826
       - https://github.com/Eruhitsuji/lifetxt/pull/1824
-    reuse_policy: Reuse command-center, agenda, items and capture APIs and the Planner revision contract; no new API or mutation path.
-    notes: Display sizes 240px to 4K and an opt-in e-paper/low-power profile (?profile=eink). Today/7-day/month calendar, detail editing, completion time, Quick/todo.txt capture and theme toggle. Status uses the existing /api/status contract. The normal layout is stored in browser localStorage. A versioned layout in the URL overrides presentation without updating the saved layout. Resizing, optional information blocks and clock settings reuse existing read APIs. Clock settings stay browser-local. Short URL parameters (widgets/cols/refresh/display with built-in eink-small, wall-large, clock-only) choose IoT layouts without being saved; server-config-defined display presets are not implemented. The self-contained /display client consumes a bounded v1 snapshot every five minutes and updates its clock locally. Browser kiosk compatibility follows the installed browser's device requirements; Raspberry Pi Zero 2 W is not verified and may need a non-browser API client. No service worker or offline queue.
+    reuse_policy: Reuse command-center, agenda, items and capture APIs and existing revision contracts. Lightweight Display adds a separate bounded read-only snapshot API and no mutation path.
+    notes: Display sizes 240px to 4K and an opt-in e-paper/low-power profile (?profile=eink). Today/7-day/month calendar, detail editing, completion time, Quick/todo.txt capture and theme toggle. Status uses the existing /api/status contract. The normal layout is stored in browser localStorage. A versioned layout in the URL overrides presentation without updating the saved layout. Resizing, optional information blocks and clock settings reuse existing read APIs. Clock settings stay browser-local. Short URL parameters (widgets/cols/refresh/display with built-in eink-small, wall-large, clock-only) choose IoT layouts without being saved; server-config-defined display presets are not implemented. The self-contained /display client consumes a bounded v1 snapshot, updates its clock locally, and supports configured/request-only element visibility, title, refresh, task and horizon bounds, and auto or no-scroll fit mode. Browser kiosk compatibility follows the installed browser's device requirements; Raspberry Pi Zero 2 W is not verified and may need a non-browser API client. No service worker or offline queue.
 
   - id: cap-web-bulk-done-date
     name: Explicit bulk task completion date

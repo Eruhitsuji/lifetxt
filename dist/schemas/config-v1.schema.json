@@ -793,6 +793,68 @@
           },
           "type": "array"
         },
+        "display": {
+          "additionalProperties": true,
+          "properties": {
+            "elements": {
+              "default": [
+                "title",
+                "clock",
+                "date",
+                "next_event",
+                "statuses",
+                "tasks",
+                "updated"
+              ],
+              "items": {
+                "enum": [
+                  "title",
+                  "clock",
+                  "date",
+                  "next_event",
+                  "statuses",
+                  "tasks",
+                  "updated"
+                ],
+                "type": "string"
+              },
+              "type": "array",
+              "uniqueItems": true
+            },
+            "horizon_days": {
+              "default": 7,
+              "maximum": 14,
+              "minimum": 1,
+              "type": "integer"
+            },
+            "refresh_seconds": {
+              "default": 300,
+              "maximum": 86400,
+              "minimum": 30,
+              "type": "integer"
+            },
+            "scroll_mode": {
+              "default": "auto",
+              "enum": [
+                "auto",
+                "fit"
+              ],
+              "type": "string"
+            },
+            "task_limit": {
+              "default": 5,
+              "maximum": 8,
+              "minimum": 1,
+              "type": "integer"
+            },
+            "title": {
+              "default": "",
+              "maxLength": 80,
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
         "top_clock": {
           "additionalProperties": true,
           "properties": {

@@ -177,6 +177,30 @@ def config_template():
             ("port", 8000),
             ("display_refresh", 60),
             (
+                "display",
+                OrderedDict(
+                    [
+                        ("title", ""),
+                        (
+                            "elements",
+                            [
+                                "title",
+                                "clock",
+                                "date",
+                                "next_event",
+                                "statuses",
+                                "tasks",
+                                "updated",
+                            ],
+                        ),
+                        ("refresh_seconds", 300),
+                        ("task_limit", 5),
+                        ("horizon_days", 7),
+                        ("scroll_mode", "auto"),
+                    ]
+                ),
+            ),
+            (
                 "top_clock",
                 OrderedDict(
                     [

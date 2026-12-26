@@ -306,6 +306,65 @@ def schema_bundle_v5():
                                     "type": "array",
                                     "items": {"type": "string", "minLength": 1},
                                 },
+                                "display": {
+                                    "type": "object",
+                                    "additionalProperties": True,
+                                    "properties": {
+                                        "title": {
+                                            "type": "string",
+                                            "maxLength": 80,
+                                            "default": "",
+                                        },
+                                        "elements": {
+                                            "type": "array",
+                                            "uniqueItems": True,
+                                            "default": [
+                                                "title",
+                                                "clock",
+                                                "date",
+                                                "next_event",
+                                                "statuses",
+                                                "tasks",
+                                                "updated",
+                                            ],
+                                            "items": {
+                                                "type": "string",
+                                                "enum": [
+                                                    "title",
+                                                    "clock",
+                                                    "date",
+                                                    "next_event",
+                                                    "statuses",
+                                                    "tasks",
+                                                    "updated",
+                                                ],
+                                            },
+                                        },
+                                        "refresh_seconds": {
+                                            "type": "integer",
+                                            "minimum": 30,
+                                            "maximum": 86400,
+                                            "default": 300,
+                                        },
+                                        "task_limit": {
+                                            "type": "integer",
+                                            "minimum": 1,
+                                            "maximum": 8,
+                                            "default": 5,
+                                        },
+                                        "horizon_days": {
+                                            "type": "integer",
+                                            "minimum": 1,
+                                            "maximum": 14,
+                                            "default": 7,
+                                        },
+                                        "scroll_mode": {
+                                            "type": "string",
+                                            "enum": ["auto", "fit"],
+                                            "default": "auto",
+                                        },
+                                    },
+                                },
                                 "top_clock": {
                                     "type": "object",
                                     "additionalProperties": True,

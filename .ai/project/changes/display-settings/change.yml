@@ -1,0 +1,49 @@
+schema_version: 1
+change:
+  id: display-settings
+  title: Configurable lightweight display layout and viewport fit
+  status: in_review
+  change_type: Feature
+  assurance_level: High
+  owner: Eruhitsuji
+  accountable_owner: Eruhitsuji
+  related_issue: https://github.com/Eruhitsuji/lifetxt/issues/2250
+  related_pull_request: https://github.com/Eruhitsuji/lifetxt/pull/2250
+  size: M
+  complexity: 6/10
+  base_commit: 00c69416b12acbd629eaad0950e498e6caa06425
+scope:
+  write_scope:
+    - lifetxt/display_settings.py
+    - lifetxt/display_page.py
+    - lifetxt/webapp.py
+    - lifetxt/config.py
+    - lifetxt/config_registry.py
+    - lifetxt/config_validation.py
+    - lifetxt/schema_extensions_v5.py
+    - tests/test_display_settings.py
+    - tests/test_web_display.py
+    - tests/test_config_validation.py
+    - docs/en/web.md
+    - docs/ja/web.md
+    - .ai/project/CAPABILITIES.yml
+    - .ai/project/traceability/req-web-display-settings-v1.yml
+    - .ai/project/changes/display-settings/**
+  forbidden_scope:
+    - .ai/managed/**
+    - Existing general-purpose Desk behavior
+    - Authentication redesign or bypass
+    - Data/schema migration, dependency addition, release, or deployment
+    - Claiming Raspberry Pi Zero 2 W browser compatibility
+  shared_files:
+    - lifetxt/webapp.py
+    - lifetxt/config_registry.py
+    - docs/en/web.md
+    - docs/ja/web.md
+    - .ai/project/CAPABILITIES.yml
+  integrator: Eruhitsuji
+  integration_order: Based on main at 00c69416b12acbd629eaad0950e498e6caa06425; the PR remains a single focused change
+  rollback: Revert this additive PR; defaults preserve current /display behavior and no persistent data is written
+human_approvals_required:
+  - Independent final-head implementation, security, and constrained-display review
+  - Independent integration review and High assurance acceptance/merge

@@ -102,6 +102,22 @@ class DisplayApiTests(unittest.TestCase):
             self.assertEqual(200, authorized.status_code)
             self.assertNotIn("Private", unauthorized.text)
 
+    def test_snapshot_route_uses_configured_defaults_and_accepts_url_overrides(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory, "life.txt")
+            path.write_text('[ ] T "One"\n[ ] T "Two"\n', encoding="utf-8")
+            client = self._client(
+                path, {"web": {"display": {"task_limit": 1, "horizon_days": 2}}}
+            )
+
+            configured = client.get("/api/display/v1/snapshot")
+            overridden = client.get("/api/display/v1/snapshot?limit=2&horizon=3")
+
+            self.assertEqual(200, configured.status_code)
+            self.assertEqual(1, len(configured.json()["tasks"]))
+            self.assertEqual(200, overridden.status_code)
+            self.assertEqual(2, len(overridden.json()["tasks"]))
+
     def test_invalid_scope_and_input_diagnostics_do_not_disclose_private_details(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory, "private-workspace-name.txt")
@@ -131,6 +147,27 @@ class DisplayApiTests(unittest.TestCase):
             self.assertNotIn("web_desk.js", response.text)
             self.assertNotIn("web_desk.css", response.text)
             self.assertNotIn("/assets/", response.text)
+
+    def test_display_page_injects_bounded_url_overrides_and_fit_mode(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory, "life.txt")
+            path.write_text("", encoding="utf-8")
+            response = self._client(path).get(
+                "/display?show=title,tasks&title=%3Cscript%3E&refresh=120&limit=2&horizon=3&scroll=fit"
+            )
+
+            self.assertEqual(200, response.status_code)
+            self.assertIn('"elements":["title","tasks"]', response.text)
+            self.assertIn('"refresh_seconds":120', response.text)
+            self.assertIn('"task_limit":2', response.text)
+            self.assertIn('"horizon_days":3', response.text)
+            self.assertIn('"scroll_mode":"fit"', response.text)
+            self.assertIn("body[data-scroll-mode=\"fit\"]", response.text)
+            self.assertIn("\\u003cscript\\u003e", response.text)
+            self.assertEqual(1, response.text.count("<script>"))
+
+            invalid = self._client(path).get("/display?show=untrusted")
+            self.assertEqual(400, invalid.status_code)
 
 
 class DisplayBrowserTests(unittest.TestCase):

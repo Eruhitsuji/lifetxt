@@ -1,0 +1,15 @@
+schema_version: 1
+requirements:
+  - id: req-web-display-settings-v1
+    kind: ADDED
+    owner: Eruhitsuji
+    statement: Allow the lightweight always-on display page to be configured by server JSON defaults and safe, request-only URL overrides, including a no-page-scroll fit mode.
+    acceptance_criteria:
+      - Default values preserve the existing page: all current elements visible, 300-second refresh, five task rows, seven-day event horizon, and automatic page scrolling.
+      - web.display configuration supports an optional plain-text title, an allowlisted element list, bounded refresh_seconds, task_limit, horizon_days, and scroll_mode.
+      - URL show, title, refresh, limit, horizon, and scroll options override only that request; omitted options use configured defaults.
+      - The page passes effective limit and horizon to the bounded snapshot API while preserving area and saved_view behavior.
+      - Fit mode prevents page scrolling, compacts layout to the viewport, and safely clips/ellipsizes overflow; auto mode retains normal scrolling.
+      - Invalid options are rejected with a safe 4xx response; HTML content remains text-only and existing authentication remains in force.
+      - English and Japanese docs include configuration, URL examples, precedence, constraints, and fit-mode limitations.
+      - Targeted tests, static checks, and CI cover configuration, URL overrides, API forwarding, visibility, and existing scope/auth behavior.

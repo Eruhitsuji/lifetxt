@@ -20,6 +20,7 @@ class CiWorkflowResponsibilityTests(unittest.TestCase):
     def setUpClass(cls):
         cls.workflow = _load(CI_PATH)
         cls.jobs = cls.workflow["jobs"]
+        cls.retry_workflow = _load(RETRY_MACOS_PATH)
         with open(CI_PATH, encoding="utf-8") as handle:
             cls.text = handle.read()
 

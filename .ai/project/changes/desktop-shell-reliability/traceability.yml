@@ -6,7 +6,9 @@ links:
     epic: https://github.com/Eruhitsuji/lifetxt/issues/2005
     task_issue: https://github.com/Eruhitsuji/lifetxt/issues/2240
     pull_request: https://github.com/Eruhitsuji/lifetxt/pull/2241
-    tests_or_evidence: []
+    tests_or_evidence:
+      - Desktop security tests passed on Windows, macOS, and Linux.
+      - Node syntax check, project traceability test, and YAML parsing passed.
     release_or_deployment: null
     status: in_review
   - requirement_id: req-desktop-remote-server-preflight
@@ -14,7 +16,9 @@ links:
     epic: https://github.com/Eruhitsuji/lifetxt/issues/2005
     task_issue: https://github.com/Eruhitsuji/lifetxt/issues/2240
     pull_request: https://github.com/Eruhitsuji/lifetxt/pull/2241
-    tests_or_evidence: []
+    tests_or_evidence:
+      - Desktop security tests passed on Windows, macOS, and Linux.
+      - Rust preflight tests cover path-prefix and health-response acceptance/rejection.
     release_or_deployment: null
     status: in_review
 

@@ -859,10 +859,9 @@ class DeskLayoutBrowserTests(unittest.TestCase):
             # Interactive controls in the projection proxy to the live widget.
             layout["widgetOptions"]["rotation"]["targets"] = ["virtual-capture"]
             page.goto(url + "&layout=" + quote(json.dumps(layout)))
-            panel.get_by_role("button", name="Expand quick input").click()
-            expect(page.locator("#capture-dialog")).to_be_visible()
-            page.locator("#capture-dialog-close").click()
+            expect(panel.get_by_role("button", name="Expand quick input")).to_be_disabled()
             panel.locator("textarea").click()
+            expect(page.locator("#desk-expanded-dialog #capture-zone")).to_be_visible()
             expect(page.locator("#desk-expanded-dialog #capture-text")).to_be_focused()
         finally:
             page.close()

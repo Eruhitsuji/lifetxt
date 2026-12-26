@@ -813,6 +813,18 @@ class DeskLayoutBrowserTests(unittest.TestCase):
             page.goto(url + "&layout=" + quote(json.dumps(layout)))
             expect(current).to_have_text("Clock")
             expect(panel.get_by_role("button", name="Next widget")).to_be_disabled()
+
+            # Virtual targets let an unplaced type rotate without adding a tile.
+            layout["widgetOptions"]["rotation"]["targets"] = ["virtual-search", "virtual-timer"]
+            page.goto(url + "&layout=" + quote(json.dumps(layout)))
+            expect(current).to_contain_text("additional")
+            expect(panel.locator(".widget-copy-content")).to_be_visible()
+            page.locator("#rotation-zone").get_by_role("button", name="Next widget").click()
+            expect(current).to_contain_text("Timer")
+            page.locator("#layout-open").click()
+            key("rotation").click()
+            expect(key("rotation-target-virtual-search")).to_be_checked()
+            expect(key("rotation-target-virtual-timer")).to_be_checked()
         finally:
             page.close()
 

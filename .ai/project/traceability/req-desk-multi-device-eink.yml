@@ -1,0 +1,17 @@
+schema_version: 1
+
+traceability:
+  chains:
+    - requirement_id: req-desk-multi-device-eink
+      capability_id: cap-web-desk
+      task_issue: https://github.com/Eruhitsuji/lifetxt/issues/2236
+      pull_request: https://github.com/Eruhitsuji/lifetxt/pull/2237
+      changed_files_or_scope:
+        - lifetxt/web_desk.css
+        - lifetxt/web_desk.js
+        - tests/test_web_desk_display_profiles_browser.py
+        - docs/en/web.md
+        - docs/ja/web.md
+      tests_or_evidence:
+        - tests/test_web_desk_display_profiles_browser.py (7 viewports x 2 profiles)
+      status: in_review

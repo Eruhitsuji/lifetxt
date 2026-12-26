@@ -34,6 +34,22 @@
   };
   const $ = id => document.getElementById(id);
   const params = new URLSearchParams(location.search);
+  // Low-power / e-paper profile (#2236): ?profile=eink|standard, a saved choice,
+  // or a monochrome / slow-refresh display. Presentation and timers only.
+  const einkProfile = (() => {
+    let saved = null;
+    try { saved = localStorage.getItem("desk-profile"); } catch (_) {}
+    const asked = params.get("profile") || saved;
+    let on = asked === "eink";
+    if (!asked) {
+      try { on = matchMedia("(monochrome)").matches || matchMedia("(update: slow)").matches; } catch (_) {}
+    }
+    if (params.get("profile") === "eink" || params.get("profile") === "standard") {
+      try { localStorage.setItem("desk-profile", params.get("profile")); } catch (_) {}
+    }
+    document.documentElement.dataset.profile = on ? "eink" : "standard";
+    return on;
+  })();
   const lang = document.documentElement.lang === "ja" ? "ja" : "en";
   const t = copy[lang];
   const widgetCopy = {
@@ -2247,7 +2263,7 @@
     try { alerted = new Set(JSON.parse(sessionStorage.getItem(alertSeenKey)) || []); } catch (_) {}
     // Browsers allow sound only after the page has been used.
     document.addEventListener("pointerdown", () => prepareSound([...elapsedWidgets.values()].some(widget => widget.soundArmed())));
-    setInterval(checkAlerts, 5000);
+    setInterval(checkAlerts, einkProfile ? 30000 : 5000);
   }
 
   function initDeskViewport() {
@@ -5382,8 +5398,9 @@
   }
   function scheduleRefresh() {
     clearInterval(refreshTimer);
+    const every = einkProfile && refreshMs ? Math.max(refreshMs, 300000) : refreshMs;
     refreshTimer = refreshMs && document.visibilityState === "visible"
-      ? setInterval(refreshDesk, refreshMs) : null;
+      ? setInterval(refreshDesk, every) : null;
   }
   function initRefresh() {
     const interval = $("desk-refresh-interval"), button = $("desk-refresh");
@@ -5408,7 +5425,7 @@
     clearInterval(tickTimer);
     if (document.visibilityState === "visible") {
       tick();
-      tickTimer = setInterval(tick, 1000);
+      tickTimer = setInterval(tick, einkProfile ? 60000 : 1000);
     }
     scheduleRefresh();
   }

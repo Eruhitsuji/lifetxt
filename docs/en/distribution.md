@@ -602,9 +602,9 @@ device. A launch with `--server-url` opens the supplied URL.
 
 Use **Open Capture** in the tray or Desktop menu to navigate the main window to Capture.
 
-Closing the main window asks whether to keep running in the tray, quit
-completely, or cancel. The tray choice requires the enabled setting and an
-available system tray. **Quit lifetxt** asks for confirmation.
+Closing the main window opens a clear confirmation dialog to keep running in
+the tray, quit completely, or cancel. The tray choice requires the enabled
+setting and an available system tray. **Quit lifetxt** asks for confirmation.
 **Quick add** opens a separate Capture window. **Kiosk display** opens the
 current connection's Web Kiosk in a maximized window. Close
 that window to leave Kiosk. **Always on Top** controls window pinning and
@@ -615,6 +615,11 @@ notifications, and saved server connections. **Updates → Check for updates**
 compares the installed version with the latest official release. Use
 **Open official downloads** to select the matching installer. Settings
 are stored outside the installation directory.
+
+Connect, Reconnect, saved startup profiles, and `--server-url` first check
+that `/api/health` returns `ok: true` before opening a remote window. The
+check keeps deployment prefixes such as `/life/`; an invalid or unreachable
+address is not opened.
 
 Open **Desktop → Notification settings…**, enable automatic desktop
 notifications, and save. **Send test** checks OS delivery, **Check notification

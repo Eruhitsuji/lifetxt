@@ -87,6 +87,7 @@ capabilities:
     owner: Eruhitsuji
     source_requirements:
       - req-web-lightweight-display-v1
+      - req-desk-widget-rotation
       - req-web-desk-capture-dialog
       - req-web-desk-flexible-alerts
       - req-web-desk-presence-and-refresh
@@ -114,9 +115,11 @@ capabilities:
     tests_or_evidence:
       - tests/test_web_desk.py
       - tests/test_web_desk_display_profiles_browser.py
+      - tests/test_web_desk_layout_browser.py
       - tests/test_web_display.py
     related_issues:
       - https://github.com/Eruhitsuji/lifetxt/issues/2243
+      - https://github.com/Eruhitsuji/lifetxt/issues/2245
       - https://github.com/Eruhitsuji/lifetxt/issues/1841
       - https://github.com/Eruhitsuji/lifetxt/issues/1842
       - https://github.com/Eruhitsuji/lifetxt/issues/1843

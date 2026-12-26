@@ -1,0 +1,40 @@
+schema_version: 1
+
+traceability:
+  chains:
+    - requirement_id: req-desk-widget-rotation
+      capability_id: cap-web-desk
+      epic: https://github.com/Eruhitsuji/lifetxt/issues/1829
+      task_issue: https://github.com/Eruhitsuji/lifetxt/issues/2245
+      pull_request: https://github.com/Eruhitsuji/lifetxt/pull/2246
+      status: in_review
+      task_contract:
+        owner: Eruhitsuji
+        executor: Codex
+        branch: feature/desk-rotator-widget
+        phase: implementation
+        method: adaptive-default / W-model
+        assurance: Standard / Feature
+        size: S
+        complexity_score: 3
+        reuse: Extend Desk widget options, copy rendering and existing layout serialization.
+        scope: One browser-local display widget with independent copies. Server APIs, record formats and writes are outside scope.
+        dependencies: Existing Desk layout and design support on main.
+        review: Check both languages, keyboard access, timer cleanup, legacy layouts and copy independence.
+        security: Validate imported target IDs against the layout and use text for labels. Keep projected controls inert.
+        integration: Eruhitsuji integrates after #2244. Check shared Desk files for conflicts. Revert the feature PR to roll back.
+        approvals: Independent review and human merge approval.
+      changed_files_or_scope:
+        - lifetxt/web_desk.js
+        - lifetxt/web_desk.html
+        - lifetxt/web_desk.css
+        - tests/test_web_desk_layout_browser.py
+        - docs/en/web.md
+        - docs/ja/web.md
+        - .ai/project/CAPABILITIES.yml
+        - .ai/project/traceability/req-desk-widget-rotation.yml
+      tests_or_evidence:
+        - python -X utf8 -m unittest tests.test_web_desk_layout_browser tests.test_web_desk_alerts.DeskAlertBrowserTests tests.test_web_desk_display_profiles_browser (3 passed on Chromium)
+        - DeskLayoutBrowserTests.check_rotation (catalog, copies, interval limits, pause, manual navigation, hidden and missing targets, layout round trips)
+        - python -X utf8 -m unittest tests.test_web_desk tests.test_web_desk_design_collection tests.test_web_desk_capture_dialog tests.test_web_desk_display_url tests.test_web_desk_pending tests.test_web_desk_clock_display tests.test_web_desk_alerts tests.test_traceability_gate (72 passed, alert browser test rerun above)
+        - node --check lifetxt/web_desk.js, ruff check lifetxt tests scripts and git diff --check passed

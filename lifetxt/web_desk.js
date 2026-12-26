@@ -580,6 +580,16 @@
   });
   t.blockNames.postitem = t.postItemWidget;
   Object.assign(t, lang === "ja" ? {
+    rotation: "ローテーション", rotationTargets: "切替対象", rotationSeconds: "切替間隔（秒）",
+    rotationEmpty: "設定で切替対象のウィジェットを選んでください。",
+    rotationPrevious: "前のウィジェットへ", rotationNext: "次のウィジェットへ"
+  } : {
+    rotation: "Rotation", rotationTargets: "Widgets to rotate", rotationSeconds: "Interval (seconds)",
+    rotationEmpty: "Choose widgets to rotate in settings.",
+    rotationPrevious: "Previous widget", rotationNext: "Next widget"
+  });
+  t.blockNames.rotation = t.rotation;
+  Object.assign(t, lang === "ja" ? {
     widgetCustomization: "個別設定", widgetDisplayName: "表示名", widgetAccent: "アクセント色",
     widgetSurface: "背景", widgetSurfaces: ["フラット", "浮き上がり", "枠線"],
     widgetRadius: "角丸", widgetRadii: ["直角", "小さめ", "大きめ"],
@@ -1719,6 +1729,7 @@
   function setShareView(on) {
     if (on) for (const dialog of document.querySelectorAll("dialog[open]")) dialog.close();
     $("desk").toggleAttribute("data-private", on);
+    syncRotations();
     if (on) clearUndo();
     renderAlerts();
     $("desk-privacy").textContent = on ? t.privacyExit : t.privacy;
@@ -5456,7 +5467,7 @@
   const INFORMATION = [...RECORD_WIDGET_NAMES, "gameprogress", "gamequests", "gameweekly", "gameskills", "gamegoals", "habits", "messages", "deadlines", "summary", "inbox", "review", "statistics", "nextaction", "todayflow", "freeband", "mood", "matrix", "balance", "focushistory", "lifecalendar", "relations", "activity"];
   const SAVED_SEARCH_SLOTS = ["search1", "search2", "search3"];
   const DATE_CARD_TYPES = ["period", "datecountdown"];
-  const WIDGETS = [...DATE_CARD_TYPES, "commands", "search", "attention", "scratch", "postitem", "focuswork", "bookmarks", "timer", ...SAVED_SEARCH_SLOTS];
+  const WIDGETS = [...DATE_CARD_TYPES, "commands", "search", "attention", "scratch", "postitem", "focuswork", "bookmarks", "timer", "rotation", ...SAVED_SEARCH_SLOTS];
   const EXTRAS = [...INFORMATION, ...WIDGETS];
   // Widgets whose rows can be shown as a list (default) or as visual cards.
   const VIEW_TYPES = ["tasks", "search", ...SAVED_SEARCH_SLOTS], VIEW_MODES = ["cards", "board"], CARD_TYPES = ["attention", "bookmarks"];
@@ -5675,7 +5686,8 @@
     const text = value.trim();
     return text.length <= WIDGET_TITLE_LIMIT && !/[\x00-\x1f\x7f]/.test(text) ? text : "";
   }
-  function readWidgetOptions(value, name) {
+  const rotationInterval = seconds => Number.isFinite(seconds) ? clamp(seconds, 5, 300) : 30;
+  function readWidgetOptions(value, name, names) {
     const options = {};
     const title = readWidgetTitle(value?.title);
     if (title) options.title = title;
@@ -5690,13 +5702,19 @@
     if (widgetType(name) === "postitem" && POST_ITEM_KINDS.includes(value?.postType) && value.postType !== "T") {
       options.postType = value.postType;
     }
+    if (widgetType(name) === "rotation" && (value?.targets || value?.seconds !== undefined)) {
+      const targets = Array.isArray(value?.targets) ? new Set(value.targets) : new Set();
+      options.targets = names.filter(id => widgetType(id) !== "rotation" && targets.has(id));
+      options.seconds = rotationInterval(value?.seconds);
+    }
     return Object.keys(options).length ? options : null;
   }
   function readLayout(saved) {
     const v = addMissing(saved);
     if (!validLayout(v)) return null;
     const number = (n, low, high) => Number.isFinite(n) ? clamp(n, low, high) : null;
-    const entries = (o, read) => Object.fromEntries(v.cols.flat().map(b => [b, read(o?.[b], b)]).filter(e => e[1] !== null));
+    const names = v.cols.flat();
+    const entries = (o, read) => Object.fromEntries(names.map(b => [b, read(o?.[b], b)]).filter(e => e[1] !== null));
     return copyLayout({...v, free: v.free && typeof v.free === "object" ? entries(v.free, readFreePosition) : null, split: v.cols.length === 2 ? number(v.split, MIN_SPLIT, MAX_SPLIT) : null,
       heights: entries(v.heights, (n, name) => number(n, minHeight(name), MAX_HEIGHT)),
       fonts: entries(v.fonts, f => BLOCK_FONTS.includes(f) ? f : null),
@@ -5714,7 +5732,7 @@
       heightGrowth: entries(v.heightGrowth, value => value === "fill" || value === "none" ? value : null),
       summaryRows: entries(v.summaryRows, n => Number.isInteger(n) && n >= 1 && n <= 5 ? n : null),
       views: entries(v.views, (mode, name) => viewModesFor(widgetType(name)).includes(mode) ? mode : null),
-      widgetOptions: entries(v.widgetOptions, readWidgetOptions),
+      widgetOptions: entries(v.widgetOptions, (value, name) => readWidgetOptions(value, name, names)),
       spans: entries(v.spans, (n, name) => {
         const start = v.cols.findIndex(col => col.includes(name));
         const size = number(n, 1, v.cols.length - start);
@@ -5954,6 +5972,51 @@
       }
     }
   }
+  // Copies and rotations share the same display-only projection of live content.
+  function renderWidgetProjection(source, snapshot, projection) {
+    const fields = source.querySelectorAll("textarea");
+    snapshot.querySelectorAll("textarea").forEach((field, index) => {
+      const text = document.createElement("p");
+      text.className = "widget-copy-draft";
+      text.textContent = fields[index].value;
+      field.replaceWith(text);
+    });
+    snapshot.querySelectorAll("input, select, textarea, [hidden], .zh, .desk-custom-widget-heading, .desk-date-controls, .desk-panel-refresh, .desk-widget-actions, .habit-actions, .desk-widget-summary, .desk-folded-widget, .desk-collapse-widget, #desk-pomo-settings")
+      .forEach(node => node.remove());
+    for (const control of snapshot.querySelectorAll("button, a")) {
+      const text = document.createElement("span");
+      text.className = control.className;
+      for (const attr of ["data-habit-day", "data-date", "title"]) {
+        if (control.hasAttribute(attr)) text.setAttribute(attr, control.getAttribute(attr));
+      }
+      text.append(...control.childNodes);
+      control.replaceWith(text);
+    }
+    for (const node of snapshot.querySelectorAll("[id], [name], [for], [aria-labelledby], [aria-describedby], [aria-live], [autofocus]")) {
+      for (const attribute of ["id", "name", "for", "aria-labelledby", "aria-describedby", "aria-live", "autofocus"]) node.removeAttribute(attribute);
+    }
+    projection.replaceChildren(...snapshot.childNodes);
+  }
+  function watchWidget(source, render, zone) {
+    let frame = null;
+    const schedule = () => {
+      if (frame !== null) return;
+      frame = requestAnimationFrame(() => {
+        frame = null;
+        if (zone.isConnected && !zone.hidden) render();
+      });
+    };
+    const observer = new MutationObserver(schedule);
+    observer.observe(source, {childList: true, subtree: true, characterData: true, attributes: true,
+      attributeFilter: ["class", "hidden", "data-now", "value"]});
+    source.addEventListener("input", schedule);
+    render();
+    return {schedule, disconnect() {
+      observer.disconnect();
+      source.removeEventListener("input", schedule);
+      cancelAnimationFrame(frame);
+    }};
+  }
   function widgetView(name) {
     const existing = $(name + "-zone");
     if (existing || !isCopy(name)) return existing;
@@ -5968,6 +6031,7 @@
     const body = document.createElement("div");
     body.className = "zb widget-body";
     zone.append(head, body);
+    if (type === "rotation") return zone;
     if (type === "timer") {
       zone.classList.add("elapsed-widget");
       body.replaceWith(source.querySelector(".widget-body").cloneNode(true));
@@ -6002,53 +6066,95 @@
       const projection = document.createElement("div");
       projection.className = "widget-copy-content";
       body.append(projection);
-      const render = () => {
+      const observer = watchWidget(source, () => {
         const snapshot = copyViewSnapshot(name, type, source) || source.cloneNode(true);
-        const fields = source.querySelectorAll("textarea");
-        snapshot.querySelectorAll("textarea").forEach((field, index) => {
-          const text = document.createElement("p");
-          text.className = "widget-copy-draft";
-          text.textContent = fields[index].value;
-          field.replaceWith(text);
-        });
-        snapshot.querySelectorAll("input, select, textarea, [hidden], .zh, .desk-custom-widget-heading, .desk-date-controls, .desk-panel-refresh, .desk-widget-actions, .habit-actions, .desk-widget-summary, .desk-folded-widget, .desk-collapse-widget, #desk-pomo-settings")
-          .forEach(node => node.remove());
-        for (const control of snapshot.querySelectorAll("button, a")) {
-          const text = document.createElement("span");
-          text.className = control.className;
-          for (const attr of ["data-habit-day", "data-date", "title"]) {
-            if (control.hasAttribute(attr)) text.setAttribute(attr, control.getAttribute(attr));
-          }
-          text.append(...control.childNodes);
-          control.replaceWith(text);
-        }
-        for (const node of snapshot.querySelectorAll("[id], [name], [for], [aria-labelledby], [aria-describedby], [aria-live], [autofocus]")) {
-          for (const attribute of ["id", "name", "for", "aria-labelledby", "aria-describedby", "aria-live", "autofocus"]) node.removeAttribute(attribute);
-        }
-        projection.replaceChildren(...snapshot.childNodes);
+        renderWidgetProjection(source, snapshot, projection);
         if (zone.dataset.widgetDisplay === "summary") refreshWidgetSummary(zone);
-      };
-      let queued = false;
-      const schedule = () => {
-        if (queued) return;
-        queued = true;
-        requestAnimationFrame(() => {
-          queued = false;
-          if (zone.isConnected && !zone.hidden) render();
-        });
-      };
-      copyRefreshers.set(name, schedule);
-      const observer = new MutationObserver(schedule);
-      observer.observe(source, {childList: true, subtree: true, characterData: true, attributes: true,
-        attributeFilter: ["class", "hidden", "data-now", "value"]});
-      source.addEventListener("input", schedule);
-      copyObservers.set(name, () => {
-        observer.disconnect();
-        source.removeEventListener("input", schedule);
-      });
-      render();
+      }, zone);
+      copyRefreshers.set(name, observer.schedule);
+      copyObservers.set(name, observer.disconnect);
     }
     return zone;
+  }
+  const rotations = new Map();
+  function startRotation(zone, targets, seconds) {
+    const header = zone.querySelector(".zh"), body = zone.querySelector(".zb");
+    const previous = workspaceButton("‹", () => show(-1));
+    const next = workspaceButton("›", () => show(1));
+    for (const [button, label] of [[previous, t.rotationPrevious], [next, t.rotationNext]]) {
+      button.title = label;
+      button.setAttribute("aria-label", label);
+      button.disabled = targets.length < 2;
+    }
+    header.replaceChildren(header.querySelector("h2"), previous, next);
+    if (!targets.length) {
+      delete zone.dataset.rotationTarget;
+      body.textContent = t.rotationEmpty;
+      return () => {};
+    }
+    const open = workspaceButton("", () => showExpandedWidget(targets[index]));
+    open.classList.add("desk-rotation-open");
+    const projection = document.createElement("div");
+    projection.className = "widget-copy-content";
+    projection.inert = true;
+    body.replaceChildren(open, projection);
+    const motion = matchMedia("(prefers-reduced-motion: reduce)");
+    const events = new AbortController(), options = {signal: events.signal};
+    let index = targets.indexOf(zone.dataset.rotationTarget), observer, timeout;
+    let hovered = zone.matches(":hover");
+    let focused = zone.contains(document.activeElement);
+    const canRotate = () => targets.length > 1 && !hovered && !focused && !motion.matches && !document.hidden;
+    function schedule() {
+      clearTimeout(timeout);
+      if (canRotate()) {
+        timeout = setTimeout(() => {
+          if (canRotate()) show(1);
+        }, seconds * 1000);
+      }
+    }
+    function show(step) {
+      index = (index + step + targets.length) % targets.length;
+      const name = targets[index], source = $(name + "-zone");
+      zone.dataset.rotationTarget = name;
+      open.textContent = widgetTitle(name);
+      refreshWidgetSummary(zone);
+      body.scrollTop = 0;
+      observer?.disconnect();
+      observer = watchWidget(source, () => renderWidgetProjection(source, source.cloneNode(true), projection), zone);
+      schedule();
+    }
+    zone.addEventListener("pointerenter", () => { hovered = true; schedule(); }, options);
+    zone.addEventListener("pointerleave", () => { hovered = false; schedule(); }, options);
+    zone.addEventListener("focusin", () => { focused = true; schedule(); }, options);
+    zone.addEventListener("focusout", event => { focused = zone.contains(event.relatedTarget); schedule(); }, options);
+    motion.addEventListener("change", schedule, options);
+    document.addEventListener("visibilitychange", schedule, options);
+    show(index < 0 ? 1 : 0);
+    return () => {
+      events.abort();
+      clearTimeout(timeout);
+      observer.disconnect();
+    };
+  }
+  function syncRotations() {
+    const active = layout.cols.flat().filter(name => widgetType(name) === "rotation" && visibleInColumn(name) &&
+      (name === expanded || !isWidgetFolded(name)) && !$("desk").hasAttribute("data-private"));
+    for (const [name, rotation] of rotations) {
+      if (!active.includes(name)) {
+        rotation.stop();
+        rotations.delete(name);
+      }
+    }
+    for (const name of active) {
+      const zone = $(name + "-zone"), settings = layout.widgetOptions?.[name];
+      const targets = (settings?.targets || []).filter(visibleInColumn);
+      const seconds = settings?.seconds ?? 30;
+      const key = JSON.stringify([seconds, targets.map(id => [id, widgetTitle(id)])]);
+      const current = rotations.get(name);
+      if (current?.key === key) continue;
+      current?.stop();
+      rotations.set(name, {key, stop: startRotation(zone, targets, seconds)});
+    }
   }
   function pruneWidgetCopies() {
     const kept = new Set(layout.cols.flat());
@@ -6629,6 +6735,7 @@
     for (const name of visibleColumns.flat()) {
       if (name !== expanded) updateWidgetSummary($(name + "-zone"), name);
     }
+    syncRotations();
     renderHeaderTools();
     if (active) {
       const restored = block ? [...cols.querySelectorAll(".row-splitter")].find(bar => bar.dataset.block === block) : active;
@@ -7109,6 +7216,9 @@
     let lines;
     if (type === "clock") {
       lines = [clockView.getTimeText(small || deskMode() === "mobile"), ...previewLines(zone, "#clock-date", 1)];
+    } else if (type === "rotation") {
+      const target = $(name + "-zone")?.dataset.rotationTarget;
+      lines = [target ? widgetTitle(target) : t.rotationEmpty];
     } else if (type === "commands") lines = [t.commandHint];
     else {
       lines = small ? narrowWidgetLines(zone, type, samples, count) :
@@ -8014,7 +8124,7 @@
         sizing.className = "layout-widget-sizing";
         const custom = layout.widgetOptions?.[name] || {};
         const customField = (key, value, focus = name + "-" + key) => edit(focus, next => {
-          const updated = readWidgetOptions({...custom, [key]: value}, name);
+          const updated = readWidgetOptions({...custom, [key]: value}, name, next.cols.flat());
           if (updated) (next.widgetOptions ??= {})[name] = updated;
           else if (next.widgetOptions) delete next.widgetOptions[name];
         });
@@ -8054,6 +8164,28 @@
           edit(name + "-title", next => { if (next.widgetOptions) delete next.widgetOptions[name]; }), !Object.keys(custom).length);
         const customization = sections(name + "-customization", t.widgetCustomization, choices, restore);
         customization.classList.add("layout-widget-customization");
+        if (widgetType(name) === "rotation") {
+          const interval = detailInput(name + "-seconds", "number", custom.seconds ?? 30);
+          interval.dataset.key = interval.id;
+          interval.min = "5";
+          interval.max = "300";
+          interval.onchange = () => customField("seconds", interval.valueAsNumber);
+          const group = document.createElement("fieldset"), legend = document.createElement("legend");
+          group.className = "desk-rotation-targets";
+          legend.textContent = t.rotationTargets;
+          group.append(legend);
+          const targets = custom.targets || [];
+          for (const id of layout.cols.flat().filter(id => widgetType(id) !== "rotation" && visibleInColumn(id))) {
+            const input = detailInput(name + "-target-" + id, "checkbox", "on");
+            input.dataset.key = input.id;
+            input.checked = targets.includes(id);
+            input.onchange = () => customField("targets", input.checked ? [...targets, id] : targets.filter(target => target !== id), input.id);
+            const field = detailField(widgetTitle(id), input);
+            field.classList.add("check");
+            group.append(field);
+          }
+          sizing.append(detailField(t.rotationSeconds, interval), group);
+        }
         sizing.append(customization);
         if (visualLayout) {
           const sizes = [["auto", t.widgetAuto], ["fill", t.widgetFill], ["s", t.fontNames.s], ["m", t.fontNames.m],

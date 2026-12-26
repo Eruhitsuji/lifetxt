@@ -6,12 +6,13 @@ traceability:
       capability_id: cap-web-desk
       epic: https://github.com/Eruhitsuji/lifetxt/issues/1829
       task_issue: https://github.com/Eruhitsuji/lifetxt/issues/2248
-      status: in_progress
+      pull_request: https://github.com/Eruhitsuji/lifetxt/pull/2248
+      status: in_review
       task_contract:
         owner: Eruhitsuji
         executor: Codex
         branch: feature/desk-rotation-controls-2248
-        phase: implementation
+        phase: review
         method: adaptive-default / W-model
         assurance: Standard / Feature
         size: M

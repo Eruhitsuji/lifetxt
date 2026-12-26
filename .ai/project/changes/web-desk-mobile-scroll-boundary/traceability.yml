@@ -7,7 +7,7 @@ links:
     task_issue: https://github.com/Eruhitsuji/lifetxt/issues/2251
     pull_request: https://github.com/Eruhitsuji/lifetxt/pull/2252
     tests_or_evidence:
-      - tests/test_web_desk_mobile_scroll.py
+      - tests/test_web_desk_layout_browser.py
       - Final PR head CI and Owner iPhone 12 Safari verification (pending).
     release_or_deployment: null
     status: in_review

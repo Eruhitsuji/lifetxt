@@ -2130,7 +2130,32 @@ Open `/desk?profile=eink` for e-paper, monochrome or low-power displays: black-a
 
 For IoT and other fixed displays, short readable parameters choose the layout without the editor-made `layout` value: `/desk?widgets=clock,next,tasks&cols=1&profile=eink&refresh=300` (widget names such as `clock`, `next`, `calendar`, `tasks`, `status`; `cols` 1-4; `refresh` seconds, 10-86400). `/desk?display=eink-small`, `wall-large` or `clock-only` selects a built-in preset (`eink-small` also turns on the e-paper profile). A `layout` value takes precedence; invalid values are ignored and defaults are used. URL-chosen layouts and displays are not saved in the browser.
 
-For a simpler read-only screen, open `/display` (or `/display?lang=ja`). This self-contained page loads a bounded snapshot from `GET /api/display/v1/snapshot`, shows the next event, current status and up to five next actions, updates the clock locally, and polls for data every five minutes. Optional `area` or `saved_view` query parameters select the same read scope as other Web views. The API accepts `limit` from 1 to 8 and `horizon` from 1 to 14 days; it returns a display-data `revision` so clients can skip re-rendering unchanged content. The endpoint remains read-only and follows the server's existing authentication.
+For a lightweight read-only screen, open `/display` (or `/display?lang=ja`). The self-contained page loads a bounded snapshot from `GET /api/display/v1/snapshot`. By default it shows a title, clock, date, next event, current statuses, next actions, and update time. It fetches at most five tasks, looks seven days ahead for events, and refreshes data every five minutes. Optional `area` or `saved_view` query parameters select the same read scope as other Web views. The page is read-only and follows the server's existing authentication.
+
+Configure the display with URL query parameters or the JSON configuration file's `web.display` section:
+
+```json
+{
+  "web": {
+    "display": {
+      "title": "Lobby display",
+      "elements": ["title", "clock", "date", "next_event", "statuses", "tasks", "updated"],
+      "refresh_seconds": 300,
+      "task_limit": 5,
+      "horizon_days": 7,
+      "scroll_mode": "auto"
+    }
+  }
+}
+```
+
+`elements` selects any of `title`, `clock`, `date`, `next_event`, `statuses`, `tasks`, and `updated`. An empty `title` uses the language-specific default. `refresh_seconds` is 30–86400 seconds, `task_limit` is 1–8, and `horizon_days` is 1–14. `scroll_mode` is `auto` (ordinary page scrolling) or `fit` (no page scrolling). Fit mode compacts spacing and text to the viewport and truncates long rows; reduce visible elements or task count on very small screens.
+
+```text
+/display?lang=ja&show=clock,date,tasks,updated&title=Lobby&refresh=600&limit=3&horizon=14&scroll=fit
+```
+
+`show` is a comma-separated element list. `title`, `refresh`, `limit`, `horizon`, and `scroll` override their configured values for that URL only. They use the same bounds as the configuration settings. `area` and `saved_view` can be combined with these options, but cannot be used together. URL overrides are not saved. Direct API calls use `web.display` values for `limit` and `horizon` when those parameters are omitted, and the API returns a `revision` for detecting unchanged display content.
 
 The v1 JSON contains `version`, workspace `date` and `timezone`, `evaluated_at`, `next_event` (or `null`), bounded `statuses` and `tasks` arrays, resolved `scope` (or `null`), and `revision`. Event/task/status text is clipped for display, and source paths and line numbers are not included.
 

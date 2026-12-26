@@ -581,10 +581,12 @@
   t.blockNames.postitem = t.postItemWidget;
   Object.assign(t, lang === "ja" ? {
     rotation: "ローテーション", rotationTargets: "切替対象", rotationSeconds: "切替間隔（秒）",
+    rotationAdditionalTarget: "（別枠）",
     rotationEmpty: "設定で切替対象のウィジェットを選んでください。",
     rotationPrevious: "前のウィジェットへ", rotationNext: "次のウィジェットへ"
   } : {
     rotation: "Rotation", rotationTargets: "Widgets to rotate", rotationSeconds: "Interval (seconds)",
+    rotationAdditionalTarget: " (additional)",
     rotationEmpty: "Choose widgets to rotate in settings.",
     rotationPrevious: "Previous widget", rotationNext: "Next widget"
   });
@@ -5704,7 +5706,10 @@
     }
     if (widgetType(name) === "rotation" && (value?.targets || value?.seconds !== undefined)) {
       const targets = Array.isArray(value?.targets) ? new Set(value.targets) : new Set();
-      options.targets = names.filter(id => widgetType(id) !== "rotation" && targets.has(id));
+      const validTargets = [...names, ...BLOCKS.filter(type => type !== "rotation").map(type => "virtual-" + type)];
+      options.targets = [...new Set(validTargets.filter(id => id.startsWith("virtual-")
+        ? BLOCKS.includes(id.slice(8)) && id !== "virtual-rotation" && targets.has(id)
+        : widgetType(id) !== "rotation" && targets.has(id)))];
       options.seconds = rotationInterval(value?.seconds);
     }
     return Object.keys(options).length ? options : null;
@@ -6092,7 +6097,10 @@
       body.textContent = t.rotationEmpty;
       return () => {};
     }
-    const open = workspaceButton("", () => showExpandedWidget(targets[index]));
+    const targetType = target => target.startsWith("virtual-") ? target.slice(8) : widgetType(target);
+    const targetTitle = target => target.startsWith("virtual-") ? t.blockNames[targetType(target)] + t.rotationAdditionalTarget : widgetTitle(target);
+    const targetZone = target => $(target.startsWith("virtual-") ? targetType(target) + "-zone" : target + "-zone");
+    const open = workspaceButton("", () => showExpandedWidget(targetType(targets[index])));
     open.classList.add("desk-rotation-open");
     const projection = document.createElement("div");
     projection.className = "widget-copy-content";
@@ -6114,9 +6122,9 @@
     }
     function show(step) {
       index = (index + step + targets.length) % targets.length;
-      const name = targets[index], source = $(name + "-zone");
+      const name = targets[index], source = targetZone(name);
       zone.dataset.rotationTarget = name;
-      open.textContent = widgetTitle(name);
+      open.textContent = targetTitle(name);
       refreshWidgetSummary(zone);
       body.scrollTop = 0;
       observer?.disconnect();
@@ -6137,6 +6145,14 @@
     };
   }
   function syncRotations() {
+    const rotationTargetAvailable = name => {
+      if (typeof name !== "string") return false;
+      if (name.startsWith("virtual-")) {
+        const type = name.slice(8);
+        return BLOCKS.includes(type) && type !== "rotation" && blockAvailable(type) && Boolean($(type + "-zone"));
+      }
+      return layout.cols.flat().includes(name) && widgetType(name) !== "rotation" && visibleInColumn(name) && Boolean($(name + "-zone"));
+    };
     const active = layout.cols.flat().filter(name => widgetType(name) === "rotation" && visibleInColumn(name) &&
       (name === expanded || !isWidgetFolded(name)) && !$("desk").hasAttribute("data-private"));
     for (const [name, rotation] of rotations) {
@@ -6147,9 +6163,9 @@
     }
     for (const name of active) {
       const zone = $(name + "-zone"), settings = layout.widgetOptions?.[name];
-      const targets = (settings?.targets || []).filter(visibleInColumn);
+      const targets = (settings?.targets || []).filter(rotationTargetAvailable);
       const seconds = settings?.seconds ?? 30;
-      const key = JSON.stringify([seconds, targets.map(id => [id, widgetTitle(id)])]);
+      const key = JSON.stringify([seconds, targets.map(id => [id, id.startsWith("virtual-") ? t.blockNames[id.slice(8)] + t.rotationAdditionalTarget : widgetTitle(id)])]);
       const current = rotations.get(name);
       if (current?.key === key) continue;
       current?.stop();
@@ -8175,12 +8191,17 @@
           legend.textContent = t.rotationTargets;
           group.append(legend);
           const targets = custom.targets || [];
-          for (const id of layout.cols.flat().filter(id => widgetType(id) !== "rotation" && visibleInColumn(id))) {
+          const visibleTargets = layout.cols.flat().filter(id => widgetType(id) !== "rotation" && visibleInColumn(id));
+          const candidates = [...visibleTargets, ...BLOCKS
+            .filter(type => type !== "rotation" && blockAvailable(type) && $(type + "-zone"))
+            .map(type => "virtual-" + type)];
+          for (const id of candidates) {
             const input = detailInput(name + "-target-" + id, "checkbox", "on");
             input.dataset.key = input.id;
             input.checked = targets.includes(id);
             input.onchange = () => customField("targets", input.checked ? [...targets, id] : targets.filter(target => target !== id), input.id);
-            const field = detailField(widgetTitle(id), input);
+            const label = id.startsWith("virtual-") ? t.blockNames[id.slice(8)] + t.rotationAdditionalTarget : widgetTitle(id);
+            const field = detailField(label, input);
             field.classList.add("check");
             group.append(field);
           }

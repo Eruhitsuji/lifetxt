@@ -12,6 +12,7 @@ traceability:
         - lifetxt/web_assets_js_09.js
         - lifetxt/web_assets_js_10.js
         - lifetxt/web_assets_css_04.css
+        - tests/test_web_assets.py
         - .ai/project/CAPABILITIES.yml
         - .ai/project/TRACEABILITY.yml
       tests_or_evidence:

@@ -824,6 +824,13 @@ class DeskLayoutBrowserTests(unittest.TestCase):
                 expect(clean.locator("#desk-refresh")).to_be_enabled()
                 clean.locator("#layout-open").click()
                 clean.locator('[data-key="jump-save"]').click()
+                paste = clean.locator('[data-key="design-paste"]')
+                paste.fill("not json")
+                clean.locator('[data-key="read-pasted"]').click()
+                expect(clean.locator('[data-key="apply-json"]')).to_be_disabled()
+                paste.fill(json.dumps(design))
+                clean.locator('[data-key="read-pasted"]').click()
+                expect(clean.locator('[data-key="apply-json"]')).to_be_enabled()
                 clean.locator("#desk-layout-file").set_input_files(
                     {
                         "name": "design.json",

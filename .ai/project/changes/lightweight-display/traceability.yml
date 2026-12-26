@@ -5,11 +5,11 @@ links:
     capability_id: cap-web-desk
     epic: null
     task_issue: https://github.com/Eruhitsuji/lifetxt/issues/2243
-    pull_request: null
+    pull_request: https://github.com/Eruhitsuji/lifetxt/pull/2244
     tests_or_evidence:
       - tests.test_web_display
       - tests.test_web_collaboration.WebCollaborationTests.test_display_page_and_snapshot_use_standard_web_session_gate
     release_or_deployment: null
-    status: in_progress
+    status: in_review
 
 gaps: []

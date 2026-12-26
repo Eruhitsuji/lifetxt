@@ -1,0 +1,47 @@
+schema_version: 1
+
+change:
+  id: desktop-shell-reliability
+  title: Desktop close flow and remote server verification
+  status: implementing
+  change_type: Bug
+  assurance_level: Standard
+  owner: Eruhitsuji
+  accountable_owner: Eruhitsuji
+  related_issue: https://github.com/Eruhitsuji/lifetxt/issues/2240
+  related_pull_request: null
+  base_commit: bca9a71
+  target_release: null
+
+scope:
+  in_scope:
+    - Improve the close confirmation dialog and its tray availability explanation in Japanese and English.
+    - Keep the explicit keep-in-tray, quit, and cancel close choices and their existing runtime semantics.
+    - Verify a selected remote profile responds as lifetxt before connect, reconnect, and startup connection.
+    - Build health endpoint URLs without dropping deployment path prefixes.
+    - Update Desktop usage documentation and focused Rust tests.
+  out_of_scope:
+    - Always-on-top behavior, which the owner confirmed can be disabled through settings.
+    - Web UI/server API changes, installer/signing changes, telemetry, and production deployment.
+  write_scope:
+    - desktop/src-tauri/src/connections.rs
+    - desktop/src-tauri/src/settings.rs
+    - desktop/src-tauri/src/main.rs
+    - desktop/src-tauri/dist/close-confirm.html
+    - desktop/src-tauri/dist/close-confirm.css
+    - desktop/src-tauri/dist/close-confirm.js
+    - desktop/README.md
+    - docs/en/distribution.md
+    - docs/ja/distribution.md
+    - .ai/project/changes/desktop-shell-reliability/**
+    - .ai/project/CAPABILITIES.yml
+    - .ai/project/TRACEABILITY.yml
+  forbidden_scope:
+    - lifetxt/webapp.py
+    - server health response contract
+    - unrelated desktop lifecycle or notification behavior
+  shared_files:
+    - .ai/project/CAPABILITIES.yml
+    - .ai/project/TRACEABILITY.yml
+
+human_approvals_required: []

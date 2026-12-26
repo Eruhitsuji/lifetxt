@@ -22785,7 +22785,8 @@ traceability:
         - desktop/src-tauri/src/main.rs
       tests_or_evidence:
         - Rust tests cover deployment-prefix health URL construction and lifetxt health response acceptance/rejection.
-        - cargo fmt and cargo test are pending because Rust tooling is unavailable in the implementation environment.
+        - Desktop security CI passed cargo test --locked on Windows, macOS, and Linux; cargo fmt was not run locally because the implementation environment has no cargo.
+        - lifetxt-mini CI and CI passed on the PR head.
       status: in_review
 
     - requirement_id: req-desktop-self-signing

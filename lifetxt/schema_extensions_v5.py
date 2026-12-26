@@ -319,14 +319,24 @@ def schema_bundle_v5():
                                             "type": "array",
                                             "uniqueItems": True,
                                             "default": [
-                                                "title", "clock", "date", "next_event",
-                                                "statuses", "tasks", "updated"
+                                                "title",
+                                                "clock",
+                                                "date",
+                                                "next_event",
+                                                "statuses",
+                                                "tasks",
+                                                "updated",
                                             ],
                                             "items": {
                                                 "type": "string",
                                                 "enum": [
-                                                    "title", "clock", "date", "next_event",
-                                                    "statuses", "tasks", "updated"
+                                                    "title",
+                                                    "clock",
+                                                    "date",
+                                                    "next_event",
+                                                    "statuses",
+                                                    "tasks",
+                                                    "updated",
                                                 ],
                                             },
                                         },

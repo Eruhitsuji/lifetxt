@@ -33,10 +33,24 @@ verification:
       requirement_ids:
         - req-desktop-close-dialog-refinement
         - req-desktop-remote-server-preflight
-    - type: rust
-      command: cargo fmt -- --check; cargo test --locked
+    - type: rust-tests
+      command: cargo test --locked
+      status: passed
+      result: Desktop security CI passed on Windows, macOS, and Linux.
+      requirement_ids:
+        - req-desktop-close-dialog-refinement
+        - req-desktop-remote-server-preflight
+    - type: rust-format
+      command: cargo fmt -- --check
       status: not_run
-      reason: cargo is not installed in the implementation environment; Desktop CI must provide Rust verification.
+      reason: cargo is unavailable locally and the Desktop CI workflow has no formatter step.
+      requirement_ids:
+        - req-desktop-close-dialog-refinement
+        - req-desktop-remote-server-preflight
+    - type: integration-ci
+      command: GitHub Actions pull_request runs for PR #2241
+      status: passed
+      result: Desktop security tests, lifetxt-mini CI, and CI succeeded on the latest PR head.
       requirement_ids:
         - req-desktop-close-dialog-refinement
         - req-desktop-remote-server-preflight

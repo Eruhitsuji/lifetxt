@@ -166,13 +166,7 @@ def _mapping_drift_without_reason(root, base, head):
         new_capabilities = {record["capability_id"] for record in new_records}
         if old_capabilities == new_capabilities:
             continue
-        for record in new_records:
-            if (
-                record["capability_id"] not in old_capabilities
-                and not record["remap_reason"]
-            ):
-                return requirement_id
-        if not new_records:
+        if not any(record["remap_reason"] for record in new_records):
             return requirement_id
     return None
 
@@ -348,22 +342,22 @@ class TraceabilityGatePolicyTests(unittest.TestCase):
 
     def _fragment(self, requirement_id, capability_id, issue, pull_request):
         return (
-            "schema_version: 1\\n"
-            "traceability:\\n"
-            "  chains:\\n"
-            "    - requirement_id: " + requirement_id + "\\n"
-            "      capability_id: " + capability_id + "\\n"
+            "schema_version: 1\n"
+            "traceability:\n"
+            "  chains:\n"
+            "    - requirement_id: " + requirement_id + "\n"
+            "      capability_id: " + capability_id + "\n"
             "      task_issue: https://github.com/Eruhitsuji/lifetxt/issues/"
-            + str(issue) + "\\n"
+            + str(issue) + "\n"
             "      pull_request: https://github.com/Eruhitsuji/lifetxt/pull/"
-            + str(pull_request) + "\\n"
-            "      tests_or_evidence:\\n"
-            "        - split traceability gate exercised\\n"
-            "      status: implemented\\n"
+            + str(pull_request) + "\n"
+            "      tests_or_evidence:\n"
+            "        - split traceability gate exercised\n"
+            "      status: implemented\n"
         )
 
     def test_split_traceability_record_passes_without_editing_legacy_file(self):
-        self.write("tests/test_new_behavior.py", "def test_placeholder():\\n    pass\\n")
+        self.write("tests/test_new_behavior.py", "def test_placeholder():\n    pass\n")
         fragment = ".ai/project/traceability/req-new-record.yml"
         self.write(fragment, self._fragment("req-new-record", "cap-new", 88, 123))
         self.commit("add split traceability record")
@@ -379,7 +373,7 @@ class TraceabilityGatePolicyTests(unittest.TestCase):
         issue_pr_b = "https://github.com/Eruhitsuji/lifetxt/pull/123"
 
         _git(self.root, "checkout", "-b", "trace-pr-a")
-        self.write("tests/test_pr_a.py", "VALUE = 'a'\\n")
+        self.write("tests/test_pr_a.py", "VALUE = 'a'\n")
         path_a = ".ai/project/traceability/req-pr-a.yml"
         self.write(path_a, self._fragment("req-pr-a", "cap-a", 88, 124))
         self.commit("PR A trace record")
@@ -387,7 +381,7 @@ class TraceabilityGatePolicyTests(unittest.TestCase):
         self.assertTrue(result_a.ok, result_a)
 
         _git(self.root, "checkout", "-b", "trace-pr-b", self.base)
-        self.write("tests/test_pr_b.py", "VALUE = 'b'\\n")
+        self.write("tests/test_pr_b.py", "VALUE = 'b'\n")
         path_b = ".ai/project/traceability/req-pr-b.yml"
         self.write(path_b, self._fragment("req-pr-b", "cap-b", 89, 123))
         self.commit("PR B trace record")
@@ -416,13 +410,13 @@ class TraceabilityGatePolicyTests(unittest.TestCase):
     def test_legacy_requirement_record_deletion_fails(self):
         self.write(
             TRACEABILITY_PATH,
-            "schema_version: 1\\n"
-            "traceability:\\n"
-            "  chains: []\\n",
+            "schema_version: 1\n"
+            "traceability:\n"
+            "  chains: []\n",
         )
         self.write(
             "tests/test_new_behavior.py",
-            "def test_placeholder():\\n    pass\\n",
+            "def test_placeholder():\n    pass\n",
         )
         self.commit("remove legacy requirement record")
 

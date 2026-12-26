@@ -14,19 +14,31 @@ h2{font-size:.8rem;margin:0 0 .35rem;text-transform:uppercase;letter-spacing:.04
 p,ul{margin:.2rem 0}ul{padding-left:1.3rem}li{padding:.12rem 0}
 .muted{font-size:.65rem}.error{border:2px solid;padding:.5rem;margin-top:.7rem}
 @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto}}
+body[data-scroll-mode="fit"]{height:100vh;height:100dvh;overflow:hidden;display:flex;flex-direction:column;padding:clamp(.35rem,1.5vh,1rem);font-size:clamp(12px,2.1vh,24px)}
+body[data-scroll-mode="fit"] header{flex:none;gap:.4rem;padding-bottom:.2rem}
+body[data-scroll-mode="fit"] time{font-size:clamp(1.1rem,5vh,2rem)}
+body[data-scroll-mode="fit"] #date,body[data-scroll-mode="fit"] #message{flex:none;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+body[data-scroll-mode="fit"] main{flex:1;min-height:0;grid-auto-rows:minmax(0,1fr);gap:.25rem;margin-top:.3rem}
+body[data-scroll-mode="fit"] section{min-height:0;overflow:hidden;padding-bottom:.15rem}
+body[data-scroll-mode="fit"] h2{margin-bottom:.1rem}
+body[data-scroll-mode="fit"] ul{min-height:0;overflow:hidden;display:grid;grid-auto-rows:minmax(0,1fr);padding-left:1rem}
+body[data-scroll-mode="fit"] li,body[data-scroll-mode="fit"] section>p{min-height:0;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow-wrap:anywhere}
 </style></head><body>
 <header><h1 id="page-title">life.txt Display</h1><time id="clock" aria-label="Current time">--:--</time></header>
 <p id="date" class="muted"></p><p id="message" class="muted" role="status" aria-live="polite">Loading…</p>
 <main>
-<section><h2 id="event-heading">Next event</h2><p id="event">—</p></section>
-<section><h2 id="status-heading">Current status</h2><ul id="statuses"><li>—</li></ul></section>
-<section><h2 id="tasks-heading">Next actions</h2><ul id="tasks"><li>—</li></ul></section>
+<section id="event-section"><h2 id="event-heading">Next event</h2><p id="event">—</p></section>
+<section id="status-section"><h2 id="status-heading">Current status</h2><ul id="statuses"><li>—</li></ul></section>
+<section id="tasks-section"><h2 id="tasks-heading">Next actions</h2><ul id="tasks"><li>—</li></ul></section>
 </main>
+<script type="application/json" id="display-settings">__LIFETXT_DISPLAY_SETTINGS__</script>
 <script>
 (() => {
   "use strict";
   const $ = id => document.getElementById(id);
   const params = new URLSearchParams(location.search);
+  const settings = JSON.parse($("display-settings").textContent);
+  document.body.dataset.scrollMode = settings.scroll_mode;
   const ja = document.documentElement.lang === "ja";
   const labels = ja ? {
     title: "lifetxt 表示", time: "現在時刻", event: "次の予定", status: "現在の状態",
@@ -39,18 +51,26 @@ p,ul{margin:.2rem 0}ul{padding-left:1.3rem}li{padding:.12rem 0}
     failed: "Could not refresh. Keeping the last available display.",
     noEvent: "No upcoming event", noStatus: "No active status", noTasks: "No next actions"
   };
-  document.title = labels.title;
-  $("page-title").textContent = labels.title;
+  const displayTitle = settings.title || labels.title;
+  document.title = displayTitle;
+  $("page-title").textContent = displayTitle;
   $("clock").setAttribute("aria-label", labels.time);
   $("event-heading").textContent = labels.event;
   $("status-heading").textContent = labels.status;
   $("tasks-heading").textContent = labels.tasks;
   $("message").textContent = labels.loading;
+  const elements = new Set(settings.elements);
+  for (const [name, id] of Object.entries({
+    title: "page-title", clock: "clock", date: "date", updated: "message",
+    next_event: "event-section", statuses: "status-section", tasks: "tasks-section"
+  })) $(id).hidden = !elements.has(name);
   const scope = new URLSearchParams();
   for (const key of ["area", "saved_view"]) {
     const value = params.get(key);
     if (value) scope.set(key, value);
   }
+  scope.set("limit", String(settings.task_limit));
+  scope.set("horizon", String(settings.horizon_days));
   let timezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
   let lastRevision = "";
   function clock() {
@@ -105,7 +125,7 @@ p,ul{margin:.2rem 0}ul{padding-left:1.3rem}li{padding:.12rem 0}
   }
   clock();
   refresh();
-  setInterval(clock, 60000);
-  setInterval(refresh, 300000);
+  if (elements.has("clock") || elements.has("date")) setInterval(clock, 60000);
+  setInterval(refresh, settings.refresh_seconds * 1000);
 })();
 </script></body></html>"""

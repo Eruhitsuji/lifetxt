@@ -1,0 +1,37 @@
+schema_version: 1
+
+traceability:
+  chains:
+    - requirement_id: req-desk-rotation-unplaced-targets
+      capability_id: cap-web-desk
+      epic: https://github.com/Eruhitsuji/lifetxt/issues/1829
+      task_issue: https://github.com/Eruhitsuji/lifetxt/issues/2247
+      pull_request: https://github.com/Eruhitsuji/lifetxt/pull/2247
+      status: in_review
+      task_contract:
+        owner: Eruhitsuji
+        executor: Codex
+        branch: feature/desk-rotation-unplaced-widgets
+        phase: implementation
+        method: adaptive-default / W-model
+        assurance: Standard / Feature
+        size: S
+        complexity_score: 4
+        reuse: Extend the existing Desk rotation target validation, widget projection, layout serialization and per-instance editor.
+        scope: Allow unplaced widget types as virtual targets while preserving configured visible instances and copies as separately selectable targets. No server API, record format or mutation changes.
+        dependencies: Existing rotation widget from #2245 and widget copy/display settings in the per-browser layout.
+        review: Check shared and imported target validation, virtual target rendering, duplicate widget instances, both languages, accessibility, timers and cleanup.
+        security: Accept virtual targets only from the known BLOCKS catalog; keep projected content inert and labels as text.
+        integration: Check shared Desk files and current main before PR. Revert this feature PR to roll back.
+        approvals: Independent review and human merge approval.
+      changed_files_or_scope:
+        - lifetxt/web_desk.js
+        - tests/test_web_desk_layout_browser.py
+        - docs/en/web.md
+        - docs/ja/web.md
+        - .ai/project/CAPABILITIES.yml
+        - .ai/project/traceability/req-desk-rotation-unplaced-targets.yml
+      tests_or_evidence:
+        - Pending CI execution: DeskLayoutBrowserTests.check_rotation now covers virtual unplaced search/timer targets, rotation navigation and persisted settings.
+        - Local browser test could not launch Chromium because the installed /usr/bin/chromium wrapper points to a missing /usr/lib/chromium/chromium binary; use the required CI Chromium job for execution evidence.
+      release_or_deployment: null

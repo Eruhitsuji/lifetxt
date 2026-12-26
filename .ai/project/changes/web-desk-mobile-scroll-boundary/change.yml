@@ -1,0 +1,44 @@
+schema_version: 1
+change:
+  id: web-desk-mobile-scroll-boundary
+  title: Preserve the mobile Desk scroll boundary across viewport changes
+  status: in_progress
+  change_type: Bug
+  assurance_level: Standard
+  owner: Eruhitsuji
+  accountable_owner: Eruhitsuji
+  related_issue: https://github.com/Eruhitsuji/lifetxt/issues/2251
+  related_pull_request: null
+  base_commit: 0c7696631cbbd9744176675ea148213e16a90580
+  target_release: next normal maintenance release
+scope:
+  in_scope:
+    - Preserve the bottom position for mobile Desk columns that were already at the bottom when their viewport container resizes.
+    - Leave mobile Desk columns at their current position when they were not at the bottom.
+    - Add focused browser regression coverage and update requirement traceability.
+  out_of_scope:
+    - Changing widget content, dock navigation, or normal desktop scrolling.
+    - Changing expanded-widget scroll behavior.
+    - iOS device-specific workarounds beyond the shared mobile Desk viewport behavior.
+  write_scope:
+    - lifetxt/web_desk.js
+    - tests/test_web_desk_mobile_scroll.py
+    - .ai/project/CAPABILITIES.yml
+    - .ai/project/TRACEABILITY.yml
+    - .ai/project/changes/web-desk-mobile-scroll-boundary/**
+  forbidden_scope:
+    - .ai/managed/**
+    - public API, persisted data, or record-format changes
+    - unrelated widget or navigation redesign
+  shared_files:
+    - lifetxt/web_desk.js
+    - .ai/project/CAPABILITIES.yml
+    - .ai/project/TRACEABILITY.yml
+task_size:
+  size: S
+  split_justification: >-
+    The behavior is isolated to the mobile Desk scroll boundary and can be
+    verified together with one focused browser regression.
+human_approvals_required:
+  - Independent implementation and integration reviews of the final PR head.
+  - Human Merge Authority approval; the implementer must not merge.

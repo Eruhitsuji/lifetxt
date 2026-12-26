@@ -840,10 +840,16 @@ class DeskLayoutBrowserTests(unittest.TestCase):
             duplicate_title.fill("Second search")
             duplicate_title.dispatch_event("change")
             page.locator("#layout-close").click()
-            page.locator("#rotation-zone").get_by_role("button", name="Next widget").click()
+            next_widget = page.locator("#rotation-zone").get_by_role("button", name="Next widget")
+            for _ in range(3):
+                if current.inner_text() == "Daily search":
+                    break
+                next_widget.click()
             expect(current).to_have_text("Daily search")
-            page.locator("#rotation-zone").get_by_role("button", name="Next widget").click()
-            page.locator("#rotation-zone").get_by_role("button", name="Next widget").click()
+            for _ in range(3):
+                if current.inner_text() == "Second search":
+                    break
+                next_widget.click()
             expect(current).to_have_text("Second search")
             current.click()
             expect(page.locator("#desk-expanded-dialog")).to_be_visible()

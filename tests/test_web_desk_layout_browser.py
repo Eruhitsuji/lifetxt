@@ -859,9 +859,9 @@ class DeskLayoutBrowserTests(unittest.TestCase):
             # Interactive controls in the projection proxy to the live widget.
             layout["widgetOptions"]["rotation"]["targets"] = ["virtual-timer"]
             page.goto(url + "&layout=" + quote(json.dumps(layout)))
-            panel.get_by_role("button", name="Start").click()
+            panel.get_by_role("button", name="Stopwatch").click()
             expect(page.locator("#desk-expanded-dialog #timer-zone")).to_be_visible()
-            expect(page.locator("#desk-expanded-dialog #timer-zone").get_by_role("button", name="Pause")).to_be_visible()
+            expect(page.locator("#desk-expanded-dialog #desk-mode-stopwatch")).to_have_attribute("aria-pressed", "true")
 
             # Quick capture remains disabled while this browser fixture is read-only.
             layout["widgetOptions"]["rotation"]["targets"] = ["virtual-capture"]

@@ -52,8 +52,8 @@ def evaluate_traceability_gate(root, base, head="HEAD", pr_url=None):
     if not changed_traceability_paths:
         return TraceabilityGateResult(
             False,
-            "Code changed without adding or updating a traceability record "
-            "under .ai/project/TRACEABILITY.yml or .ai/project/traceability/*.yml.",
+            "Code changed without updating a traceability record; add one under "
+            ".ai/project/TRACEABILITY.yml or .ai/project/traceability/*.yml.",
             changed_files=changed_files,
             added_traceability_lines=added_lines,
         )

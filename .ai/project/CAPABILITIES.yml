@@ -87,6 +87,7 @@ capabilities:
     owner: Eruhitsuji
     source_requirements:
       - req-web-lightweight-display-v1
+      - req-web-display-settings-v1
       - req-desk-widget-rotation
       - req-desk-rotation-unplaced-targets
       - req-desk-rotation-controls
@@ -107,12 +108,13 @@ capabilities:
       - lifetxt/desk_app_manifest.json
       - lifetxt/display_snapshot.py
       - lifetxt/display_page.py
+      - lifetxt/display_settings.py
       - lifetxt/webapp.py
       - lifetxt/web_collaboration.py
     public_interfaces:
       - GET /desk (optional versioned layout query parameter)
       - GET /desk.webmanifest
-      - GET /display (small read-only browser client)
+      - GET /display (small read-only browser client with validated URL and server config options)
       - GET /api/display/v1/snapshot (bounded read-only display projection)
     tests_or_evidence:
       - tests/test_web_desk.py
@@ -120,7 +122,9 @@ capabilities:
       - tests/test_web_desk_layout_browser.py
       - tests/test_web_desk_design_collection.py
       - tests/test_web_display.py
+      - tests/test_display_settings.py
     related_issues:
+      - https://github.com/Eruhitsuji/lifetxt/issues/2250
       - https://github.com/Eruhitsuji/lifetxt/issues/2243
       - https://github.com/Eruhitsuji/lifetxt/issues/2245
       - https://github.com/Eruhitsuji/lifetxt/issues/2247

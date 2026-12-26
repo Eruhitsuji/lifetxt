@@ -2118,6 +2118,12 @@ Open item details in place from quests, goal tasks and area records. Desk uses i
 Open Quests from Top → Features → Review your activity. The Quest page links back to Top. The Desk toolbar omits the Quest link; quest widgets retain their link to settings.
 
 
+### Desk: Display sizes and low-power (e-paper) profile
+
+Desk adapts from 240x240 up to 4K. Toolbar buttons never break mid-word, controls stay at least 24 px, and screens 2560 px or wider are scaled up (150%, 200% at 2560, 3840 px).
+
+Open `/desk?profile=eink` for e-paper, monochrome or low-power displays: black-and-white high contrast, no animation, a clock without seconds, one-minute clock updates, 30-second alert checks and at least 5-minute refreshes. The choice is saved in the browser; `?profile=standard` turns it off. Without a choice, `(monochrome)` and `(update: slow)` displays use it automatically.
+
 ### Desk: Next action, Today's flow, Free time
 
 The Desk offers three optional widgets: `nextaction` (the top next action with one-tap start/complete), `todayflow` (read-only Daily Flow for today) and `freeband` (free intervals from the read-only `GET /api/freebusy`). All-day (date-only) events never reduce free time. Creating an event from a free slot now records a normal open `[ ]` status.

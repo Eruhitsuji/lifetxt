@@ -1973,3 +1973,29 @@ body[data-desk-mode="desktop"] #cols:not([data-flow])
   .clock-bars .bar { border: 1px solid CanvasText; }
   .clock-bars b { background: Highlight; forced-color-adjust: none; }
 }
+
+/* Small, large and e-paper displays (#2236). */
+.go, .next-row, summary { overflow-wrap: normal; word-break: keep-all; }
+.toolbar .go, .calendar-modes .go { white-space: nowrap; }
+input[type=checkbox], input[type=radio] { width: 24px; height: 24px; }
+@media (min-width: 2560px) { .desk { zoom: 1.5; height: calc(100dvh / 1.5); } }
+@media (min-width: 3840px) { .desk { zoom: 2; height: calc(100dvh / 2); } }
+@media (max-width: 340px), (max-height: 260px) {
+  .desk { padding: 6px; gap: 6px; }
+  .toolbar { gap: 4px; }
+  .toolbar .go { padding-inline: 8px; }
+  .clock-time { font-size: clamp(32px, 22vw, 84px); }
+}
+html[data-profile="eink"] {
+  --bg: white; --panel: white; --ink: black; --sub: black; --muted: black; --line: black;
+  --ctl: white; --ctl-line: black; --raise: white; --accent: black; --accent-bg: white; --accent-ink: white;
+  color-scheme: light;
+}
+html[data-profile="eink"] *, html[data-profile="eink"] *::before, html[data-profile="eink"] *::after {
+  animation: none !important; transition: none !important; box-shadow: none !important;
+  text-shadow: none !important; background-image: none !important; scroll-behavior: auto !important;
+}
+html[data-profile="eink"] :is(.zone, .go, .next-row, .pill) { border: 1px solid black; background: white; color: black; }
+html[data-profile="eink"] :is(.go[aria-pressed="true"], .go.on) { background: black; color: white; }
+html[data-profile="eink"] .sec-part, html[data-profile="eink"] .clock-time small { display: none; }
+html[data-profile="eink"] :focus-visible { outline: 3px solid black; outline-offset: 2px; }

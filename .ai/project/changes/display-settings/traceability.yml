@@ -1,0 +1,14 @@
+schema_version: 1
+links:
+  - requirement_id: req-web-display-settings-v1
+    capability_id: cap-web-desk
+    epic: null
+    task_issue: https://github.com/Eruhitsuji/lifetxt/issues/2250
+    pull_request: null
+    tests_or_evidence:
+      - tests.test_display_settings
+      - tests.test_web_display
+      - tests.test_config_validation
+    release_or_deployment: null
+    status: in_progress
+gaps: []

@@ -1189,6 +1189,12 @@ Chart endpoint は browser 描画用に安定した `labels` と `datasets` 配�
 `GET /api/chart/elapsed` は `from`、`to`、`project`、`group` などの実用的な
 filter を受け付けます。
 
+`group=daily`、`weekly`、`monthly` を指定すると、他のグラフと同じworkspace記録日で
+プロジェクト別・期間別の推移を返します。日付なしの時間は末尾の「日付なし」欄に表示します。
+`group`を省略した場合は、既存API利用者向けに従来のプロジェクト合計を返します。
+Timer作業時間はTask上の `elapsed:` を集計し、重複する `source:task` のfocus-history記録は
+再計上しません。Pomodoroのfocus_session記録は集計に含めます。
+
 ```sh
 curl "http://127.0.0.1:8000/api/chart/elapsed?from=2026-06-01&to=2026-06-30&project=research"
 ```
@@ -1799,7 +1805,9 @@ Dashboardの全件内訳は変更しません。選択期間と取得結果の�
 不正・逆転した期間では旧結果を消去して通信しません。
 
 日・週（開始日から7日ずつ）・月（暦月）は期間内の集計単位で、途中の区間も終了日までです。
-ヒートマップのセルも指定範囲の暦日だけを表示します。
+タスク・習慣・気分・経過時間に選択した単位を適用します。経過時間はプロジェクト別・期間別に表示し、
+日付なしの時間は末尾の「日付なし」欄にまとめます。タスクのタイマー時間は一度だけ数え、
+ポモドーロのfocus_session記録は含めます。ヒートマップのセルも指定範囲の暦日だけを表示します。
 
 既存統計APIの集計基準は維持します。記録日は `done`、`on`、`due`、`do`、
 `from`、`created`、`updated` の順に最初の有効値を使います。

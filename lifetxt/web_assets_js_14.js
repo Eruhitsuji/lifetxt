@@ -190,7 +190,7 @@
     // ── Chart group selector (daily/weekly/monthly) ───────────────
     let currentChartType = "tasks";
     let currentChartGroup = "daily";
-    const GROUP_SUPPORTED = new Set(["tasks", "habits", "mood"]);
+    const GROUP_SUPPORTED = new Set(["tasks", "habits", "mood", "elapsed"]);
 
     function setChartGroup(group, btn) {
       currentChartGroup = group;

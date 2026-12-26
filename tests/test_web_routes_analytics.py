@@ -236,6 +236,61 @@ class AnalyticsRouteTests(unittest.TestCase):
                 self.assertEqual(4 if count else 1, summary["total"])
                 self.assertEqual(2 if count else 1, summary["by_type"]["T"])
 
+    def test_elapsed_grouping_counts_timer_records_once_and_keeps_pomodoros(self):
+        from lifetxt.webapp import create_app
+
+        Path(self.path).write_text(
+            '[x] T "Timer task" id:timer-task done:2026-06-10 project:work elapsed:60m\n'
+            '[N] N "Timer history" record:focus_session source:task parent:timer-task on:2026-06-10 project:work elapsed:30m\n'
+            '[N] N "Pomodoro" record:focus_session source:pomodoro parent:timer-task on:2026-06-10 project:work elapsed:25m\n'
+            '[x] T "Research" done:2026-06-11 project:research elapsed:45m\n'
+            '[N] N "Undated time" project:work elapsed:10m\n'
+            '[N] N "Undated without time" project:other\n',
+            encoding="utf-8",
+        )
+        client = TestClient(create_app([self.path], writable_path=self.path))
+        query = {"from": "2026-06-10", "to": "2026-06-11", "group": "daily"}
+        response = client.get("/api/chart/elapsed", params=query)
+        self.assertEqual(200, response.status_code, response.text)
+        data = response.json()
+        self.assertEqual(
+            ["2026-06-10", "2026-06-11", "Undated"], data["labels"]
+        )
+        datasets = {row["label"]: row["data"] for row in data["datasets"]}
+        self.assertEqual([85, 0, 10], datasets["work"])
+        self.assertEqual([0, 45, 0], datasets["research"])
+        self.assertNotIn("other", datasets)
+
+        # Omitting group keeps the existing project-total payload shape while
+        # removing the duplicate task-timer history entry.
+        legacy = client.get(
+            "/api/chart/elapsed", params={"from": "2026-06-10", "to": "2026-06-11"}
+        ).json()
+        self.assertEqual(["work", "research"], legacy["labels"])
+        self.assertEqual([95, 45], legacy["datasets"][0]["data"])
+
+        weekly = client.get(
+            "/api/chart/elapsed",
+            params={"from": "2026-06-10", "to": "2026-06-25", "group": "weekly"},
+        ).json()
+        self.assertEqual(
+            [
+                "2026-06-10/2026-06-16",
+                "2026-06-17/2026-06-23",
+                "2026-06-24/2026-06-25",
+                "Undated",
+            ],
+            weekly["labels"],
+        )
+        monthly = client.get(
+            "/api/chart/elapsed",
+            params={"from": "2026-06-10", "to": "2026-07-02", "group": "monthly"},
+        ).json()
+        self.assertEqual(
+            ["2026-06-10/2026-06-30", "2026-07-01/2026-07-02", "Undated"],
+            monthly["labels"],
+        )
+
     def test_workspace_midnight_defaults_and_local_dates(self):
         from lifetxt.timezone_policy import clock_context
         from lifetxt.webapp import create_app

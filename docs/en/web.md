@@ -1348,6 +1348,13 @@ Chart endpoints return stable `labels` and `datasets` arrays for browser
 rendering. `GET /api/chart/elapsed` accepts the same practical filters as the
 statistics view, including `from`, `to`, `project`, and `group`.
 
+When `group=daily`, `weekly`, or `monthly` is supplied, Elapsed returns a
+project-by-period time series using the same workspace record date as the
+other charts. Undated elapsed values appear in a separate final **Undated**
+bucket. Omitting `group` keeps the project-total response for existing API
+clients. Timer work is stored on its Task and its `source:task` focus-history
+record is not counted again; Pomodoro focus-session records remain included.
+
 ```sh
 curl "http://127.0.0.1:8000/api/chart/elapsed?from=2026-06-01&to=2026-06-30&project=research"
 ```
@@ -1908,7 +1915,10 @@ range clears the old results without requesting data.
 
 Daily, Weekly (seven-day intervals from From), and Monthly (calendar months)
 are aggregation units within the period; partial buckets stop at To.
-The Heatmap shows only dates in the requested interval.
+Tasks, Habits, Mood, and Elapsed use the selected unit. Elapsed is split by
+project and period, with undated time in its own bucket. Task timer totals are
+counted once; Pomodoro sessions remain included. The Heatmap shows only dates
+in the requested interval.
 
 The record date is the first valid value from `done`, `on`, `due`, `do`, `from`,
 `created`, or `updated`, in that order. Task counts show current status by

@@ -18,9 +18,9 @@ for(const language of ['en','ja'])for(const group of ['daily','weekly','monthly'
   const container={innerHTML:''},bar={style:{}},canvas={getContext:()=>({})};
   const tab={textContent:labels[language][index],classList:{add(){},remove(){}}};
   const sandbox={console,Date,Set,encodeURIComponent,appConfig:{today:range.to},mainChart:null,CHART_COLORS:['#123456'],
-    ensureChartJs:async()=>{},t:text=>text,escapeHtml:value=>String(value).replaceAll('<','&lt;').replaceAll('>','&gt;'),
+    ensureChartJs:async()=>{},t:text=>language==='ja'&&text==='Undated'?'日付なし':text,escapeHtml:value=>String(value).replaceAll('<','&lt;').replaceAll('>','&gt;'),
     document:{getElementById:id=>({'chart-container':container,'main-chart':canvas,'chart-group-bar':bar})[id],querySelector:()=>tab,querySelectorAll:()=>[tab]},
-    api:async url=>{calls.push(url);if(fail)throw Error('<temporary>');return {range,labels:['Day'],datasets:[{label:'Completed',data:[2]}],habits:[]}},
+    api:async url=>{calls.push(url);if(fail)throw Error('<temporary>');return {range,labels:['Day','Undated'],datasets:[{label:'Completed',data:[2,1]}],habits:[]}},
     Chart:function(ctx,config){charts.push(config);this.destroy=()=>destroyed++}
   };
   vm.createContext(sandbox);vm.runInContext(chartState+handlers,sandbox);
@@ -28,10 +28,11 @@ for(const language of ['en','ja'])for(const group of ['daily','weekly','monthly'
   vm.runInContext(`showChart('${type}',document.querySelector('.chart-tab.active'));setChartGroup('${group}',null)`,sandbox);
   await settle();calls.length=0;
   await vm.runInContext('refreshCharts()',sandbox);await settle();
-  const expected='/api/chart/'+type+shared+(['tasks','habits','mood'].includes(type)?'&group='+group:'');
+  const expected='/api/chart/'+type+shared+(['tasks','habits','mood','elapsed'].includes(type)?'&group='+group:'');
   assert.deepEqual(calls,[expected],`${language}/${type}/${group}: refresh uses canonical key`);
   if(type==='habits-heatmap')assert.match(container.innerHTML,/No habit data/);
-  else {assert.ok(charts.length>=2);assert.ok(destroyed>=1);assert.equal(charts.at(-1).data.datasets[0].label,'Completed')}
+  else {assert.ok(charts.length>=2);assert.ok(destroyed>=1);assert.equal(charts.at(-1).data.datasets[0].label,'Completed');
+    assert.deepEqual(charts.at(-1).data.labels,language==='ja'?['Day','日付なし']:['Day','Undated'])}
   // Presentation changes after selection must not change the API contract.
   tab.textContent='Renamed <label>';calls.length=0;
   await vm.runInContext('refreshCharts()',sandbox);await settle();assert.deepEqual(calls,[expected]);

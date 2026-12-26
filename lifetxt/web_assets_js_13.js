@@ -417,7 +417,7 @@
         habits: "Habits: recorded done dates; completed habits without done use the record date. Streak ends on To.",
         "habits-heatmap": "Habits: recorded done dates; completed habits without done use the record date. Streak ends on To.",
         mood: "Mood: journal record date; values are averaged within each bucket.",
-        elapsed: "Elapsed: record date; undated elapsed records are included.",
+        elapsed: "Elapsed: grouped by workspace record date. Undated time is shown separately; Task timer totals are counted once, while Pomodoro sessions remain included.",
       };
       const node = document.getElementById("chart-date-rule");
       if (node) node.textContent = t(rules[type] || "");
@@ -533,7 +533,7 @@
         mainChart = new Chart(ctx, {
           type: isBar ? "bar" : "line",
           data: {
-            labels: data.labels || [],
+            labels: (data.labels || []).map(label => label === "Undated" ? t(label) : label),
             datasets: (data.datasets || []).map((ds, i) => ({
               label: ds.label,
               data: ds.data,

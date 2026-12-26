@@ -1,0 +1,16 @@
+schema_version: 1
+traceability:
+  chains:
+    - requirement_id: req-ci-macos-prestart-retry
+      capability_id: cap-ci-responsibility-separation
+      task_issue: https://github.com/Eruhitsuji/lifetxt/issues/2226
+      pull_request: https://github.com/Eruhitsuji/lifetxt/pull/2226
+      changed_files_or_scope:
+        - .github/workflows/retry-unstarted-macos.yml
+        - tests/test_ci_workflow_responsibilities.py
+        - .ai/project/CAPABILITIES.yml
+      tests_or_evidence:
+        - tests.test_ci_workflow_responsibilities.CiWorkflowResponsibilityTests.test_unstarted_macos_runner_failures_get_bounded_infra_only_retries
+        - Retry eligibility requires cancelled macOS job, empty runner name, zero steps, macos-latest label, and no unrelated failed jobs.
+        - GitHub PR CI #4898 passed, including the workflow contract test and coverage baseline; the main-only macOS smoke job is skipped for pull_request events.
+      status: in_review

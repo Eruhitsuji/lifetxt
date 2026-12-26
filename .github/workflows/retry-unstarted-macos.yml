@@ -1,0 +1,47 @@
+name: Retry unstarted macOS CI job
+
+on:
+  workflow_run:
+    workflows: ["CI"]
+    types: [completed]
+
+permissions:
+  actions: write
+
+jobs:
+  retry-unstarted-macos:
+    name: Retry macOS runner acquisition failures
+    if: >-
+      github.event.workflow_run.conclusion == 'failure' &&
+      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.head_branch == 'main' &&
+      github.event.workflow_run.run_attempt < 3
+    runs-on: ubuntu-latest
+    steps:
+      - name: Rerun only a pre-runner macOS acquisition failure
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+        run: |
+          eligible="$(gh api "repos/${GH_REPO}/actions/runs/${RUN_ID}/jobs?per_page=100" --jq '
+            [.jobs[] | select(
+              .name == "macOS core CLI smoke" and
+              .conclusion == "cancelled" and
+              (.runner_name // "") == "" and
+              ((.steps // []) | length) == 0 and
+              ((.labels // []) | index("macos-latest")) != null
+            )] as $macos
+            | [.jobs[] | select(.conclusion == "failure" or .conclusion == "cancelled")] as $failed
+            | ($macos | length) == 1
+              and ($failed | length) == 2
+              and any($failed[]; .name == "macOS core CLI smoke" and .conclusion == "cancelled")
+              and any($failed[]; .name == "Main compatibility gate" and .conclusion == "failure")
+          ')"
+          if [[ "$eligible" != "true" ]]; then
+            echo "No isolated pre-runner macOS acquisition failure found; no rerun requested."
+            exit 0
+          fi
+
+          echo "Rerunning failed jobs for isolated macOS runner acquisition failure (run ${RUN_ID})."
+          gh api --method POST "repos/${GH_REPO}/actions/runs/${RUN_ID}/rerun-failed-jobs"

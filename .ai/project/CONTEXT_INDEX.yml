@@ -39,6 +39,7 @@ rules:
       - .ai/managed/core/TASK_DECOMPOSITION.md
       - .ai/managed/core/DEFINITION_OF_READY.md
       - .ai/project/TRACEABILITY.yml
+      - .ai/project/traceability/README.md
     load_when:
       - issue_refinement
       - before_implementation

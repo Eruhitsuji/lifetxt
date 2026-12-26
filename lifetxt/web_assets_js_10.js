@@ -15,8 +15,9 @@
       if (raw.startsWith("/")) { renderCmdkCommands(raw, list); return; }
       const q = raw.toLowerCase();
       const idKey = appConfig?.ids?.key || "id";
-      const actions = CMDK_ACTIONS.filter(({label}) =>
-        fuzzyMatch(label, q) || fuzzyMatch(UI_STRINGS.ja[label] || "", q)
+      const actions = CMDK_ACTIONS.filter(({label, searchTerms = []}) =>
+        fuzzyMatch(label, q) || fuzzyMatch(UI_STRINGS.ja[label] || "", q) ||
+        searchTerms.some(term => fuzzyMatch(term, q))
       );
       const items = q
         ? (currentItems || []).filter(i =>
@@ -34,7 +35,7 @@
           run: () => openItemById(i.id),
         })),
         ...items.map(i => ({kind: i.type || "item", label: i.title, hint: i?.details?.[idKey]?.[0] || `line ${i.line}`, section: "Items", run: () => { selectItem(i); openDrawer(i); }})),
-        ...actions.map(a => ({kind: "action", label: t(a.label), hint: "", section: "Actions", run: a.run})),
+        ...actions.map(a => ({kind: "action", label: t(a.label), hint: a.shortcut || "", section: "Actions", run: a.run})),
       ];
       _cmdkIndex = 0;
       if (!_cmdkEntries.length) {
@@ -54,7 +55,10 @@
         const row = document.createElement("div");
         row.className = "cmdk-row" + (i === _cmdkIndex ? " focus" : "");
         row.innerHTML = `<span class="cmdk-kind">${escapeHtml(entry.kind)}</span><span>${escapeHtml(entry.label)}</span>` +
-          (entry.hint ? `<span style="margin-left:auto;color:var(--muted);font-size:.78rem">${escapeHtml(entry.hint)}</span>` : "");
+          (entry.hint ? entry.kind === "action"
+            ? `<kbd class="cmdk-shortcut">${escapeHtml(entry.hint)}</kbd>`
+            : `<span style="margin-left:auto;color:var(--muted);font-size:.78rem">${escapeHtml(entry.hint)}</span>`
+            : "");
         row.addEventListener("click", () => { closeCmdk(); entry.run(); });
         list.appendChild(row);
       });

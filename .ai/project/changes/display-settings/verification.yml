@@ -16,6 +16,21 @@ verification:
       requirement_ids:
         - req-web-display-settings-v1
       status: passed
+    - type: settings-unit
+      command: PYTHONPATH=/tmp/lifetxt-2250 python -m unittest tests.test_display_settings -v
+      result: 4 tests passed.
+      requirement_ids:
+        - req-web-display-settings-v1
+      status: passed
+    - type: inline-javascript-syntax
+      command: Extract inline display script and run node --check.
+      result: Passed.
+      requirement_ids:
+        - req-web-display-settings-v1
+      status: passed
+      requirement_ids:
+        - req-web-display-settings-v1
+      status: passed
     - type: runtime-tests
       command: python -m unittest tests.test_display_settings tests.test_web_display tests.test_config_validation -q
       result: Not run locally because a complete repository checkout and project dependencies are unavailable in this execution environment; CI is required.

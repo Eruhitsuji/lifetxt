@@ -14,6 +14,31 @@ use crate::{
     server_url, updates,
 };
 
+async fn verify_profile(
+    url: tauri::Url,
+    language: crate::language::Language,
+) -> Result<(), String> {
+    let result =
+        tauri::async_runtime::spawn_blocking(move || connections::verify_lifetxt_server(&url))
+            .await
+            .map_err(|_| {
+                language
+                    .label(
+                        "Could not verify the lifetxt server.",
+                        "lifetxt サーバーを確認できませんでした。",
+                    )
+                    .to_string()
+            })?;
+    result.map_err(|_| {
+        language
+            .label(
+                "This address did not respond as a reachable lifetxt server.",
+                "このURLは、接続可能な lifetxt サーバーとして応答しませんでした。",
+            )
+            .to_string()
+    })
+}
+
 #[derive(Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum Action {
@@ -273,6 +298,7 @@ pub async fn desktop_settings_action(app: AppHandle, action: Action) -> Result<V
         }
         Action::Connect { name } => {
             let url = profile_url(&preferences, &name)?;
+            verify_profile(url.clone(), preferences.language()).await?;
             connections::open_remote_page(&app, url, &preferences)
                 .map_err(|err| err.to_string())?;
         }
@@ -280,6 +306,7 @@ pub async fn desktop_settings_action(app: AppHandle, action: Action) -> Result<V
         Action::Reconnect => {
             let url = app.state::<ActiveRemote>().0.lock().unwrap().clone();
             if let Some(url) = url {
+                verify_profile(url.clone(), preferences.language()).await?;
                 connections::open_remote_page(&app, url, &preferences)
                     .map_err(|err| err.to_string())?;
             } else {
@@ -288,16 +315,8 @@ pub async fn desktop_settings_action(app: AppHandle, action: Action) -> Result<V
         }
         Action::CheckConnection { name } => {
             let url = profile_url(&preferences, &name)?;
-            return tauri::async_runtime::spawn_blocking(move || {
-                let url = url.join("/api/health").map_err(|err| err.to_string())?;
-                let health = updates::json_response(url.as_str(), 1_048_576, 8)?;
-                if health["ok"] != true {
-                    return Err("The server did not return a lifetxt health response".into());
-                }
-                Ok(json!({"reachable": true}))
-            })
-            .await
-            .map_err(|err| err.to_string())?;
+            verify_profile(url, preferences.language()).await?;
+            return Ok(json!({"reachable": true}));
         }
         Action::CheckForUpdates => {
             let app = app.clone();

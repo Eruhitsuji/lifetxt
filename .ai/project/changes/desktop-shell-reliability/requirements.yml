@@ -1,0 +1,26 @@
+schema_version: 1
+
+requirements:
+  - id: req-desktop-close-dialog-refinement
+    kind: MODIFIED
+    statement: The close confirmation clearly presents the available close actions and their outcomes.
+    acceptance_criteria:
+      - Keep in tray is shown only for a window-close request when the preference is enabled and the tray is available.
+      - Quit and Cancel remain available for close and quit requests.
+      - The dialog presents readable status and action hierarchy in Japanese and English, supports keyboard navigation, and respects light and dark system themes.
+    constraints:
+      - Preserve existing explicit close-choice semantics and Linux tray-host recovery behavior.
+    owner: Eruhitsuji
+  - id: req-desktop-remote-server-preflight
+    kind: MODIFIED
+    statement: Desktop verifies a remote profile is a reachable lifetxt server before opening it.
+    acceptance_criteria:
+      - Connect, Reconnect, and configured startup connection require a successful JSON response with ok=true from the lifetxt health endpoint.
+      - The health URL preserves deployment path prefixes such as /life/.
+      - Failed checks prevent remote navigation and show a localized, non-sensitive error.
+      - Explicit HTTP(S) URL support and selected-origin navigation restrictions remain intact.
+    constraints:
+      - Do not change the server health response contract or store additional connection data.
+    owner: Eruhitsuji
+
+open_questions: []

@@ -99,11 +99,12 @@ server, and sign in through the Web UI. The remote window does not expose
 native WebView permissions. Closing the app leaves the remote server
 running. In **Desktop → Settings → Connections**, save a name and an HTTP or
 HTTPS URL for each server. Select a profile and use **Connect** or **Check
-server**, or set it under **Use at startup**. **Reconnect** opens the current
-URL again, and **Use local workspace** starts or shows the local companion.
-An explicit `--server-url` overrides the saved startup connection. The
-health check queries `/api/health` on the server origin. Sign-in remains in
-the server's Web UI.
+server**, or set it under **Use at startup**. Connect, Reconnect, startup
+profiles, and `--server-url` first verify that the address responds to
+lifetxt's `/api/health` with `ok: true`; this check preserves a deployment
+prefix such as `/life/`. A failed check leaves the remote window unopened.
+**Use local workspace** starts or shows the local companion. Sign-in remains
+in the server's Web UI.
 
 ### Connection policy and verification (#2062)
 
@@ -158,8 +159,10 @@ Use **Show lifetxt** to restore the window or **Quit lifetxt** to exit and
 stop the local server.
 When closing the main window, choose **Keep in tray**, **Quit completely**,
 or **Cancel**. Keep in tray is offered when the setting is enabled and the
-system tray is available. The tray **Quit lifetxt** action also asks for
-confirmation. A missing tray can cause the application to exit after confirmation.
+system tray is available. The close dialog explains which actions are
+available and can be operated with the keyboard. The tray **Quit lifetxt**
+action also asks for confirmation. A missing tray can cause the application
+to exit after confirmation.
 
 Use **Quick add** from the tray or Desktop menu for a separate Capture window.
 **Kiosk display** opens a maximized Web Kiosk window for the

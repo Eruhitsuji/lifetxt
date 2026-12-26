@@ -22758,6 +22758,37 @@ traceability:
         - Rust profile and URL validation tests.
       status: in_review
 
+    - requirement_id: req-desktop-close-dialog-refinement
+      capability_id: cap-desktop-app-companion-shell
+      epic: https://github.com/Eruhitsuji/lifetxt/issues/2005
+      task_issue: https://github.com/Eruhitsuji/lifetxt/issues/2240
+      pull_request: https://github.com/Eruhitsuji/lifetxt/pull/2241
+      changed_files_or_scope:
+        - desktop/src-tauri/src/desktop_windows.rs
+        - desktop/src-tauri/dist/close-confirm.html
+        - desktop/src-tauri/dist/close-confirm.css
+        - desktop/src-tauri/dist/close-confirm.js
+        - desktop/README.md; docs/en/distribution.md; docs/ja/distribution.md
+      tests_or_evidence:
+        - Close dialog state is based on request type, tray preference, and live tray availability.
+        - Node syntax check and git diff whitespace check passed; native keyboard and tray behavior require CI/manual platform verification.
+      status: in_review
+
+    - requirement_id: req-desktop-remote-server-preflight
+      capability_id: cap-desktop-app-companion-shell
+      epic: https://github.com/Eruhitsuji/lifetxt/issues/2005
+      task_issue: https://github.com/Eruhitsuji/lifetxt/issues/2240
+      pull_request: https://github.com/Eruhitsuji/lifetxt/pull/2241
+      changed_files_or_scope:
+        - desktop/src-tauri/src/connections.rs
+        - desktop/src-tauri/src/settings.rs
+        - desktop/src-tauri/src/main.rs
+      tests_or_evidence:
+        - Rust tests cover deployment-prefix health URL construction and lifetxt health response acceptance/rejection.
+        - Desktop security CI passed cargo test --locked on Windows, macOS, and Linux; cargo fmt was not run locally because the implementation environment has no cargo.
+        - lifetxt-mini CI and CI passed on the PR head.
+      status: in_review
+
     - requirement_id: req-desktop-self-signing
       capability_id: cap-desktop-app-companion-shell
       task_issue: https://github.com/Eruhitsuji/lifetxt/issues/2178

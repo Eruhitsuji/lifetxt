@@ -1,0 +1,67 @@
+schema_version: 1
+
+verification:
+  planned:
+    - Desktop security tests workflow on Windows, macOS, and Linux.
+    - Independent implementation and integration review.
+    - Native Windows/macOS/Linux close-dialog and tray acceptance.
+  executed:
+    - type: javascript-syntax
+      command: node --check desktop/src-tauri/dist/close-confirm.js
+      status: passed
+      result: JavaScript syntax is valid.
+      requirement_ids:
+        - req-desktop-close-dialog-refinement
+    - type: project-traceability
+      command: python -m unittest tests.test_traceability_gate
+      status: passed
+      result: 18 tests passed.
+      requirement_ids:
+        - req-desktop-close-dialog-refinement
+        - req-desktop-remote-server-preflight
+    - type: whitespace
+      command: git diff --check
+      status: passed
+      result: No whitespace errors.
+      requirement_ids:
+        - req-desktop-close-dialog-refinement
+        - req-desktop-remote-server-preflight
+    - type: yaml-parse
+      command: Parse .ai/project/CAPABILITIES.yml, TRACEABILITY.yml, and the change package YAML files.
+      status: passed
+      result: All selected YAML files parse.
+      requirement_ids:
+        - req-desktop-close-dialog-refinement
+        - req-desktop-remote-server-preflight
+    - type: rust-tests
+      command: cargo test --locked
+      status: passed
+      result: Desktop security CI passed on Windows, macOS, and Linux.
+      requirement_ids:
+        - req-desktop-close-dialog-refinement
+        - req-desktop-remote-server-preflight
+    - type: rust-format
+      command: cargo fmt -- --check
+      status: not_run
+      reason: cargo is unavailable locally and the Desktop CI workflow has no formatter step.
+      requirement_ids:
+        - req-desktop-close-dialog-refinement
+        - req-desktop-remote-server-preflight
+    - type: integration-ci
+      command: GitHub Actions pull_request runs for PR #2241
+      status: passed
+      result: Desktop security tests, lifetxt-mini CI, and CI succeeded on the latest PR head.
+      requirement_ids:
+        - req-desktop-close-dialog-refinement
+        - req-desktop-remote-server-preflight
+
+review_ledger:
+  - reviewer: Codex implementer
+    review_type: self-review
+    result: completed; compile and integration review pending.
+  - reviewer: repository maintainer
+    review_type: implementation
+    result: pending
+
+limitations:
+  - No interactive cross-platform tray session is available in the current Linux workspace.

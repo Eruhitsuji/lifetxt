@@ -51,20 +51,25 @@ fn request(app: &AppHandle, intent: CloseIntent) {
             let _ = window.set_focus();
             return;
         }
-        if let Err(error) = WebviewWindowBuilder::new(
+        match WebviewWindowBuilder::new(
             &app,
             "desktop-close-confirm",
             WebviewUrl::App("close-confirm.html".into()),
         )
         .title(language.label("Close lifetxt", "lifetxt を閉じる"))
-        .inner_size(420.0, 230.0)
+        .inner_size(500.0, 300.0)
         .resizable(false)
         .always_on_top(true)
         .build()
         {
-            eprintln!("Could not show close confirmation: {error}");
-            *app.state::<CloseRequest>().0.lock().unwrap() = None;
-            desktop_menu::show_main(&app);
+            Ok(window) => {
+                let _ = window.center();
+            }
+            Err(error) => {
+                eprintln!("Could not show close confirmation: {error}");
+                *app.state::<CloseRequest>().0.lock().unwrap() = None;
+                desktop_menu::show_main(&app);
+            }
         }
     });
 }
@@ -99,8 +104,19 @@ pub fn desktop_window_action(
         .ok_or("No close request")?;
     match action.as_str() {
         "read" => {
+            let options = app
+                .state::<Preferences>()
+                .read_json::<DesktopOptions>("options.json");
+            let available = desktop_menu::tray_available(&app);
             return Ok(json!({
-                "tray": tray_allowed(&app, &intent),
+                "tray": can_keep_in_tray(
+                    matches!(intent, CloseIntent::Window(_)),
+                    options.keep_in_tray,
+                    available,
+                ),
+                "tray_enabled": options.keep_in_tray,
+                "tray_available": available,
+                "window_close": matches!(intent, CloseIntent::Window(_)),
                 "japanese": app.state::<Preferences>().language().japanese(),
             }));
         }

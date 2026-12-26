@@ -109,6 +109,7 @@ capabilities:
       - lifetxt/display_snapshot.py
       - lifetxt/display_page.py
       - lifetxt/display_settings.py
+      - lifetxt/schema_extensions_v5.py
       - lifetxt/webapp.py
       - lifetxt/web_collaboration.py
     public_interfaces:

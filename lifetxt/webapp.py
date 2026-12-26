@@ -92,6 +92,7 @@ from .web_read_service import sort_key_for_item as _service_sort_key_for_item
 from .web_transport import expected_origin, origin_parts
 from .web_assets import HTML_PAGE
 from .web_assets import DESK_HTML_PAGE, GAME_HTML_PAGE, PLANNER_HTML_PAGE, STATE_HTML_PAGE
+from .display_page import DISPLAY_PAGE
 from .web_assets import WEB_SESSION_UI
 from .web_routes_analytics import register_analytics_routes
 from .web_routes_git import register_git_routes
@@ -459,6 +460,19 @@ def create_app(paths=None, writable_path=None, config=None, read_only=False):
         page = DESK_HTML_PAGE.replace(
             '<html lang="en">', f'<html lang="{language}">', 1
         )
+        return HTMLResponse(
+            content=_with_web_session_ui(page),
+            headers={"Cache-Control": "no-store"},
+        )
+
+    @app.get("/display", response_class=HTMLResponse)
+    def display_page(request: Request):
+        requested = request.query_params.get("lang", "").lower()
+        web = config_section(app.state.config, "web")
+        language = (
+            "ja" if (requested or _configured_web_language(web)) == "ja" else "en"
+        )
+        page = DISPLAY_PAGE.replace('<html lang="en">', f'<html lang="{language}">', 1)
         return HTMLResponse(
             content=_with_web_session_ui(page),
             headers={"Cache-Control": "no-store"},
@@ -2427,6 +2441,79 @@ def create_app(paths=None, writable_path=None, config=None, read_only=False):
             person=person,
             mode=str(mode or "today"),
         )
+
+    @app.get("/api/display/v1/snapshot")
+    def get_display_snapshot(
+        area=Query(None, max_length=256),
+        saved_view=Query(None, max_length=256),
+        limit=5,
+        horizon=7,
+    ):
+        """Return a bounded read-only projection for always-on display clients."""
+        from .display_snapshot import build_display_snapshot
+        from .read_scope import resolve_read_scope
+        from .timezone_policy import current_timezone_name, now as timezone_now
+
+        try:
+            task_limit = int(limit)
+            horizon_days = int(horizon)
+            if not 1 <= task_limit <= 8 or not 1 <= horizon_days <= 14:
+                raise ValueError
+        except (TypeError, ValueError):
+            return JSONResponse(
+                {
+                    "error": "INVALID_DISPLAY_REQUEST",
+                    "message": "Invalid display bounds.",
+                },
+                status_code=400,
+                headers={"Cache-Control": "no-store"},
+            )
+
+        try:
+            items, diagnostics = read_life_inputs(app.state.paths, app.state.config)
+        except (OSError, UnicodeError, ValueError):
+            return JSONResponse(
+                {
+                    "error": "DISPLAY_UNAVAILABLE",
+                    "message": "Display data is unavailable.",
+                },
+                status_code=503,
+                headers={"Cache-Control": "no-store"},
+            )
+        if _has_error(diagnostics):
+            return JSONResponse(
+                {
+                    "error": "DISPLAY_UNAVAILABLE",
+                    "message": "Display data is unavailable.",
+                },
+                status_code=503,
+                headers={"Cache-Control": "no-store"},
+            )
+        try:
+            items, scope = resolve_read_scope(
+                items, app.state.config, area=area, saved_view=saved_view
+            )
+            timezone_name = current_timezone_name()
+            evaluated_at = timezone_now(timezone_name)
+            payload = build_display_snapshot(
+                items,
+                app.state.config,
+                evaluated_at,
+                timezone_name,
+                horizon_days=horizon_days,
+                task_limit=task_limit,
+                scope=scope,
+            )
+        except (TypeError, ValueError):
+            return JSONResponse(
+                {
+                    "error": "DISPLAY_REQUEST_REJECTED",
+                    "message": "Display request could not be evaluated.",
+                },
+                status_code=400,
+                headers={"Cache-Control": "no-store"},
+            )
+        return JSONResponse(payload, headers={"Cache-Control": "private, no-store"})
 
     @app.get("/api/saved-views")
     def get_saved_views():

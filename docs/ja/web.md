@@ -1982,6 +1982,12 @@ Desk は 240x240 から 4K まで対応します。ツールバーのボタン�
 
 IoT などの固定表示では、エディターが作る `layout` を使わず、短い読みやすい指定でレイアウトを選べます。`/desk?widgets=clock,next,tasks&cols=1&profile=eink&refresh=300`（ウィジェット名は `clock`、`next`、`calendar`、`tasks`、`status` など、`cols` は 1〜4、`refresh` は 10〜86400 秒）。`/desk?display=eink-small`、`wall-large`、`clock-only` で組み込みプリセットを選べます（`eink-small` は電子ペーパー表示も有効にします）。`layout` が指定されていればそちらが優先され、不正な値は無視されて既定になります。URL で選んだレイアウトや表示はブラウザーに保存されません。
 
+読み取り専用の簡易画面は `/display`（または `/display?lang=ja`）で開きます。自己完結した小さなページが `GET /api/display/v1/snapshot` から上限付きスナップショットを取得し、次の予定・現在の状態・最大5件の次のアクションを表示します。時計は端末側で進め、データは5分ごとに再取得します。`area` または `saved_view` クエリで他の Web 画面と同じ読み取り範囲を選べます。API の `limit` は1〜8、`horizon` は1〜14日で、表示内容が変わらないかを判定できる `revision` を返します。読み取り専用で、サーバー既存の認証に従います。
+
+v1 の JSON には `version`、ワークスペースの `date` と `timezone`、`evaluated_at`、`next_event`（該当なしは `null`）、上限付きの `statuses` と `tasks` 配列、解決済みの `scope`（該当なしは `null`）、`revision` が含まれます。予定・タスク・状態の文字列は表示用に長さを制限し、ソースパスや行番号は含めません。
+
+簡易ブラウザー画面は、キオスク表示に対応するブラウザーを実行できる端末を対象とします。Raspberry Pi の現行キオスク案内は Chromium または Firefox に Pi 3 以降・RAM 1 GB 以上を指定しています。Raspberry Pi Zero 2 W は RAM 512 MB のため、この画面の対応対象には含めません。Zero 2 W のブラウザー動作は未検証です。API は将来の非ブラウザー表示クライアントでも利用できます。
+
 ## クエストと集中管理 (`/game`)
 
 `/game?lang=ja` を開き、設定でクエスト機能を有効にして保存します。集計対象は担当者のない項目、指定した担当者・所有者、閲覧可能な全項目から選べます。設定はブラウザーごとに保存されます。共有端末では対象範囲に注意してください。

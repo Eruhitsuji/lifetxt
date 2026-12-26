@@ -2126,6 +2126,12 @@ Open `/desk?profile=eink` for e-paper, monochrome or low-power displays: black-a
 
 For IoT and other fixed displays, short readable parameters choose the layout without the editor-made `layout` value: `/desk?widgets=clock,next,tasks&cols=1&profile=eink&refresh=300` (widget names such as `clock`, `next`, `calendar`, `tasks`, `status`; `cols` 1-4; `refresh` seconds, 10-86400). `/desk?display=eink-small`, `wall-large` or `clock-only` selects a built-in preset (`eink-small` also turns on the e-paper profile). A `layout` value takes precedence; invalid values are ignored and defaults are used. URL-chosen layouts and displays are not saved in the browser.
 
+For a simpler read-only screen, open `/display` (or `/display?lang=ja`). This self-contained page loads a bounded snapshot from `GET /api/display/v1/snapshot`, shows the next event, current status and up to five next actions, updates the clock locally, and polls for data every five minutes. Optional `area` or `saved_view` query parameters select the same read scope as other Web views. The API accepts `limit` from 1 to 8 and `horizon` from 1 to 14 days; it returns a display-data `revision` so clients can skip re-rendering unchanged content. The endpoint remains read-only and follows the server's existing authentication.
+
+The v1 JSON contains `version`, workspace `date` and `timezone`, `evaluated_at`, `next_event` (or `null`), bounded `statuses` and `tasks` arrays, resolved `scope` (or `null`), and `revision`. Event/task/status text is clipped for display, and source paths and line numbers are not included.
+
+The compact browser page is intended for devices whose installed browser can run a kiosk page. Raspberry Pi's current kiosk guidance specifies a Pi 3 or newer with at least 1 GB RAM for Chromium or Firefox; Raspberry Pi Zero 2 W has 512 MB and is not a supported browser target here. Its browser behavior has not been verified. The API can still serve a future non-browser display client.
+
 ### Desk: Next action, Today's flow, Free time
 
 The Desk offers three optional widgets: `nextaction` (the top next action with one-tap start/complete), `todayflow` (read-only Daily Flow for today) and `freeband` (free intervals from the read-only `GET /api/freebusy`). All-day (date-only) events never reduce free time. Creating an event from a free slot now records a normal open `[ ]` status.

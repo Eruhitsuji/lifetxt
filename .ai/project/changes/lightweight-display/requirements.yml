@@ -1,0 +1,13 @@
+schema_version: 1
+requirements:
+  - id: req-web-lightweight-display-v1
+    kind: ADDED
+    owner: Eruhitsuji
+    statement: Provide a bounded read-only display snapshot API and a minimal browser page for always-on displays, with a client contract that can serve non-browser devices without claiming unverified Raspberry Pi Zero 2 W browser support.
+    acceptance_criteria:
+      - GET /api/display/v1/snapshot returns one compact projection with bounded event, status and task content and a stable display-data revision.
+      - Existing session, Bearer authentication and area/saved-view read scope continue to guard access; error responses reveal no source paths or private diagnostics.
+      - GET /display loads only its small self-contained assets, renders the snapshot safely as text, advances the clock locally, polls every five minutes and retains the last data on request failure.
+      - General-purpose /desk and existing API behavior remain unchanged.
+      - English and Japanese docs explain API parameters, display use and browser hardware limits; Zero 2 W remains unverified.
+      - Focused contract and browser tests plus existing Desk regression tests pass; traceability records link the evidence.

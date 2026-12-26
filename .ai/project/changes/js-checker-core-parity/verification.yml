@@ -1,17 +1,37 @@
 schema_version: 1
 verification:
-- command: node --test contrib/lifetxt-js-check/parser.test.mjs
-  result: passed
-  notes: 42 tests passed, including canonical diagnostic-map equality and source location cases.
-- command: PYTHONPATH=. python contrib/lifetxt-js-check/check_core.py
-  result: passed
-  notes: 12 Core differential tests passed, including CLI formats/filters, stdin, resource boundaries and attachment checks.
-- command: python -m unittest tests.test_js_checker_site tests.test_website tests.test_website_pages_workflow
-  result: passed
-  notes: 18 tests passed, 2 browser-dependent tests skipped by the environment.
-- command: node --check contrib/lifetxt-js-check/check.mjs; git diff --check
-  result: passed
-  notes: CLI syntax and patch whitespace checks passed.
-- command: Full required GitHub Actions CI
-  result: planned
-  notes: Must pass on the final PR head before merge.
+  executed:
+    - type: node-unit
+      command: node --test contrib/lifetxt-js-check/parser.test.mjs
+      result: 42 tests passed.
+      status: passed
+      requirement_ids:
+        - req-js-checker-diagnostic-location-parity-v1
+    - type: core-differential
+      command: PYTHONPATH=. python contrib/lifetxt-js-check/check_core.py
+      result: 12 tests passed.
+      status: passed
+      requirement_ids:
+        - req-js-checker-diagnostic-location-parity-v1
+        - req-js-check-cli-output-parity-v1
+        - req-js-check-io-resource-parity-v1
+    - type: site-integration
+      command: python -m unittest tests.test_js_checker_site tests.test_website tests.test_website_pages_workflow
+      result: 18 passed, 2 browser-dependent tests skipped.
+      status: passed
+      requirement_ids:
+        - req-js-check-final-parity-evidence-v1
+    - type: syntax-and-diff
+      command: node --check contrib/lifetxt-js-check/check.mjs; git diff --check
+      result: Passed.
+      status: passed
+      requirement_ids:
+        - req-js-check-cli-output-parity-v1
+
+review_ledger:
+  - reviewer: Codex
+    review_type: implementation_and_integration
+    target_commit: d6662df
+    result: Self-review completed; independent review pending.
+    finding_count: 0
+    completed_at: '2026-12-26'

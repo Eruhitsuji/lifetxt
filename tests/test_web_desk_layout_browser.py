@@ -841,7 +841,6 @@ class DeskLayoutBrowserTests(unittest.TestCase):
             duplicate_title.fill("Second search")
             duplicate_title.dispatch_event("change")
             page.locator("#rotation-zone").get_by_role("button", name="Next widget").click()
-            page.locator("#rotation-zone").get_by_role("button", name="Next widget").click()
             expect(current).to_have_text("Second search")
             page.locator("#layout-close").click()
             current.click()

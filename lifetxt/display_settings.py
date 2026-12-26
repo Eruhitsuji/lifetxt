@@ -112,7 +112,9 @@ def invalid_display_paths(config):
     web = config.get("web")
     if web is not None and not isinstance(web, dict):
         return ["web"]
-    if isinstance(web, dict) and "display" in web and not isinstance(web["display"], dict):
+    if isinstance(web, dict) and "display" in web and not isinstance(
+        web["display"], dict
+    ):
         return ["web.display"]
     try:
         resolve_display_settings(config)

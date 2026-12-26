@@ -97,6 +97,7 @@ capabilities:
       - req-web-desk-v1
       - req-web-desk-layout-url
       - req-web-desk-loading-and-stale-save
+      - req-web-desk-mobile-scroll-boundary
     implementation_locations:
       - lifetxt/web_presence.css
       - lifetxt/web_presence.js
@@ -121,10 +122,12 @@ capabilities:
       - tests/test_web_desk.py
       - tests/test_web_desk_display_profiles_browser.py
       - tests/test_web_desk_layout_browser.py
+      - tests/test_web_desk_layout_browser.py
       - tests/test_web_desk_design_collection.py
       - tests/test_web_display.py
       - tests/test_display_settings.py
     related_issues:
+      - https://github.com/Eruhitsuji/lifetxt/issues/2251
       - https://github.com/Eruhitsuji/lifetxt/issues/2250
       - https://github.com/Eruhitsuji/lifetxt/issues/2243
       - https://github.com/Eruhitsuji/lifetxt/issues/2245
@@ -144,6 +147,7 @@ capabilities:
       - https://github.com/Eruhitsuji/lifetxt/issues/1806
       - https://github.com/Eruhitsuji/lifetxt/issues/1821
     related_pull_requests:
+      - https://github.com/Eruhitsuji/lifetxt/pull/2252
       - https://github.com/Eruhitsuji/lifetxt/pull/2250
       - https://github.com/Eruhitsuji/lifetxt/pull/1845
       - https://github.com/Eruhitsuji/lifetxt/pull/1826

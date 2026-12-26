@@ -2292,7 +2292,31 @@
     const viewport = window.visualViewport;
     if (!viewport) return;
     const touch = matchMedia("(any-pointer: coarse)"), body = document.body;
+    const mobileDesk = matchMedia("(max-width: 720px) and (any-pointer: coarse)");
+    const cols = $("cols"), pinnedBottom = new WeakMap();
     let frame = null, revealFocus = false;
+    const nearBottom = scroller => scroller.scrollHeight - scroller.clientHeight - scroller.scrollTop <=
+      Math.max(8, Math.min(32, scroller.clientHeight * 0.025));
+    document.addEventListener("scroll", event => {
+      const scroller = event.target;
+      if (scroller === cols || scroller?.matches?.("#cols .col")) {
+        pinnedBottom.set(scroller, nearBottom(scroller));
+      }
+    }, true);
+    const keepBottomOnResize = new ResizeObserver(entries => {
+      if (!mobileDesk.matches) return;
+      for (const {target} of entries) {
+        const scrollers = target === cols ? [cols, ...cols.querySelectorAll(".col")] : [target];
+        for (const scroller of scrollers) {
+          if (!pinnedBottom.get(scroller)) continue;
+          requestAnimationFrame(() => {
+            if (!mobileDesk.matches || !pinnedBottom.get(scroller)) return;
+            scroller.scrollTop = scroller.scrollHeight;
+          });
+        }
+      }
+    });
+    if (cols) keepBottomOnResize.observe(cols);
     const update = () => {
       frame = null;
       const reveal = revealFocus;

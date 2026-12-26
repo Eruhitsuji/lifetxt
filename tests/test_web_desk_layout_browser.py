@@ -106,6 +106,7 @@ class DeskLayoutBrowserTests(unittest.TestCase):
                         self.check_move_across_columns(browser, port)
                         self.check_responsive_presets(browser, port, noon)
                         self.check_deadline_horizon(browser, port, noon, day)
+                        self.check_mobile_scroll_boundary(browser, port)
                         page.route("**/api/config", noon)
                         page.goto(f"http://127.0.0.1:{port}/desk?lang=en")
                         expect(page.locator("#desk-refresh")).to_be_enabled()
@@ -1629,6 +1630,45 @@ class DeskLayoutBrowserTests(unittest.TestCase):
             page.locator('[data-key="apply-json"]').click()
             page.locator("#layout-close").click()
             verify_copies()
+        finally:
+            page.close()
+
+    def check_mobile_scroll_boundary(self, browser, port):
+        page = browser.new_page(
+            viewport={"width": 390, "height": 844}, has_touch=True
+        )
+        try:
+            page.goto(f"http://127.0.0.1:{port}/desk")
+            page.wait_for_function(
+                "document.body.dataset.deskMode === 'mobile'"
+            )
+            page.wait_for_function(
+                "() => document.querySelector('#cols .col')"
+            )
+            page.evaluate(
+                """() => {
+                    const col = document.querySelector("#cols .col");
+                    const filler = document.createElement("div");
+                    filler.style.blockSize = "1400px";
+                    col.append(filler);
+                    col.scrollTop = col.scrollHeight;
+                }"""
+            )
+            page.set_viewport_size({"width": 390, "height": 700})
+            page.wait_for_function(
+                """() => {
+                    const col = document.querySelector("#cols .col");
+                    return col.scrollHeight - col.clientHeight - col.scrollTop <= 1;
+                }"""
+            )
+            page.evaluate(
+                'document.querySelector("#cols .col").scrollTop = 0'
+            )
+            page.set_viewport_size({"width": 390, "height": 844})
+            page.wait_for_timeout(100)
+            self.assertEqual(
+                page.locator("#cols .col").first.evaluate("el => el.scrollTop"), 0
+            )
         finally:
             page.close()
 

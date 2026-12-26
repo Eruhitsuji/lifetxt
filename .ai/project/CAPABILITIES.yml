@@ -1126,9 +1126,11 @@ capabilities:
     owner: Eruhitsuji
     source_requirements:
       - req-ai-standard-guided-activation
+      - req-traceability-fragmented-records
     implementation_locations:
       - .ai/standard.lock.yml
       - .ai/project/
+      - .ai/project/traceability/
       - .ai/adoption/REPORT.md
       - AGENTS.md
       - CLAUDE.md
@@ -1143,12 +1145,15 @@ capabilities:
     tests_or_evidence:
       - python -m lifetxt check examples/minimal_life.txt
       - latest main CI after PR #38 succeeded
+      - tests.test_traceability_gate checks legacy and split record reading, PR evidence, remap safety, and independent file merges
     related_issues:
       - https://github.com/Eruhitsuji/lifetxt/issues/35
       - https://github.com/Eruhitsuji/lifetxt/issues/39
+      - https://github.com/Eruhitsuji/lifetxt/issues/2221
     related_pull_requests:
       - https://github.com/Eruhitsuji/lifetxt/pull/37
       - https://github.com/Eruhitsuji/lifetxt/pull/40
+      - https://github.com/Eruhitsuji/lifetxt/pull/2221
     reuse_policy: prefer_reuse_or_extension_before_new_implementation
     replacement:
       replaces: []

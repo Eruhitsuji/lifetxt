@@ -1,0 +1,42 @@
+schema_version: 1
+
+verification:
+  planned:
+    - type: browser_regression
+      command: python -m unittest tests.test_web_desk_mobile_scroll -q
+      requirement_ids: [req-web-desk-mobile-scroll-boundary]
+      status: pending
+    - type: independent_review
+      command: Independent implementation review of the final PR head
+      requirement_ids: [req-web-desk-mobile-scroll-boundary]
+      status: pending
+    - type: independent_integration_review
+      command: Independent integration review of the final PR head and CI
+      requirement_ids: [req-web-desk-mobile-scroll-boundary]
+      status: pending
+    - type: integration
+      command: Required GitHub Actions CI for the final PR head
+      requirement_ids: [req-web-desk-mobile-scroll-boundary]
+      status: pending
+    - type: manual_device
+      command: Verify iPhone 12 Safari /desk bottom alignment with viewport resizing
+      requirement_ids: [req-web-desk-mobile-scroll-boundary]
+      status: pending
+  executed: []
+  review_ledger:
+    - reviewer: null
+      review_type: implementation
+      target_commit: null
+      result: pending
+      finding_count: 0
+      completed_at: null
+    - reviewer: null
+      review_type: integration
+      target_commit: null
+      result: pending
+      finding_count: 0
+      completed_at: null
+  release_evidence:
+    migration_notes: No stored data or record-format migration.
+    rollback_plan: Revert the PR; no persisted data needs rollback.
+    operations_evidence: []

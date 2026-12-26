@@ -5,7 +5,7 @@ traceability:
     - requirement_id: req-desk-display-url-presets
       capability_id: cap-web-desk
       task_issue: https://github.com/Eruhitsuji/lifetxt/issues/2238
-      pull_request: https://github.com/Eruhitsuji/lifetxt/issues/2238
+      pull_request: https://github.com/Eruhitsuji/lifetxt/pull/2239
       changed_files_or_scope:
         - lifetxt/web_desk.js
         - tests/test_web_desk_display_url.py
@@ -14,4 +14,4 @@ traceability:
         - docs/ja/web.md
       tests_or_evidence:
         - tests/test_web_desk_display_url.py (widgets/cols/refresh/display, invalid values)
-      status: in_progress
+      status: in_review

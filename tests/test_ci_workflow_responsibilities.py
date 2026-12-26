@@ -93,17 +93,45 @@ class CiWorkflowResponsibilityTests(unittest.TestCase):
         self.assertIn("--shard-index", no_web)
         self.assertIn("set -o pipefail", no_web)
 
+        coverage_tests = self.jobs["coverage-tests"]
+        self.assertEqual(
+            [0, 1, 2, 3, 4, 5, 6, 7],
+            coverage_tests["strategy"]["matrix"]["shard-index"],
+        )
+        coverage_run = next(
+            step
+            for step in coverage_tests["steps"]
+            if step["name"] == "Run coverage test shard"
+        )["run"]
+        self.assertIn("coverage run --branch scripts/run_unittest_shard.py", coverage_run)
+        self.assertIn("--shard-count 8", coverage_run)
+        self.assertIn("set -o pipefail", coverage_run)
+        self.assertIn("COVERAGE_FILE: .coverage.", self.text)
+        upload = next(
+            step
+            for step in coverage_tests["steps"]
+            if step["name"] == "Upload coverage shard evidence"
+        )
+        self.assertEqual("true", upload["with"]["include-hidden-files"])
+        self.assertIn(".coverage.${{ matrix.shard-index }}", upload["with"]["path"])
+
+        coverage_job = self.jobs["coverage-baseline"]
+        self.assertEqual(["classify-changes", "coverage-tests"], coverage_job["needs"])
+        download = next(
+            step
+            for step in coverage_job["steps"]
+            if step["name"] == "Download coverage shard data"
+        )
+        self.assertEqual("coverage-data-*", download["with"]["pattern"])
+        self.assertEqual("true", download["with"]["merge-multiple"])
         coverage = next(
             step
-            for step in self.jobs["coverage-baseline"]["steps"]
-            if step["name"] == "Run tests and write coverage evidence"
+            for step in coverage_job["steps"]
+            if step["name"] == "Combine coverage and write baseline evidence"
         )["run"]
-        self.assertIn(
-            "coverage run --branch -m unittest discover --durations=20 "
-            "2>&1 | tee coverage-tests.log",
-            coverage,
-        )
-        self.assertIn("set -o pipefail", coverage)
+        self.assertIn("coverage combine coverage-data", coverage)
+        self.assertIn("coverage report -m", coverage)
+        self.assertIn("coverage json -o coverage.json", coverage)
         self.assertIn("python scripts/check_coverage_regression.py", coverage)
 
     def test_no_web_lane_installs_yaml_without_web_extras(self):

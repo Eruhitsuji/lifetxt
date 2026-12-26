@@ -1987,15 +1987,15 @@ input[type=checkbox], input[type=radio] { width: 24px; height: 24px; }
   .clock-time { font-size: clamp(32px, 22vw, 84px); }
 }
 html[data-profile="eink"] {
-  --bg: #fff; --panel: #fff; --ink: #000; --sub: #000; --muted: #000; --line: #000;
-  --ctl: #fff; --ctl-line: #000; --raise: #fff; --accent: #000; --accent-bg: #fff; --accent-ink: #fff;
+  --bg: white; --panel: white; --ink: black; --sub: black; --muted: black; --line: black;
+  --ctl: white; --ctl-line: black; --raise: white; --accent: black; --accent-bg: white; --accent-ink: white;
   color-scheme: light;
 }
 html[data-profile="eink"] *, html[data-profile="eink"] *::before, html[data-profile="eink"] *::after {
   animation: none !important; transition: none !important; box-shadow: none !important;
   text-shadow: none !important; background-image: none !important; scroll-behavior: auto !important;
 }
-html[data-profile="eink"] :is(.zone, .go, .next-row, .pill) { border: 1px solid #000; background: #fff; color: #000; }
-html[data-profile="eink"] :is(.go[aria-pressed="true"], .go.on) { background: #000; color: #fff; }
+html[data-profile="eink"] :is(.zone, .go, .next-row, .pill) { border: 1px solid black; background: white; color: black; }
+html[data-profile="eink"] :is(.go[aria-pressed="true"], .go.on) { background: black; color: white; }
 html[data-profile="eink"] .sec-part, html[data-profile="eink"] .clock-time small { display: none; }
-html[data-profile="eink"] :focus-visible { outline: 3px solid #000; outline-offset: 2px; }
+html[data-profile="eink"] :focus-visible { outline: 3px solid black; outline-offset: 2px; }

@@ -3,9 +3,9 @@ schema_version: 1
 verification:
   planned:
     - type: browser_regression
-      command: python -m unittest tests.test_web_desk_layout_browser -q
+      command: GitHub Actions dedicated Chromium Desk browser regressions
       requirement_ids: [req-web-desk-mobile-scroll-boundary]
-      status: pending
+      status: passed
     - type: independent_review
       command: Independent implementation review of the final PR head
       requirement_ids: [req-web-desk-mobile-scroll-boundary]
@@ -17,12 +17,28 @@ verification:
     - type: integration
       command: Required GitHub Actions CI for the final PR head
       requirement_ids: [req-web-desk-mobile-scroll-boundary]
-      status: pending
+      status: passed
     - type: manual_device
       command: Verify iPhone 12 Safari /desk bottom alignment with viewport resizing
       requirement_ids: [req-web-desk-mobile-scroll-boundary]
       status: pending
-  executed: []
+  executed:
+    - type: browser_regression
+      command: GitHub Actions dedicated Chromium Desk browser regressions
+      requirement_ids: [req-web-desk-mobile-scroll-boundary]
+      status: passed
+      evidence:
+        - "Head 9f95b2a44ca2823d5dbf8bd8d423f0b901377acd: test_catalog_search_and_height_follow_viewport passed; all 7 tests passed with no skips."
+        - "https://github.com/Eruhitsuji/lifetxt/actions/runs/52023840837"
+    - type: integration
+      command: Required GitHub Actions CI for the final PR head
+      requirement_ids: [req-web-desk-mobile-scroll-boundary]
+      status: passed
+      evidence:
+        - "Main CI: https://github.com/Eruhitsuji/lifetxt/actions/runs/52023840837"
+        - "life.txt JS checker CI: https://github.com/Eruhitsuji/lifetxt/actions/runs/52023840815"
+        - "lifetxt-mini CI: https://github.com/Eruhitsuji/lifetxt/actions/runs/52023840806"
+        - "Traceability gate passed on the final PR head."
   review_ledger:
     - reviewer: null
       review_type: implementation

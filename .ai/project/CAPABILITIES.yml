@@ -122,7 +122,7 @@ capabilities:
       - tests/test_web_desk.py
       - tests/test_web_desk_display_profiles_browser.py
       - tests/test_web_desk_layout_browser.py
-      - tests/test_web_desk_mobile_scroll.py
+      - tests/test_web_desk_layout_browser.py
       - tests/test_web_desk_design_collection.py
       - tests/test_web_display.py
       - tests/test_display_settings.py

@@ -27,7 +27,7 @@ class DeskMobileScrollTests(unittest.TestCase):
             if not Path(executable).is_file():
                 self.skipTest("Optional Chromium unavailable")
             source = Path(directory, "desk.txt")
-            source.write_text('[ ] T "Mobile scroll sample"\\n', encoding="utf-8")
+            source.write_text('[ ] T "Mobile scroll sample"\n', encoding="utf-8")
             app = create_app(paths=[str(source)], read_only=True)
             server = uvicorn.Server(uvicorn.Config(app, log_level="error"))
             with socket.socket() as listener:

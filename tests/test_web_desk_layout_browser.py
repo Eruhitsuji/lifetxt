@@ -829,7 +829,7 @@ class DeskLayoutBrowserTests(unittest.TestCase):
             expect(panel).to_have_attribute("data-rotation-target", "virtual-timer")
             key("rotation-target-up-1").click()
             expect(panel).to_have_attribute("data-rotation-target", "virtual-search")
-            page.get_by_text("Additional target appearance").click()
+            page.get_by_text("Additional target appearance").nth(0).click()
             title = key("rotation-target-title-0")
             title.fill("Daily search")
             title.dispatch_event("change")

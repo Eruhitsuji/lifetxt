@@ -133,7 +133,7 @@ const button = {setAttribute() {}, removeAttribute() {}};
 const $ = id => id === "desk-refresh" ? button : interval;
 const document = {visibilityState: "visible"};
 let timer = null, saved = "invalid", releaseConfig, configs = 0, loads = 0, pending = false;
-const DEFAULT_REFRESH_MS = 60000, einkProfile = false;
+const DEFAULT_REFRESH_MS = 60000, einkProfile = false, urlRefreshMs = () => null, location = {search: ""};
 let refreshMs = DEFAULT_REFRESH_MS, refreshTimer = null, refreshing = null, nextDateCheck = 0;
 const localStorage = {getItem: () => saved, setItem: (_key, value) => {saved = value;}};
 const setInterval = (callback, ms) => (timer = {callback, ms});

@@ -2124,6 +2124,8 @@ Desk adapts from 240x240 up to 4K. Toolbar buttons never break mid-word, control
 
 Open `/desk?profile=eink` for e-paper, monochrome or low-power displays: black-and-white high contrast, no animation, a clock without seconds, one-minute clock updates, 30-second alert checks and at least 5-minute refreshes. The choice is saved in the browser; `?profile=standard` turns it off. Without a choice, `(monochrome)` and `(update: slow)` displays use it automatically.
 
+For IoT and other fixed displays, short readable parameters choose the layout without the editor-made `layout` value: `/desk?widgets=clock,next,tasks&cols=1&profile=eink&refresh=300` (widget names such as `clock`, `next`, `calendar`, `tasks`, `status`; `cols` 1-4; `refresh` seconds, 10-86400). `/desk?display=eink-small`, `wall-large` or `clock-only` selects a built-in preset (`eink-small` also turns on the e-paper profile). A `layout` value takes precedence; invalid values are ignored and defaults are used. URL-chosen layouts and displays are not saved in the browser.
+
 ### Desk: Next action, Today's flow, Free time
 
 The Desk offers three optional widgets: `nextaction` (the top next action with one-tap start/complete), `todayflow` (read-only Daily Flow for today) and `freeband` (free intervals from the read-only `GET /api/freebusy`). All-day (date-only) events never reduce free time. Creating an event from a free slot now records a normal open `[ ]` status.

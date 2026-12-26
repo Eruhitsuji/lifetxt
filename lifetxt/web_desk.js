@@ -39,12 +39,13 @@
   const einkProfile = (() => {
     let saved = null;
     try { saved = localStorage.getItem("desk-profile"); } catch (_) {}
-    const asked = params.get("profile") || saved;
+    const display = params.get("display");
+    const asked = params.get("profile") || (display === "eink-small" ? "eink" : null) || saved;
     let on = asked === "eink";
     if (!asked) {
       try { on = matchMedia("(monochrome)").matches || matchMedia("(update: slow)").matches; } catch (_) {}
     }
-    if (params.get("profile") === "eink" || params.get("profile") === "standard") {
+    if (!params.get("display") && (params.get("profile") === "eink" || params.get("profile") === "standard")) {
       try { localStorage.setItem("desk-profile", params.get("profile")); } catch (_) {}
     }
     document.documentElement.dataset.profile = on ? "eink" : "standard";
@@ -5408,6 +5409,13 @@
     let saved;
     try { saved = localStorage.getItem("desk-refresh-interval"); } catch (_) {}
     if ([...interval.options].some(option => option.value === saved)) refreshMs = Number(saved);
+    const fromUrl = urlRefreshMs(new URLSearchParams(location.search));
+    if (fromUrl) {
+      refreshMs = fromUrl;
+      if (![...interval.options].some(option => option.value === String(fromUrl))) {
+        interval.add(new Option(`${fromUrl / 1000}s`, String(fromUrl)));
+      }
+    }
     interval.value = String(refreshMs);
     interval.disabled = button.disabled = false;
     interval.onchange = () => {
@@ -5512,6 +5520,29 @@
     ambient: {...workPreset([["clock", "next"], ["calendar", "deadlines"]]),
       calendarView: "clock", deadlineHorizon: 7, font: "l"}
   };
+  // IoT-friendly short URL (#2238): ?display=NAME or ?widgets=a,b&cols=N.
+  // Unknown names and values are ignored; the full `layout` parameter wins.
+  const DISPLAYS = {
+    "eink-small": {widgets: ["clock", "next", "tasks"], cols: 1, refresh: 300},
+    "wall-large": {widgets: ["clock", "next", "calendar", "tasks", "status"], cols: 3},
+    "clock-only": {widgets: ["clock"], cols: 1},
+  };
+  function urlWidgetLayout(query) {
+    const named = DISPLAYS[query.get("display") || ""] || null;
+    const listed = (query.get("widgets") || "").split(",").map(v => v.trim()).filter(v => BLOCKS.includes(v));
+    const widgets = listed.length ? [...new Set(listed)] : named?.widgets;
+    if (!widgets?.length) return null;
+    const asked = Number(query.get("cols"));
+    const count = Math.min(Number.isInteger(asked) && asked >= 1 && asked <= 4 ? asked : named?.cols || 1, widgets.length);
+    const cols = Array.from({length: count}, () => []);
+    widgets.forEach((name, i) => cols[i % count].push(name));
+    return workPreset(cols);
+  }
+  function urlRefreshMs(query) {
+    const raw = query.get("refresh") ?? (DISPLAYS[query.get("display") || ""]?.refresh);
+    const seconds = Number(raw);
+    return raw !== null && raw !== undefined && Number.isFinite(seconds) && seconds >= 10 && seconds <= 86400 ? Math.round(seconds) * 1000 : null;
+  }
   function workPreset(cols) {
     const hidden = BLOCKS.filter(name => !cols.flat().includes(name));
     return {cols: [...cols.slice(0, -1), [...cols.at(-1), ...hidden]], hidden, ratio: "balanced",
@@ -8547,7 +8578,7 @@
     namedLayouts = storedLayouts();
     const defaultName = localJson("desk-startup-layouts", {})?.[deskMode()];
     const deviceLayout = namedLayouts.find(entry => entry.name === defaultName);
-    const presetLayout = Object.hasOwn(PRESETS, wanted || "") ? copyLayout(PRESETS[wanted]) : null;
+    const presetLayout = urlWidgetLayout(params) || (Object.hasOwn(PRESETS, wanted || "") ? copyLayout(PRESETS[wanted]) : null);
     layoutInUrl = Boolean(linked || presetLayout);
     layout = linked || presetLayout || (deviceLayout && copyLayout(deviceLayout.layout)) || readLayout(saved) || layout;
     if (!linked && !presetLayout && deviceLayout) applyProfileAppearance(deviceLayout);

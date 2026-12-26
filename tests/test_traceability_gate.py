@@ -9,6 +9,7 @@ from dataclasses import dataclass
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TRACEABILITY_PATH = ".ai/project/TRACEABILITY.yml"
+TRACEABILITY_DIRECTORY = ".ai/project/traceability/"
 CODE_CHANGE_PREFIXES = ("lifetxt/", "tests/")
 DEFAULT_BASE_BRANCH = "origin/main"
 ISSUE_URL_RE = re.compile(r"^https://github\.com/Eruhitsuji/lifetxt/issues/[0-9]+$")
@@ -28,8 +29,8 @@ def evaluate_traceability_gate(root, base, head="HEAD", pr_url=None):
     if drifted_requirement:
         return TraceabilityGateResult(
             False,
-            "Existing traceability mapping changed without a "
-            "capability_remap_reason: "
+            "Existing traceability mapping changed or was removed without an "
+            "explicit capability_remap_reason: "
             + drifted_requirement,
             changed_files=changed_files,
         )
@@ -42,11 +43,17 @@ def evaluate_traceability_gate(root, base, head="HEAD", pr_url=None):
             "No lifetxt/** or tests/** changes require a traceability update.",
             changed_files=changed_files,
         )
-    added_lines = _added_traceability_lines(root, base, head)
-    if TRACEABILITY_PATH not in changed_files:
+    changed_traceability_paths = tuple(
+        path for path in changed_files if _is_traceability_record_path(path)
+    )
+    added_lines = _added_traceability_lines(
+        root, base, head, changed_traceability_paths
+    )
+    if not changed_traceability_paths:
         return TraceabilityGateResult(
             False,
-            "Code changed without updating .ai/project/TRACEABILITY.yml.",
+            "Code changed without adding or updating a traceability record "
+            "under .ai/project/TRACEABILITY.yml or .ai/project/traceability/*.yml.",
             changed_files=changed_files,
             added_traceability_lines=added_lines,
         )
@@ -100,35 +107,62 @@ def _changed_files(root, base, head):
     )
 
 
+def _is_traceability_record_path(path):
+    return path == TRACEABILITY_PATH or (
+        path.startswith(TRACEABILITY_DIRECTORY)
+        and path.lower().endswith((".yml", ".yaml"))
+    )
+
+
+def _traceability_record_paths(root, revision):
+    output = _git(
+        root,
+        "ls-tree",
+        "-r",
+        "--name-only",
+        revision,
+        "--",
+        TRACEABILITY_PATH,
+        TRACEABILITY_DIRECTORY,
+    )
+    return tuple(
+        path
+        for path in output.splitlines()
+        if _is_traceability_record_path(path)
+    )
+
+
 def _traceability_mapping_records(root, revision):
-    """Read first-level requirement/capability records from one revision."""
-    output = _git(root, "show", "%s:%s" % (revision, TRACEABILITY_PATH))
+    """Read requirement/capability records from legacy and split files."""
     records = {}
-    current = None
-    for line in output.splitlines():
-        if line.startswith("    - requirement_id:"):
-            requirement_id = line.split(":", 1)[1].strip()
-            current = {"capability_id": None, "remap_reason": ""}
-            records.setdefault(requirement_id, []).append(current)
-            continue
-        if current is None:
-            continue
-        if line.startswith("      capability_id:"):
-            current["capability_id"] = line.split(":", 1)[1].strip()
-        elif line.startswith("      capability_remap_reason:"):
-            current["remap_reason"] = line.split(":", 1)[1].strip()
+    for path in _traceability_record_paths(root, revision):
+        output = _git(root, "show", "%s:%s" % (revision, path))
+        current = None
+        for line in output.splitlines():
+            if line.startswith("    - requirement_id:"):
+                requirement_id = line.split(":", 1)[1].strip()
+                current = {"capability_id": None, "remap_reason": ""}
+                records.setdefault(requirement_id, []).append(current)
+                continue
+            if current is None:
+                continue
+            if line.startswith("      capability_id:"):
+                current["capability_id"] = line.split(":", 1)[1].strip()
+            elif line.startswith("      capability_remap_reason:"):
+                current["remap_reason"] = line.split(":", 1)[1].strip()
     return records
 
 
 def _mapping_drift_without_reason(root, base, head):
-    """Return the first changed requirement lacking an explicit remap reason."""
+    """Return a removed/remapped requirement lacking an explicit reason."""
     baseline = _traceability_mapping_records(root, base)
     current = _traceability_mapping_records(root, head)
-    for requirement_id in sorted(set(baseline) & set(current)):
-        old_capabilities = {
-            record["capability_id"] for record in baseline[requirement_id]
-        }
-        new_records = current[requirement_id]
+    for requirement_id in sorted(baseline):
+        old_records = baseline[requirement_id]
+        new_records = current.get(requirement_id)
+        if not new_records:
+            return requirement_id
+        old_capabilities = {record["capability_id"] for record in old_records}
         new_capabilities = {record["capability_id"] for record in new_records}
         if old_capabilities == new_capabilities:
             continue
@@ -143,7 +177,9 @@ def _mapping_drift_without_reason(root, base, head):
     return None
 
 
-def _added_traceability_lines(root, base, head):
+def _added_traceability_lines(root, base, head, paths):
+    if not paths:
+        return ()
     output = _git(
         root,
         "diff",
@@ -151,7 +187,7 @@ def _added_traceability_lines(root, base, head):
         "--no-ext-diff",
         "%s...%s" % (base, head),
         "--",
-        TRACEABILITY_PATH,
+        *paths,
     )
     lines = []
     for raw in output.splitlines():
@@ -309,6 +345,91 @@ class TraceabilityGatePolicyTests(unittest.TestCase):
 
         self.assertFalse(result.ok)
         self.assertIn("Code changed without updating", result.reason)
+
+    def _fragment(self, requirement_id, capability_id, issue, pull_request):
+        return (
+            "schema_version: 1\\n"
+            "traceability:\\n"
+            "  chains:\\n"
+            "    - requirement_id: " + requirement_id + "\\n"
+            "      capability_id: " + capability_id + "\\n"
+            "      task_issue: https://github.com/Eruhitsuji/lifetxt/issues/"
+            + str(issue) + "\\n"
+            "      pull_request: https://github.com/Eruhitsuji/lifetxt/pull/"
+            + str(pull_request) + "\\n"
+            "      tests_or_evidence:\\n"
+            "        - split traceability gate exercised\\n"
+            "      status: implemented\\n"
+        )
+
+    def test_split_traceability_record_passes_without_editing_legacy_file(self):
+        self.write("tests/test_new_behavior.py", "def test_placeholder():\\n    pass\\n")
+        fragment = ".ai/project/traceability/req-new-record.yml"
+        self.write(fragment, self._fragment("req-new-record", "cap-new", 88, 123))
+        self.commit("add split traceability record")
+
+        result = self.evaluate()
+
+        self.assertTrue(result.ok, result)
+        self.assertNotIn(TRACEABILITY_PATH, result.changed_files)
+        self.assertIn(fragment, result.changed_files)
+
+    def test_independent_split_records_merge_without_conflict(self):
+        issue_pr_a = "https://github.com/Eruhitsuji/lifetxt/pull/124"
+        issue_pr_b = "https://github.com/Eruhitsuji/lifetxt/pull/123"
+
+        _git(self.root, "checkout", "-b", "trace-pr-a")
+        self.write("tests/test_pr_a.py", "VALUE = 'a'\\n")
+        path_a = ".ai/project/traceability/req-pr-a.yml"
+        self.write(path_a, self._fragment("req-pr-a", "cap-a", 88, 124))
+        self.commit("PR A trace record")
+        result_a = evaluate_traceability_gate(self.root, self.base, pr_url=issue_pr_a)
+        self.assertTrue(result_a.ok, result_a)
+
+        _git(self.root, "checkout", "-b", "trace-pr-b", self.base)
+        self.write("tests/test_pr_b.py", "VALUE = 'b'\\n")
+        path_b = ".ai/project/traceability/req-pr-b.yml"
+        self.write(path_b, self._fragment("req-pr-b", "cap-b", 89, 123))
+        self.commit("PR B trace record")
+        result_b = evaluate_traceability_gate(self.root, self.base, pr_url=issue_pr_b)
+        self.assertTrue(result_b.ok, result_b)
+
+        _git(self.root, "merge", "--no-ff", "trace-pr-a", "-m", "merge independent trace record")
+        merged = evaluate_traceability_gate(self.root, self.base, pr_url=issue_pr_b)
+        self.assertTrue(merged.ok, merged)
+        self.assertIn(path_a, merged.changed_files)
+        self.assertIn(path_b, merged.changed_files)
+
+    def test_capability_remap_in_split_file_requires_reason(self):
+        fragment = ".ai/project/traceability/req-existing-remap.yml"
+        self.write(
+            fragment,
+            self._fragment("req-existing", "cap-replaced", 88, 123),
+        )
+        self.commit("add unapproved split remap")
+
+        result = self.evaluate()
+
+        self.assertFalse(result.ok)
+        self.assertIn("capability_remap_reason", result.reason)
+
+    def test_legacy_requirement_record_deletion_fails(self):
+        self.write(
+            TRACEABILITY_PATH,
+            "schema_version: 1\\n"
+            "traceability:\\n"
+            "  chains: []\\n",
+        )
+        self.write(
+            "tests/test_new_behavior.py",
+            "def test_placeholder():\\n    pass\\n",
+        )
+        self.commit("remove legacy requirement record")
+
+        result = self.evaluate()
+
+        self.assertFalse(result.ok)
+        self.assertIn("req-existing", result.reason)
 
     def test_existing_capability_remap_without_reason_fails(self):
         self.write(

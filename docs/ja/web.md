@@ -1986,7 +1986,32 @@ Desk は 240x240 から 4K まで対応します。ツールバーのボタン�
 
 IoT などの固定表示では、エディターが作る `layout` を使わず、短い読みやすい指定でレイアウトを選べます。`/desk?widgets=clock,next,tasks&cols=1&profile=eink&refresh=300`（ウィジェット名は `clock`、`next`、`calendar`、`tasks`、`status` など、`cols` は 1〜4、`refresh` は 10〜86400 秒）。`/desk?display=eink-small`、`wall-large`、`clock-only` で組み込みプリセットを選べます（`eink-small` は電子ペーパー表示も有効にします）。`layout` が指定されていればそちらが優先され、不正な値は無視されて既定になります。URL で選んだレイアウトや表示はブラウザーに保存されません。
 
-読み取り専用の簡易画面は `/display`（または `/display?lang=ja`）で開きます。自己完結した小さなページが `GET /api/display/v1/snapshot` から上限付きスナップショットを取得し、次の予定・現在の状態・最大5件の次のアクションを表示します。時計は端末側で進め、データは5分ごとに再取得します。`area` または `saved_view` クエリで他の Web 画面と同じ読み取り範囲を選べます。API の `limit` は1〜8、`horizon` は1〜14日で、表示内容が変わらないかを判定できる `revision` を返します。読み取り専用で、サーバー既存の認証に従います。
+読み取り専用の簡易画面は `/display`（または `/display?lang=ja`）で開きます。自己完結した小さなページが `GET /api/display/v1/snapshot` から上限付きスナップショットを取得します。初期表示はタイトル、時計、日付、次の予定、現在の状態、次のアクション、更新時刻です。既定ではタスクを最大5件、予定を14日以内ではなく7日先まで確認し、データは5分ごとに再取得します。`area` または `saved_view` クエリで他の Web 画面と同じ読み取り範囲を選べます。読み取り専用で、サーバー既存の認証に従います。
+
+表示を調整するには、URLクエリまたはJSON設定ファイルの `web.display` を使います。設定例：
+
+```json
+{
+  "web": {
+    "display": {
+      "title": "受付表示",
+      "elements": ["title", "clock", "date", "next_event", "statuses", "tasks", "updated"],
+      "refresh_seconds": 300,
+      "task_limit": 5,
+      "horizon_days": 7,
+      "scroll_mode": "auto"
+    }
+  }
+}
+```
+
+`elements` は `title`、`clock`、`date`、`next_event`、`statuses`、`tasks`、`updated` から表示するものを選びます。`title` は空欄なら言語に応じた既定タイトルです。`refresh_seconds` は30〜86400秒、`task_limit` は1〜8件、`horizon_days` は1〜14日です。`scroll_mode` は `auto`（通常のページスクロール）または `fit`（スクロールなし）です。`fit` は限られた画面高に合わせて余白と文字を縮め、長い項目は省略します。小さい画面では表示要素や件数を減らしてください。
+
+```text
+/display?lang=ja&show=clock,date,tasks,updated&title=受付&refresh=600&limit=3&horizon=14&scroll=fit
+```
+
+`show` は表示要素をカンマ区切りで指定します。`title`、`refresh`、`limit`、`horizon`、`scroll` はそれぞれ設定ファイルの値をそのURLだけ上書きします。範囲は設定と同じです。`area` と `saved_view` も併用できますが、両方を同時には指定できません。URLの設定は保存されません。APIを直接呼ぶ場合、`limit` と `horizon` は省略時に `web.display` の設定値を使います。APIは表示内容が変わらないかを判定できる `revision` を返します。
 
 v1 の JSON には `version`、ワークスペースの `date` と `timezone`、`evaluated_at`、`next_event`（該当なしは `null`）、上限付きの `statuses` と `tasks` 配列、解決済みの `scope`（該当なしは `null`）、`revision` が含まれます。予定・タスク・状態の文字列は表示用に長さを制限し、ソースパスや行番号は含めません。
 

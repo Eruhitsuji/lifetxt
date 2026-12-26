@@ -236,6 +236,62 @@ CONFIG_REGISTRY = OrderedDict(
             ),
         ),
         (
+            "web.display.title",
+            _entry(
+                "string",
+                "",
+                "Optional plain-text title for /display (maximum 80 characters). URL title overrides apply only to that page request.",
+                since="1.0.5",
+            ),
+        ),
+        (
+            "web.display.elements",
+            _entry(
+                "array<string>",
+                ["title", "clock", "date", "next_event", "statuses", "tasks", "updated"],
+                "Visible /display elements: title, clock, date, next_event, statuses, tasks, updated. URL show overrides apply only to that page request.",
+                allowed=["title", "clock", "date", "next_event", "statuses", "tasks", "updated"],
+                since="1.0.5",
+            ),
+        ),
+        (
+            "web.display.refresh_seconds",
+            _entry(
+                "integer",
+                300,
+                "Snapshot refresh interval for /display in seconds (30..86400).",
+                since="1.0.5",
+            ),
+        ),
+        (
+            "web.display.task_limit",
+            _entry(
+                "integer",
+                5,
+                "Maximum next-action rows for /display (1..8).",
+                since="1.0.5",
+            ),
+        ),
+        (
+            "web.display.horizon_days",
+            _entry(
+                "integer",
+                7,
+                "Lookahead for the next display event in days (1..14).",
+                since="1.0.5",
+            ),
+        ),
+        (
+            "web.display.scroll_mode",
+            _entry(
+                "string",
+                "auto",
+                "Display page overflow mode: auto keeps ordinary scrolling; fit disables page scrolling and compacts content to the viewport.",
+                allowed=["auto", "fit"],
+                since="1.0.5",
+            ),
+        ),
+        (
             "web.host",
             _entry(
                 "string",

@@ -5,17 +5,17 @@ links:
     capability_id: cap-desktop-app-companion-shell
     epic: https://github.com/Eruhitsuji/lifetxt/issues/2005
     task_issue: https://github.com/Eruhitsuji/lifetxt/issues/2240
-    pull_request: null
+    pull_request: https://github.com/Eruhitsuji/lifetxt/pull/2241
     tests_or_evidence: []
     release_or_deployment: null
-    status: proposed
+    status: in_review
   - requirement_id: req-desktop-remote-server-preflight
     capability_id: cap-desktop-app-companion-shell
     epic: https://github.com/Eruhitsuji/lifetxt/issues/2005
     task_issue: https://github.com/Eruhitsuji/lifetxt/issues/2240
-    pull_request: null
+    pull_request: https://github.com/Eruhitsuji/lifetxt/pull/2241
     tests_or_evidence: []
     release_or_deployment: null
-    status: proposed
+    status: in_review
 
 gaps: []

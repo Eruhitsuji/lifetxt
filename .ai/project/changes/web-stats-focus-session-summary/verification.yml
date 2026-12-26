@@ -42,9 +42,13 @@ verification:
       status: not_run
       notes: Ruff is not installed in the local runtime; CI lint is still required.
     - type: integration
-      command: Required GitHub Actions CI on final PR head after traceability closeout update
+      command: Final-head GitHub Actions CI for PR head 7107a0a16d2eec1965a41b9a2a7b1ae9c6a4976c
       requirement_ids: [req-web-focus-session-summary]
-      status: pending
+      status: passed
+      evidence:
+        - https://github.com/Eruhitsuji/lifetxt/actions/runs/51903958237 (CI)
+        - https://github.com/Eruhitsuji/lifetxt/actions/runs/51903958124 (life.txt JS checker CI)
+        - https://github.com/Eruhitsuji/lifetxt/actions/runs/51903958174 (lifetxt-mini CI)
 
 review_ledger:
   - reviewer: null

@@ -4,7 +4,7 @@ traceability:
     - requirement_id: req-web-lightweight-display-v1
       capability_id: cap-web-desk
       task_issue: https://github.com/Eruhitsuji/lifetxt/issues/2243
-      pull_request: ""
+      pull_request: https://github.com/Eruhitsuji/lifetxt/pull/2244
       changed_files_or_scope:
         - lifetxt/display_snapshot.py
         - lifetxt/display_page.py
@@ -16,4 +16,4 @@ traceability:
         - docs/ja/web.md
       tests_or_evidence:
         - tests.test_web_display
-      status: in_progress
+      status: in_review

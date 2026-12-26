@@ -218,7 +218,6 @@ class CiWorkflowResponsibilityTests(unittest.TestCase):
             {"MAIN_GATE_RESULT", "FULL_COMPATIBILITY"}, set(visibility_env)
         )
 
-
     def test_unstarted_macos_runner_failures_get_bounded_infra_only_retries(self):
         workflow = self.retry_workflow
         self.assertEqual(

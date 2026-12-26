@@ -1667,7 +1667,7 @@ class DeskLayoutBrowserTests(unittest.TestCase):
             page.set_viewport_size({"width": 390, "height": 844})
             page.wait_for_timeout(100)
             self.assertEqual(
-                page.locator("#cols .col").evaluate("el => el.scrollTop"), 0
+                page.locator("#cols .col").first.evaluate("el => el.scrollTop"), 0
             )
         finally:
             page.close()

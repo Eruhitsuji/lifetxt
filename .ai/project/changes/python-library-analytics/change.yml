@@ -1,0 +1,26 @@
+schema_version: 1
+change:
+  id: python-library-analytics
+  title: Python API Phase 3 analytics and habit logging
+  status: in_progress
+  change_type: Feature
+  assurance_level: High
+  owner: Eruhitsuji
+  accountable_owner: Eruhitsuji
+  related_issue: https://github.com/Eruhitsuji/lifetxt/issues/2258
+  related_pull_request: []
+  base_commit: 911af4cec9681054ada4d6bb5d27066570c0af67
+  target_release: next maintainer-approved release
+scope:
+  in_scope: [single-file and in-memory agenda, next actions, statistics, review, priorities, report models and renderers, explicit habit logging, documentation and tests]
+  out_of_scope: [workspace and remote API, inbox and report delivery, recurrence materialization, release and publishing]
+  write_scope: [lifetxt/__init__.py, lifetxt/python_api.py, lifetxt/python_analytics.py, lifetxt/report_v2.py, lifetxt/ticket_activity.py, tests/test_python_analytics.py, docs/en/python-api.md, docs/ja/python-api.md, docs/design/core-import-boundary.md, .ai/project/CAPABILITIES.yml, .ai/project/traceability/req-python-library-analytics.yml, .ai/project/changes/python-library-analytics/]
+  forbidden_scope: [.ai/managed/, schemas/, .github/workflows/, release and deployment changes]
+  shared_files: [lifetxt/__init__.py, lifetxt/python_api.py, lifetxt/report_v2.py, lifetxt/ticket_activity.py, .ai/project/CAPABILITIES.yml]
+task_size:
+  size: M
+  complexity: 7
+  split_justification: One additive facade preserving Core semantics and existing snapshot CAS; keep public API, safe mutation, privacy limits and acceptance evidence together. High assurance for public contract and data integrity.
+human_approvals_required:
+  - Owner requested continuation of the recommended Python library phases after merging Phase 1–2.
+  - Independent implementation/integration/security review and human Merge Authority approval outstanding.

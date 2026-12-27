@@ -148,3 +148,129 @@ except lifetxt.MutationConflict:
   書き込み元間の調整が必要で、スレッド間では別の LifeFile インスタンスを使い、
   複数ファイルのトランザクションやバックアップの代替にはしないでください。
 - ネットワーク通信や CLI のサブプロセス実行は行いません。
+
+## スケジュール・次のアクション・優先度
+
+Phase 3 の API は既存 CLI と同じ Core の機能を利用します。反復予定、依存関係、
+統計やレポートの計算処理を独自に再実装するものではありません。
+
+```python
+from datetime import date
+import lifetxt
+
+life = lifetxt.LifeFile("life.txt")
+for row in life.agenda(date(2027, 1, 4), date(2027, 1, 10),
+                       timezone="Asia/Tokyo", open_only=True):
+    print(row["when"], row["title"], row["matches"])
+
+for item in life.next_actions(limit=5, project="work"):
+    print(item.title)
+
+matrix = life.priority_matrix(timezone="Asia/Tokyo",
+                              reference_time="2027-01-05T09:00",
+                              include_priority=True)
+print(matrix["Q1"])
+```
+
+agenda の開始・終了は Python の date/datetime または ISO 日付・日時文字列を
+指定します。終了が日付ならその日全体を含み、日時なら終了時刻は含みません。
+反復予定の展開と既存 Core の上限を維持します。明示オフセットの比較には共通の
+時刻比較ポリシーを使用し、存在しない・曖昧なローカル時刻の日時境界は拒否します。
+open_only は読み込み済み全体でブロッカーを計算してから結果を絞り込みます。
+
+next_actions は予定行ではなく Item の一覧を返します。依存関係を読み込み済み
+全件から解決してから project/assignee/limit を適用します。limit は正の整数か
+None（上限なし）です。
+
+予定・レビュー・優先度・レポートの LifeFile API は、明示指定 timezone、
+ファイルの timezone ディレクティブ、ホスト時刻帯の順で既存の解決方針を利用します。
+メモリ上の API は明示指定またはホスト時刻帯を使用します。呼び出し後は時刻帯の
+コンテキストを復元します。再現可能な計算には基準日・基準時刻を明示してください。
+
+## 統計・習慣・レビュー
+
+```python
+summary = life.stats("2027-01-01", "2027-01-31", group="weekly")
+print(summary["tasks"], summary["by_project"])
+print(life.habit_stats("2027-01-01", "2027-01-31"))
+
+# reading はこの ID を持つ既存の通常の H アイテム
+life.log_habit("reading", date(2027, 1, 5))
+
+review = life.review("2027-01-04", "2027-01-10",
+                     reference_date="2027-01-10")
+print(review["completed_tasks"], review["habits"])
+```
+
+統計・習慣統計は CLI の既存モデル（達成率、集計単位別の値、気分、連続日数、
+スパークライン等）を返します。期間は両端を含む date または YYYY-MM-DD で、
+最大3660日です。group は daily / weekly / monthly を指定します。
+元のレコードに記された暦日の抽出・従来のレビュー集計定義を維持するため、
+timezone を変更しても全記録の暦日を別の時刻帯で再計算するわけではありません。
+レビューの reference_date は当日依存の集計項目の基準日です。
+
+log_habit(item_id, day) は通常の H アイテムに日付のみの done: を1件追記し、
+状態と過去の done: を保持します。通常の update() と同じ検証・リビジョン照合で
+更新するため、既存の習慣日付解釈による同日重複、対象なし・種類違いの ID、
+特殊 record、古いスナップショットからの上書きを拒否します。
+強制重複記録や反復 Task の次回インスタンス生成は行いません。
+
+## メモリ上のレポート生成
+
+```python
+options = dict(
+    period="weekly",
+    anchor_date="2027-01-05",
+    timezone="Asia/Tokyo",
+    generated_at="2027-01-05T09:00+09:00",
+    sections=[
+        {"type": "review"},
+        {"type": "stats", "group": "daily"},
+        {"type": "planning", "horizon_days": 14},
+        {"type": "recent", "lookback_days": 7},
+    ],
+    compare="previous",
+)
+model = life.report_model(**options)
+print(life.report(output_format="markdown", **options))
+json_text = lifetxt.render_report(model, "json")
+html_text = lifetxt.render_report(model, "html")
+```
+
+Python 専用の独自スキーマではなく既存の Report v2 モデルを使用します。
+period は daily / weekly / monthly を指定し、anchor_date を省略した場合は
+選択した時刻帯の生成日が基準です。generated_at（ISO 日時または datetime）を
+明示すると再現可能なレポートになります。sections 省略時は private なら
+review、stats、agenda、next-actions、external なら stats のみです。name/title、
+scope（project、tag、type、open、status、person）も指定できます。前期間比較と
+各セクションの従来の集計定義を維持します。
+
+メモリ上の対象セクション：review、stats、agenda、project-health、next-actions、
+health、priority-matrix、planning、recent。オプション・scope・期間・比較・
+audience は検証します。別途設定された保存領域を利用する可能性のある inbox、
+command-center は対象外です。設定の自動検索、レポートファイルの自動作成、
+メール送信、ネットワーク送信は行いません。external は既存 Report v2 の集計限定
+セクションとマスキング処理を維持します。外部共有前に内容を確認してください。
+ReportError（ValueError）はレポート契約のエラーです。出力は Markdown / JSON /
+HTML の3形式です。
+
+## Phase 3 API 一覧
+
+集計メソッドは読み込み済みのスナップショットだけを参照し、log_habit のみが
+書き込み操作です。対応する lifetxt の関数はファイルの代わりに解析済み Item の
+イテラブルを受け取ります。渡す前に解析診断を確認してください。
+
+| LifeFile メソッド | メモリ上の lifetxt 関数 | 戻り値 |
+| --- | --- | --- |
+| `agenda(start, end, *, timezone=None, open_only=False)` | `get_agenda(items, ...)` | 予定レコード辞書の一覧 |
+| `next_actions(*, limit=None, project=None, assignee=None)` | `get_next_actions(items, ...)` | Item 一覧 |
+| `stats(start, end, *, group="daily")` | `get_stats(items, ...)` | 統計辞書 |
+| `habit_stats(start, end, *, group="daily")` | `get_habit_stats(items, ...)` | 習慣統計一覧 |
+| `review(start, end, *, project=None, reference_date=None, timezone=None)` | `get_review(items, ...)` | レビュー辞書 |
+| `priority_matrix(*, reference_time=None, timezone=None, quadrant=None, include_priority=False, include_horizon=False)` | `get_priority_matrix(items, ...)` | 優先度分類辞書 |
+| `report_model(*, timezone=None, **options)` | `build_report(items, *, period="weekly", anchor_date=None, sections=None, timezone=None, generated_at=None, compare=None, scope=None, name="python-report", title=None, audience="private")` | Report v2 モデル |
+| `report(*, output_format="markdown", timezone=None, **options)` | `render_report(model, output_format="markdown")`（先にモデル作成） | レポート文字列 |
+| `log_habit(item_id, day)` | 対象外（ファイルの明示更新） | 更新後の習慣 Item |
+
+ワークスペース全体の集計、リモートサーバー操作、設定に依存する Inbox、
+レポートの配信、専用の反復タスク完了処理は単一ファイル API の範囲外です。

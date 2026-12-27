@@ -149,3 +149,137 @@ Do not automatically retry a stale edit without reconciling it. Other errors:
   writers and use separate LifeFile instances per thread; this is not a
   multi-file transaction or a replacement for backups.
 - No network calls or subprocess CLI execution are performed by this API.
+
+## Agenda, next actions, and priority
+
+The Phase 3 API uses the same domain engines as lifetxt CLI. It does not
+reimplement recurrence, blocker detection, statistics, or report rendering.
+
+```python
+from datetime import date
+import lifetxt
+
+life = lifetxt.LifeFile("life.txt")
+for row in life.agenda(date(2027, 1, 4), date(2027, 1, 10),
+                       timezone="Asia/Tokyo", open_only=True):
+    print(row["when"], row["title"], row["matches"])
+
+for item in life.next_actions(limit=5, project="work"):
+    print(item.title)
+
+matrix = life.priority_matrix(timezone="Asia/Tokyo",
+                              reference_time="2027-01-05T09:00",
+                              include_priority=True)
+print(matrix["Q1"])
+```
+
+The agenda start/end accept Python date/datetime objects or ISO date/datetime
+strings. A date end includes that entire date; a datetime end is exclusive.
+Recurring matches and their existing Core limits are preserved. Explicit
+offsets are compared under the shared instant policy; nonexistent or ambiguous
+naive datetime boundaries are refused. `open_only` filters the derived rows
+after blockers have been calculated over the entire loaded set.
+
+Next actions return Core Items, not agenda rows. Blockers are resolved over all
+loaded items before applying project/assignee/limit. Limit is a positive
+integer or None (unlimited).
+
+For agenda, review, priority matrix, and reports, `LifeFile` applies the
+existing precedence of explicit `timezone`, file timezone directive, then host
+timezone. In-memory functions use an explicitly supplied timezone or host
+timezone. Context is restored after every call. For repeatable results provide
+a reference date/time rather than relying on the current clock.
+
+## Statistics, habits, and review
+
+```python
+summary = life.stats("2027-01-01", "2027-01-31", group="weekly")
+print(summary["tasks"], summary["by_project"])
+print(life.habit_stats("2027-01-01", "2027-01-31"))
+
+# 'reading' must be an existing ordinary H item with this exact ID.
+life.log_habit("reading", date(2027, 1, 5))
+
+review = life.review("2027-01-04", "2027-01-10",
+                     reference_date="2027-01-10")
+print(review["completed_tasks"], review["habits"])
+```
+
+Statistics and habit statistics return the existing CLI data model (including
+rates, bucket values, mood, streak and sparkline as applicable). Date ranges
+are inclusive, accept date objects or canonical YYYY-MM-DD, and are limited
+to 3660 days; group is daily, weekly, or monthly. The existing authored
+calendar-date extraction and historical review aggregation are preserved;
+a timezone parameter does not recalculate all recorded dates in a different
+zone. Review's reference date controls its current-date-dependent fields.
+
+`log_habit(item_id, day)` explicitly appends one date-only done: value to an
+ordinary H item without changing its status or existing done values. It uses
+the same validated exact-revision update as `update()`; duplicate completion
+days (according to the existing habit date interpretation), missing/wrong-kind
+IDs, special records and stale snapshots are rejected. There is no duplicate
+force mode or materialization of the next repeating task instance.
+
+## In-memory reports
+
+```python
+options = dict(
+    period="weekly",
+    anchor_date="2027-01-05",
+    timezone="Asia/Tokyo",
+    generated_at="2027-01-05T09:00+09:00",
+    sections=[
+        {"type": "review"},
+        {"type": "stats", "group": "daily"},
+        {"type": "planning", "horizon_days": 14},
+        {"type": "recent", "lookback_days": 7},
+    ],
+    compare="previous",
+)
+model = life.report_model(**options)
+print(life.report(output_format="markdown", **options))
+json_text = lifetxt.render_report(model, "json")
+html_text = lifetxt.render_report(model, "html")
+```
+
+Reports are existing Report v2 models, not a separate Python-only schema.
+Period is daily, weekly, or monthly; a missing anchor date uses the generation
+date in the selected timezone. Pass generated_at (ISO datetime or datetime
+object) for deterministic reports. Sections default to review, stats, agenda
+and next-actions for private reports, and stats only for external reports.
+You may also specify a report name/title and scope (project, tag, type, open,
+status, person). The previous comparison and each section's original
+aggregation semantics are preserved.
+
+Allowed in-memory sections: review, stats, agenda, project-health,
+next-actions, health, priority-matrix, planning, recent. Options, scope, period,
+comparison and audience are validated. Inbox and command-center are
+intentionally excluded: they can involve configured storage outside the item
+set. No config discovery, report file creation, email or network delivery is
+performed. External audience retains Report v2's existing aggregate-only
+section restrictions and redaction; inspect any report before sharing it
+externally. A ReportError (ValueError) indicates a report contract failure.
+Supported render formats are markdown, json, html.
+
+## Phase 3 API reference
+
+All analytics methods read only the loaded snapshot; only log_habit writes.
+The corresponding root functions accept an iterable of already parsed Items
+instead of a file. Validate parser diagnostics before supplying those items.
+They preserve the same result types as the LifeFile methods.
+
+| LifeFile method | In-memory `lifetxt` function | Result |
+| --- | --- | --- |
+| `agenda(start, end, *, timezone=None, open_only=False)` | `get_agenda(items, ...)` | list of agenda record dictionaries |
+| `next_actions(*, limit=None, project=None, assignee=None)` | `get_next_actions(items, ...)` | list of Items |
+| `stats(start, end, *, group="daily")` | `get_stats(items, ...)` | stats dictionary |
+| `habit_stats(start, end, *, group="daily")` | `get_habit_stats(items, ...)` | habit rows |
+| `review(start, end, *, project=None, reference_date=None, timezone=None)` | `get_review(items, ...)` | review dictionary |
+| `priority_matrix(*, reference_time=None, timezone=None, quadrant=None, include_priority=False, include_horizon=False)` | `get_priority_matrix(items, ...)` | quadrant dictionary |
+| `report_model(*, timezone=None, **options)` | `build_report(items, *, period="weekly", anchor_date=None, sections=None, timezone=None, generated_at=None, compare=None, scope=None, name="python-report", title=None, audience="private")` | Report v2 model |
+| `report(*, output_format="markdown", timezone=None, **options)` | `render_report(model, output_format="markdown")` (build model first) | report text |
+| `log_habit(item_id, day)` | Not applicable (explicit file mutation) | updated habit Item |
+
+Workspace-wide analytics, remote calls, configuration-aware Inbox processing,
+report delivery and specialized recurring task completion are outside this
+single-file facade.

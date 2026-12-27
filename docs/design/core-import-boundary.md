@@ -20,3 +20,11 @@ operations are available through package-level lazy exports and `lifetxt.core`;
 legacy bootstrap or optional Web dependency. Query sorting delegates to
 the protocol-neutral read service. See [English](../en/python-api.md) /
 [Japanese](../ja/python-api.md) for the supported contract.
+
+Phase 3 adds lazy `lifetxt.python_analytics` exports and convenience methods
+over the same loaded `LifeFile` snapshot for agenda, next actions, date
+statistics, habits, review, priority and in-memory Report v2. The Report v2
+adapter allows only reviewed item-only providers; configured-storage providers
+are refused. No bootstrap or surface-runtime import is needed even when
+rendering recent history. Habit date logging uses the existing LifeFile CAS
+update path. See the bilingual API guides above for timezone and scope limits.

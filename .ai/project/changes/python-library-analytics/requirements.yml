@@ -1,0 +1,17 @@
+schema_version: 1
+requirements:
+  - id: req-python-library-analytics
+    kind: ADDED
+    owner: Eruhitsuji
+    statement: Provide supported Python access to shared Core scheduling, analytics, reports and explicit ordinary habit completion through the pip-installable library.
+    acceptance_criteria:
+      - Import and call public in-memory and LifeFile functions without CLI or Web bootstrap; keep prior API stable.
+      - Agenda uses shared recurrence and offset-aware boundaries; next actions resolve blockers over the whole snapshot.
+      - Statistics, habits, review and priority matrix reuse existing Core computation with explicit ranges or reference time.
+      - Report v2 models and markdown, JSON and HTML outputs use only explicit in-memory items, exclude configured inbox/delivery and enforce external audience restrictions.
+      - Explicit habit date logging uses existing revision-aware validated atomic mutation; duplicate dates and stale snapshots refuse without changing other records or habit status.
+      - Japanese and English docs, focused parity tests and installed wheel smoke demonstrate the supported interface.
+    constraints:
+      - One explicit snapshot or supplied items; no workspace or network discovery, report delivery, or automatic mutation.
+      - Preserve existing Core analytics and report rules and ordinary-record mutation limits.
+open_questions: []

@@ -2015,6 +2015,51 @@ IoT などの固定表示では、エディターが作る `layout` を使わず
 
 v1 の JSON には `version`、ワークスペースの `date` と `timezone`、`evaluated_at`、`next_event`（該当なしは `null`）、上限付きの `statuses` と `tasks` 配列、解決済みの `scope`（該当なしは `null`）、`revision` が含まれます。予定・タスク・状態の文字列は表示用に長さを制限し、ソースパスや行番号は含めません。
 
+マイコンや日本語フォントを持たない表示器向けに、完成した白黒 PBM P4
+フレームを返す任意の画像APIがあります。
+
+```text
+/api/display/v1/image.pbm?width=240&height=320&margin=8&lang=ja&show=clock,date,tasks&limit=5&horizon=7
+```
+
+必要なサーバーだけに描画依存を追加します。
+
+```sh
+python -m pip install "lifetxt[web,display-image]"
+# ソースからインストールする場合:
+python -m pip install ".[web,display-image]"
+```
+
+`width` と `height` は必須で、それぞれ16〜1024です。積は320,000画素
+（画素データ40,000バイト）以下にします。`margin` は既定値8、指定範囲は0〜64です。
+小さい画面では余白を縮めて表示領域を残します。縦横は幅と高さの比率で決まり、
+`lang` は `en` または `ja` です。`show`、`title`、`limit`、`horizon`、`area`、
+`saved_view` は既存の表示設定と読み取り範囲に従います。長い行は末尾を省略記号で
+切り、文字サイズは画面寸法に合わせます。小さい画面では後ろの行やセクションを
+省略することがあります。
+
+応答は `P4\n<width> <height>\n` のヘッダーに続いて、行ごとのパック済み画素です。
+ビットは上位から並び、1が黒、0が白です。各行はバイト境界まで埋めます。
+240×320の画素データは正確に9,600バイトです。応答には ETag と
+`Cache-Control: private, no-cache` が付きます。次の取得で `If-None-Match` を
+送ると、表示内容が変わらない場合は304になります。毎回全画面を返し、部分領域更新は
+初期版に含みません。
+
+Pillow は `display-image` extra の任意依存です。Noto Sans JP と Noto Sans
+Symbols2 のフォント資産を SIL Open Font License の通知とともに同梱します。
+extra が未導入の場合、画像APIは503を返します。認証はサーバー既存の境界に従います。
+Bearer token をURLへ入れないでください。リモート接続はHTTPSを使い、サーバー証明書を
+検証してください。共有 `api.token` をファームウェアへ埋め込まないでください。
+端末専用の読み取り専用認証が使えるまでは、インターネット公開環境からの端末アクセスは
+サポート対象外です。プライベートLAN内のクライアントからはAuthorization headerで
+Bearer tokenを渡します。
+
+```sh
+curl -H "Authorization: Bearer $LIFETXT_API_TOKEN" \
+  "https://lifetxt.example/api/display/v1/image.pbm?width=240&height=320&lang=ja" \
+  --output display.pbm
+```
+
 簡易ブラウザー画面は、キオスク表示に対応するブラウザーを実行できる端末を対象とします。Raspberry Pi の現行キオスク案内は Chromium または Firefox に Pi 3 以降・RAM 1 GB 以上を指定しています。Raspberry Pi Zero 2 W は RAM 512 MB のため、この画面の対応対象には含めません。Zero 2 W のブラウザー動作は未検証です。API は将来の非ブラウザー表示クライアントでも利用できます。
 
 ## クエストと集中管理 (`/game`)

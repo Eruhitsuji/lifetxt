@@ -1,0 +1,61 @@
+schema_version: 1
+
+verification:
+  planned:
+    - type: unit
+      command: python -m unittest tests.test_display_image
+      requirement_ids: [req-display-image-pbm-v1]
+      status: planned
+    - type: package
+      command: Build wheel and verify fonts and OFL notices are included.
+      requirement_ids: [req-display-image-pbm-v1]
+      status: planned
+    - type: integration
+      command: Repository full_check and configured website/documentation checks.
+      requirement_ids: [req-display-image-pbm-v1]
+      status: planned
+    - type: independent_review
+      command: Independent final-head implementation and security review.
+      requirement_ids: [req-display-image-pbm-v1]
+      status: pending
+    - type: independent_integration_review
+      command: Independent final-head integration and High-assurance review.
+      requirement_ids: [req-display-image-pbm-v1]
+      status: pending
+    - type: hardware
+      command: ESP32/LCD panel polarity and visible layout check.
+      requirement_ids: [req-display-image-pbm-v1]
+      status: pending
+  executed:
+    - command: python -m unittest tests.test_display_image tests.test_web_display tests.test_display_settings -q
+      status: passed
+      result: 21 tests passed; one existing browser test was skipped because its optional browser dependency is unavailable.
+    - command: ruff format lifetxt/display_image.py lifetxt/webapp.py tests/test_display_image.py && ruff check lifetxt/display_image.py lifetxt/webapp.py tests/test_display_image.py
+      status: passed
+      result: Three Python files formatted and focused lint checks passed.
+    - command: python -m pip wheel . --no-deps -w /tmp/lifetxt-wheel-check; inspect wheel font assets and OFL notices
+      status: passed
+      result: Wheel built; both TTF files, both OFL notices, and font README were included.
+    - command: python -m lifetxt check examples/minimal_life.txt
+      status: passed
+      result: OK: 10 item(s).
+    - command: MPLBACKEND=Agg python -m unittest discover -q
+      status: incomplete
+      result: Interrupted after prolonged execution; no final suite result was collected. The focused tests above passed.
+  review_ledger:
+    - reviewer: null
+      review_type: implementation
+      target_commit: null
+      result: pending
+      finding_count: 0
+      completed_at: null
+    - reviewer: null
+      review_type: integration
+      target_commit: null
+      result: pending
+      finding_count: 0
+      completed_at: null
+  release_evidence:
+    migration_notes: No stored data or record-format changes.
+    rollback_plan: Revert the PR; the route and fonts are additive.
+    operations_evidence: []

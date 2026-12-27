@@ -1,0 +1,56 @@
+schema_version: 1
+change:
+  id: display-image-api
+  title: Optional server-rendered PBM P4 display image API
+  status: implementation
+  change_type: Feature
+  assurance_level: High
+  owner: Eruhitsuji
+  accountable_owner: Eruhitsuji
+  related_issue: https://github.com/Eruhitsuji/lifetxt/issues/2254
+  parent_issue: https://github.com/Eruhitsuji/lifetxt/issues/2253
+  base_commit: 78258bcb8cec384b983dd469fea28289045ab463
+  target_release: next normal maintenance release
+  task_size: M
+  split_justification: >-
+    The renderer, API response contract, font packaging, security/resource
+    checks, and user documentation form one bounded capability and cannot be
+    independently useful or reviewed without splitting the shared image contract.
+scope:
+  in_scope:
+    - Add an optional PBM P4 endpoint that reuses the bounded display snapshot.
+    - Bound geometry and simultaneous rendering before image allocation.
+    - Support private cache revalidation with ETag and 304.
+    - Package licensed Japanese and symbol fallback fonts behind an optional Pillow extra.
+    - Document installation, client requests, authentication, output layout, and limitations in English and Japanese.
+  out_of_scope:
+    - ESP32 firmware, LCD drivers, and hardware validation.
+    - Device-specific credentials, public remote access, partial updates, PNG/JPEG, or background push.
+    - Changes to the existing /display browser client or snapshot JSON schema.
+  write_scope:
+    - lifetxt/display_image.py
+    - lifetxt/webapp.py
+    - lifetxt/fonts/**
+    - pyproject.toml
+    - tests/test_display_image.py
+    - docs/en/web.md
+    - docs/ja/web.md
+    - .ai/project/CAPABILITIES.yml
+    - .ai/project/traceability/req-display-image-pbm-v1.yml
+    - .ai/project/changes/display-image-api/**
+  forbidden_scope:
+    - .ai/managed/**
+    - life.txt schema/data changes
+    - Existing snapshot API or browser /display behavior changes
+    - Enabling unauthenticated internet-facing access
+  shared_files:
+    - lifetxt/webapp.py
+    - pyproject.toml
+    - .ai/project/CAPABILITIES.yml
+    - docs/en/web.md
+    - docs/ja/web.md
+  integration_owner: Eruhitsuji
+  rollback: Revert the PR; no persistent data or existing API contract changes.
+human_approvals_required:
+  - Independent implementation and security review of the final PR head.
+  - Independent integration review and High assurance merge approval.

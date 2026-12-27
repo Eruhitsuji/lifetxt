@@ -3,7 +3,7 @@ links:
   - requirement_id: req-python-library-workspace-remote
     capability_id: cap-core-import-boundary
     task_issue: https://github.com/Eruhitsuji/lifetxt/issues/2260
-    pull_request: null
+    pull_request: https://github.com/Eruhitsuji/lifetxt/pull/2261
     tests_or_evidence: [tests/test_python_workspace_remote.py, docs/en/python-api.md, docs/ja/python-api.md]
     release_or_deployment: next maintainer-approved release
     status: in_review

@@ -886,7 +886,7 @@ capabilities:
     public_interfaces: [lifetxt.core, lifetxt.LifeFile, lifetxt.check_text, lifetxt.run_query, lifetxt.convert_text, lifetxt.conversion_capabilities]
     tests_or_evidence: [tests/test_core_import_boundary.py, tests/test_core_cli_entrypoint.py, docs/design/core-import-boundary.md, tests/test_python_api.py, docs/en/python-api.md, docs/ja/python-api.md]
     related_issues: [https://github.com/Eruhitsuji/lifetxt/issues/1055, https://github.com/Eruhitsuji/lifetxt/issues/827, https://github.com/Eruhitsuji/lifetxt/issues/1132, https://github.com/Eruhitsuji/lifetxt/issues/2256]
-    related_pull_requests: [https://github.com/Eruhitsuji/lifetxt/pull/1057, https://github.com/Eruhitsuji/lifetxt/pull/1135]
+    related_pull_requests: [https://github.com/Eruhitsuji/lifetxt/pull/1057, https://github.com/Eruhitsuji/lifetxt/pull/1135, https://github.com/Eruhitsuji/lifetxt/pull/2257]
     reuse_policy: platform-neutral embedding surface; preserve existing integration semantics
     replacement: {replaces: [], replaced_by: null, deprecation_issue: null}
 

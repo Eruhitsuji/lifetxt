@@ -19,6 +19,7 @@ See [examples/](../../examples/) for sample records.
 ## Use lifetxt
 
 - [CLI command reference](cli.md)
+- [Python library API](python-api.md)
 - [Web UI and REST API](web.md)
 - [Quick capture and todo.txt input](quick-capture.md)
 - [CLI workflow examples](new-cli-workflows.md)

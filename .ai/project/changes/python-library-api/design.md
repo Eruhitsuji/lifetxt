@@ -1,0 +1,10 @@
+# Design
+
+- Lifecycle: requirements/design approved for scope, implementation and developer verification in #2256. High assurance because the API adds a compatibility surface and authoritative writes.
+- Lazy named exports keep existing package imports and legacy fallback compatible. Core operations remain stateless; Query sort/limit use the already-shared protocol-neutral service instead of importing Web.
+- LifeFile is a decoded immutable-in-practice file snapshot (fresh Item objects per read); an explicit call reloads it, and a CAS commit advances it. Caller provides a trusted path; no discovery, external transport, auto synchronization or optional dependency.
+- Before writing, validate the loaded Core parse, format declarations and duplicate IDs; exact ID only for update. Validate the prospective item round trip and all resulting records, including Native History. Refuse ambiguous or unsupported input and special record: workflows. The shared mutation primitive compares exact bytes under its file lock and commits atomically; validation failure has no commit.
+- Use the existing serializer, ID generation, semantic transform and Native History builders, preserving ordinary warnings on reads. Typed writes reject invalid date/time and unsafe ID/reference warnings on the target while retaining normal warnings (e.g. completion without done date).
+- BOM and uniform LF/CRLF preserved; writes on mixed/bare CR are refused rather than normalize an entire document. No implicit file creation or deletion. No multi-file or workspace constraints are inferred from a file path.
+- Risks: caller must use trusted normal files and coordinate concurrent use; external non-cooperating writer limitations inherit the existing mutation contract. No workspace roles or server auth supplied by this local interface. Independent review required for API compatibility, validation and safe writes, installed Core usage and docs parity.
+- Rollback: revert additive API/adapter and docs before release; no change to on-disk format, configuration, or schema, no automatic data rollback.

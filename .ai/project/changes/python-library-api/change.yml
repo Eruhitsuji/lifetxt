@@ -1,0 +1,26 @@
+schema_version: 1
+change:
+  id: python-library-api
+  title: Official embeddable Python API
+  status: in_progress
+  change_type: Feature
+  assurance_level: High
+  owner: Eruhitsuji
+  accountable_owner: Eruhitsuji
+  related_issue: https://github.com/Eruhitsuji/lifetxt/issues/2256
+  related_pull_request: [https://github.com/Eruhitsuji/lifetxt/pull/2257]
+  base_commit: abbd2a1d21fa88e8b3d31bad89e8fb9f817fc567
+  target_release: next maintainer-approved release
+scope:
+  in_scope: [public lazy Core exports, explicit local snapshot adapter, safe add/update, docs and tests]
+  out_of_scope: [workspace or remote API, special record workflows, deletion, data migration, publishing]
+  write_scope: [lifetxt/__init__.py, lifetxt/core.py, lifetxt/python_api.py, lifetxt/query.py, tests/test_python_api.py, readme.md, docs/en/python-api.md, docs/ja/python-api.md, docs/en/readme.md, docs/ja/readme.md, docs/design/core-import-boundary.md, .ai/project/CAPABILITIES.yml, .ai/project/traceability/req-python-library-api.yml, .ai/project/changes/python-library-api/]
+  forbidden_scope: [.ai/managed/, schemas/, .github/workflows/, release and deployment changes]
+  shared_files: [lifetxt/__init__.py, lifetxt/core.py, .ai/project/CAPABILITIES.yml]
+task_size:
+  size: M
+  complexity: 7
+  split_justification: One small facade and its explicit snapshot/CAS contract, acceptance tests and docs must be reviewable together; High assurance for public contract and writes.
+human_approvals_required:
+  - Owner approved recommended Phase 1–2 and High assurance before implementation.
+  - Independent implementation/integration/security review and human Merge Authority approval outstanding.

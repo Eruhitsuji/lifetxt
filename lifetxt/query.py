@@ -449,11 +449,11 @@ def run_query(items, query_text, config=None, sort=None, order="asc", limit=None
     plan, diagnostics = parse_query(query_text, config)
     filtered = apply_query(items, plan, config)
     if sort:
-        from .webapp import sort_items
+        from .web_read_service import sort_items
 
         filtered = sort_items(filtered, sort, order)
     if limit not in (None, "", 0):
-        from .webapp import limit_items
+        from .web_read_service import limit_items
 
         filtered = limit_items(filtered, limit)
     return filtered, diagnostics

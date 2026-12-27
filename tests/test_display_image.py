@@ -122,10 +122,15 @@ class DisplayImageApiTests(unittest.TestCase):
             client = self._client(directory)
             url = "/api/display/v1/image.pbm?width=240&height=320&show=title,tasks&lang=ja"
 
-            unauthorized = client.get(url)
-            response = client.get(
-                url, headers={"Authorization": "Bearer display-test-token"}
-            )
+            with mock.patch(
+                "lifetxt.display_image.render_pbm",
+                return_value=b"P4\n240 320\n" + bytes(9_600),
+            ) as render:
+                unauthorized = client.get(url)
+                response = client.get(
+                    url, headers={"Authorization": "Bearer display-test-token"}
+                )
+            render.assert_called_once()
 
             self.assertEqual(401, unauthorized.status_code)
             self.assertEqual(200, response.status_code)

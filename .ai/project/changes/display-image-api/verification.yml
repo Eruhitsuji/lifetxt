@@ -38,7 +38,7 @@ verification:
       result: Wheel built; both TTF files, both OFL notices, and font README were included.
     - command: python -m lifetxt check examples/minimal_life.txt
       status: passed
-      result: OK: 10 item(s).
+      result: "OK: 10 item(s)."
     - command: MPLBACKEND=Agg python -m unittest discover -q
       status: incomplete
       result: Interrupted after prolonged execution; no final suite result was collected. The focused tests above passed.

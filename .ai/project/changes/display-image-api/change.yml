@@ -2,13 +2,14 @@ schema_version: 1
 change:
   id: display-image-api
   title: Optional server-rendered PBM P4 display image API
-  status: implementation
+  status: in_review
   change_type: Feature
   assurance_level: High
   owner: Eruhitsuji
   accountable_owner: Eruhitsuji
   related_issue: https://github.com/Eruhitsuji/lifetxt/issues/2254
   parent_issue: https://github.com/Eruhitsuji/lifetxt/issues/2253
+  related_pull_request: https://github.com/Eruhitsuji/lifetxt/pull/2255
   base_commit: 78258bcb8cec384b983dd469fea28289045ab463
   target_release: next normal maintenance release
   task_size: M

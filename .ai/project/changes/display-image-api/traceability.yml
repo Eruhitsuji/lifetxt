@@ -5,9 +5,12 @@ links:
     capability_id: cap-web-desk
     epic: https://github.com/Eruhitsuji/lifetxt/issues/1386
     task_issue: https://github.com/Eruhitsuji/lifetxt/issues/2254
-    pull_request: pending
+    pull_request: https://github.com/Eruhitsuji/lifetxt/pull/2255
     tests_or_evidence:
       - tests.test_display_image
-      - Pending focused tests and repository CI evidence on the final PR head.
+      - Focused display API and adjacent display regression group passed (21 tests, one optional browser skip).
+      - Python formatting and focused lint checks passed.
+      - Wheel build confirmed both bundled fonts and OFL notices are included.
+      - Full repository unittest run was interrupted before completion; required PR CI remains pending.
     release_or_deployment: null
-    status: proposed
+    status: in_review

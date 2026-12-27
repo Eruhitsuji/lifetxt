@@ -27,9 +27,9 @@ verification:
       requirement_ids: [req-display-image-pbm-v1]
       status: pending
   executed:
-    - command: python -m unittest tests.test_display_image tests.test_web_display tests.test_display_settings -q
+    - command: python -m unittest tests.test_display_image tests.test_web_display tests.test_display_settings tests.test_traceability_gate tests.test_change_package_closeout -q
       status: passed
-      result: 21 tests passed; one existing browser test was skipped because its optional browser dependency is unavailable.
+      result: 42 tests passed; one existing browser test was skipped because its optional browser dependency is unavailable. This includes the API ETag assertion through shared revision middleware.
     - command: ruff format lifetxt/display_image.py lifetxt/webapp.py tests/test_display_image.py && ruff check lifetxt/display_image.py lifetxt/webapp.py tests/test_display_image.py
       status: passed
       result: Three Python files formatted and focused lint checks passed.

@@ -8,6 +8,7 @@ traceability:
       changed_files_or_scope:
         - lifetxt/display_image.py
         - lifetxt/webapp.py
+        - lifetxt/surface_runtime.py
         - lifetxt/fonts/
         - pyproject.toml
         - tests/test_display_image.py

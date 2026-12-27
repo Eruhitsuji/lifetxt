@@ -14,6 +14,7 @@ requirements:
       - The image uses the existing bounded display snapshot and settings, including language, visibility, area, saved_view, limit, and horizon.
       - Long text is reduced to a single clipped line with an ellipsis; font sizes scale with the canvas; small canvases omit later rows or sections.
       - The endpoint respects existing authentication, never accepts a token in a URL, and provides private ETag revalidation with 304 responses.
+      - The shared API revision middleware preserves the image ETag and continues exposing the source revision through X-Lifetxt-Revision.
       - Rendering is optional through the display-image extra; Japanese and symbol fonts and their OFL notices are included in package assets.
       - Invalid input, busy rendering, missing dependencies, and unavailable source data return bounded errors without exposing private records or file paths.
       - Existing /display and GET /api/display/v1/snapshot contracts remain unchanged.

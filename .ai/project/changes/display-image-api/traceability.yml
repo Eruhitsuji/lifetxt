@@ -8,6 +8,7 @@ links:
     pull_request: https://github.com/Eruhitsuji/lifetxt/pull/2255
     tests_or_evidence:
       - tests.test_display_image
+      - tests.test_surface_runtime (regression checks retain the image-specific ETag)
       - Focused display API and adjacent display regression group passed (21 tests, one optional browser skip).
       - Python formatting and focused lint checks passed.
       - Wheel build confirmed both bundled fonts and OFL notices are included.

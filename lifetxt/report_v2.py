@@ -25,8 +25,8 @@ import datetime
 import json as json_module
 from collections import OrderedDict
 
-from . import report_planning
-from . import report_recent
+import lifetxt.report_planning as report_planning
+import lifetxt.report_recent as report_recent
 
 REPORT_SCHEMA_V2 = "lifetxt-report-v2"
 PERIODS = ("daily", "weekly", "monthly")

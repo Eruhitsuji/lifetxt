@@ -19,6 +19,18 @@ from .validator import validate_item
 from .write_operations import transform_items_text_with_native_history
 from .native_history_mutation import augment_item_mutation_with_event
 from .safety_foundation import format_version_report
+from .python_analytics import (
+    build_report,
+    calendar_date,
+    get_agenda,
+    get_habit_stats,
+    get_next_actions,
+    get_priority_matrix,
+    get_review,
+    get_stats,
+    render_report,
+)
+from .timezone_policy import resolve_timezone_name
 
 
 class LifeFileError(ValueError):
@@ -194,6 +206,94 @@ class LifeFile:
         """Convert the snapshot through Core; return ConversionResult."""
         self.items()
         return convert_text("life", target_format, self.text, **options)
+
+    def _analytics_zone(self, timezone):
+        return resolve_timezone_name(text=self.text, cli_timezone=timezone)
+
+    def agenda(self, start, end, *, timezone=None, open_only=False):
+        """Return shared agenda rows from the loaded revision."""
+        return get_agenda(
+            self.items(),
+            start,
+            end,
+            timezone=self._analytics_zone(timezone),
+            open_only=open_only,
+        )
+
+    def next_actions(self, *, limit=None, project=None, assignee=None):
+        """Return actionable items, checking blockers in the loaded revision."""
+        return get_next_actions(
+            self.items(), limit=limit, project=project, assignee=assignee
+        )
+
+    def stats(self, start, end, *, group="daily"):
+        """Return shared CLI statistics for the loaded items."""
+        return get_stats(self.items(), start, end, group=group)
+
+    def habit_stats(self, start, end, *, group="daily"):
+        """Return shared habit streak statistics from the loaded revision."""
+        return get_habit_stats(self.items(), start, end, group=group)
+
+    def review(self, start, end, *, project=None, reference_date=None, timezone=None):
+        """Return the shared review model."""
+        return get_review(
+            self.items(),
+            start,
+            end,
+            project=project,
+            reference_date=reference_date,
+            timezone=self._analytics_zone(timezone),
+        )
+
+    def priority_matrix(
+        self,
+        *,
+        reference_time=None,
+        timezone=None,
+        quadrant=None,
+        include_priority=False,
+        include_horizon=False,
+    ):
+        """Return importance/urgency groups for the loaded snapshot."""
+        return get_priority_matrix(
+            self.items(),
+            reference_time=reference_time,
+            timezone=self._analytics_zone(timezone),
+            quadrant=quadrant,
+            include_priority=include_priority,
+            include_horizon=include_horizon,
+        )
+
+    def report_model(self, *, timezone=None, **options):
+        """Compose a report from this snapshot only."""
+        return build_report(
+            self.items(), timezone=self._analytics_zone(timezone), **options
+        )
+
+    def report(self, *, output_format="markdown", timezone=None, **options):
+        """Return report text; no output files or delivery."""
+        return render_report(
+            self.report_model(timezone=timezone, **options), output_format
+        )
+
+    def log_habit(self, item_id, day):
+        """Append one explicit date to a habit's done log without changing status.
+
+        Duplicate calendar days are rejected. The normal update path supplies
+        the lock, exact-revision CAS, validation and source preservation.
+        """
+        from .stats import item_completion_dates
+
+        date = calendar_date(day)
+        item = self.get(item_id)
+        if item is None or item.kind != "H":
+            raise LifeFileError("An exact ID of a habit is required.")
+        _ordinary(item)
+        if date in item_completion_dates(item):
+            raise LifeFileError("Habit already has this completion day.")
+        dates = list(item.details.get("done", []))
+        dates.append(date.isoformat())
+        return self.update(item_id, details={"done": dates})
 
     def add(self, kind, title, *, status=None, details=None):
         """Add one ordinary record, allocating an ID if omitted; return Item."""

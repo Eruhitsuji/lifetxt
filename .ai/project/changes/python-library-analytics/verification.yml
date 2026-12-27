@@ -1,0 +1,56 @@
+schema_version: 1
+verification:
+  executed:
+    - type: focused
+      command: python -m unittest tests.test_python_analytics
+      requirement_ids: [req-python-library-analytics]
+      result: Ran 11 tests, OK
+      status: passed
+      executed_at: '2026-12-27'
+    - type: no_web_regression
+      command: Fresh no-dependency wheel venv running tests.test_python_analytics tests.test_python_api tests.test_core_import_boundary tests.test_nextaction tests.test_priority_matrix tests.test_report_v2 tests.test_report_planning tests.test_report_recent
+      requirement_ids: [req-python-library-analytics]
+      result: Ran 99 tests, OK
+      status: passed
+      executed_at: '2026-12-27'
+    - type: integration
+      command: python -m lifetxt check examples/minimal_life.txt
+      requirement_ids: [req-python-library-analytics]
+      result: 'OK: 10 item(s)'
+      status: passed
+      executed_at: '2026-12-27'
+    - type: distribution
+      command: python -m pip wheel --no-deps --no-build-isolation .; install wheel with --no-deps into fresh venv; run Python -I outside checkout and lifetxt --version
+      requirement_ids: [req-python-library-analytics]
+      result: Installed wheel agenda, next actions, stats, habit logging, review, matrix and reports smoke passed without CLI/Web bootstrap; CLI version passed.
+      status: passed
+      executed_at: '2026-12-27'
+    - type: static
+      command: python -m ruff check lifetxt tests scripts; python -m compileall -q lifetxt tests scripts; git diff --check
+      requirement_ids: [req-python-library-analytics]
+      result: Passed
+      status: passed
+      executed_at: '2026-12-27'
+    - type: documentation
+      command: python scripts/validate_release_docs.py --output .cache/issue2258-release-docs.json
+      requirement_ids: [req-python-library-analytics]
+      result: '{"errors": 0, "ok": true}'
+      status: passed
+      executed_at: '2026-12-27'
+    - type: baseline_comparison
+      command: Run ordered no-Web focused suites followed by tests.test_ticket_workflow_history on base and branch; run ticket suite separately
+      requirement_ids: [req-python-library-analytics]
+      result: Both base and branch exhibit the same order-dependent ticket workflow argparse failure; separate branch ticket suite passes all 9 tests. Existing issue, not attributed to Phase 3.
+      status: passed
+      executed_at: '2026-12-27'
+  gaps:
+    - Full matrix and independent implementation/integration review pending PR CI/human.
+review_ledger:
+  - reviewer: Codex implementer
+    review_type: self-review of requirements/design/implementation/data safety
+    target_commit: working-tree
+    result: Independent human review not yet performed; no authority approval claimed.
+release_evidence:
+  migration_notes: Additive Python interfaces and ordinary habit done dates; no data or config migration.
+  rollback_plan: Revert facade and documentation; existing Format 1.0 records unaffected.
+  operations_evidence: []

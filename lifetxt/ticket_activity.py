@@ -14,10 +14,8 @@ import json
 import re
 from collections import OrderedDict
 
-from . import mutation
 from .model import Item
 from .serializer import item_to_line
-from .surface_runtime import normalize_revision
 from .timeutil import parse_iso_date, parse_iso_datetime
 from .timezone_policy import today as timezone_today, utcnow
 

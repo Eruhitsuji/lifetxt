@@ -1,0 +1,29 @@
+schema_version: 1
+
+requirements:
+  - id: req-display-image-pbm-v1
+    kind: ADDED
+    owner: Eruhitsuji
+    statement: >-
+      An optional read-only API renders the current bounded Display projection
+      as a server-generated monochrome PBM P4 image for low-resource clients.
+    acceptance_criteria:
+      - GET /api/display/v1/image.pbm returns a PBM P4 header and packed raster with MSB-first rows, 1=black, 0=white, and byte-padded rows.
+      - A 240x320 response contains exactly 9,600 raster bytes after the PBM header.
+      - Width and height are integers from 16 through 1024 and the product is at most 320,000 pixels; margin is bounded and reduced on tiny canvases.
+      - The image uses the existing bounded display snapshot and settings, including language, visibility, area, saved_view, limit, and horizon.
+      - Long text is reduced to a single clipped line with an ellipsis; font sizes scale with the canvas; small canvases omit later rows or sections.
+      - The endpoint respects existing authentication, never accepts a token in a URL, and provides private ETag revalidation with 304 responses.
+      - The shared API revision middleware layers preserve the image ETag and continue exposing the source revision through X-Lifetxt-Revision.
+      - Rendering is optional through the display-image extra; Japanese and symbol fonts and their OFL notices are included in package assets.
+      - Invalid input, busy rendering, missing dependencies, and unavailable source data return bounded errors without exposing private records or file paths.
+      - Existing /display and GET /api/display/v1/snapshot contracts remain unchanged.
+      - English and Japanese documentation explain installation, use, HTTPS/authentication limits, output semantics, cache behavior, bounds, and hardware limitations.
+      - Unit, API, packaging, and full repository verification pass; hardware validation remains a separately recorded follow-up.
+    constraints:
+      - PBM P4 is the only v1 image format.
+      - Pillow is an opt-in dependency; do not add it to the base or ordinary web extras.
+      - Remote device connections require HTTPS certificate verification; the shared API token is not to be embedded in internet-facing firmware.
+      - Maximum output is 320,000 pixels and simultaneous image renders are capped.
+
+open_questions: []

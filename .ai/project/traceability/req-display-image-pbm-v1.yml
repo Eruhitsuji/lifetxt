@@ -1,0 +1,27 @@
+schema_version: 1
+traceability:
+  chains:
+    - requirement_id: req-display-image-pbm-v1
+      capability_id: cap-web-desk
+      task_issue: https://github.com/Eruhitsuji/lifetxt/issues/2254
+      pull_request: https://github.com/Eruhitsuji/lifetxt/pull/2255
+      changed_files_or_scope:
+        - lifetxt/display_image.py
+        - lifetxt/webapp.py
+        - lifetxt/surface_runtime.py
+        - lifetxt/surface_runtime_compat.py
+        - lifetxt/fonts/
+        - pyproject.toml
+        - tests/test_display_image.py
+        - docs/en/web.md
+        - docs/ja/web.md
+        - .ai/project/CAPABILITIES.yml
+        - .ai/project/traceability/req-display-image-pbm-v1.yml
+        - .ai/project/changes/display-image-api/
+      tests_or_evidence:
+        - tests.test_display_image
+        - tests.test_web_display
+        - tests.test_display_settings
+        - Wheel build verified both bundled fonts and OFL notices.
+        - Full repository unit suite remains pending; PR CI is running.
+      status: in_review

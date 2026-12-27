@@ -517,7 +517,14 @@ def _patch_webapp():
                 else:
                     revision = current_revision(app.state.writable_path)
                 if path.startswith("/api/"):
-                    response.headers["ETag"] = etag_value(revision)
+                    # The monochrome display endpoint owns an ETag that also
+                    # includes geometry and render settings. Preserve that
+                    # validator while still exposing the source revision in
+                    # the standard Lifetxt revision header.
+                    if path != "/api/display/v1/image.pbm" or not response.headers.get(
+                        "ETag"
+                    ):
+                        response.headers["ETag"] = etag_value(revision)
                     response.headers["X-Lifetxt-Revision"] = revision
                 return response
             finally:

@@ -2159,6 +2159,54 @@ Configure the display with URL query parameters or the JSON configuration file's
 
 The v1 JSON contains `version`, workspace `date` and `timezone`, `evaluated_at`, `next_event` (or `null`), bounded `statuses` and `tasks` arrays, resolved `scope` (or `null`), and `revision`. Event/task/status text is clipped for display, and source paths and line numbers are not included.
 
+For a microcontroller or a display with no Japanese font, the optional image
+endpoint returns a complete black-and-white PBM P4 frame:
+
+```text
+/api/display/v1/image.pbm?width=240&height=320&margin=8&lang=ja&show=clock,date,tasks&limit=5&horizon=7
+```
+
+Install the renderer only on servers that need it:
+
+```sh
+python -m pip install "lifetxt[web,display-image]"
+# From a source checkout:
+python -m pip install ".[web,display-image]"
+```
+
+`width` and `height` are required integers from 16 through 1024; the product
+must not exceed 320,000 pixels (40,000 raster bytes). `margin` defaults to 8,
+accepts 0–64, and is reduced for very small canvases so content still has room.
+The aspect ratio selects portrait or landscape layout. `lang` is `en` or `ja`;
+`show`, `title`, `limit`, `horizon`, `area`, and `saved_view` use the existing
+display settings and read-scope rules. Long rows are clipped with an ellipsis;
+the font size scales with the requested canvas, and a small canvas can omit
+later rows or sections.
+
+The response starts with `P4\n<width> <height>\n`, followed by one packed
+raster row at a time. Bits are most-significant-first; 1 is black and 0 is
+white. Each row is padded to a whole byte, so 240×320 has exactly 9,600 raster
+bytes. The response has an ETag and `Cache-Control: private, no-cache`; send
+`If-None-Match` on the next request to receive 304 when the visible image has
+not changed. This is a full-frame endpoint; partial-region updates are not
+included.
+
+The renderer is a separate Pillow extra and includes Noto Sans JP and Noto Sans
+Symbols2 font assets under their SIL Open Font License notices. If the extra is
+not installed, the endpoint returns 503. It follows the server's existing
+authentication boundary. Never put a bearer token in the URL. For a remote
+connection, use HTTPS and verify the server certificate; do not embed the
+server's shared `api.token` in firmware. Internet-facing device access remains
+unsupported until device-scoped read-only credentials are available. For
+example, pass the bearer token in the HTTP Authorization header from a private
+LAN client:
+
+```sh
+curl -H "Authorization: Bearer $LIFETXT_API_TOKEN" \
+  "https://lifetxt.example/api/display/v1/image.pbm?width=240&height=320&lang=ja" \
+  --output display.pbm
+```
+
 The compact browser page is intended for devices whose installed browser can run a kiosk page. Raspberry Pi's current kiosk guidance specifies a Pi 3 or newer with at least 1 GB RAM for Chromium or Firefox; Raspberry Pi Zero 2 W has 512 MB and is not a supported browser target here. Its browser behavior has not been verified. The API can still serve a future non-browser display client.
 
 ### Desk: Next action, Today's flow, Free time

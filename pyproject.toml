@@ -36,6 +36,9 @@ web = [
   "uvicorn[standard]>=0.22,<1.0",
   "opentelemetry-api<1.46"
 ]
+display-image = [
+  "Pillow>=10,<14"
+]
 tui = [
   "textual>=0.24,<1.0",
   "watchdog>=3,<7"
@@ -89,6 +92,9 @@ lifetxt = [
   "procedure_run_web.js",
   "web_icon.svg",
   "web_icon_*.png",
+  "fonts/*.ttf",
+  "fonts/*.txt",
+  "fonts/*.md",
 ]
 
 # The optional native executable is installed explicitly for its host. A core

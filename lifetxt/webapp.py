@@ -1,4 +1,5 @@
 import contextlib
+import hashlib
 import json
 from html import escape as html_escape
 import os
@@ -92,7 +93,12 @@ from .web_read_service import sort_items as _service_sort_items
 from .web_read_service import sort_key_for_item as _service_sort_key_for_item
 from .web_transport import expected_origin, origin_parts
 from .web_assets import HTML_PAGE
-from .web_assets import DESK_HTML_PAGE, GAME_HTML_PAGE, PLANNER_HTML_PAGE, STATE_HTML_PAGE
+from .web_assets import (
+    DESK_HTML_PAGE,
+    GAME_HTML_PAGE,
+    PLANNER_HTML_PAGE,
+    STATE_HTML_PAGE,
+)
 from .display_page import DISPLAY_PAGE
 from .web_assets import WEB_SESSION_UI
 from .web_routes_analytics import register_analytics_routes
@@ -168,7 +174,6 @@ def _quiet_stdout():
         sys.stdout = original
 
 
-
 def _normalize_allowed_hosts(value):
     """Lower-cased host names from web.allowed_hosts; empty means unrestricted."""
     if not isinstance(value, (list, tuple)):
@@ -184,6 +189,20 @@ def _request_hostname(host_header):
     if host.startswith("["):
         return host[1:].split("]", 1)[0]
     return host.rsplit(":", 1)[0] if host.count(":") == 1 else host
+
+
+def _display_etag_matches(header, etag):
+    """Apply weak comparison for an If-None-Match request header."""
+    for candidate in (header or "").split(","):
+        value = candidate.strip()
+        if value == "*":
+            return True
+        if value.startswith("W/"):
+            value = value[2:].strip()
+        if value == etag:
+            return True
+    return False
+
 
 def create_app(paths=None, writable_path=None, config=None, read_only=False):
     try:
@@ -211,19 +230,29 @@ def create_app(paths=None, writable_path=None, config=None, read_only=False):
     from .collaboration import validate_personal_workspaces
 
     validate_personal_workspaces(app.state.config)
-    if any(isinstance(d, dict) and "personal_owner" in d
-           for d in (app.state.config.get("workspaces") or {}).values()):
+    if any(
+        isinstance(d, dict) and "personal_owner" in d
+        for d in (app.state.config.get("workspaces") or {}).values()
+    ):
         from .collaboration import selected_workspace_name, collaboration_enabled
         from .workspace import resolve_workspace
 
         selected = selected_workspace_name(app.state.config)
         remote = app.state.config.get("remote") or {}
-        if not remote.get("enabled") or not collaboration_enabled(app.state.config, selected):
-            raise RuntimeError("Personal workspace isolation requires authenticated collaboration.")
+        if not remote.get("enabled") or not collaboration_enabled(
+            app.state.config, selected
+        ):
+            raise RuntimeError(
+                "Personal workspace isolation requires authenticated collaboration."
+            )
         manifest = resolve_workspace(app.state.config, selected)
         expected = {os.path.realpath(p) for p in manifest["input_paths"]}
         actual = {os.path.realpath(p) for p in app.state.paths}
-        if actual != expected or (not read_only and os.path.realpath(app.state.writable_path) != os.path.realpath(manifest["write_file"] or "")):
+        if actual != expected or (
+            not read_only
+            and os.path.realpath(app.state.writable_path)
+            != os.path.realpath(manifest["write_file"] or "")
+        ):
             raise RuntimeError("Server paths must match the selected workspace.")
     preview_scope = capture_named_workspace_scope(app.state.paths, app.state.config)
     clock_path = app.state.config.get("_path")
@@ -304,6 +333,7 @@ def create_app(paths=None, writable_path=None, config=None, read_only=False):
     _allowed_hosts = _normalize_allowed_hosts(
         ((config or {}).get("web") or {}).get("allowed_hosts")
     )
+
     @app.middleware("http")
     async def _standalone_origin_guard(request: Request, call_next):
         # Remote and standard collaboration enforce their own session contracts.
@@ -312,10 +342,15 @@ def create_app(paths=None, writable_path=None, config=None, read_only=False):
             return await call_next(request)
         hosts = request.headers.getlist("host")
         host_parts = origin_parts("http://" + hosts[0]) if len(hosts) == 1 else None
-        if host_parts is None or (_allowed_hosts and host_parts[1] not in _allowed_hosts):
+        if host_parts is None or (
+            _allowed_hosts and host_parts[1] not in _allowed_hosts
+        ):
             return JSONResponse(
                 status_code=421,
-                content={"error": "HOST_NOT_ALLOWED", "message": "Invalid or unlisted Host header."},
+                content={
+                    "error": "HOST_NOT_ALLOWED",
+                    "message": "Invalid or unlisted Host header.",
+                },
             )
         # Uploads have a dedicated guard with private response headers.
         if path == "/api/attachments/upload":
@@ -327,16 +362,25 @@ def create_app(paths=None, writable_path=None, config=None, read_only=False):
             if (
                 len(origins) > 1
                 or len(fetch_sites) > 1
-                or (fetch_sites and fetch_sites[0].lower() not in ("same-origin", "none"))
-                or (origins and (
-                    origin_parts(origins[0]) is None
-                    or origin_parts(origins[0]) != origin_parts(expected)
-                ))
+                or (
+                    fetch_sites
+                    and fetch_sites[0].lower() not in ("same-origin", "none")
+                )
+                or (
+                    origins
+                    and (
+                        origin_parts(origins[0]) is None
+                        or origin_parts(origins[0]) != origin_parts(expected)
+                    )
+                )
                 or expected is None
             ):
                 return JSONResponse(
                     status_code=403,
-                    content={"error": "ORIGIN_NOT_ALLOWED", "message": "A same-origin browser request is required."},
+                    content={
+                        "error": "ORIGIN_NOT_ALLOWED",
+                        "message": "A same-origin browser request is required.",
+                    },
                 )
         return await call_next(request)
 
@@ -479,9 +523,11 @@ def create_app(paths=None, writable_path=None, config=None, read_only=False):
             settings = resolve_display_settings(app.state.config, request.query_params)
         except (TypeError, ValueError, OverflowError):
             raise HTTPException(status_code=400, detail="Invalid display settings.")
-        settings_json = json.dumps(
-            settings, ensure_ascii=False, separators=(",", ":")
-        ).replace("<", "\\u003c").replace(">", "\\u003e")
+        settings_json = (
+            json.dumps(settings, ensure_ascii=False, separators=(",", ":"))
+            .replace("<", "\\u003c")
+            .replace(">", "\\u003e")
+        )
         page = DISPLAY_PAGE.replace(
             "__LIFETXT_DISPLAY_SETTINGS__", settings_json, 1
         ).replace('<html lang="en">', f'<html lang="{language}">', 1)
@@ -494,8 +540,12 @@ def create_app(paths=None, writable_path=None, config=None, read_only=False):
     def game_page(request: Request):
         web = config_section(app.state.config, "web")
         requested = request.query_params.get("lang", "").lower()
-        language = "ja" if (requested or _configured_web_language(web)) == "ja" else "en"
-        page = GAME_HTML_PAGE.replace('<html lang="en">', f'<html lang="{language}">', 1)
+        language = (
+            "ja" if (requested or _configured_web_language(web)) == "ja" else "en"
+        )
+        page = GAME_HTML_PAGE.replace(
+            '<html lang="en">', f'<html lang="{language}">', 1
+        )
         return HTMLResponse(
             content=_with_web_session_ui(page), headers={"Cache-Control": "no-store"}
         )
@@ -574,9 +624,9 @@ def create_app(paths=None, writable_path=None, config=None, read_only=False):
     desktop_nonce = os.environ.get("LIFETXT_DESKTOP_INSTANCE")
     desktop_instance = None
     if desktop_nonce:
-        import hashlib
+        import hashlib as desktop_hashlib
 
-        desktop_instance = hashlib.sha256(desktop_nonce.encode()).hexdigest()
+        desktop_instance = desktop_hashlib.sha256(desktop_nonce.encode()).hexdigest()
 
     @app.get("/api/health")
     def health(request: Request):
@@ -685,7 +735,9 @@ def create_app(paths=None, writable_path=None, config=None, read_only=False):
         return beginner_profile_payload()
 
     @app.get("/api/personal-context")
-    def get_personal_context(include_stale=False, limit=100, offset=0, stale_only=False):
+    def get_personal_context(
+        include_stale=False, limit=100, offset=0, stale_only=False
+    ):
         """Expose the shared Personal Context projection, current-only by default."""
         items, diagnostics = read_life_inputs(app.state.paths, app.state.config)
         from .personal_context_review_policy import configured_tag_policies
@@ -2208,7 +2260,10 @@ def create_app(paths=None, writable_path=None, config=None, read_only=False):
             return {
                 **metadata,
                 "items": [
-                    {**api_item(item, app.state.writable_path, id_key), **classification}
+                    {
+                        **api_item(item, app.state.writable_path, id_key),
+                        **classification,
+                    }
                     for item in items
                     if (classification := classify_item(item, evaluated_at)) is not None
                 ],
@@ -2452,6 +2507,160 @@ def create_app(paths=None, writable_path=None, config=None, read_only=False):
             horizon_days=horizon_days,
             person=person,
             mode=str(mode or "today"),
+        )
+
+    @app.get("/api/display/v1/image.pbm")
+    def get_display_image(request: Request):
+        """Return a bounded server-rendered monochrome PBM for small clients."""
+        from .display_image import (
+            DisplayRenderBusy,
+            DisplayRendererUnavailable,
+            render_pbm,
+            validate_geometry,
+        )
+        from .display_settings import resolve_display_settings
+        from .display_snapshot import build_display_snapshot
+        from .read_scope import resolve_read_scope
+        from .timezone_policy import current_timezone_name, now as timezone_now
+
+        params = request.query_params
+        try:
+            width, height, margin = validate_geometry(
+                params.get("width"), params.get("height"), params.get("margin", "8")
+            )
+            for key in ("area", "saved_view"):
+                if len(params.get(key, "")) > 256:
+                    raise ValueError("display image scope is too long.")
+            options = {
+                key: params[key]
+                for key in ("show", "title", "limit", "horizon")
+                if key in params
+            }
+            settings = resolve_display_settings(app.state.config, options)
+            requested_language = params.get("lang")
+            configured_language = _configured_web_language(
+                (app.state.config or {}).get("web") or {}
+            )
+            language = (requested_language or configured_language or "en").lower()
+            if language not in ("en", "ja"):
+                raise ValueError("language must be en or ja.")
+        except (TypeError, ValueError, OverflowError):
+            return JSONResponse(
+                {
+                    "error": "INVALID_DISPLAY_IMAGE_REQUEST",
+                    "message": "Invalid display image options.",
+                },
+                status_code=400,
+                headers={"Cache-Control": "no-store"},
+            )
+
+        try:
+            items, diagnostics = read_life_inputs(app.state.paths, app.state.config)
+        except (OSError, UnicodeError, ValueError):
+            return JSONResponse(
+                {
+                    "error": "DISPLAY_UNAVAILABLE",
+                    "message": "Display data is unavailable.",
+                },
+                status_code=503,
+                headers={"Cache-Control": "no-store"},
+            )
+        if _has_error(diagnostics):
+            return JSONResponse(
+                {
+                    "error": "DISPLAY_UNAVAILABLE",
+                    "message": "Display data is unavailable.",
+                },
+                status_code=503,
+                headers={"Cache-Control": "no-store"},
+            )
+
+        try:
+            items, scope = resolve_read_scope(
+                items,
+                app.state.config,
+                area=params.get("area"),
+                saved_view=params.get("saved_view"),
+            )
+            timezone_name = current_timezone_name()
+            evaluated_at = timezone_now(timezone_name)
+            snapshot = build_display_snapshot(
+                items,
+                app.state.config,
+                evaluated_at,
+                timezone_name,
+                horizon_days=settings["horizon_days"],
+                task_limit=settings["task_limit"],
+                scope=scope,
+            )
+        except (TypeError, ValueError):
+            return JSONResponse(
+                {
+                    "error": "DISPLAY_REQUEST_REJECTED",
+                    "message": "Display request could not be evaluated.",
+                },
+                status_code=400,
+                headers={"Cache-Control": "no-store"},
+            )
+
+        etag_data = {
+            "revision": snapshot["revision"],
+            "width": width,
+            "height": height,
+            "margin": margin,
+            "language": language,
+            "title": settings["title"],
+            "elements": settings["elements"],
+            "task_limit": settings["task_limit"],
+            "horizon_days": settings["horizon_days"],
+        }
+        if {"clock", "updated"}.intersection(settings["elements"]):
+            etag_data["evaluated_minute"] = snapshot["evaluated_at"][:16]
+        etag = (
+            '"display-image-v1-%s"'
+            % hashlib.sha256(
+                json.dumps(
+                    etag_data, ensure_ascii=False, sort_keys=True, separators=(",", ":")
+                ).encode("utf-8")
+            ).hexdigest()
+        )
+        headers = {
+            "ETag": etag,
+            "Cache-Control": "private, no-cache",
+            "Vary": "Authorization, Cookie",
+        }
+        if _display_etag_matches(request.headers.get("if-none-match", ""), etag):
+            return Response(status_code=304, headers=headers)
+
+        try:
+            content = render_pbm(
+                snapshot,
+                settings,
+                width,
+                height,
+                margin=margin,
+                language=language,
+            )
+        except DisplayRenderBusy:
+            return JSONResponse(
+                {
+                    "error": "DISPLAY_IMAGE_BUSY",
+                    "message": "Image rendering is temporarily busy.",
+                },
+                status_code=503,
+                headers={"Cache-Control": "no-store", "Retry-After": "1"},
+            )
+        except DisplayRendererUnavailable:
+            return JSONResponse(
+                {
+                    "error": "DISPLAY_IMAGE_UNAVAILABLE",
+                    "message": "The display image renderer is unavailable.",
+                },
+                status_code=503,
+                headers={"Cache-Control": "no-store"},
+            )
+        return Response(
+            content=content, media_type="image/x-portable-bitmap", headers=headers
         )
 
     @app.get("/api/display/v1/snapshot")
@@ -4922,7 +5131,9 @@ def _elapsed_to_minutes(value):
 
 def _web_item_kind_filters(value):
     kinds = _csv_values(value) or []
-    return [kind for kind in kinds if kind != "ordinary-notes"], "ordinary-notes" in kinds
+    return [
+        kind for kind in kinds if kind != "ordinary-notes"
+    ], "ordinary-notes" in kinds
 
 
 def _csv_values(value):

@@ -3,8 +3,10 @@
 from __future__ import unicode_literals
 
 import argparse
+import http.client
 import json
 import os
+import re
 import ssl
 import stat
 import sys
@@ -12,7 +14,14 @@ import uuid
 from collections import OrderedDict
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode
-from urllib.request import Request, urlopen
+from urllib.request import (
+    HTTPRedirectHandler,
+    HTTPSHandler,
+    ProxyHandler,
+    Request,
+    build_opener,
+    urlopen,
+)
 
 from .remote_access import (
     REMOTE_CAPABILITY_REVISION_HEADER,
@@ -62,7 +71,11 @@ def _load(path=None):
     for name, row in sorted(profiles.items()):
         migrated[str(name)] = _normalized_profile(row)
     default = data.get("default_profile") if isinstance(data, dict) else None
-    return {"version": PROFILE_VERSION, "profiles": migrated, "default_profile": str(default) if default else None}
+    return {
+        "version": PROFILE_VERSION,
+        "profiles": migrated,
+        "default_profile": str(default) if default else None,
+    }
 
 
 def _save(data, path=None):
@@ -194,10 +207,92 @@ def _response_protocol(headers, requested):
     return negotiated
 
 
+# The embeddable client opts into strict transport without changing the legacy
+# CLI profile and request behavior.
+_STRICT_RESPONSE_BYTES = 16 * 1024 * 1024
+
+
+class _RefuseRedirects(HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
+def _strict_response(request_value, requested, timeout):
+    from .python_remote import RemoteError
+
+    # Never forward credentials to a redirect, proxy, or unverified TLS endpoint.
+    opener = build_opener(
+        ProxyHandler({}),
+        _RefuseRedirects(),
+        HTTPSHandler(context=ssl.create_default_context()),
+    )
+    try:
+        with opener.open(request_value, timeout=timeout) as response:
+            response_headers = dict(response.headers)
+            try:
+                negotiated = _response_protocol(
+                    {k.lower(): v for k, v in response_headers.items()}, requested
+                )
+            except RuntimeError:
+                raise RemoteError("REMOTE_PROTOCOL_MISMATCH") from None
+            raw = response.read(_STRICT_RESPONSE_BYTES + 1)
+            if len(raw) > _STRICT_RESPONSE_BYTES:
+                raise RemoteError("REMOTE_RESPONSE_TOO_LARGE")
+            try:
+                value = json.loads(raw.decode("utf-8"))
+            except (ValueError, UnicodeError, RecursionError):
+                raise RemoteError("REMOTE_INVALID_JSON") from None
+            if not isinstance(value, (dict, list)):
+                raise RemoteError("REMOTE_INVALID_JSON")
+            response_headers["lifetxt_negotiated_protocol"] = negotiated
+            return value, response_headers
+    except HTTPError as exc:
+        status = exc.code
+        code = "REMOTE_REDIRECT_REFUSED" if 300 <= status < 400 else "REMOTE_HTTP_ERROR"
+        try:
+            raw = b"" if 300 <= status < 400 else exc.read(_STRICT_RESPONSE_BYTES + 1)
+            if raw and len(raw) <= _STRICT_RESPONSE_BYTES:
+                body = json.loads(raw.decode("utf-8"))
+                if isinstance(body, dict):
+                    error = body.get("error")
+                    if isinstance(error, dict):
+                        error = error.get("code")
+                    if isinstance(error, str) and re.fullmatch(
+                        r"(?:REMOTE_[A-Z0-9_]{1,60}|REVISION_CONFLICT|REVISION_REQUIRED|STALE_REVISION|PRECONDITION_FAILED)",
+                        error,
+                    ):
+                        code = error
+        except (
+            ValueError,
+            UnicodeError,
+            OSError,
+            RecursionError,
+            http.client.HTTPException,
+        ):
+            pass
+        finally:
+            exc.close()
+        raise RemoteError(code, status) from None
+    except (URLError, OSError, ValueError, http.client.HTTPException):
+        raise RemoteError("REMOTE_CONNECTION_FAILED") from None
+
+
 def request(
-    profile, method, route, payload=None, revision=None, params=None, timeout=20
+    profile,
+    method,
+    route,
+    payload=None,
+    revision=None,
+    params=None,
+    timeout=20,
+    *,
+    strict=False,
 ):
     profile = _normalized_profile(profile)
+    if strict:
+        from .python_remote import _base_url
+
+        profile["url"] = _base_url(profile["url"])
     url = profile["url"].rstrip("/") + "/" + route.lstrip("/")
     if params:
         url += "?" + urlencode(params, doseq=True)
@@ -218,14 +313,24 @@ def request(
         if profile.get("token_env")
         else None
     )
+    if strict and (
+        not profile["verify_tls"] or not token or not re.fullmatch(r"[!-~]+", token)
+    ):
+        from .python_remote import RemoteError
+
+        raise RemoteError("REMOTE_CREDENTIAL_UNAVAILABLE")
     if token:
         headers["Authorization"] = "Bearer " + token
     if revision:
         headers["If-Match"] = '"' + str(revision).strip('"') + '"'
     body = None
     if payload is not None:
-        body = json.dumps(payload).encode("utf-8")
+        body = json.dumps(payload, allow_nan=not strict).encode("utf-8")
         headers["Content-Type"] = "application/json"
+    if strict:
+        return _strict_response(
+            Request(url, data=body, headers=headers, method=method), requested, timeout
+        )
     try:
         kwargs = {"timeout": timeout}
         context = _ssl_context(profile)
@@ -448,7 +553,9 @@ def install_remote_client_cli():
             command.add_argument("--principal", required=True)
             if operation in ("add", "role"):
                 command.add_argument(
-                    "--role", required=True, choices=("owner", "editor", "viewer", "auditor")
+                    "--role",
+                    required=True,
+                    choices=("owner", "editor", "viewer", "auditor"),
                 )
             command.add_argument("--config-revision", required=True)
             command.add_argument("--profiles-file")
@@ -483,13 +590,20 @@ def _cmd_use(args):
 
 def _cmd_setup(args):
     interactive = not args.non_interactive
-    name = args.profile or (input("Profile name [default]: ").strip() if interactive else None) or "default"
+    name = (
+        args.profile
+        or (input("Profile name [default]: ").strip() if interactive else None)
+        or "default"
+    )
     url = args.url or (input("Server URL: ").strip() if interactive else None)
     if not url:
         raise ValueError("remote setup requires --url in non-interactive mode")
     token_env = args.token_env
     if interactive and args.token_env == "LIFETXT_REMOTE_TOKEN":
-        token_env = input("Token environment variable [LIFETXT_REMOTE_TOKEN]: ").strip() or token_env
+        token_env = (
+            input("Token environment variable [LIFETXT_REMOTE_TOKEN]: ").strip()
+            or token_env
+        )
     profile = set_profile(name, url, token_env, path=args.profiles_file)
     result = test_connection(profile)
     use_profile(name, args.profiles_file)
@@ -520,7 +634,18 @@ def _cmd_status(args):
     name, profile = resolve_profile(args.profile, args.profiles_file)
     result = test_connection(profile)
     capabilities = result.get("capabilities") or {}
-    return _emit({"profile": name, "server": profile["url"], "connection": "OK", "protocol": result.get("negotiated_protocol"), "authentication": "OK", "capabilities": sorted(capabilities) if isinstance(capabilities, dict) else []})
+    return _emit(
+        {
+            "profile": name,
+            "server": profile["url"],
+            "connection": "OK",
+            "protocol": result.get("negotiated_protocol"),
+            "authentication": "OK",
+            "capabilities": sorted(capabilities)
+            if isinstance(capabilities, dict)
+            else [],
+        }
+    )
 
 
 def _cmd_snapshot(args):

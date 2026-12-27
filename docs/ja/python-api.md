@@ -274,3 +274,145 @@ HTML の3形式です。
 
 ワークスペース全体の集計、リモートサーバー操作、設定に依存する Inbox、
 レポートの配信、専用の反復タスク完了処理は単一ファイル API の範囲外です。
+
+## Phase 4: 複数ファイルのワークスペース
+
+既存のワークスペース設定を利用します。JSON の設定ファイルを明示的に指定し、
+相対パスは設定ファイルのディレクトリを基準に解決されます。例えば次の設定です。
+
+```json
+{
+  "workspaces": {
+    "work": {
+      "sources": [
+        {"path": "tasks.life.txt", "required": true},
+        {"path": "notes.life.txt", "role": "readonly"},
+        {"path": "archive.life.txt", "role": "archive"}
+      ]
+    }
+  }
+}
+```
+
+```python
+import lifetxt
+
+work = lifetxt.LifeWorkspace("workspace.json", workspace="work")
+print(work.name, work.revision, work.source_revisions)
+print(work.manifest["diagnostics"])
+for item in work.next_actions(limit=5):
+    print(item.source, item.title)
+print(work.query("type:task open"))
+print(work.stats("2027-01-01", "2027-01-31", group="weekly"))
+print(work.report(period="weekly"))
+work.reload()
+```
+
+- `LifeWorkspace(config_path, *, workspace=None, include_hidden=False,
+  max_bytes=64*1024*1024)` は指定したワークスペース、または設定上の
+  デフォルトを読み込みます。従来のトップレベル paths も対応します。
+  デフォルト表示対象のみを読み込み、アーカイブや生成ファイル等の非表示
+  ソースも必要な場合は `include_hidden=True` を明示します。
+- `paths`、`source_revisions`、`revision`、`name`、`manifest`、
+  `items()`、`get(id)`、`check()`、`query(expression, *,
+  sort=None, order="asc", limit=None)` と、Phase 3 の読み取り専用の
+  集計・レポートを利用できます。Item にはソースパスが入り、
+  選択されたファイル全体で重複ID・参照を確認します。所在不明の依存先を
+  実施可能とは扱いません。manifest はローカルパスを含むため、外部共有には適しません。
+- タイムゾーンは明示指定、優先順で最初の選択ソースのディレクティブ、
+  設定のデフォルト、ホストの順で解決します。日付集計は従来の Core の意味を保ちます。
+- 任意の未作成ファイルは未存在として扱い、必須ファイルの欠落や曖昧な
+  ソースの解決を拒否します。非対応書式や重複IDもアイテム操作では拒否します。
+  対応範囲は標準の id: と life 形式です。検証エラーは WorkspaceError
+  （LifeFileError の派生）、I/O や読込上限エラーも発生し得ます。
+- `reload()` は設定とソースを再読込します。revision は読み込んだ
+  設定・選択・ソースの識別値であり、サーバーの更新トークンではありません。
+  複数ファイルを一括してアトミックに読み書きする機能ではありません。
+  設定は信頼できるローカル入力を使用し、書き込みや自動同期は行いません。
+
+## Phase 4: リモートサーバーへの接続
+
+サーバー側で [Remote Safe Mode](remote.md) と認証用のプリンシパルを構成しておきます。
+通常の Web UI 用 API ではなく、既存の認証付き Remote Safe Mode API を利用します。
+実行環境の環境変数に有効な Bearer トークンを設定し、コードやリポジトリには
+トークンを記載しないでください。
+
+```python
+import lifetxt
+
+remote = lifetxt.RemoteClient(
+    "https://lifetxt.example.com",
+    token_env="LIFETXT_REMOTE_TOKEN",
+)
+print(remote.session())
+snapshot = remote.snapshot()
+print(snapshot["revision"])
+print(remote.items(project="work", open_only=True, limit=10)["data"])
+print(remote.agenda(after="2027-01-01", before="2027-01-07")["data"])
+print(remote.next_actions(limit=5)["data"])
+```
+
+`RemoteClient(url, *, token_env="LIFETXT_REMOTE_TOKEN",
+protocol_version=2, timeout=20, allow_writes=False)` は初期化時に通信せず、
+明示的にメソッドを呼んだ時にサーバーへ接続します。レスポンスはサーバー側の
+JSON 契約（ローカル Item ではない）です。通信は HTTPS、または
+`127.0.0.1` / `[::1]` 等のループバックIPリテラルへの HTTP のみ許可します。
+TLS 検証を無効にせず、リダイレクトや環境プロキシは利用しません。
+ソケットタイムアウトは正の値で最大120秒、レスポンスは16 MiBまでです。
+単純なパスプレフィックス付きのベースURLにも対応します。
+トークン、プロファイル、キャッシュ、取得したデータをファイルに保存しません。
+
+| メソッド | 取得する内容 |
+| --- | --- |
+| `capabilities()`, `session()`, `snapshot()`, `diagnostics()`, `resources()` | サーバー機能・認証情報・スナップショット・診断・資源一覧 |
+| `items(**params)`, `agenda(**params)`, `next_actions(**params)` | アイテム・予定・次のアクション |
+| `search(q, **params)`, `notes(**params)`, `tickets(**params)` | 検索・ノート・チケット |
+| `projects()`, `ticket_detail(item_id)` | プロジェクト・チケット詳細 |
+| `resource(name, **params)` | 既知の Remote 資源（links、status、ticket-report 等も含む） |
+
+実際の取得範囲・権限・絞り込みはサーバーで決まります。
+
+### 明示的なリモート書き込み
+
+サーバー側の Remote プロトコル v2、`remote.item_writes_enabled`、
+プリンシパルの書き込み権限が必要です。Python 側も
+`allow_writes=True` として明示的に有効化します。
+
+```python
+from uuid import uuid4
+import lifetxt
+
+remote = lifetxt.RemoteClient(
+    "https://lifetxt.example.com",
+    allow_writes=True,
+)
+snapshot = remote.snapshot()
+created = remote.create_item(
+    "task", "資料作成",
+    details={"project": ["work"]},
+    revision=snapshot["revision"],
+    transaction_id=str(uuid4()),
+)
+updated = remote.update_item(
+    created["item_id"],
+    title="週次資料作成",
+    status="[/]",
+    revision=created["revision_after"],
+    transaction_id=str(uuid4()),
+)
+print(updated["revision_after"])
+```
+
+ID はサーバー側が割り当て、サーバーのリビジョン照合・権限・Native History の
+規則が適用されます。作成時は id や特殊 record を指定しません。更新は
+タイトル・状態の部分更新に限定し、マスキングされた取得結果から詳細を
+再構成して上書きする事故を防ぎます。削除、管理、専用レコード・チケットの
+変異、詳細の全置換は対象外です。revision と transaction_id はいずれも必須で、
+競合時・タイムアウト時に自動再試行やリビジョン更新を行いません。
+通信失敗の時点で既にコミットされた可能性があるため、再読込して確認するか、
+同じ transaction_id と同一ペイロードの再送で確認してください。
+
+`RemoteError`（RuntimeError の派生）では `code` と HTTP `status`
+（通信エラー等は None）を参照できます。競合は通常 HTTP 409 /
+REVISION_CONFLICT です。例外メッセージにトークンや生のレスポンス本文は
+含めません。成功時のJSONにも個人データが含まれ得るため、外部共有に注意してください。

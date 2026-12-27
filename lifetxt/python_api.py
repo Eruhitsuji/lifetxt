@@ -141,7 +141,77 @@ def _single_newline(snapshot):
     return snapshot.newline
 
 
-class LifeFile:
+class _SnapshotAnalytics:
+    """Shared read projections for explicit local snapshots."""
+
+    def agenda(self, start, end, *, timezone=None, open_only=False):
+        """Return shared agenda rows from the loaded revision."""
+        return get_agenda(
+            self.items(),
+            start,
+            end,
+            timezone=self._analytics_zone(timezone),
+            open_only=open_only,
+        )
+
+    def next_actions(self, *, limit=None, project=None, assignee=None):
+        """Return actionable items, checking blockers in the loaded revision."""
+        return get_next_actions(
+            self.items(), limit=limit, project=project, assignee=assignee
+        )
+
+    def stats(self, start, end, *, group="daily"):
+        """Return shared CLI statistics for the loaded items."""
+        return get_stats(self.items(), start, end, group=group)
+
+    def habit_stats(self, start, end, *, group="daily"):
+        """Return shared habit streak statistics from the loaded revision."""
+        return get_habit_stats(self.items(), start, end, group=group)
+
+    def review(self, start, end, *, project=None, reference_date=None, timezone=None):
+        """Return the shared review model."""
+        return get_review(
+            self.items(),
+            start,
+            end,
+            project=project,
+            reference_date=reference_date,
+            timezone=self._analytics_zone(timezone),
+        )
+
+    def priority_matrix(
+        self,
+        *,
+        reference_time=None,
+        timezone=None,
+        quadrant=None,
+        include_priority=False,
+        include_horizon=False,
+    ):
+        """Return importance/urgency groups for the loaded snapshot."""
+        return get_priority_matrix(
+            self.items(),
+            reference_time=reference_time,
+            timezone=self._analytics_zone(timezone),
+            quadrant=quadrant,
+            include_priority=include_priority,
+            include_horizon=include_horizon,
+        )
+
+    def report_model(self, *, timezone=None, **options):
+        """Compose a report from this snapshot only."""
+        return build_report(
+            self.items(), timezone=self._analytics_zone(timezone), **options
+        )
+
+    def report(self, *, output_format="markdown", timezone=None, **options):
+        """Return report text; no output files or delivery."""
+        return render_report(
+            self.report_model(timezone=timezone, **options), output_format
+        )
+
+
+class LifeFile(_SnapshotAnalytics):
     """An explicit UTF-8 file snapshot with optimistic, atomic item writes.
 
     Opening is read-only, including when create=True. Reads use the loaded
@@ -209,72 +279,6 @@ class LifeFile:
 
     def _analytics_zone(self, timezone):
         return resolve_timezone_name(text=self.text, cli_timezone=timezone)
-
-    def agenda(self, start, end, *, timezone=None, open_only=False):
-        """Return shared agenda rows from the loaded revision."""
-        return get_agenda(
-            self.items(),
-            start,
-            end,
-            timezone=self._analytics_zone(timezone),
-            open_only=open_only,
-        )
-
-    def next_actions(self, *, limit=None, project=None, assignee=None):
-        """Return actionable items, checking blockers in the loaded revision."""
-        return get_next_actions(
-            self.items(), limit=limit, project=project, assignee=assignee
-        )
-
-    def stats(self, start, end, *, group="daily"):
-        """Return shared CLI statistics for the loaded items."""
-        return get_stats(self.items(), start, end, group=group)
-
-    def habit_stats(self, start, end, *, group="daily"):
-        """Return shared habit streak statistics from the loaded revision."""
-        return get_habit_stats(self.items(), start, end, group=group)
-
-    def review(self, start, end, *, project=None, reference_date=None, timezone=None):
-        """Return the shared review model."""
-        return get_review(
-            self.items(),
-            start,
-            end,
-            project=project,
-            reference_date=reference_date,
-            timezone=self._analytics_zone(timezone),
-        )
-
-    def priority_matrix(
-        self,
-        *,
-        reference_time=None,
-        timezone=None,
-        quadrant=None,
-        include_priority=False,
-        include_horizon=False,
-    ):
-        """Return importance/urgency groups for the loaded snapshot."""
-        return get_priority_matrix(
-            self.items(),
-            reference_time=reference_time,
-            timezone=self._analytics_zone(timezone),
-            quadrant=quadrant,
-            include_priority=include_priority,
-            include_horizon=include_horizon,
-        )
-
-    def report_model(self, *, timezone=None, **options):
-        """Compose a report from this snapshot only."""
-        return build_report(
-            self.items(), timezone=self._analytics_zone(timezone), **options
-        )
-
-    def report(self, *, output_format="markdown", timezone=None, **options):
-        """Return report text; no output files or delivery."""
-        return render_report(
-            self.report_model(timezone=timezone, **options), output_format
-        )
 
     def log_habit(self, item_id, day):
         """Append one explicit date to a habit's done log without changing status.

@@ -1,0 +1,57 @@
+schema_version: 1
+verification:
+  executed:
+    - type: focused
+      command: python -m unittest tests.test_python_workspace_remote tests.test_python_api tests.test_python_analytics tests.test_core_import_boundary
+      requirement_ids: [req-python-library-workspace-remote]
+      result: Ran 35 tests, OK; 11 new tests include actual local Remote server.
+      status: passed
+      executed_at: '2026-12-27'
+    - type: regression
+      command: python -m unittest tests.test_python_workspace_remote tests.test_python_api tests.test_python_analytics tests.test_core_import_boundary tests.test_mutation tests.test_workspace_foundation tests.test_extended_workspace_resolution tests.test_workspace_diagnostics_v2 tests.test_workspace_context_snapshot tests.test_remote_client_v20 tests.test_remote_client_v19 tests.test_remote_client_writes_v23 tests.test_remote_client_writes_compat_v25 tests.test_remote_item_writes tests.test_remote_workspace_snapshot
+      requirement_ids: [req-python-library-workspace-remote]
+      result: Ran 189 tests, OK (skipped=1).
+      status: passed
+      executed_at: '2026-12-27'
+    - type: distribution
+      command: python -m pip wheel --no-deps --no-build-isolation .; install wheel --no-deps into fresh venv; run tests/test_python_workspace_remote.py via runpy/unittest in Python -I outside checkout; lifetxt --version
+      requirement_ids: [req-python-library-workspace-remote]
+      result: Installed wheel ran 11 tests, OK (skipped=1, optional real Web server); CLI version passed.
+      status: passed
+      executed_at: '2026-12-27'
+    - type: no_web_regression
+      command: Fresh no-dependency venv running Python workspace/remote, Phase 1–3, Core imports, mutation, workspace foundation/resolution/diagnostics/context and runtime suites
+      requirement_ids: [req-python-library-workspace-remote]
+      result: Ran 144 tests, OK (skipped=5).
+      status: passed
+      executed_at: '2026-12-27'
+    - type: integration
+      command: Actual local lifetxt Remote Safe Mode server with fictional records and temporary credentials; python -m lifetxt check examples/minimal_life.txt
+      requirement_ids: [req-python-library-workspace-remote]
+      result: Authorized filtered snapshot and resource, create, replay, update, stale conflict, reader denial verified; sample check OK (10 items).
+      status: passed
+      executed_at: '2026-12-27'
+    - type: static
+      command: python -m ruff check lifetxt tests scripts; python -m compileall -q lifetxt tests scripts; git diff --check
+      requirement_ids: [req-python-library-workspace-remote]
+      result: Passed
+      status: passed
+      executed_at: '2026-12-27'
+    - type: documentation
+      command: python scripts/validate_release_docs.py --output .cache/issue2260-release-docs.json
+      requirement_ids: [req-python-library-workspace-remote]
+      result: '{"errors": 0, "ok": true}'
+      status: passed
+      executed_at: '2026-12-27'
+  gaps:
+    - Full cross-platform matrix, independent implementation/integration/security review and human Merge Authority pending.
+    - Actual external HTTPS server, user credentials and production data explicitly untested; local loopback fixtures used instead.
+review_ledger:
+  - reviewer: Codex implementer
+    review_type: self-review of requirements, implementation, data integrity and security
+    target_commit: working-tree
+    result: Independent human review not yet performed; no authority approval claimed.
+release_evidence:
+  migration_notes: Additive Python adapters, no data/config/schema migration or server policy change.
+  rollback_plan: Revert facade and opt-in strict transport; existing Format 1.0 records unaffected.
+  operations_evidence: []

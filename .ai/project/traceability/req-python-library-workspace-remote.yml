@@ -1,0 +1,26 @@
+schema_version: 1
+traceability:
+  chains:
+    - requirement_id: req-python-library-workspace-remote
+      capability_id: cap-core-import-boundary
+      task_issue: https://github.com/Eruhitsuji/lifetxt/issues/2260
+      pull_request: https://github.com/Eruhitsuji/lifetxt/pull/2261
+      changed_files_or_scope:
+        - lifetxt/__init__.py
+        - lifetxt/python_api.py
+        - lifetxt/python_workspace.py
+        - lifetxt/python_remote.py
+        - lifetxt/remote_client.py
+        - lifetxt/mutation.py
+        - tests/test_python_workspace_remote.py
+        - docs/en/python-api.md
+        - docs/ja/python-api.md
+        - docs/design/core-import-boundary.md
+        - .ai/project/CAPABILITIES.yml
+        - .ai/project/traceability/req-python-library-workspace-remote.yml
+        - .ai/project/changes/python-library-workspace-remote/
+      tests_or_evidence:
+        - tests.test_python_workspace_remote
+        - tests.test_core_import_boundary
+        - Installed no-dependency wheel smoke outside checkout and actual local Remote server integration.
+      status: in_review

@@ -283,3 +283,163 @@ They preserve the same result types as the LifeFile methods.
 Workspace-wide analytics, remote calls, configuration-aware Inbox processing,
 report delivery and specialized recurring task completion are outside this
 single-file facade.
+
+## Phase 4: read a named workspace
+
+Use the existing workspace manifest, with an explicit JSON configuration
+filename (no config/environment search). Relative source paths are resolved
+against the config directory. For example, a config containing:
+
+```json
+{
+  "workspaces": {
+    "work": {
+      "sources": [
+        {"path": "tasks.life.txt", "required": true},
+        {"path": "notes.life.txt", "role": "readonly"},
+        {"path": "archive.life.txt", "role": "archive"}
+      ]
+    }
+  }
+}
+```
+
+can be opened from Python:
+
+```python
+import lifetxt
+
+work = lifetxt.LifeWorkspace("workspace.json", workspace="work")
+print(work.name, work.revision, work.source_revisions)
+print(work.manifest["diagnostics"])
+for item in work.next_actions(limit=5):
+    print(item.source, item.title)
+print(work.query("type:task open"))
+print(work.stats("2027-01-01", "2027-01-31", group="weekly"))
+print(work.report(period="weekly"))
+work.reload()
+```
+
+- `LifeWorkspace(config_path, *, workspace=None, include_hidden=False,
+  max_bytes=64*1024*1024)` loads the named workspace, or the config's default,
+  including legacy top-level paths. By default only manifest default-visible
+  sources are parsed. Set `include_hidden=True` explicitly to include archive,
+  generated and other hidden sources. The manifest itself includes local path
+  metadata and is not suitable for external sharing.
+- `paths`, `source_revisions`, `revision`, `name`, `manifest`, `items()`,
+  `get(id)`, `check()`, `query(expression, *, sort=None, order="asc", limit=None)`
+  and all Phase 3 read-only analytics/report methods are supported. Items and
+  diagnostics are calculated from the snapshot; duplicate IDs and references are
+  checked across the selected sources. Missing dependency targets do not
+  become actionable. Generated sources retain the generated marker.
+- Time-sensitive methods choose explicit timezone, first selected source with
+  a timezone directive in manifest priority order, config defaults, then host.
+  Calendar-date statistics keep their documented authored-date semantics.
+- Optional missing literal sources are represented as absent snapshots; required
+  missing sources, ambiguous physical sources, invalid format versions and
+  duplicate IDs are refused for item operations. Inspect `check()` and
+  manifest diagnostics. Canonical `id:` and life-format sources are required.
+  `WorkspaceError` (a LifeFileError) represents workspace validation failures;
+  I/O or bounded-read errors can also propagate. The source bytes and config
+  read are bounded; the source manifest is assumed trusted local input.
+- `reload()` explicitly captures the newest config and selected source bytes;
+  returned objects do not modify it. The revision identifies the captured
+  configuration/selection/sources, not a server write token or a transaction
+  across files. No write operations, config changes, permission enforcement for
+  local filesystem data or implicit workspace synchronization are performed.
+
+## Phase 4: connect to a lifetxt server
+
+`RemoteClient` uses the server's authenticated Remote Safe Mode protocol, not
+the ordinary Web UI API. Enable Remote Safe Mode and configure a principal on
+the server according to the [Remote Safe Mode guide](remote.md).
+Put a valid bearer token in the named environment variable before calling a
+method; never hard-code tokens in Python or commit them.
+
+```python
+import lifetxt
+
+remote = lifetxt.RemoteClient(
+    "https://lifetxt.example.com",
+    token_env="LIFETXT_REMOTE_TOKEN",
+)
+print(remote.session())
+snapshot = remote.snapshot()
+print(snapshot["revision"])
+print(remote.items(project="work", open_only=True, limit=10)["data"])
+print(remote.agenda(after="2027-01-01", before="2027-01-07")["data"])
+print(remote.next_actions(limit=5)["data"])
+```
+
+`RemoteClient(url, *, token_env="LIFETXT_REMOTE_TOKEN", protocol_version=2,
+timeout=20, allow_writes=False)` does not contact the server until a method
+is called. Each method returns the server's JSON contract (not local Item
+objects) under the server's authenticated permissions. Explicit HTTPS, or
+HTTP on a literal loopback IP such as `127.0.0.1` or `[::1]`, is required;
+verified TLS, no redirects or ambient proxies, a finite socket timeout
+(positive, at most 120 seconds), and a 16 MiB response limit
+apply. A base URL may include a simple reverse-proxy path prefix. Query
+parameters are encoded; the server determines available resources and filters.
+No configuration profile, token, cache or remote data is stored on disk.
+
+Read methods:
+
+| Method | Remote response |
+| --- | --- |
+| `capabilities()`, `session()`, `snapshot()`, `diagnostics()`, `resources()` | capability/session/snapshot/diagnostic/catalog payload |
+| `items(**params)`, `agenda(**params)`, `next_actions(**params)` | read response with revision and data |
+| `search(q, **params)`, `notes(**params)`, `tickets(**params)` | filtered or paginated read response |
+| `projects()`, `ticket_detail(item_id)` | project list / exact ticket detail |
+| `resource(name, **params)` | any known Remote Safe Mode resource (including links, status, ticket-report) |
+
+The `revision` in a response is server-authoritative. The Python client does
+not infer missing items from local data or promise a complete workspace view.
+
+### Explicit server writes
+
+Only enable writes when intended, and only if the server has Remote protocol v2,
+`remote.item_writes_enabled` enabled and the principal has write scope. Use the
+revision from a freshly inspected snapshot and a unique caller-owned transaction
+ID (for example a UUID); keep the same transaction ID and exact payload if
+explicitly checking a lost-response replay.
+
+```python
+from uuid import uuid4
+import lifetxt
+
+remote = lifetxt.RemoteClient(
+    "https://lifetxt.example.com",
+    allow_writes=True,
+)
+snapshot = remote.snapshot()
+created = remote.create_item(
+    "task", "Prepare report",
+    details={"project": ["work"]},
+    revision=snapshot["revision"],
+    transaction_id=str(uuid4()),
+)
+updated = remote.update_item(
+    created["item_id"],
+    title="Prepare weekly report",
+    status="[/]",
+    revision=created["revision_after"],
+    transaction_id=str(uuid4()),
+)
+print(updated["revision_after"])
+```
+
+The server assigns the ID and applies its revision, permissions and Native
+History rules. Creation accepts ordinary item data; omit id and record.
+Updates patch title/status only, not details, to avoid replacing fields that
+may be hidden in a redacted response. Destructive, admin, specialized
+record/ticket mutation and full-detail replacement are not exposed. Mutations
+explicitly require both revision and transaction ID. There is no automatic
+retry, refresh or fallback after conflict, denial or timeout. A timeout may
+have occurred after commit; inspect the server or explicitly replay the same
+transaction/payload rather than creating a new transaction blindly.
+
+`RemoteError` is a RuntimeError with `code` and nullable HTTP `status`.
+For example, a stale revision is normally HTTP 409 / REVISION_CONFLICT.
+Refresh and inspect before authorizing a new write. HTTP response bodies,
+tokens and URLs are not echoed in the exception message. Treat successful
+JSON data as potentially sensitive.

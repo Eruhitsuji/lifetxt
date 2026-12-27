@@ -128,12 +128,19 @@ def hash_text(text, encoding="utf-8", bom=False):
     return hash_bytes(_encode_text(text, encoding=encoding, bom=bom))
 
 
-def read_text_snapshot(path, allow_missing=False, encoding="utf-8"):
-    """Read text and return exact bytes metadata suitable for CAS."""
+def read_text_snapshot(path, allow_missing=False, encoding="utf-8", *, max_bytes=None):
+    """Read text and return exact bytes metadata suitable for CAS.
+
+    Optional byte bound refuses oversized input without reading it all.
+    """
+    if max_bytes is not None and (type(max_bytes) is not int or max_bytes < 0):
+        raise ValueError("max_bytes must be a nonnegative integer or None.")
     absolute = os.path.abspath(path)
     try:
         with open(absolute, "rb") as handle:
-            data = handle.read()
+            data = handle.read() if max_bytes is None else handle.read(max_bytes + 1)
+            if max_bytes is not None and len(data) > max_bytes:
+                raise MutationError("Text snapshot exceeds the byte limit.")
         stat_result = os.stat(absolute)
     except FileNotFoundError:
         if not allow_missing:

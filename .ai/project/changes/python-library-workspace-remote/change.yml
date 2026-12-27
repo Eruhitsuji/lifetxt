@@ -1,0 +1,26 @@
+schema_version: 1
+change:
+  id: python-library-workspace-remote
+  title: Python library Phase 4 named workspaces and authenticated Remote client
+  status: in_progress
+  change_type: Feature
+  assurance_level: High
+  owner: Eruhitsuji
+  accountable_owner: Eruhitsuji
+  related_issue: https://github.com/Eruhitsuji/lifetxt/issues/2260
+  related_pull_request: [https://github.com/Eruhitsuji/lifetxt/pull/2261]
+  base_commit: b651b0aa865415afef7268f21c140fe64f289d57
+  target_release: next maintainer-approved release
+scope:
+  in_scope: [explicit read-only named workspace snapshots, shared analytics, explicit authenticated Remote reads and opt-in revision-checked create and title/status update, documentation and tests]
+  out_of_scope: [multi-file writes, config discovery or mutation, local authorization, server policy changes, destructive or admin remote operations, detail replacement, specialized writes, publishing]
+  write_scope: [lifetxt/__init__.py, lifetxt/python_api.py, lifetxt/python_workspace.py, lifetxt/python_remote.py, lifetxt/remote_client.py, lifetxt/mutation.py, tests/test_python_workspace_remote.py, docs/en/python-api.md, docs/ja/python-api.md, docs/design/core-import-boundary.md, .ai/project/CAPABILITIES.yml, .ai/project/traceability/req-python-library-workspace-remote.yml, .ai/project/changes/python-library-workspace-remote/]
+  forbidden_scope: [.ai/managed/, schemas/, .github/workflows/, server auth policy, release and deployment changes]
+  shared_files: [lifetxt/__init__.py, lifetxt/python_api.py, lifetxt/mutation.py, lifetxt/remote_client.py, .ai/project/CAPABILITIES.yml]
+task_size:
+  size: M
+  complexity: 8
+  split_justification: Two narrow context adapters extend one public import feature, sharing the read facade, Core boundary, documentation and installed-package acceptance; escalated to High for public API and remote data/security. No server policy change.
+human_approvals_required:
+  - Owner requested recommended Phase 4 continuation after merging Phase 3.
+  - Independent implementation, integration and security review and human Merge Authority approval outstanding.

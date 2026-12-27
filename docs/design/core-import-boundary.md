@@ -28,3 +28,12 @@ adapter allows only reviewed item-only providers; configured-storage providers
 are refused. No bootstrap or surface-runtime import is needed even when
 rendering recent history. Habit date logging uses the existing LifeFile CAS
 update path. See the bilingual API guides above for timezone and scope limits.
+
+Phase 4 adds explicit `LifeWorkspace` (read-only captured config and selected
+manifest sources using the shared read/analytics services) and `RemoteClient`
+(explicit authenticated Remote Safe Mode requests). Their public lazy imports
+do not bootstrap CLI/Web; even wildcard import keeps the transport unloaded
+until a remote method is called. Strict transport opts out of redirects and
+ambient proxies, verifies TLS, bounds response reads, and requires the caller's
+explicit exact revision and transaction ID for opt-in server item writes.
+Neither adapter changes server authentication, schemas or local configuration.

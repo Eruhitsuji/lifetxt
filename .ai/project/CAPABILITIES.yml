@@ -886,7 +886,7 @@ capabilities:
     public_interfaces: [lifetxt.core, lifetxt.LifeFile, lifetxt.check_text, lifetxt.run_query, lifetxt.convert_text, lifetxt.conversion_capabilities, lifetxt.get_agenda, lifetxt.get_next_actions, lifetxt.get_stats, lifetxt.get_habit_stats, lifetxt.get_review, lifetxt.get_priority_matrix, lifetxt.build_report, lifetxt.render_report, lifetxt.LifeFile.log_habit]
     tests_or_evidence: [tests/test_core_import_boundary.py, tests/test_core_cli_entrypoint.py, docs/design/core-import-boundary.md, tests/test_python_api.py, docs/en/python-api.md, docs/ja/python-api.md, tests/test_python_analytics.py]
     related_issues: [https://github.com/Eruhitsuji/lifetxt/issues/1055, https://github.com/Eruhitsuji/lifetxt/issues/827, https://github.com/Eruhitsuji/lifetxt/issues/1132, https://github.com/Eruhitsuji/lifetxt/issues/2256, https://github.com/Eruhitsuji/lifetxt/issues/2258]
-    related_pull_requests: [https://github.com/Eruhitsuji/lifetxt/pull/1057, https://github.com/Eruhitsuji/lifetxt/pull/1135, https://github.com/Eruhitsuji/lifetxt/pull/2257]
+    related_pull_requests: [https://github.com/Eruhitsuji/lifetxt/pull/1057, https://github.com/Eruhitsuji/lifetxt/pull/1135, https://github.com/Eruhitsuji/lifetxt/pull/2257, https://github.com/Eruhitsuji/lifetxt/pull/2259]
     reuse_policy: platform-neutral embedding surface; preserve existing integration semantics
     replacement: {replaces: [], replaced_by: null, deprecation_issue: null}
 

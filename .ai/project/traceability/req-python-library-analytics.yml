@@ -4,7 +4,7 @@ traceability:
     - requirement_id: req-python-library-analytics
       capability_id: cap-core-import-boundary
       task_issue: https://github.com/Eruhitsuji/lifetxt/issues/2258
-      pull_request: null
+      pull_request: https://github.com/Eruhitsuji/lifetxt/pull/2259
       changed_files_or_scope:
         - lifetxt/__init__.py
         - lifetxt/python_api.py

@@ -102,9 +102,10 @@ class DisplayImageApiTests(unittest.TestCase):
         except Exception as exc:
             self.skipTest("FastAPI test client is unavailable: %s" % exc)
         from lifetxt import bootstrap_legacy_surfaces
-        from lifetxt.webapp import create_app
 
         bootstrap_legacy_surfaces()
+        from lifetxt.webapp import create_app
+
         path = Path(directory, "life.txt")
         path.write_text(
             '[ ] T "日本語の表示タスク"\n[ ] T "次のタスク"\n',

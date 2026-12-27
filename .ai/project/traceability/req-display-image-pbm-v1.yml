@@ -9,6 +9,7 @@ traceability:
         - lifetxt/display_image.py
         - lifetxt/webapp.py
         - lifetxt/surface_runtime.py
+        - lifetxt/surface_runtime_compat.py
         - lifetxt/fonts/
         - pyproject.toml
         - tests/test_display_image.py

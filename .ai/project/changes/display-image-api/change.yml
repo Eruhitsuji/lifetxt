@@ -20,7 +20,7 @@ change:
 scope:
   in_scope:
     - Add an optional PBM P4 endpoint that reuses the bounded display snapshot.
-    - Preserve the image-specific cache validator through the shared API revision middleware.
+    - Preserve the image-specific cache validator through both shared API revision middleware layers.
     - Bound geometry and simultaneous rendering before image allocation.
     - Support private cache revalidation with ETag and 304.
     - Package licensed Japanese and symbol fallback fonts behind an optional Pillow extra.
@@ -33,6 +33,7 @@ scope:
     - lifetxt/display_image.py
     - lifetxt/webapp.py
     - lifetxt/surface_runtime.py
+    - lifetxt/surface_runtime_compat.py
     - lifetxt/fonts/**
     - pyproject.toml
     - tests/test_display_image.py

@@ -113,6 +113,7 @@ capabilities:
       - lifetxt/display_settings.py
       - lifetxt/display_image.py
       - lifetxt/surface_runtime.py
+      - lifetxt/surface_runtime_compat.py
       - lifetxt/fonts/NotoSansJP-Regular.ttf
       - lifetxt/fonts/NotoSansSymbols2-Regular.ttf
       - lifetxt/schema_extensions_v5.py

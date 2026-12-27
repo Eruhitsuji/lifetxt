@@ -246,7 +246,13 @@ def _patch_web_path_shape_and_reads():
                 ) as transaction:
                     response = await call_next(request)
                     revision = transaction.before.content_hash
-                    response.headers["ETag"] = etag_value(revision)
+                    # The PBM image includes geometry and rendering settings
+                    # in its validator. Keep that route-specific ETag while
+                    # retaining the shared source revision header.
+                    if path != "/api/display/v1/image.pbm" or not response.headers.get(
+                        "ETag"
+                    ):
+                        response.headers["ETag"] = etag_value(revision)
                     response.headers["X-Lifetxt-Revision"] = revision
             else:
                 response = await call_next(request)

@@ -3,17 +3,17 @@ schema_version: 1
 verification:
   planned:
     - type: unit
-      command: python -m unittest tests.test_display_image
+      command: python -m unittest tests.test_display_image tests.test_web_display tests.test_display_settings tests.test_traceability_gate -q
       requirement_ids: [req-display-image-pbm-v1]
-      status: planned
+      status: passed
     - type: package
-      command: Build wheel and verify fonts and OFL notices are included.
+      command: python -m pip wheel . --no-deps -w /tmp/lifetxt-wheel-check; inspect wheel font assets and OFL notices
       requirement_ids: [req-display-image-pbm-v1]
-      status: planned
+      status: passed
     - type: integration
-      command: Repository full_check and configured website/documentation checks.
+      command: MPLBACKEND=Agg python -m unittest discover -q
       requirement_ids: [req-display-image-pbm-v1]
-      status: planned
+      status: incomplete
     - type: independent_review
       command: Independent final-head implementation and security review.
       requirement_ids: [req-display-image-pbm-v1]

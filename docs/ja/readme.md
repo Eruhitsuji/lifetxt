@@ -19,6 +19,7 @@
 ## 日常の操作
 
 - [CLI コマンドリファレンス](cli.md)
+- [Python ライブラリ API](python-api.md)
 - [Web UI・REST API](web.md)
 - [クイック入力・todo.txt 入力](quick-capture.md)
 - [CLI の操作例](new-cli-workflows.md)

@@ -1,0 +1,56 @@
+schema_version: 1
+verification:
+  executed:
+    - type: focused
+      command: python -m unittest tests.test_python_api tests.test_core_import_boundary tests.test_supported_runtime tests.test_conversion
+      requirement_ids: [req-python-library-api]
+      result: Ran 37 tests, OK
+      status: passed
+      executed_at: '2026-12-27'
+    - type: integration
+      command: python -m lifetxt check examples/minimal_life.txt
+      requirement_ids: [req-python-library-api]
+      result: 'OK: 10 item(s)'
+      status: passed
+      executed_at: '2026-12-27'
+    - type: distribution
+      command: python -m pip wheel --no-deps --no-build-isolation .; install wheel with --no-deps into fresh venv; execute Python -I smoke outside checkout and lifetxt --version
+      requirement_ids: [req-python-library-api]
+      result: Wheel built and installed; add/update/query/convert smoke and CLI version passed without Web extras.
+      status: passed
+      executed_at: '2026-12-27'
+    - type: focused_regression
+      command: python -m unittest tests.test_python_api tests.test_core_import_boundary tests.test_core_cli_entrypoint tests.test_supported_runtime tests.test_conversion tests.test_query tests.test_mutation tests.test_native_history tests.test_native_history_mutation tests.test_traceability_gate tests.test_change_package_closeout
+      requirement_ids: [req-python-library-api]
+      result: Ran 175 tests, OK
+      status: passed
+      executed_at: '2026-12-27'
+    - type: no_web_regression
+      command: Fresh no-dependency wheel venv running Python API, Core, query, mutation and Native History suites
+      requirement_ids: [req-python-library-api]
+      result: Ran 152 tests, OK
+      status: passed
+      executed_at: '2026-12-27'
+    - type: static
+      command: python -m ruff check lifetxt tests scripts; python -m compileall -q lifetxt tests scripts; git diff --check
+      requirement_ids: [req-python-library-api]
+      result: Passed
+      status: passed
+      executed_at: '2026-12-27'
+    - type: documentation
+      command: python scripts/validate_release_docs.py --output .cache/issue2256-release-docs.json
+      requirement_ids: [req-python-library-api]
+      result: '{"errors": 0, "ok": true}'
+      status: passed
+      executed_at: '2026-12-27'
+  gaps:
+    - Full matrix and independent implementation/integration review pending PR CI/human.
+review_ledger:
+  - reviewer: Codex implementer
+    review_type: self-review of requirements/design/implementation/data safety
+    target_commit: working-tree
+    result: Independent human review not yet performed; no authority approval claimed.
+release_evidence:
+  migration_notes: Additive Python interface; no data or config migration.
+  rollback_plan: Revert facade and documentation; existing Format 1.0 records unaffected.
+  operations_evidence: []

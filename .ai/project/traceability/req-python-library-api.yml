@@ -1,0 +1,27 @@
+schema_version: 1
+traceability:
+  chains:
+    - requirement_id: req-python-library-api
+      capability_id: cap-core-import-boundary
+      task_issue: https://github.com/Eruhitsuji/lifetxt/issues/2256
+      pull_request: null
+      changed_files_or_scope:
+        - lifetxt/__init__.py
+        - lifetxt/core.py
+        - lifetxt/python_api.py
+        - lifetxt/query.py
+        - tests/test_python_api.py
+        - readme.md
+        - docs/en/python-api.md
+        - docs/ja/python-api.md
+        - docs/en/readme.md
+        - docs/ja/readme.md
+        - docs/design/core-import-boundary.md
+        - .ai/project/CAPABILITIES.yml
+        - .ai/project/traceability/req-python-library-api.yml
+        - .ai/project/changes/python-library-api/
+      tests_or_evidence:
+        - tests.test_python_api
+        - tests.test_core_import_boundary
+        - Installed no-dependency wheel smoke outside source checkout.
+      status: in_review

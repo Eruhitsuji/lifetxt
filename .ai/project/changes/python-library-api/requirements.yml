@@ -1,0 +1,17 @@
+schema_version: 1
+requirements:
+  - id: req-python-library-api
+    kind: ADDED
+    owner: Eruhitsuji
+    statement: Expose authoritative lifetxt Core and safe single-file operations through a documented pip-installable Python interface.
+    acceptance_criteria:
+      - Existing package-root/Core exports and CLI remain compatible.
+      - Parse/check/query/convert callable without CLI, network, or Web dependencies.
+      - LifeFile loads an explicit UTF-8 snapshot and supports exact-ID lookup, query, conversion, add and update.
+      - Writes use shared validated atomic CAS and Native History, refuse stale revisions, invalid or unsupported documents, duplicate IDs and unsupported mutations, preserve untouched source and UTF-8 BOM/consistent line endings.
+      - New file creation explicitly opted in; loading or mutating returned Item values never writes.
+      - English/Japanese docs describe diagnostics, errors and limits, and installed-wheel smoke plus focused tests demonstrate usage.
+    constraints:
+      - One ordinary local file; no automatic config/workspace discovery, external traffic, destructive operations or specialized record workflows.
+      - Existing Core parser, Query and conversion semantics stay authoritative.
+open_questions: []

@@ -258,7 +258,7 @@ function renderSarif(diagnostics) {
     return JSON.stringify({
         '$schema': 'https://raw.githubusercontent.com/oasis-tcs/sarif-spec/master/Schemata/sarif-schema-2.1.0.json',
         version: '2.1.0',
-        runs: [{ tool: { driver: { name: 'lifetxt', version: '1.0.5.6', informationUri: 'https://github.com/Eruhitsuji/lifetxt', rules: [...rules.values()] } }, results }],
+        runs: [{ tool: { driver: { name: 'lifetxt', version: '1.0.5.7', informationUri: 'https://github.com/Eruhitsuji/lifetxt', rules: [...rules.values()] } }, results }],
     }, null, 2) + '\n';
 }
 

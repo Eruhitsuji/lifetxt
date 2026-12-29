@@ -24,6 +24,7 @@ scope:
   - lifetxt-mini/Cargo.toml
   - lifetxt-mini/Cargo.lock
   - tests/test_core_import_boundary.py
+  - contrib/lifetxt-js-check/check.mjs
   - docs/en/release-notes-v1.0.5.7.md
   - docs/ja/release-notes-v1.0.5.7.md
   - .ai/project/traceability/req-release-v1-0-5-7.yml

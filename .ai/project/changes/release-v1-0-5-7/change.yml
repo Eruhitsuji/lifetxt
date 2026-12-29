@@ -1,0 +1,39 @@
+schema_version: 1
+change:
+  id: release-v1-0-5-7
+  title: Prepare release v1.0.5.7
+  status: in_review
+  change_type: Operations
+  assurance_level: Regulated
+  owner: Eruhitsuji
+  accountable_owner: Eruhitsuji
+  related_issue: https://github.com/Eruhitsuji/lifetxt/issues/2262
+  related_pull_request: pending
+  base_commit: 26b1b07242f7426cfcac85674d5e15b00844a68c
+  target_release: v1.0.5.7
+scope:
+  in_scope:
+  - Core and Mini version metadata, import assertion, and bilingual release notes
+  - Traceability and preparation verification
+  out_of_scope:
+  - Workflow, infrastructure, credentials, and format changes
+  - Merging, tagging, and publication
+  write_scope:
+  - pyproject.toml
+  - lifetxt/__init__.py
+  - lifetxt-mini/Cargo.toml
+  - lifetxt-mini/Cargo.lock
+  - tests/test_core_import_boundary.py
+  - docs/en/release-notes-v1.0.5.7.md
+  - docs/ja/release-notes-v1.0.5.7.md
+  - .ai/project/traceability/req-release-v1-0-5-7.yml
+  - .ai/project/changes/release-v1-0-5-7/**
+  forbidden_scope:
+  - .ai/managed/**
+  shared_files:
+  - pyproject.toml
+  - lifetxt-mini/Cargo.lock
+human_approvals_required:
+- Independent audit and authority review of the final PR
+- Merge Authority approval
+- Run-specific Release Authority approval before publication

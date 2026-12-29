@@ -1,0 +1,22 @@
+schema_version: 1
+traceability:
+  chains:
+    - requirement_id: req-release-v1-0-5-7
+      capability_id: cap-stable-release-governance
+      task_issue: https://github.com/Eruhitsuji/lifetxt/issues/2262
+      pull_request: https://github.com/Eruhitsuji/lifetxt/pull/2263
+      changed_files_or_scope:
+        - pyproject.toml
+        - lifetxt/__init__.py
+        - lifetxt-mini/Cargo.toml
+        - lifetxt-mini/Cargo.lock
+        - tests/test_core_import_boundary.py
+        - contrib/lifetxt-js-check/check.mjs
+        - docs/en/release-notes-v1.0.5.7.md
+        - docs/ja/release-notes-v1.0.5.7.md
+        - .ai/project/changes/release-v1-0-5-7/
+      tests_or_evidence:
+        - Metadata parity and clean wheel install.
+        - Strict release policy, CLI safety release gate and release documentation validation.
+        - Exact-source main CI and 14-target preflight, followed by run-specific publication approval.
+      status: in_review

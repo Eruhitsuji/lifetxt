@@ -1,6 +1,6 @@
 """Small, side-effect-free public Core import surface."""
 
-__version__ = "1.0.5.6"
+__version__ = "1.0.5.7"
 
 from .model import Diagnostic, Item
 from .parser import ParseResult, parse_line, parse_text

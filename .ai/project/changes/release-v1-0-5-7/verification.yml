@@ -1,0 +1,27 @@
+schema_version: 1
+verification:
+  checks:
+  - type: baseline
+    result: Main 26b1b07242f7426cfcac85674d5e15b00844a68c passed push CI for Core, Mini and JS.
+    status: passed
+  - type: local_tests
+    result: 18 focused Core import, tag parity, subversion and Mini release tests passed; 42 Node parser tests and 12 Python Core comparison tests passed after aligning the JS SARIF driver version; 21 change-package closeout and traceability tests passed.
+    status: passed
+  - type: policy_and_docs
+    result: Tag parity, Mini version parity, strict release policy, CLI safety release gate, release documentation validation (0 errors), and git diff --check passed.
+    status: passed
+  - type: packaging
+    result: Wheel and sdist built; wheel metadata and clean target installation report lifetxt 1.0.5.7.
+    status: passed
+  - type: integration
+    result: PR CI for the final head, exact-source main CI and 14-target preflight are pending.
+    status: not_run
+  reviews:
+  - reviewer: Independent audit and Merge Authority
+    result: pending
+  - reviewer: Release Authority
+    result: pending
+release_evidence:
+  publication: not_run
+  recovery: Revert unpublished preparation or follow immutable retry and correction rules after publication.
+

@@ -8,6 +8,7 @@ requirements:
   - Mini crate manifest and lock agree on 1.0.5+7.
   - The existing tag/version contract accepts v1.0.5.7 and Desktop uses its existing packaging version mapper.
   - Bilingual notes describe merged changes since v1.0.5.6, upgrade compatibility, and distribution verification.
+  - The JavaScript checker SARIF driver version matches the Core version.
   - The version PR preserves previous published tags and artifacts.
   constraints:
   - Require exact-source main CI and the verified 14-target preflight before run-specific publication approval.
